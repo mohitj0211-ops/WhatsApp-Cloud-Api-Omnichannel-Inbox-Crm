@@ -1,0 +1,11 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/lead/:id", "destination": "/lead/[id].html" },
+    { "source": "/chat/:id", "destination": "/chat/[id].html" },
+    { "source": "/board/:slug", "destination": "/board/[slug].html" },
+    { "source": "/campaigns/:id", "destination": "/campaigns/[id].html" },
+    { "source": "/channels/:id", "destination": "/channels/[id].html" },
+    { "source": "/whatsapp/channel/:id", "destination": "/whatsapp/channel/[id].html" }
+  ]
+}
