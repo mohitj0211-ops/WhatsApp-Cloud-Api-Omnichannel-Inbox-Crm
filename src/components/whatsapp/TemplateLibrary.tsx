@@ -13,12 +13,13 @@ import type { Template, TemplateCategory } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
-import { FileText, Folder, FolderOpen, FolderPlus, Image as ImageIcon, Inbox, LayoutGrid, MessageSquareText, Pencil, Plus, RefreshCw, Trash2, Video } from 'lucide-react-native';
+import { Check, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Image as ImageIcon, Inbox, LayoutGrid, MessageSquareText, Minus, Pencil, Plus, RefreshCw, Trash2, Video, X } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { Button, Card, Chip, ChipRow, EmptyState, Input, Row, SearchField, SegmentedControl, Sheet, StatusPill, Text } from '@/components/ui';
+import { DragSource, DropTarget } from '@/components/ui/DragDrop';
 import { templatesUpdatedAt, useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { formatWhen } from '@/lib/time';
@@ -45,12 +46,26 @@ type CategoryFilter = 'all' | TemplateCategory;
 type SortBy = 'newest' | 'oldest' | 'name' | 'updated';
 type FolderFilter = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'folder'; name: string };
 /** The folder name sheet: a new folder (optionally filing a template in it) or a rename. */
-type NameSheet = { mode: 'create'; file?: Template } | { mode: 'rename'; from: string };
+type NameSheet = { mode: 'create'; file?: Template; bulk?: boolean } | { mode: 'rename'; from: string };
 
 const STATUSES: StatusFilter[] = ['all', 'approved', 'pending', 'rejected', 'draft'];
 const CATEGORIES: TemplateCategory[] = ['MARKETING', 'UTILITY', 'AUTHENTICATION'];
 /** Pressable's hover state, which react-native-web adds but the types leave out. */
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
+/** Shift / Cmd / Ctrl held during a click (web). */
+const mods = (e?: GestureResponderEvent) => {
+  const n = (e?.nativeEvent ?? {}) as { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
+  return { shift: !!n.shiftKey, toggle: !!(n.metaKey || n.ctrlKey) };
+};
+/** Runs `fn` over `items`, a few at a time. */
+const inBatches = async <T, R>(items: T[], size: number, fn: (x: T) => Promise<R>, onDone?: (n: number) => void) => {
+  const out: PromiseSettledResult<R>[] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(...(await Promise.allSettled(items.slice(i, i + size).map(fn))));
+    onDone?.(Math.min(i + size, items.length));
+  }
+  return out;
+};
 const time = (iso: string | undefined) => (iso ? new Date(iso).getTime() || 0 : 0);
 
 export const useTemplateStatusColor = () => {
@@ -97,6 +112,18 @@ function FolderItem({
   );
 }
 
+function Checkbox({ state, onPress, label }: { state: 'on' | 'off' | 'some'; onPress: (e: GestureResponderEvent) => void; label: string }) {
+  const { colors } = useTheme();
+  const on = state !== 'off';
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: state === 'some' ? 'mixed' : on }} accessibilityLabel={label}>
+      <View style={[styles.check, { borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primary : colors.surface }]}>
+        {state === 'on' ? <Check size={13} color={colors.onPrimary} strokeWidth={3} /> : state === 'some' ? <Minus size={13} color={colors.onPrimary} strokeWidth={3} /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 /** The small square showing what a template's header holds. */
 function KindIcon({ tpl }: { tpl: Template }) {
   const { colors } = useTheme();
@@ -131,6 +158,12 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
   const [nameSheet, setNameSheet] = useState<NameSheet | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  // Multi-select: chosen template ids, the row Shift-click ranges from, and bulk progress.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<{ label: string; done: number; total: number } | null>(null);
+  const [moveSheet, setMoveSheet] = useState(false);
+  const selecting = selected.size > 0;
   // Re-read after every fetch: the query's data changes when the saved copy is replaced.
   const updatedAt = templates.dataUpdatedAt || templatesUpdatedAt(channelId);
 
@@ -272,7 +305,11 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
     try {
       if (sheet.mode === 'create') {
         if (sheet.file) await moveTo(sheet.file, name);
-        else {
+        else if (sheet.bulk) {
+          await bulkMove(chosen(), name);
+          clearSelection();
+          setFolder({ kind: 'folder', name });
+        } else {
           saveFolders(channelId, [...savedFolders(channelId), name]);
           setFolder({ kind: 'folder', name });
         }
@@ -313,6 +350,91 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  /* ------------------------------ selection ------------------------------ */
+
+  const clearSelection = () => {
+    setSelected(new Set());
+    setAnchor(null);
+  };
+  /** Checkbox or row tap: Shift selects the range from the last one, otherwise toggles this one. */
+  const toggle = (id: string, e?: GestureResponderEvent) => {
+    const { shift } = mods(e);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (shift && anchor) {
+        const a = list.findIndex((x) => x.id === anchor);
+        const b = list.findIndex((x) => x.id === id);
+        if (a >= 0 && b >= 0) {
+          for (let i = Math.min(a, b); i <= Math.max(a, b); i++) next.add(list[i].id);
+          return next;
+        }
+      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    setAnchor(id);
+  };
+  const visibleSelected = list.filter((x) => selected.has(x.id)).length;
+  const headerState: 'on' | 'off' | 'some' = !visibleSelected ? 'off' : visibleSelected === list.length ? 'on' : 'some';
+  const toggleAllVisible = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (headerState === 'on') list.forEach((x) => next.delete(x.id));
+      else list.forEach((x) => next.add(x.id));
+      return next;
+    });
+  const chosen = () => data.filter((x) => selected.has(x.id));
+
+  /** Files several templates in a folder (null = unfiled), a few at a time. */
+  const bulkMove = async (items: Template[], to: string | null) => {
+    const todo = items.filter((x) => templateFolder(x) !== to);
+    if (!todo.length) return;
+    setBulk({ label: to ? t('bulkTpl.moving', { folder: to }) : t('bulkTpl.unfiling'), done: 0, total: todo.length });
+    const res = await inBatches(todo, 4, (x) => setTemplateFolder(channelId, x, to), (done) => setBulk((b) => (b ? { ...b, done } : b)));
+    replaceInList(res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
+    const failed = res.filter((r) => r.status === 'rejected').length;
+    if (to) {
+      saveFolders(
+        channelId,
+        savedFolders(channelId).filter((f) => f !== to),
+      );
+      setFoldersRev((n) => n + 1);
+    }
+    setBulk(null);
+    if (failed) showAlert(t('templateFolders.moveFailed'), t('templateFolders.someFailed', { count: failed }));
+  };
+
+  /** A drop on a folder: the dragged row, or the whole selection when the dragged row is part of it. */
+  const dropOn = (to: string | null) => (payload: string) => {
+    const ids = selected.has(payload) ? [...selected] : [payload];
+    void bulkMove(
+      data.filter((x) => ids.includes(x.id)),
+      to,
+    ).then(() => {
+      if (selected.has(payload)) clearSelection();
+    });
+  };
+
+  const bulkDelete = async () => {
+    const items = chosen();
+    const ok = await confirmAction({
+      title: t('bulkTpl.deleteTitle', { count: items.length }),
+      message: t('bulkTpl.deleteBody', { count: items.length }),
+      confirmText: t('bulkTpl.deleteConfirm', { count: items.length }),
+      cancelText: t('common.cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBulk({ label: t('bulkTpl.deleting'), done: 0, total: items.length });
+    const res = await inBatches(items, 3, (x) => deleteTemplate(channelId, x.id), (done) => setBulk((b) => (b ? { ...b, done } : b)));
+    const failed = res.filter((r) => r.status === 'rejected').length;
+    setBulk(null);
+    clearSelection();
+    void qc.invalidateQueries({ queryKey: ['wa', 'templates', channelId] });
+    if (failed) showAlert(t('bulkTpl.deleteFailed'), t('bulkTpl.deleteSomeFailed', { count: failed }));
   };
 
   const isFolder = (name: string) => folder.kind === 'folder' && folder.name === name;
@@ -380,25 +502,37 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
         selected={folder.kind === 'all'}
         onPress={() => setFolder({ kind: 'all' })}
       />
-      <FolderItem
-        icon={<Inbox size={16} color={folder.kind === 'unfiled' ? colors.primary : colors.textMuted} />}
-        label={t('templateFolders.unfiled')}
-        count={unfiledCount}
-        selected={folder.kind === 'unfiled'}
-        onPress={() => setFolder({ kind: 'unfiled' })}
-      />
+      <DropTarget onDrop={dropOn(null)}>
+        {(over) => (
+          <FolderItem
+            icon={<Inbox size={16} color={folder.kind === 'unfiled' || over ? colors.primary : colors.textMuted} />}
+            label={t('templateFolders.unfiled')}
+            count={unfiledCount}
+            selected={folder.kind === 'unfiled' || over}
+            onPress={() => setFolder({ kind: 'unfiled' })}
+          />
+        )}
+      </DropTarget>
       {folders.length ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
       {folders.map((f) => (
-        <FolderItem
-          key={f}
-          icon={isFolder(f) ? <FolderOpen size={16} color={colors.primary} /> : <Folder size={16} color={colors.textMuted} />}
-          label={f}
-          count={folderCount.get(f) ?? 0}
-          selected={isFolder(f)}
-          onPress={() => setFolder({ kind: 'folder', name: f })}
-          actions={isFolder(f) ? folderActions(f) : undefined}
-        />
+        <DropTarget key={f} onDrop={dropOn(f)}>
+          {(over) => (
+            <FolderItem
+              icon={isFolder(f) || over ? <FolderOpen size={16} color={colors.primary} /> : <Folder size={16} color={colors.textMuted} />}
+              label={f}
+              count={folderCount.get(f) ?? 0}
+              selected={isFolder(f) || over}
+              onPress={() => setFolder({ kind: 'folder', name: f })}
+              actions={isFolder(f) && !over ? folderActions(f) : undefined}
+            />
+          )}
+        </DropTarget>
       ))}
+      {Platform.OS === 'web' && folders.length ? (
+        <Text variant="micro" tone="faint" style={{ paddingHorizontal: 10, paddingTop: 8, letterSpacing: 0 }}>
+          {t('bulkTpl.dragHint')}
+        </Text>
+      ) : null}
       {can.update ? (
         <Pressable onPress={() => openCreate()} style={[styles.folderItem, { marginTop: 4 }]}>
           <FolderPlus size={16} color={colors.primary} />
@@ -485,12 +619,53 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
     </Card>
   );
 
+  const bulkBar =
+    selecting || bulk ? (
+      <View style={[styles.bulkBar, { backgroundColor: colors.heroTo }]}>
+        {bulk ? (
+          <Row gap={10} style={{ flex: 1 }}>
+            <ActivityIndicator size="small" color="#fff" />
+            <Text variant="caption" style={{ color: '#fff', fontWeight: '600' }}>
+              {bulk.label} · {bulk.done}/{bulk.total}
+            </Text>
+          </Row>
+        ) : (
+          <>
+            <Row gap={10} style={{ flex: 1, minWidth: 0 }}>
+              <Pressable onPress={clearSelection} hitSlop={8} accessibilityLabel={t('bulkTpl.clear')}>
+                <X size={18} color="#fff" />
+              </Pressable>
+              <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
+                {t('bulkTpl.selected', { count: selected.size })}
+              </Text>
+              {headerState !== 'on' && list.length > visibleSelected ? (
+                <Pressable onPress={toggleAllVisible} hitSlop={6}>
+                  <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)', textDecorationLine: 'underline' }}>
+                    {t('bulkTpl.selectAllN', { count: list.length })}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </Row>
+            <Row gap={8}>
+              {can.update ? (
+                <Button size="sm" variant="light" title={t('bulkTpl.moveTo')} icon={<FolderInput size={15} color={colors.text} />} onPress={() => setMoveSheet(true)} />
+              ) : null}
+              {can.delete ? (
+                <Button size="sm" variant="danger" title={t('common.delete')} icon={<Trash2 size={15} color="#fff" />} onPress={() => void bulkDelete()} />
+              ) : null}
+            </Row>
+          </>
+        )}
+      </View>
+    ) : null;
+
   const dateOf = (tpl: Template) => dayjs(sortBy === 'updated' ? tpl.updatedAt : tpl.createdAt).format('D MMM YYYY');
 
   const table = (
     <Card padded={false} style={{ overflow: 'hidden' }}>
       {desktop && list.length ? (
         <Row style={[styles.th, { backgroundColor: colors.surfaceAlt, borderBottomColor: colors.border }]}>
+          <Checkbox state={headerState} onPress={toggleAllVisible} label={t('bulkTpl.selectAll')} />
           <Text variant="micro" tone="faint" style={{ flex: 1 }}>
             {t('templateFolders.col.template')}
           </Text>
@@ -525,12 +700,18 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
         const body = parseTemplate(tpl.components).body;
         const f = templateFolder(tpl);
         const border = i < list.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : null;
+        const isSel = selected.has(tpl.id);
         return desktop ? (
+          <DragSource key={tpl.id} payload={tpl.id}>
           <Pressable
-            key={tpl.id}
-            onPress={() => setOpenId(tpl.id)}
-            style={(state) => [styles.tr, border, isHovered(state) && { backgroundColor: colors.surfaceAlt }]}
+            onPress={(e) => {
+              const m = mods(e);
+              if (m.shift || m.toggle || selecting) toggle(tpl.id, e);
+              else setOpenId(tpl.id);
+            }}
+            style={(state) => [styles.tr, border, { backgroundColor: isSel ? colors.primarySoft : isHovered(state) ? colors.surfaceAlt : 'transparent' }]}
           >
+            <Checkbox state={isSel ? 'on' : 'off'} onPress={(e) => toggle(tpl.id, e)} label={t('bulkTpl.select', { name: tpl.name })} />
             <Row gap={12} style={{ flex: 1, minWidth: 0 }}>
               <KindIcon tpl={tpl} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -566,9 +747,16 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
               <StatusPill label={t(`whatsapp.status.${tpl.status}`)} color={statusColor(tpl.status)} />
             </View>
           </Pressable>
+          </DragSource>
         ) : (
-          <Pressable key={tpl.id} onPress={() => setOpenId(tpl.id)} style={[styles.mRow, border]}>
-            <KindIcon tpl={tpl} />
+          <Pressable
+            key={tpl.id}
+            onPress={() => (selecting ? toggle(tpl.id) : setOpenId(tpl.id))}
+            onLongPress={() => toggle(tpl.id)}
+            delayLongPress={300}
+            style={[styles.mRow, border, isSel && { backgroundColor: colors.primarySoft }]}
+          >
+            {selecting ? <Checkbox state={isSel ? 'on' : 'off'} onPress={() => toggle(tpl.id)} label={t('bulkTpl.select', { name: tpl.name })} /> : <KindIcon tpl={tpl} />}
             <View style={{ flex: 1, gap: 3 }}>
               <Text variant="bodyStrong" numberOfLines={1}>
                 {tpl.name}
@@ -596,6 +784,7 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
           <View style={{ width: 240, flexShrink: 0 }}>{sidebar}</View>
           <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
             {toolbar}
+            {bulkBar}
             {table}
           </View>
         </Row>
@@ -603,6 +792,7 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
         <>
           {folderChips}
           {toolbar}
+          {bulkBar}
           {table}
         </>
       )}
@@ -649,6 +839,44 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
           />
         </Sheet>
       ) : null}
+
+      {moveSheet ? (
+        <Sheet open onClose={() => setMoveSheet(false)} title={t('bulkTpl.moveTitle', { count: selected.size })} subtitle={t('bulkTpl.moveSub')}>
+          <View style={{ gap: 6 }}>
+            {[null, ...folders].map((f) => (
+              <Pressable
+                key={f ?? '__unfiled'}
+                onPress={() => {
+                  setMoveSheet(false);
+                  void bulkMove(chosen(), f).then(clearSelection);
+                }}
+                style={(state) => [styles.moveRow, { borderColor: colors.border, backgroundColor: isHovered(state) ? colors.surfaceAlt : colors.surface }]}
+              >
+                {f ? <Folder size={16} color={colors.textMuted} /> : <Inbox size={16} color={colors.textMuted} />}
+                <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
+                  {f ?? t('bulkTpl.removeFromFolder')}
+                </Text>
+                <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
+                  {f ? (folderCount.get(f) ?? 0) : unfiledCount}
+                </Text>
+              </Pressable>
+            ))}
+            <Pressable
+              onPress={() => {
+                setMoveSheet(false);
+                setNameDraft('');
+                setNameSheet({ mode: 'create', bulk: true });
+              }}
+              style={[styles.moveRow, { borderColor: colors.border }]}
+            >
+              <FolderPlus size={16} color={colors.primary} />
+              <Text variant="bodyStrong" tone="primary">
+                {t('bulkTpl.newFolderWith', { count: selected.size })}
+              </Text>
+            </Pressable>
+          </View>
+        </Sheet>
+      ) : null}
     </View>
   );
 }
@@ -663,6 +891,9 @@ const styles = StyleSheet.create({
   tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   mRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   kind: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  bulkBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
+  moveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
   cCat: { width: 110 },
   cFolder: { width: 160 },
   cDate: { width: 104 },

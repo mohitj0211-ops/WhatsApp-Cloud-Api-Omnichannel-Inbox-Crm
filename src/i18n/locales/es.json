@@ -1328,5 +1328,26 @@
     "buttons": "{{count}} buttons",
     "defaultMedia": "default {{kind}} set",
     "needsMedia": "needs {{kind}}"
+  },
+  "bulkTpl": {
+    "moving": "Moving to {{folder}}",
+    "unfiling": "Removing from folder",
+    "deleting": "Deleting",
+    "selected": "{{count}} selected",
+    "selectAll": "Select all",
+    "selectAllN": "Select all {{count}}",
+    "select": "Select {{name}}",
+    "clear": "Clear selection",
+    "moveTo": "Move to…",
+    "moveTitle": "Move {{count}} templates",
+    "moveSub": "Pick a folder. Nothing is sent to Meta.",
+    "removeFromFolder": "Unfiled (remove from folder)",
+    "newFolderWith": "New folder with these {{count}}",
+    "deleteTitle": "Delete {{count}} templates?",
+    "deleteBody": "They will be deleted from WhatsApp (Meta) too and cannot be recovered. Campaigns that use them will stop working.",
+    "deleteConfirm": "Delete {{count}}",
+    "deleteFailed": "Some templates weren't deleted",
+    "deleteSomeFailed": "{{count}} template(s) could not be deleted. Meta may have refused; try again.",
+    "dragHint": "Tip: drag templates onto a folder. Shift-click to select a range."
   }
 }
