@@ -9,7 +9,7 @@
  */
 import type { ContactFilterEntry, CustomField, Segment } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Plus, Search, Trash2 } from 'lucide-react-native';
+import { ChevronDown, Copy, Plus, Search, Trash2 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -20,6 +20,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { showAlert } from '@/lib/dialog';
 import { FILTER_TAG, MAX_CONDITIONS } from '@/lib/filters';
 import { crm, describeCrmError } from '@/services/crm/client';
+import { readJson, writeJson } from '@/services/storage';
 import { dropdownOptions, fieldLabel } from '@/services/crm/fields';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -121,14 +122,25 @@ const fromEntry = (e: ContactFilterEntry, defs: FieldDef[]): Cond => {
   return c;
 };
 
+/** Fields picked lately in the builder, newest first (per account, on this device). */
+const RECENT_KEY = 'segBuilder.recentFields';
+const RECENT_MAX = 5;
+const recentFields = (): string[] => readJson<string[]>(RECENT_KEY) ?? [];
+const rememberField = (id: string) => writeJson(RECENT_KEY, [id, ...recentFields().filter((x) => x !== id)].slice(0, RECENT_MAX));
+
 /** A compact select: shows the current label, opens a searchable list. */
-function Select({ label, value, options, onChange, width, searchable }: { label: string; value: string; options: { value: string; label: string; group?: string }[]; onChange: (v: string) => void; width?: number; searchable?: boolean }) {
+function Select({ label, value, options, onChange, width, searchable, recent }: { label: string; value: string; options: { value: string; label: string; group?: string }[]; onChange: (v: string) => void; width?: number; searchable?: boolean; recent?: { ids: string[]; group: string } }) {
   const { colors, radius } = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const current = options.find((o) => o.value === value)?.label ?? value;
-  const shown = options.filter((o) => !q.trim() || o.label.toLowerCase().includes(q.trim().toLowerCase()));
+  const matching = options.filter((o) => !q.trim() || o.label.toLowerCase().includes(q.trim().toLowerCase()));
+  // Recently used first (only while not searching), then the full grouped list.
+  const recentRows = !q.trim() && recent
+    ? recent.ids.map((id) => options.find((o) => o.value === id)).filter((o): o is (typeof options)[number] => !!o).map((o) => ({ ...o, group: recent.group }))
+    : [];
+  const shown = [...recentRows, ...matching];
   return (
     <>
       <Pressable
@@ -151,7 +163,7 @@ function Select({ label, value, options, onChange, width, searchable }: { label:
           ) : null}
           <ScrollView style={{ maxHeight: 420, marginTop: 8 }}>
             {shown.map((o, i) => (
-              <View key={o.value}>
+              <View key={`${o.group ?? ''}:${o.value}`}>
                 {o.group && o.group !== shown[i - 1]?.group ? (
                   <Text variant="micro" tone="faint" style={{ paddingTop: 10, paddingBottom: 4, paddingHorizontal: 4 }}>
                     {o.group.toUpperCase()}
@@ -207,6 +219,7 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
   );
   const [count, setCount] = useState<{ n: number | null; loading: boolean; error?: string }>({ n: null, loading: false });
   const [saving, setSaving] = useState(false);
+  const [recent, setRecent] = useState<string[]>(recentFields);
 
   const entries = rows.map((r, i) => toEntry(r, defOf(r.field), i === 0));
   const complete = entries.filter((e): e is ContactFilterEntry => !!e);
@@ -233,6 +246,8 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
 
   const update = (key: number, patch: Partial<Cond>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const setField = (key: number, id: string) => {
+    rememberField(id);
+    setRecent(recentFields());
     const kind = defOf(id)?.kind ?? 'text';
     setRows((rs) => rs.map((r) => (r.key === key ? { ...blank(id, kind, r.op), key: r.key } : r)));
   };
@@ -255,6 +270,15 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
       setSaving(false);
     }
   };
+
+  const duplicate = (key: number) =>
+    setRows((rs) => {
+      const i = rs.findIndex((x) => x.key === key);
+      if (i < 0) return rs;
+      const src = rs[i];
+      const copy: Cond = { ...src, tags: [...src.tags], within: { ...src.within }, key: seq++, op: i === 0 ? 'or' : src.op };
+      return [...rs.slice(0, i + 1), copy, ...rs.slice(i + 1)];
+    });
 
   const fieldOptions = defs.map((d) => ({ value: d.id, label: d.label, group: d.group === 'system' ? t('segBuilder.groupContact') : t('segBuilder.groupCustom') }));
   const condLabel = (c: string) => t(`segBuilder.cond.${c.replace(/ /g, '_')}`, { defaultValue: c });
@@ -379,7 +403,7 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
                 </View>
               ) : null}
               <View style={[styles.row, { borderColor: done ? colors.border : colors.warning, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }, !desktop && { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <Select label={t('segBuilder.field.label')} width={desktop ? 200 : undefined} value={r.field} options={fieldOptions} onChange={(v) => setField(r.key, v)} searchable />
+                <Select label={t('segBuilder.field.label')} width={desktop ? 200 : undefined} value={r.field} options={fieldOptions} onChange={(v) => setField(r.key, v)} searchable recent={{ ids: recent, group: t('segBuilder.groupRecent') }} />
                 <Select
                   label={t('segBuilder.condition')}
                   width={desktop ? 190 : undefined}
@@ -388,6 +412,9 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
                   onChange={(v) => update(r.key, { condition: v })}
                 />
                 {valueEditor(r, def)}
+                <Pressable onPress={() => duplicate(r.key)} hitSlop={8} accessibilityLabel={t('segBuilder.duplicateRow')} style={styles.trash}>
+                  <Copy size={16} color={colors.textMuted} />
+                </Pressable>
                 <Pressable
                   onPress={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : [blank()]))}
                   hitSlop={8}

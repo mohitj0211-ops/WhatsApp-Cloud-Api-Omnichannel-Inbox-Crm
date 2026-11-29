@@ -1415,6 +1415,8 @@
     "needName": "Give the segment a name",
     "incomplete": "Fill in every condition, or remove the empty ones",
     "tooMany": "A segment can have at most {{max}} conditions",
-    "saveFailed": "Couldn't save the segment"
+    "saveFailed": "Couldn't save the segment",
+    "groupRecent": "Recently used",
+    "duplicateRow": "Duplicate condition"
   }
 }
