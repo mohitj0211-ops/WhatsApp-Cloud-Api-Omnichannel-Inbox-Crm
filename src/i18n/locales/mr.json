@@ -1429,5 +1429,26 @@
     "reset": "Reset",
     "apply": "Show columns",
     "noFields": "No custom fields yet"
+  },
+  "select": {
+    "allMatching_one": "All {{formatted}} matching contact is selected.",
+    "allMatching_other": "All {{formatted}} matching contacts are selected, on every page.",
+    "pageSelected_one": "The {{count}} contact on this page is selected.",
+    "pageSelected_other": "All {{count}} contacts on this page are selected.",
+    "someSelected_one": "{{count}} contact selected.",
+    "someSelected_other": "{{count}} contacts selected.",
+    "selectPage": "Select this page ({{count}})",
+    "selectAllMatching_one": "Select all {{formatted}} matching",
+    "selectAllMatching_other": "Select all {{formatted}} matching",
+    "clear": "Clear selection",
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "perPage": "Per page",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "loading_one": "Gathering contacts… {{formatted}}",
+    "loading_other": "Gathering contacts… {{formatted}}",
+    "loadFailed": "Couldn't gather the selected contacts",
+    "deleting": "Deleting {{done}} of {{count}}…"
   }
 }

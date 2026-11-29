@@ -6,10 +6,10 @@
 import { FlashList } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Layers, ListFilter, Megaphone, PencilLine, Trash2, UserPlus, Users, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Layers, ListFilter, Megaphone, PencilLine, Trash2, UserPlus, Users, X } from 'lucide-react-native';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { tagLabel } from '@/components/leads/ContactChips';
@@ -18,9 +18,11 @@ import { LeadCard } from '@/components/leads/LeadCard';
 import { LeadTableHeader, LeadTableRow } from '@/components/leads/LeadTable';
 import { useDesktop } from '@/hooks/useDesktop';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
-import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Text } from '@/components/ui';
 import { ChipRow } from '@/components/ui/ChipRow';
-import { useLeads, useSegments, useTags } from '@/hooks/queries';
+import { useLeadsPage, useSegments, useTags } from '@/hooks/queries';
+import { stashIds } from '@/lib/handoff';
+import { allLeadsFor } from '@/services/crm/campaigns';
 import { countActiveFilters, type LeadFilter } from '@/lib/filters';
 import { P } from '@/lib/permissions';
 import { trashLead, type Lead } from '@/services/crm/leads';
@@ -30,6 +32,9 @@ import { useCan, useCanAny } from '@/stores/auth';
 import { RequireCan } from '@/components/RequireCan';
 
 const hex = (c?: string) => !!c && /^#[0-9a-f]{6}$/i.test(c);
+const PAGE_SIZES = [50, 100, 200, 500] as const;
+/** Over this many ids, a campaign gets them by hand-off instead of in the URL. */
+const URL_IDS = 200;
 
 function LeadsScreen() {
   const { t } = useTranslation();
@@ -46,7 +51,6 @@ function LeadsScreen() {
     campaign: useCan(P.campaigns.create),
   };
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [assignOpen, setAssignOpen] = useState(false);
   const tags = useTags();
   const segments = useSegments();
 
@@ -55,42 +59,124 @@ function LeadsScreen() {
     return { ...filter, search: search.trim() || undefined };
   }, [filter, search]);
 
-  const leads = useLeads(effective);
-  // A selection belongs to the list it was made in: a new search, tab or filter starts it afresh,
-  // so a bulk action never touches contacts that are no longer on screen.
+  // Numbered pages: only one page is on screen, so "select all" can mean the page or every match.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(50);
+  const leads = useLeadsPage(effective, page, pageSize);
+  // "All matching": every contact the filter matches, on any page, minus the ones unticked.
+  const [allMatching, setAllMatching] = useState(false);
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const listRef = useRef<React.ComponentRef<typeof FlashList<Lead>>>(null);
+  const clearSelection = () => {
+    setSelected(new Set());
+    setAllMatching(false);
+    setExcluded(new Set());
+  };
+  // A selection belongs to the list it was made in: a new search or filter starts it afresh (and goes
+  // back to page 1), so a bulk action never touches contacts that no longer match.
   const [selectedFor, setSelectedFor] = useState(effective);
   if (selectedFor !== effective) {
     setSelectedFor(effective);
-    if (selected.size) setSelected(new Set());
+    setPage(1);
+    if (selected.size || allMatching) clearSelection();
   }
-  const items = useMemo(() => leads.data?.pages.flatMap((p) => p.leads) ?? [], [leads.data]);
-  const total = leads.data?.pages[0]?.total ?? 0;
+  const items = useMemo(() => leads.data?.leads ?? [], [leads.data]);
+  const total = leads.data?.total ?? 0;
+  const pages = Math.max(1, leads.data?.pages ?? 1);
   const activeCount = countActiveFilters(filter);
-  const selecting = selected.size > 0;
+  const isSelected = (id: string) => (allMatching ? !excluded.has(id) : selected.has(id));
+  const selectedCount = allMatching ? Math.max(0, total - excluded.size) : selected.size;
+  const selecting = selectedCount > 0;
+  const pageAll = items.length > 0 && items.every((l) => isSelected(l.id));
   const narrowed = activeCount > 0 || !!search;
 
+  const goTo = (p: number) => {
+    setPage(Math.min(Math.max(1, p), pages));
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+
+  const selectPage = () => {
+    if (allMatching) return setExcluded((ex) => new Set([...ex].filter((id) => !items.some((l) => l.id === id))));
+    setSelected((s) => new Set([...s, ...items.map((l) => l.id)]));
+  };
+  const unselectPage = () => {
+    if (allMatching) return setExcluded((ex) => new Set([...ex, ...items.map((l) => l.id)]));
+    setSelected((s) => new Set([...s].filter((id) => !items.some((l) => l.id === id))));
+  };
+  const selectAllMatching = () => {
+    setSelected(new Set());
+    setExcluded(new Set());
+    setAllMatching(true);
+  };
+
+  /** The selected contacts: the ticked ones, or every match (fetched page by page) minus the unticked. */
+  const resolveSelection = async (): Promise<{ ids: string[]; leads?: Lead[] } | null> => {
+    if (!allMatching) return { ids: [...selected], leads: items.filter((l) => selected.has(l.id)) };
+    setBusy(t('select.loading', { count: 0, formatted: '0' }));
+    try {
+      const all = await allLeadsFor(effective, (n) => setBusy(t('select.loading', { count: n, formatted: n.toLocaleString() })));
+      const kept = all.filter((l) => !excluded.has(l.id));
+      return { ids: kept.map((l) => l.id), leads: kept };
+    } catch (e) {
+      showAlert(t('select.loadFailed'), String((e as Error)?.message ?? e));
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const qc = useQueryClient();
+  const [bulkEdit, setBulkEdit] = useState<{ ids: string[]; leads?: Lead[] } | null>(null);
   // Moves the selected leads to the trash (restorable from Leads → Trash).
   const deleteSelected = async () => {
-    const ids = [...selected];
     const ok = await confirmAction({
-      title: t('trash.deleteManyQ', { count: ids.length }),
+      title: t('trash.deleteManyQ', { count: selectedCount }),
       message: t('trash.deleteLeadBody'),
       confirmText: t('common.delete'),
       cancelText: t('common.cancel'),
       destructive: true,
     });
     if (!ok) return;
-    const results = await Promise.allSettled(ids.map((id) => trashLead(id)));
-    setSelected(new Set());
-    ids.forEach((id) => qc.removeQueries({ queryKey: ['lead', id] }));
+    const sel = await resolveSelection();
+    if (!sel) return;
+    let failed = 0;
+    for (let i = 0; i < sel.ids.length; i += 10) {
+      setBusy(t('select.deleting', { done: i, count: sel.ids.length }));
+      const results = await Promise.allSettled(sel.ids.slice(i, i + 10).map((id) => trashLead(id)));
+      failed += results.filter((r) => r.status === 'rejected').length;
+    }
+    setBusy(null);
+    clearSelection();
+    sel.ids.forEach((id) => qc.removeQueries({ queryKey: ['lead', id] }));
     void qc.invalidateQueries({ queryKey: ['leads'] });
     void qc.invalidateQueries({ queryKey: ['board'] });
-    const failed = results.filter((r) => r.status === 'rejected').length;
     if (failed) showAlert(t('trash.someFailed', { count: failed }));
   };
 
+  const editSelected = async () => {
+    const sel = await resolveSelection();
+    if (sel?.ids.length) setBulkEdit(sel);
+  };
+
+  const campaignSelected = async () => {
+    // Every match with none unticked: the campaign takes the filter itself.
+    if (allMatching && !excluded.size) return router.push({ pathname: '/(app)/campaigns/new', params: { filter: JSON.stringify(effective) } });
+    const sel = await resolveSelection();
+    if (!sel?.ids.length) return;
+    router.push({ pathname: '/(app)/campaigns/new', params: { leadIds: sel.ids.length > URL_IDS ? stashIds(sel.ids) : sel.ids.join(',') } });
+  };
+
   const toggle = (id: string) => {
+    if (allMatching) {
+      setExcluded((ex) => {
+        const next = new Set(ex);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      return;
+    }
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -210,33 +296,89 @@ function LeadsScreen() {
         </Row>
       ) : null}
       <View style={{ height: 10 }} />
-      {desktop && items.length ? (
-        <LeadTableHeader
-          allSelected={items.length > 0 && items.every((l) => selected.has(l.id))}
-          onSelectAll={() => setSelected(items.every((l) => selected.has(l.id)) ? new Set() : new Set(items.map((l) => l.id)))}
-        />
+      {selecting && items.length ? (
+        <View style={[styles.banner, { backgroundColor: colors.primarySoft, borderRadius: radius.md }]}>
+          <Text variant="caption" style={{ flexShrink: 1 }}>
+            {allMatching
+              ? t('select.allMatching', { count: selectedCount, formatted: selectedCount.toLocaleString() })
+              : pageAll
+                ? t('select.pageSelected', { count: items.length })
+                : t('select.someSelected', { count: selectedCount })}
+          </Text>
+          {!pageAll ? <Button size="sm" variant="ghost" title={t('select.selectPage', { count: items.length })} onPress={selectPage} /> : null}
+          {!allMatching && total > selected.size ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              title={t('select.selectAllMatching', { count: total, formatted: total.toLocaleString() })}
+              onPress={selectAllMatching}
+            />
+          ) : null}
+          {allMatching ? <Button size="sm" variant="ghost" title={t('select.clear')} onPress={clearSelection} /> : null}
+        </View>
       ) : null}
+      {desktop && items.length ? <LeadTableHeader allSelected={pageAll} onSelectAll={() => (pageAll ? unselectPage() : selectPage())} /> : null}
     </View>
   );
+
+  const pager =
+    items.length || page > 1 ? (
+      <View style={[styles.pager, { borderColor: colors.border }, !desktop && { flexDirection: 'column', alignItems: 'stretch' }]}>
+        <Text variant="caption" tone="muted">
+          {t('select.showing', {
+            from: ((page - 1) * pageSize + 1).toLocaleString(),
+            to: Math.min(page * pageSize, total).toLocaleString(),
+            total: total.toLocaleString(),
+          })}
+        </Text>
+        <Row gap={8} style={{ alignItems: 'center' }}>
+          <Text variant="caption" tone="muted">
+            {t('select.perPage')}
+          </Text>
+          <View style={{ width: 220 }}>
+            <SegmentedControl
+              value={String(pageSize)}
+              onChange={(v) => {
+                setPageSize(Number(v));
+                setPage(1);
+              }}
+              options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
+            />
+          </View>
+        </Row>
+        <Row gap={8} style={{ alignItems: 'center', justifyContent: desktop ? undefined : 'space-between' }}>
+          <Button size="sm" variant="secondary" title={t('select.prev')} icon={<ChevronLeft size={15} color={colors.text} />} disabled={page <= 1} onPress={() => goTo(page - 1)} />
+          {leads.isFetching ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+          <Text variant="caption" style={{ fontWeight: '600' }}>
+            {t('select.pageOf', { page: page.toLocaleString(), pages: pages.toLocaleString() })}
+          </Text>
+          <Button size="sm" variant="secondary" title={t('select.next')} icon={<ChevronRight size={15} color={colors.text} />} disabled={page >= pages} onPress={() => goTo(page + 1)} />
+        </Row>
+      </View>
+    ) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <FlashList<Lead>
+        ref={listRef}
         data={items}
         keyExtractor={(l) => l.id}
         renderItem={({ item }) =>
           desktop ? (
-            <LeadTableRow lead={item} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(item.id)} />
+            <LeadTableRow lead={item} selecting={selecting} selected={isSelected(item.id)} onSelect={() => toggle(item.id)} />
           ) : (
             <View style={[styles.rowWrap, { backgroundColor: colors.surface }]}>
-              <LeadCard lead={item} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(item.id)} />
+              <LeadCard lead={item} selecting={selecting} selected={isSelected(item.id)} onSelect={() => toggle(item.id)} />
             </View>
           )
         }
         ListHeaderComponent={header}
-        onEndReached={() => leads.hasNextPage && !leads.isFetchingNextPage && leads.fetchNextPage()}
-        onEndReachedThreshold={0.6}
-        ListFooterComponent={leads.isFetchingNextPage ? <Loading /> : <View style={{ height: TAB_BAR_SPACE + 80 }} />}
+        ListFooterComponent={
+          <View>
+            {pager}
+            <View style={{ height: TAB_BAR_SPACE + 80 }} />
+          </View>
+        }
         ListEmptyComponent={
           leads.isLoading ? (
             <Loading label={t('common.loading')} />
@@ -262,7 +404,7 @@ function LeadsScreen() {
             />
           )
         }
-        refreshing={leads.isRefetching && !leads.isFetchingNextPage}
+        refreshing={leads.isRefetching && !leads.isPlaceholderData}
         onRefresh={() => void leads.refetch()}
         showsVerticalScrollIndicator={false}
       />
@@ -276,24 +418,27 @@ function LeadsScreen() {
             desktop && { start: undefined, width: 640, alignSelf: 'center' },
           ]}
         >
-          <Pressable onPress={() => setSelected(new Set())} hitSlop={10}>
+          <Pressable onPress={clearSelection} hitSlop={10} disabled={!!busy}>
             <X size={20} color={colors.textMuted} />
           </Pressable>
-          <Text variant="bodyStrong" style={{ flex: 1 }}>
-            {t('leads.selected', { count: selected.size })}
+          <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
+            {busy ?? t('leads.selected', { count: selectedCount })}
           </Text>
+          {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
           {/* Change type / status / fields / tags, or assign, on all selected. */}
           {can.update ? (
             <Button
               title={t('bulk.edit')}
               size="sm"
               variant="secondary"
-              onPress={() => setAssignOpen(true)}
+              disabled={!!busy}
+              onPress={() => void editSelected()}
               icon={<PencilLine size={14} color={colors.primary} />}
             />
           ) : null}
           {can.delete ? (
             <Pressable
+              disabled={!!busy}
               onPress={() => void deleteSelected()}
               hitSlop={8}
               style={{ padding: 6 }}
@@ -309,7 +454,8 @@ function LeadsScreen() {
               size="sm"
               variant="secondary"
               icon={<Megaphone size={14} color={colors.primary} />}
-              onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { leadIds: [...selected].join(',') } })}
+              disabled={!!busy}
+              onPress={() => void campaignSelected()}
             />
           ) : null}
         </View>
@@ -324,13 +470,13 @@ function LeadsScreen() {
           setShowFilter(false);
         }}
       />
-      {assignOpen ? (
+      {bulkEdit ? (
         <BulkEditSheet
-          ids={[...selected]}
-          leads={items.filter((l) => selected.has(l.id))}
+          ids={bulkEdit.ids}
+          leads={bulkEdit.leads}
           onClose={(changed) => {
-            setAssignOpen(false);
-            if (changed) setSelected(new Set());
+            setBulkEdit(null);
+            if (changed) clearSelection();
           }}
         />
       ) : null}
@@ -361,6 +507,18 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     borderRadius: 18,
     overflow: 'hidden',
+  },
+  banner: { marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  pager: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 12,
   },
   bulkBar: {
     position: 'absolute',

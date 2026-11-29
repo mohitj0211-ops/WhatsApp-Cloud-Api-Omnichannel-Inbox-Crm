@@ -4,7 +4,7 @@
  * in the root layout, so the app paints offline.
  */
 import type { Contact, ContactTag, Segment, Template } from '@ab-ecosystem/cpaas';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { buildContactFilter, type LeadFilter } from '@/lib/filters';
@@ -53,6 +53,25 @@ export const useLeads = (filter: LeadFilter) =>
       };
     },
     getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
+    staleTime: 30_000,
+  });
+
+/** One numbered page of contacts (the contacts table's pager). Keeps the last page on screen while the next loads. */
+export const useLeadsPage = (filter: LeadFilter, page: number, rows: number) =>
+  useQuery({
+    queryKey: [...keys.leads(filter), 'page', page, rows],
+    queryFn: async () => {
+      const { filter: cf } = buildContactFilter(filter);
+      const res = await crm().contacts.list({
+        page,
+        rows,
+        search: filter.search?.trim() || undefined,
+        segment: filter.segment || undefined,
+        filter: cf.conditions?.length ? cf : undefined,
+      });
+      return { leads: res.data.map(toLead), page: res.pagination.page, pages: res.pagination.pages, total: res.pagination.total };
+    },
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
 

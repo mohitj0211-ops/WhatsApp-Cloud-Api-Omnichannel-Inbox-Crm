@@ -105,6 +105,17 @@ export const leadsFor = async (filter: LeadFilter, onProgress?: (n: number) => v
   return out;
 };
 
+/** Every contact matching a filter (phone or not), for bulk actions on "all matching". */
+export const allLeadsFor = async (filter: LeadFilter, onProgress?: (n: number) => void): Promise<Lead[]> => {
+  const out: Lead[] = [];
+  for await (const c of crm().contacts.iterate({ rows: 100, ...contactQuery(filter) })) {
+    out.push(toLead(c));
+    if (out.length % 200 === 0) onProgress?.(out.length);
+    if (out.length >= MAX_LEADS) break;
+  }
+  return out;
+};
+
 export const countLeads = async (filter: LeadFilter): Promise<number> => {
   const res = await crm().contacts.list({ rows: 1, ...contactQuery(filter) });
   return res.pagination.total;

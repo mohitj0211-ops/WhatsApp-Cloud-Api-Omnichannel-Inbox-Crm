@@ -30,6 +30,7 @@ import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useVariableFields, VariableMapper } from '@/components/whatsapp/VariableMapper';
 import { useSegments, useTemplates, useWaChannels } from '@/hooks/queries';
 import { confirmAction, showAlert } from '@/lib/dialog';
+import { readIds } from '@/lib/handoff';
 import { countActiveFilters, type LeadFilter } from '@/lib/filters';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { formatPhone } from '@/lib/phone';
@@ -116,7 +117,7 @@ function NewCampaign() {
   const { colors, radius } = useTheme();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string }>();
-  const selectedIds = useMemo(() => (params.leadIds ? params.leadIds.split(',').filter(Boolean) : []), [params.leadIds]);
+  const selectedIds = useMemo(() => readIds(params.leadIds), [params.leadIds]);
   const config = useWhatsAppConfig();
   const channels = useWaChannels();
   const segments = useSegments();
