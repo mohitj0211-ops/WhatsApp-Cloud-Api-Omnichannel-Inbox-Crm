@@ -68,14 +68,21 @@ export const channelColor = (c: Channel) => c.basic_details?.color_code || kindC
 export const walletBalance = (c: Channel): number | null => (typeof c.wallet?.balance === 'number' ? c.wallet.balance : null);
 
 /**
- * The balance when the channel record hides it ('NULL' for this login): the
- * closing balance of the newest wallet entry, which is the balance after the
- * last top-up or charge. Null when there is no history either.
+ * The balance when the channel record hides it ('NULL' for this login). The
+ * wallet log holds top-ups only, so: the closing balance of the newest top-up,
+ * minus what conversations were charged since then (matches the panel's
+ * balance to the paisa). Null when there is no
+ * top-up history.
  */
 export const balanceFromLog = async (id: string): Promise<number | null> => {
   const res = await crm().wallet.list(id, { page: 1, rows: 1 });
   const last = res.data[0];
-  return last && typeof last.endBalance === 'number' ? last.endBalance / 10000 : null;
+  if (!last || typeof last.endBalance !== 'number') return null;
+  const since = Math.floor(new Date(last.createdAt).getTime() / 1000);
+  const stats = await crm().billing.stats(id, 'summary', { range: { start: since, end: 0 } });
+  const spent = (stats.data ?? []).reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0);
+  // Both are stored as ten-thousandths of the currency unit.
+  return (last.endBalance - spent) / 10000;
 };
 
 /**
