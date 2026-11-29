@@ -57,8 +57,8 @@ import type { Lead } from '@/services/crm/leads';
 import { parseSheetFile } from '@/services/crm/sheets';
 import {
   FIELD_TOKEN,
-  parseTemplate,
   pickChannel,
+  parseTemplateForSend,
   reusableHeaderUrl,
   senderContext,
   slotsOf,
@@ -157,7 +157,7 @@ function NewCampaign() {
   const [busy, setBusy] = useState<string | null>(null);
   const uploaded = useRef<{ uri: string; link: string } | null>(null);
 
-  const parsed = useMemo(() => (template ? parseTemplate(template.components) : null), [template]);
+  const parsed = useMemo(() => (template ? parseTemplateForSend(template) : null), [template]);
   const slots = useMemo(() => (parsed ? slotsOf(parsed) : []), [parsed]);
   const mediaFormat = parsed && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(parsed.header.format) ? (parsed.header.format as MediaFormat) : null;
   const columns = useMemo(() => (kind === 'file' && sheet ? sheet.headers.map((h, i) => ({ key: columnKey(i), label: h })) : []), [kind, sheet]);

@@ -17,6 +17,8 @@ type Props = PropsWithChildren<{
   /** Stop a tap on the backdrop from closing (e.g. while saving). */
   locked?: boolean;
   scroll?: boolean;
+  /** Desktop dialog width in px (default 560); phones always use the full-width sheet. */
+  width?: number;
 }>;
 
 /**
@@ -79,7 +81,7 @@ function BottomSheet({ open, onClose, title, subtitle, footer, locked, scroll = 
   );
 }
 
-function DialogSheet({ open, onClose, title, subtitle, footer, locked, scroll = true, children }: Props) {
+function DialogSheet({ open, onClose, title, subtitle, footer, locked, scroll = true, width, children }: Props) {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
   const body = <View style={styles.body}>{children}</View>;
@@ -94,7 +96,7 @@ function DialogSheet({ open, onClose, title, subtitle, footer, locked, scroll = 
         <View
           accessibilityRole={'dialog' as never}
           aria-modal
-          style={[styles.dialog, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.xl, borderColor: colors.border }]}
+          style={[styles.dialog, width ? { width } : null, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.xl, borderColor: colors.border }]}
         >
           <View style={styles.dialogHeader}>
             <View style={{ flex: 1, gap: 2 }}>

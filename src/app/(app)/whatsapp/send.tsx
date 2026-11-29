@@ -30,6 +30,7 @@ import {
   blankTokens,
   pickChannel,
   resolveValues,
+  parseTemplateForSend,
   reusableHeaderUrl,
   senderContext,
   sendSession,
@@ -273,7 +274,7 @@ function Compose({
   const { colors, radius } = useTheme();
   const accountId = useAccountsStore((s) => s.activeId);
   const setMapping = useWhatsAppStore((s) => s.setMapping);
-  const parsed = useMemo(() => parseTemplate(template.components), [template]);
+  const parsed = useMemo(() => parseTemplateForSend(template), [template]);
   const slots = useMemo(() => slotsOf(parsed), [parsed]);
   const ctx = useMemo(() => senderContext(), []);
   // Every variable starts empty: nothing guessed, nothing carried over from a past send.

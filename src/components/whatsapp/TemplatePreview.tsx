@@ -14,6 +14,8 @@ import type { ParsedTemplate, TemplateButton } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const WA_BG = { light: '#EFE7DE', dark: '#0B141A' };
+/** Meta's own sample media (signed CDN links): browsers can't load them, so show a placeholder. */
+const META_SAMPLE = /fbcdn|fbsbx|whatsapp\.net|lookaside/i;
 const BUBBLE = { light: '#FFFFFF', dark: '#202C33' };
 
 /** Renders text with `{{var}}` tokens replaced, or highlighted when empty. `linkColor`: make links in it tappable. */
@@ -104,7 +106,7 @@ export function TemplatePreview({
         ]}
       >
         {media ? (
-          header.format === 'IMAGE' && uri && /^(https?|file|content|data|blob):/.test(uri) ? (
+          header.format === 'IMAGE' && uri && /^(https?|file|content|data|blob):/.test(uri) && !META_SAMPLE.test(uri) ? (
             <Pressable onPress={onMediaPress} onLongPress={onLongPress} delayLongPress={250} disabled={!onMediaPress}>
               <Image source={{ uri }} style={styles.media} contentFit="cover" />
             </Pressable>

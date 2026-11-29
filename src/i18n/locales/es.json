@@ -1263,6 +1263,60 @@
     "create": "Create folder",
     "save": "Save",
     "nameLabel": "Folder name",
-    "namePlaceholder": "e.g. Masterclass reminders"
+    "namePlaceholder": "e.g. Masterclass reminders",
+    "allTemplates": "All templates",
+    "heading": "Message templates",
+    "summary": "{{count}} templates",
+    "col": {
+      "template": "TEMPLATE",
+      "category": "CATEGORY",
+      "folder": "FOLDER",
+      "created": "CREATED",
+      "updated": "UPDATED",
+      "status": "STATUS"
+    }
+  },
+  "tplDetail": {
+    "overview": "Overview",
+    "status": "Status",
+    "category": "Category",
+    "language": "Language",
+    "headerType": "Header",
+    "header": {
+      "NONE": "None",
+      "TEXT": "Text",
+      "IMAGE": "Image",
+      "VIDEO": "Video",
+      "DOCUMENT": "Document"
+    },
+    "withSamples": "Sample values",
+    "withVariables": "Variables",
+    "samplesNote": "Filled with the sample values approved by Meta. Real sends use each contact's data.",
+    "variablesNote": "Highlighted parts are filled in for each contact when you send.",
+    "headerMedia": "Default header media",
+    "defaultSet": "Default media set",
+    "defaultUsed": "Used automatically in campaigns and sends with this template.",
+    "noDefault": "No default {{kind}} yet. Meta's sample can't be shown or reused, so a file has to be picked for every send. Set one here to pre-fill it.",
+    "setDefault": "Set default {{kind}}",
+    "changeDefault": "Change",
+    "removeDefault": "Remove",
+    "mediaFailed": "Couldn't save the default media",
+    "variables": "Variables · {{count}}",
+    "colVariable": "VARIABLE",
+    "colWhere": "USED IN",
+    "colSample": "SAMPLE VALUE",
+    "noVariables": "This template has no variables.",
+    "inHeader": "Header",
+    "inBody": "Body",
+    "inButton": "Button “{{label}}”",
+    "buttons": "Buttons · {{count}}",
+    "btn": {
+      "URL": "Website",
+      "PHONE_NUMBER": "Call",
+      "QUICK_REPLY": "Quick reply"
+    },
+    "example": "e.g. {{value}}",
+    "quickReply": "Sends the reply “{{text}}” back to you.",
+    "delete": "Delete template"
   }
 }

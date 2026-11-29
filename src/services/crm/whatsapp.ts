@@ -250,8 +250,69 @@ export const allFolders = (channelId: string, templates: Template[]): string[] =
   );
 
 /** Files a template in a folder (null = unfiled) and updates the on-device copy. */
-export const setTemplateFolder = async (channelId: string, tpl: Template, folder: string | null): Promise<Template> => {
-  const extra = { ...((tpl.extra as Record<string, unknown> | undefined) ?? {}), folder: folder?.trim() || null };
+export const setTemplateFolder = (channelId: string, tpl: Template, folder: string | null): Promise<Template> =>
+  setTemplateExtra(channelId, tpl, { folder: folder?.trim() || null });
+
+// ---------- templates: default header media and sample values ----------
+
+/** Header media saved on the template to send by default (our own upload, so it never expires). */
+export type DefaultMedia = { format: MediaFormat; link: string; filename?: string };
+
+export const templateDefaultMedia = (tpl: Template): DefaultMedia | null => {
+  const m = (tpl.extra as { defaultMedia?: Partial<DefaultMedia> } | undefined)?.defaultMedia;
+  return m && typeof m.link === 'string' && m.link && m.format ? { format: m.format, link: m.link, filename: m.filename } : null;
+};
+
+/** Saves (or with null, removes) the default header media of a template. */
+export const setTemplateDefaultMedia = (channelId: string, tpl: Template, media: DefaultMedia | null) =>
+  setTemplateExtra(channelId, tpl, { defaultMedia: media });
+
+/**
+ * A template parsed for sending: its default header media, when one is saved,
+ * takes the place of Meta's sample link (which expires and can't be resent),
+ * so previews show it and sends use it without picking a file.
+ */
+export const parseTemplateForSend = (tpl: Template): ParsedTemplate => {
+  const parsed = parseTemplate(tpl.components);
+  const media = templateDefaultMedia(tpl);
+  if (media && parsed.header.format === media.format) parsed.header = { ...parsed.header, mediaUrl: media.link };
+  return parsed;
+};
+
+/** The sample values Meta approved with the template, by variable name. */
+export type TemplateSamples = { header: Record<string, string>; body: Record<string, string>; buttons: Record<number, string> };
+
+export const templateSamples = (tpl: Template): TemplateSamples => {
+  const out: TemplateSamples = { header: {}, body: {}, buttons: {} };
+  const named = (list: unknown) => {
+    const m: Record<string, string> = {};
+    for (const p of (list as { param_name?: string; example?: string }[] | undefined) ?? []) if (p?.param_name) m[p.param_name] = String(p.example ?? '');
+    return m;
+  };
+  const positional = (vals: unknown) => {
+    const m: Record<string, string> = {};
+    (Array.isArray(vals) ? vals : []).forEach((v, i) => (m[String(i + 1)] = String(v ?? '')));
+    return m;
+  };
+  for (const c of (tpl.components ?? []) as Comp[]) {
+    const ex = (c.example ?? {}) as Record<string, unknown>;
+    const type = up(c.type);
+    if (type === 'HEADER' && up(c.format) === 'TEXT')
+      out.header = ex.header_text_named_params ? named(ex.header_text_named_params) : positional(ex.header_text);
+    else if (type === 'BODY')
+      out.body = ex.body_text_named_params ? named(ex.body_text_named_params) : positional((ex.body_text as unknown[][] | undefined)?.[0]);
+    else if (type === 'BUTTONS')
+      ((c.buttons as Comp[] | undefined) ?? []).forEach((b, i) => {
+        const e = (b.example as string[] | undefined)?.[0];
+        if (e) out.buttons[i] = String(e);
+      });
+  }
+  return out;
+};
+
+/** Merges `patch` into a template's `extra` (never sent to Meta) and updates the on-device copy. */
+export const setTemplateExtra = async (channelId: string, tpl: Template, patch: Record<string, unknown>): Promise<Template> => {
+  const extra = { ...((tpl.extra as Record<string, unknown> | undefined) ?? {}), ...patch };
   const updated = await crm().templates.update(channelId, tpl.id, { extra: extra as Template['extra'] });
   // Keep fields the update may not echo back, and record the folder we set.
   const merged: Template = { ...tpl, ...updated, extra: { ...((updated.extra as object | undefined) ?? {}), ...extra } as Template['extra'] };
