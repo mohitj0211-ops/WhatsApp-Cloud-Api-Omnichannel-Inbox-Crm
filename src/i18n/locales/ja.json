@@ -138,7 +138,9 @@
     "segments": "保存済みセグメント",
     "tags": "タグ",
     "note": "グループ内の選択は OR、グループ同士は AND で組み合わされます。",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "さらに読み込む"

@@ -138,7 +138,9 @@
     "segments": "محفوظ سیگمنٹس",
     "tags": "ٹیگز",
     "note": "ایک گروپ کے اندر انتخاب OR ہیں؛ گروپ AND سے جڑتے ہیں۔",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "مزید دکھائیں"

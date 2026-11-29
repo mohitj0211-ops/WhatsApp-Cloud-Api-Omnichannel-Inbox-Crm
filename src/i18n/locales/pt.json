@@ -138,7 +138,9 @@
     "segments": "Segmentos salvos",
     "tags": "Tags",
     "note": "Seleções dentro de um grupo usam OU; os grupos são combinados com E.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Carregar mais"

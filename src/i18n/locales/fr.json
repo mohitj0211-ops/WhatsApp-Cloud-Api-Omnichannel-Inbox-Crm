@@ -138,7 +138,9 @@
     "segments": "Segments enregistrés",
     "tags": "Étiquettes",
     "note": "Les choix d'un même groupe sont combinés par OU ; les groupes sont combinés par ET.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Charger plus"

@@ -138,7 +138,9 @@
     "segments": "சேமித்த பிரிவுகள்",
     "tags": "குறிச்சொற்கள்",
     "note": "ஒரு குழுவில் தேர்வுகள் OR; குழுக்கள் AND மூலம் இணைக்கப்படும்.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "மேலும் காட்டு"

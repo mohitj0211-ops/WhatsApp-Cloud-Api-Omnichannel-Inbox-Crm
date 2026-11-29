@@ -138,7 +138,9 @@
     "segments": "Segmentos guardados",
     "tags": "Etiquetas",
     "note": "Las opciones dentro de un grupo se combinan con O; los grupos se combinan con Y.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Cargar más"

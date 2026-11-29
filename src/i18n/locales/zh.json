@@ -138,7 +138,9 @@
     "segments": "已保存分组",
     "tags": "标签",
     "note": "同一组内的选项为“或”关系；各组之间为“且”关系。",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "加载更多"

@@ -10,7 +10,7 @@
 import type { ContactFilterEntry, CustomField, Segment } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Copy, Plus, Search, Trash2 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -29,7 +29,7 @@ type Kind = 'text' | 'number' | 'date' | 'choice' | 'tags' | 'presence';
 type FieldDef = { id: string; label: string; kind: Kind; fieldType: ContactFilterEntry['field_type']; options?: string[]; group: 'system' | 'custom' };
 type Op = 'and' | 'or';
 type Within = { direction: 'LAST' | 'TODAY' | 'NEXT'; amount: string; unit: 'days' | 'weeks' | 'months' };
-type Cond = { key: number; op: Op; field: string; condition: string; value: string; value2: string; tags: string[]; within: Within };
+export type Cond = { key: number; op: Op; field: string; condition: string; value: string; value2: string; tags: string[]; within: Within };
 
 const TEXT_TYPES = new Set(['string', 'text', 'url', 'email', 'phone', 'country', 'language', 'timezone', 'dial_code', 'textarea', 'address']);
 const NUMBER_TYPES = new Set(['number', 'decimal', 'amount', 'percent']);
@@ -70,7 +70,7 @@ const fieldDefs = (fields: CustomField[], t: (k: string) => string): FieldDef[] 
   }),
 ];
 
-const blank = (field = 'SYSTEM_PROFILE_NAME', kind: Kind = 'text', op: Op = 'and'): Cond => ({
+export const blankCond = (field = 'SYSTEM_PROFILE_NAME', kind: Kind = 'text', op: Op = 'and'): Cond => ({
   key: seq++,
   op,
   field,
@@ -104,7 +104,7 @@ const toEntry = (c: Cond, def: FieldDef | undefined, first: boolean): ContactFil
 /** Back from a stored entry to an editable row (unknown fields are kept as text). */
 const fromEntry = (e: ContactFilterEntry, defs: FieldDef[]): Cond => {
   const def = defs.find((d) => d.id === e.field_id);
-  const c = blank(e.field_id, def?.kind ?? 'text', (e.operator ?? 'and') as Op);
+  const c = blankCond(e.field_id, def?.kind ?? 'text', (e.operator ?? 'and') as Op);
   c.condition = e.condition;
   if (Array.isArray(e.value)) c.tags = e.value.map(String);
   else if (typeof e.value === 'string' && /^\[/.test(e.value)) {
@@ -202,73 +202,63 @@ function SmallInput({ value, onChange, placeholder, numeric, width }: { value: s
   );
 }
 
-export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onClose: () => void; segment?: Segment | null }) {
+
+/** The fields a condition can use: system fields plus the account's custom fields. */
+export const useFieldDefs = () => {
+  const { t } = useTranslation();
+  const fields = useFields();
+  return useMemo(() => fieldDefs(fields.data ?? [], t), [fields.data, t]);
+};
+
+/** Rows → DSL entries (null for an incomplete row), with the first row's operator cleared. */
+export const rowsToEntries = (rows: Cond[], defs: FieldDef[]) => rows.map((r, i) => toEntry(r, defs.find((d) => d.id === r.field), i === 0));
+/** Only the complete rows as a filter's condition list. */
+export const completeEntries = (rows: Cond[], defs: FieldDef[]) =>
+  rowsToEntries(rows, defs)
+    .filter((e): e is ContactFilterEntry => !!e)
+    .map((e, i) => ({ ...e, operator: i === 0 ? null : e.operator }));
+export const entriesToRows = (entries: ContactFilterEntry[] | undefined, defs: FieldDef[]): Cond[] => (entries ?? []).map((e) => fromEntry(e, defs));
+
+/** How many contacts match a condition list, a moment after the last change. */
+export function useMatchCount(conditions: ContactFilterEntry[], enabled = true, segment?: string) {
+  const [count, setCount] = useState<{ n: number | null; loading: boolean; error?: string }>({ n: null, loading: false });
+  const key = JSON.stringify([conditions, segment]);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      setCount((c) => ({ ...c, loading: true, error: undefined }));
+      crm()
+        .contacts.list({ filter: conditions.length ? { type: FILTER_TAG, conditions } : undefined, segment: segment || undefined, rows: 1 })
+        .then((r) => live && setCount({ n: r.pagination.total, loading: false }))
+        .catch((e: unknown) => live && setCount({ n: null, loading: false, error: describeCrmError(e) }));
+    }, 600);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for the conditions
+  }, [key, enabled]);
+  return count;
+}
+
+/** The editable condition rows: field → condition → value, AND / OR, duplicate, remove, add. */
+export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; setRows: React.Dispatch<React.SetStateAction<Cond[]>>; emptyAllowed?: boolean }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
-  const qc = useQueryClient();
-  const fields = useFields();
   const tags = useTags();
-  const defs = useMemo(() => fieldDefs(fields.data ?? [], t), [fields.data, t]);
+  const defs = useFieldDefs();
   const defOf = (id: string) => defs.find((d) => d.id === id);
-
-  const [name, setName] = useState(segment?.name ?? '');
-  const [description, setDescription] = useState(segment?.description ?? '');
-  const [rows, setRows] = useState<Cond[]>(() =>
-    segment?.filter?.conditions?.length ? segment.filter.conditions.map((e) => fromEntry(e, defs)) : [blank()],
-  );
-  const [count, setCount] = useState<{ n: number | null; loading: boolean; error?: string }>({ n: null, loading: false });
-  const [saving, setSaving] = useState(false);
   const [recent, setRecent] = useState<string[]>(recentFields);
-
-  const entries = rows.map((r, i) => toEntry(r, defOf(r.field), i === 0));
-  const complete = entries.filter((e): e is ContactFilterEntry => !!e);
-  const filterKey = JSON.stringify(complete);
-
-  // Live match count, a moment after the last edit.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setCount((c) => ({ ...c, loading: true, error: undefined }));
-      const conditions = complete.map((e, i) => ({ ...e, operator: i === 0 ? null : e.operator }));
-      crm()
-        .contacts.list({ filter: { type: FILTER_TAG, conditions }, rows: 1 })
-        .then((r) => setCount({ n: r.pagination.total, loading: false }))
-        .catch((e: unknown) => setCount({ n: null, loading: false, error: describeCrmError(e) }));
-    }, 600);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterKey stands for the conditions
-  }, [filterKey, open]);
+  const entries = rowsToEntries(rows, defs);
 
   const update = (key: number, patch: Partial<Cond>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const setField = (key: number, id: string) => {
     rememberField(id);
     setRecent(recentFields());
     const kind = defOf(id)?.kind ?? 'text';
-    setRows((rs) => rs.map((r) => (r.key === key ? { ...blank(id, kind, r.op), key: r.key } : r)));
-  };
-
-  const save = async () => {
-    if (!name.trim()) return showAlert(t('segBuilder.needName'));
-    if (complete.length !== rows.length) return showAlert(t('segBuilder.incomplete'));
-    if (complete.length > MAX_CONDITIONS) return showAlert(t('segBuilder.tooMany', { max: MAX_CONDITIONS }));
-    setSaving(true);
-    try {
-      const filter = { type: FILTER_TAG, conditions: complete.map((e, i) => ({ ...e, operator: i === 0 ? null : e.operator })) };
-      const input = { name: name.trim(), description: description.trim() || undefined, filter };
-      if (segment) await crm().segments.update(segment.id, input);
-      else await crm().segments.create(input);
-      void qc.invalidateQueries({ queryKey: keys.segments });
-      onClose();
-    } catch (e) {
-      showAlert(t('segBuilder.saveFailed'), describeCrmError(e));
-    } finally {
-      setSaving(false);
-    }
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...blankCond(id, kind, r.op), key: r.key } : r)));
   };
 
   const duplicate = (key: number) =>
@@ -347,44 +337,7 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
   };
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      width={desktop ? 900 : undefined}
-      title={segment ? t('segBuilder.editTitle') : t('segBuilder.newTitle')}
-      subtitle={t('segBuilder.subtitle')}
-      footer={
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <Row gap={8}>
-            {count.loading ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-            <Text variant="caption" tone={count.error ? 'danger' : 'muted'} numberOfLines={2} style={{ flexShrink: 1 }}>
-              {count.error
-                ? count.error
-                : count.n != null
-                  ? t('segBuilder.matches', { count: count.n, formatted: count.n.toLocaleString() })
-                  : t('segBuilder.counting')}
-            </Text>
-          </Row>
-          <Row gap={8}>
-            <Button size="sm" variant="ghost" title={t('common.cancel')} onPress={onClose} />
-            <Button size="sm" title={segment ? t('segBuilder.saveChanges') : t('segBuilder.save')} loading={saving} disabled={saving || !name.trim()} onPress={() => void save()} />
-          </Row>
-        </Row>
-      }
-    >
-      <View style={{ gap: 14 }}>
-        <View style={desktop ? { flexDirection: 'row', gap: 12 } : { gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Input label={t('segBuilder.name')} value={name} onChangeText={setName} placeholder={t('segBuilder.namePlaceholder')} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Input label={t('segBuilder.description')} value={description} onChangeText={setDescription} placeholder={t('segBuilder.descriptionPlaceholder')} />
-          </View>
-        </View>
-
-        <Text variant="micro" tone="faint">
-          {t('segBuilder.conditions').toUpperCase()}
-        </Text>
+    <View style={{ gap: 14 }}>
         {rows.map((r, i) => {
           const def = defOf(r.field);
           const done = !!entries[i];
@@ -416,7 +369,7 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
                   <Copy size={16} color={colors.textMuted} />
                 </Pressable>
                 <Pressable
-                  onPress={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : [blank()]))}
+                  onPress={() => setRows((rs) => (rs.length > 1 || emptyAllowed ? rs.filter((x) => x.key !== r.key) : [blankCond()]))}
                   hitSlop={8}
                   accessibilityLabel={t('segBuilder.removeRow')}
                   style={styles.trash}
@@ -428,14 +381,95 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
           );
         })}
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
-          <Button size="sm" variant="secondary" title={t('segBuilder.addAnd')} icon={<Plus size={15} color={colors.text} />} onPress={() => setRows((rs) => [...rs, blank('SYSTEM_PROFILE_NAME', 'text', 'and')])} />
-          <Button size="sm" variant="secondary" title={t('segBuilder.addOr')} icon={<Plus size={15} color={colors.text} />} onPress={() => setRows((rs) => [...rs, blank('SYSTEM_PROFILE_NAME', 'text', 'or')])} />
+          <Button size="sm" variant="secondary" title={t('segBuilder.addAnd')} icon={<Plus size={15} color={colors.text} />} onPress={() => setRows((rs) => [...rs, blankCond('SYSTEM_PROFILE_NAME', 'text', rs.length ? 'and' : 'and')])} />
+          <Button size="sm" variant="secondary" title={t('segBuilder.addOr')} icon={<Plus size={15} color={colors.text} />} onPress={() => setRows((rs) => [...rs, blankCond('SYSTEM_PROFILE_NAME', 'text', 'or')])} />
         </Row>
         <Text variant="caption" tone="faint">
           {t('segBuilder.precedence')}
         </Text>
+    </View>
+  );
+}
+
+export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onClose: () => void; segment?: Segment | null }) {
+  const { t } = useTranslation();
+  const desktop = useDesktop();
+  const qc = useQueryClient();
+  const defs = useFieldDefs();
+
+  const [name, setName] = useState(segment?.name ?? '');
+  const [description, setDescription] = useState(segment?.description ?? '');
+  const [rows, setRows] = useState<Cond[]>(() => (segment?.filter?.conditions?.length ? entriesToRows(segment.filter.conditions, defs) : [blankCond()]));
+  const [saving, setSaving] = useState(false);
+
+  const complete = completeEntries(rows, defs);
+  const count = useMatchCount(complete, open);
+
+  const save = async () => {
+    if (!name.trim()) return showAlert(t('segBuilder.needName'));
+    if (complete.length !== rows.length) return showAlert(t('segBuilder.incomplete'));
+    if (complete.length > MAX_CONDITIONS) return showAlert(t('segBuilder.tooMany', { max: MAX_CONDITIONS }));
+    setSaving(true);
+    try {
+      const filter = { type: FILTER_TAG, conditions: complete };
+      const input = { name: name.trim(), description: description.trim() || undefined, filter };
+      if (segment) await crm().segments.update(segment.id, input);
+      else await crm().segments.create(input);
+      void qc.invalidateQueries({ queryKey: keys.segments });
+      onClose();
+    } catch (e) {
+      showAlert(t('segBuilder.saveFailed'), describeCrmError(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      width={desktop ? 900 : undefined}
+      title={segment ? t('segBuilder.editTitle') : t('segBuilder.newTitle')}
+      subtitle={t('segBuilder.subtitle')}
+      footer={
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <MatchCount count={count} />
+          <Row gap={8}>
+            <Button size="sm" variant="ghost" title={t('common.cancel')} onPress={onClose} />
+            <Button size="sm" title={segment ? t('segBuilder.saveChanges') : t('segBuilder.save')} loading={saving} disabled={saving || !name.trim()} onPress={() => void save()} />
+          </Row>
+        </Row>
+      }
+    >
+      <View style={{ gap: 14 }}>
+        <View style={desktop ? { flexDirection: 'row', gap: 12 } : { gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Input label={t('segBuilder.name')} value={name} onChangeText={setName} placeholder={t('segBuilder.namePlaceholder')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Input label={t('segBuilder.description')} value={description} onChangeText={setDescription} placeholder={t('segBuilder.descriptionPlaceholder')} />
+          </View>
+        </View>
+        <Text variant="micro" tone="faint">
+          {t('segBuilder.conditions').toUpperCase()}
+        </Text>
+        <ConditionRows rows={rows} setRows={setRows} />
       </View>
     </Sheet>
+  );
+}
+
+/** "381 contacts match", with a spinner while counting. */
+export function MatchCount({ count }: { count: { n: number | null; loading: boolean; error?: string } }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <Row gap={8} style={{ flexShrink: 1 }}>
+      {count.loading ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+      <Text variant="caption" tone={count.error ? 'danger' : 'muted'} numberOfLines={2} style={{ flexShrink: 1 }}>
+        {count.error ? count.error : count.n != null ? t('segBuilder.matches', { count: count.n, formatted: count.n.toLocaleString() }) : t('segBuilder.counting')}
+      </Text>
+    </Row>
   );
 }
 

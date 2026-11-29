@@ -20,6 +20,8 @@ export type LeadFilter = {
   fields?: Record<string, string[]>;
   /** Created within the last N days. */
   createdWithinDays?: number;
+  /** Advanced conditions from the condition builder (flat DSL list, AND/OR), combined with the picks above. */
+  conditions?: ContactFilterEntry[];
   search?: string;
 };
 
@@ -75,12 +77,13 @@ export const buildContactFilter = (f: LeadFilter): { filter: ContactFilter; coll
     }
   }
 
-  const conditions = runs[0].length ? fromRuns(runs as Entry[][]) : [];
+  const simple = runs[0].length ? fromRuns(runs as Entry[][]) : [];
+  const conditions = f.conditions?.length ? andFilters({ type: FILTER_TAG, conditions: simple }, { type: FILTER_TAG, conditions: f.conditions }).conditions ?? [] : simple;
   return { filter: { type: FILTER_TAG, conditions }, collapsed };
 };
 
 export const countActiveFilters = (f: LeadFilter): number =>
-  [f.segment, f.tags?.length, f.createdWithinDays, ...Object.values(f.fields ?? {}).map((v) => v?.length)].filter(Boolean).length;
+  [f.segment, f.tags?.length, f.createdWithinDays, ...Object.values(f.fields ?? {}).map((v) => v?.length)].filter(Boolean).length + (f.conditions?.length ?? 0);
 
 /* ---------------------- combining filters (no nesting) --------------------- */
 

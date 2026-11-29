@@ -1,18 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import {
+  blankCond,
+  completeEntries,
+  ConditionRows,
+  entriesToRows,
+  MatchCount,
+  useFieldDefs,
+  useMatchCount,
+  type Cond,
+} from '@/components/leads/SegmentBuilder';
 import { Button, Chip, Input, Row, Sheet, Text } from '@/components/ui';
-import { keys, useFields, useSegments, useTags } from '@/hooks/queries';
+import { keys, useSegments } from '@/hooks/queries';
+import { useDesktop } from '@/hooks/useDesktop';
 import { showAlert } from '@/lib/dialog';
-import { countActiveFilters, type LeadFilter } from '@/lib/filters';
+import { buildContactFilter, countActiveFilters, type LeadFilter } from '@/lib/filters';
 import { describeCrmError } from '@/services/crm/client';
 import { canSaveAsSegment, createSegment } from '@/services/crm/segments';
 import { useTheme } from '@/theme/ThemeProvider';
-import { dropdownOptions, fieldLabel } from '@/services/crm/fields';
-
-const toggle = <T,>(list: T[] | undefined, value: T): T[] => (list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value]);
 
 type Mode = 'filter' | 'segment';
 
@@ -35,24 +43,45 @@ export function FilterSheet({ open, ...rest }: Props) {
 function FilterForm({ value, onClose, onApply, title, mode: initialMode = 'filter' }: Omit<Props, 'open'>) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const desktop = useDesktop();
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<LeadFilter>(value);
+  const defs = useFieldDefs();
+  const [segment, setSegment] = useState<string | undefined>(value.segment);
+  // Earlier quick picks (tags, added, dropdowns) open as condition rows, so everything is edited in one place.
+  const initial = useMemo(() => {
+    const { segment: _s, search: _q, ...rest } = value;
+    return countActiveFilters(rest) ? (buildContactFilter(rest).filter.conditions ?? []) : [];
+  }, [value]);
+  const [rows, setRows] = useState<Cond[]>(() => entriesToRows(initial, defs));
   const [mode, setMode] = useState<Mode>(initialMode);
   const [segName, setSegName] = useState('');
   const [saving, setSaving] = useState(false);
-  const fields = useFields();
-  const tags = useTags();
   const segments = useSegments();
-  const reset = () => setDraft({ search: value.search });
-  const count = countActiveFilters(draft);
   const isSegment = mode === 'segment';
+
+  const conditions = completeEntries(rows, defs);
+  const incomplete = conditions.length !== rows.length;
+  const draft: LeadFilter = { search: value.search, segment, conditions: conditions.length ? conditions : undefined };
+  const count = countActiveFilters({ ...draft, search: undefined });
   const savable = canSaveAsSegment(draft);
+  const matches = useMatchCount(conditions, true, segment);
+
+  const reset = () => {
+    setSegment(undefined);
+    setRows([]);
+  };
+
+  const apply = () => {
+    if (incomplete) return showAlert(t('segBuilder.incomplete'));
+    onApply(draft);
+  };
 
   const saveSegment = async () => {
     if (!segName.trim()) {
       showAlert(t('segments.nameRequired'));
       return;
     }
+    if (incomplete) return showAlert(t('segBuilder.incomplete'));
     if (!savable) {
       showAlert(t('segments.needCondition'));
       return;
@@ -74,6 +103,7 @@ function FilterForm({ value, onClose, onApply, title, mode: initialMode = 'filte
     <Sheet
       open
       onClose={onClose}
+      width={desktop ? 900 : undefined}
       title={isSegment ? t('segments.new') : (title ?? t('filter.title'))}
       subtitle={isSegment ? t('segments.newHint') : count ? t('filter.active', { count }) : t('filter.everything')}
       footer={
@@ -91,16 +121,19 @@ function FilterForm({ value, onClose, onApply, title, mode: initialMode = 'filte
           </Row>
         ) : (
           <View style={{ gap: 10 }}>
-            {savable ? (
-              <Pressable onPress={() => setMode('segment')} hitSlop={6} style={{ alignSelf: 'center' }}>
-                <Text variant="bodyStrong" style={{ color: colors.primary }}>
-                  {t('segments.saveAs')}
-                </Text>
-              </Pressable>
-            ) : null}
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <MatchCount count={matches} />
+              {savable ? (
+                <Pressable onPress={() => setMode('segment')} hitSlop={6}>
+                  <Text variant="bodyStrong" style={{ color: colors.primary }}>
+                    {t('segments.saveAs')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </Row>
             <Row gap={10}>
               <Button title={t('filter.clear')} variant="ghost" onPress={reset} />
-              <Button title={count ? t('filter.apply', { count }) : t('filter.showAll')} full style={{ flex: 1 }} onPress={() => onApply(draft)} />
+              <Button title={count ? t('filter.apply', { count }) : t('filter.showAll')} full style={{ flex: 1 }} onPress={apply} />
             </Row>
           </View>
         )
@@ -119,64 +152,22 @@ function FilterForm({ value, onClose, onApply, title, mode: initialMode = 'filte
       {!isSegment && segments.data?.length ? (
         <Group label={t('filter.segments')}>
           {segments.data.map((s) => (
-            <Chip
-              key={s.id}
-              label={s.name}
-              selected={draft.segment === s.id}
-              onPress={() =>
-                setDraft({
-                  ...draft,
-                  segment: draft.segment === s.id ? undefined : s.id,
-                })
-              }
-              tone="accent"
-            />
+            <Chip key={s.id} label={s.name} selected={segment === s.id} onPress={() => setSegment(segment === s.id ? undefined : s.id)} tone="accent" />
           ))}
         </Group>
       ) : null}
-      {tags.data?.length ? (
-        <Group label={t('filter.tags')}>
-          {tags.data.map((tg) => (
-            <Chip
-              key={tg.id}
-              label={tg.name}
-              color={tg.color || undefined}
-              selected={draft.tags?.includes(tg.id)}
-              onPress={() => setDraft({ ...draft, tags: toggle(draft.tags, tg.id) })}
-            />
-          ))}
-        </Group>
-      ) : null}
-      <Group label={t('filter.added')}>
-        <Chip
-          label={t('leads.addedToday')}
-          selected={draft.createdWithinDays === 1}
-          onPress={() => setDraft({ ...draft, createdWithinDays: draft.createdWithinDays === 1 ? undefined : 1 })}
-        />
-        <Chip
-          label={t('leads.addedWeek')}
-          selected={draft.createdWithinDays === 7}
-          onPress={() => setDraft({ ...draft, createdWithinDays: draft.createdWithinDays === 7 ? undefined : 7 })}
-        />
-      </Group>
-      {/* Every dropdown field the workspace has. */}
-      {(fields.data ?? [])
-        .filter((f) => f.dataType === 'dropdown' && dropdownOptions(f).length)
-        .map((f) => (
-          <Group key={f.slug} label={fieldLabel(f)}>
-            {dropdownOptions(f).map((o) => (
-              <Chip
-                key={o}
-                label={o}
-                selected={draft.fields?.[f.slug]?.includes(o)}
-                onPress={() => setDraft({ ...draft, fields: { ...draft.fields, [f.slug]: toggle(draft.fields?.[f.slug], o) } })}
-              />
-            ))}
-          </Group>
-        ))}
-      <Text variant="micro" tone="faint">
-        {t('filter.note')}
-      </Text>
+      {
+        <View style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">
+            {t('filter.conditions')}
+          </Text>
+          {rows.length ? (
+            <ConditionRows rows={rows} setRows={setRows} emptyAllowed />
+          ) : (
+            <Button size="sm" variant="secondary" title={t('filter.addCondition')} style={{ alignSelf: 'flex-start' }} onPress={() => setRows([blankCond()])} />
+          )}
+        </View>
+      }
     </Sheet>
   );
 }

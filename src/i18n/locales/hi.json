@@ -138,7 +138,9 @@
     "segments": "सहेजे गए सेगमेंट",
     "tags": "टैग",
     "note": "एक समूह के भीतर विकल्प OR हैं; समूह AND से जुड़ते हैं।",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "और दिखाएँ"

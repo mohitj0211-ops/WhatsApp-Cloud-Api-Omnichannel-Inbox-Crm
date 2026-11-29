@@ -138,7 +138,9 @@
     "segments": "Segmen tersimpan",
     "tags": "Tag",
     "note": "Pilihan dalam satu grup digabung dengan OR; antargrup digabung dengan AND.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Muat lebih banyak"

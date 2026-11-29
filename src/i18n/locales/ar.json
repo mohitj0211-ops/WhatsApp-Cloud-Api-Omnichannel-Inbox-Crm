@@ -138,7 +138,9 @@
     "segments": "الشرائح المحفوظة",
     "tags": "الوسوم",
     "note": "الاختيارات داخل المجموعة الواحدة تُدمج بـ OR، والمجموعات تُدمج بـ AND.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "تحميل المزيد"

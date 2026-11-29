@@ -138,7 +138,9 @@
     "segments": "Saved segments",
     "tags": "Tags",
     "note": "Picks within a group are OR; groups are combined with AND.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Load more"

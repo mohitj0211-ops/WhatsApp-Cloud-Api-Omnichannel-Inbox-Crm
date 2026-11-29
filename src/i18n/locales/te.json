@@ -138,7 +138,9 @@
     "segments": "సేవ్ చేసిన సెగ్మెంట్లు",
     "tags": "ట్యాగ్‌లు",
     "note": "ఒక గ్రూప్‌లో ఎంపికలు OR; గ్రూప్‌లు AND తో కలుస్తాయి.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "మరిన్ని చూపు"

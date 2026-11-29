@@ -138,7 +138,9 @@
     "segments": "Gespeicherte Segmente",
     "tags": "Tags",
     "note": "Auswahlen innerhalb einer Gruppe werden mit ODER verknüpft, Gruppen untereinander mit UND.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Mehr laden"

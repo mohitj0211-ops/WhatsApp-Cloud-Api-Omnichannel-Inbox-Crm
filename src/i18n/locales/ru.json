@@ -138,7 +138,9 @@
     "segments": "Сохранённые сегменты",
     "tags": "Теги",
     "note": "Внутри группы условия объединяются через ИЛИ, группы между собой — через И.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "Загрузить ещё"

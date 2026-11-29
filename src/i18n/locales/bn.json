@@ -138,7 +138,9 @@
     "segments": "সেভ করা সেগমেন্ট",
     "tags": "ট্যাগ",
     "note": "একটি গ্রুপের মধ্যে বাছাইগুলো OR; গ্রুপগুলো AND দিয়ে যুক্ত হয়।",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "আরও লোড করুন"

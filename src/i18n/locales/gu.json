@@ -138,7 +138,9 @@
     "segments": "સાચવેલા સેગમેન્ટ",
     "tags": "ટૅગ",
     "note": "જૂથમાંની પસંદગીઓ OR છે; જૂથો AND થી જોડાય છે.",
-    "added": "Added"
+    "added": "Added",
+    "conditions": "Conditions",
+    "addCondition": "Add a condition"
   },
   "dial": {
     "loadMore": "વધુ બતાવો"
