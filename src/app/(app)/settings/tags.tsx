@@ -1,4 +1,4 @@
-/** Manage contact tags and saved segments (create / delete). */
+/** Manage contact tags and saved segments (create, edit with the condition builder, delete). */
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react-native';
@@ -7,7 +7,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { Button, Card, Divider, Input, Row, Screen, Text } from '@/components/ui';
-import { FilterSheet } from '@/components/leads/FilterSheet';
+import { SegmentBuilder } from '@/components/leads/SegmentBuilder';
+import type { Segment } from '@ab-ecosystem/cpaas';
 import { keys, useSegments, useTags } from '@/hooks/queries';
 import { crm, describeCrmError } from '@/services/crm/client';
 import { deleteSegment } from '@/services/crm/segments';
@@ -27,6 +28,8 @@ export default function TagsScreen() {
   const [color, setColor] = useState(PALETTE[0]);
   const [busy, setBusy] = useState(false);
   const [newSegment, setNewSegment] = useState(false);
+  // The segment being edited in the builder (null = none).
+  const [editing, setEditing] = useState<Segment | null>(null);
   // What the role allows (owners: everything); everyone can see the lists.
   const can = {
     tagCreate: useCan(P.tags.create),
@@ -159,12 +162,17 @@ export default function TagsScreen() {
           {(segments.data ?? []).map((s, i) => (
             <View key={s.id}>
               <Row gap={12} style={styles.row}>
-                <View style={{ flex: 1, gap: 2 }}>
+                <Pressable
+                  style={{ flex: 1, gap: 2 }}
+                  onPress={can.segCreate ? () => setEditing(s) : undefined}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('segBuilder.editTitle')}
+                >
                   <Text variant="bodyStrong">{s.name}</Text>
                   <Text variant="caption" tone="muted">
                     {s.description || t('segments.conditions', { count: s.filter.conditions?.length ?? 0 })}
                   </Text>
-                </View>
+                </Pressable>
                 {can.segDelete ? (
                   <Pressable onPress={() => void removeSegment(s.id, s.name)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${s.name}`}>
                     <Trash2 size={16} color={colors.danger} />
@@ -184,7 +192,8 @@ export default function TagsScreen() {
           ) : null}
         </Card>
       </View>
-      <FilterSheet open={newSegment} mode="segment" value={{}} onClose={() => setNewSegment(false)} onApply={() => setNewSegment(false)} />
+      {newSegment ? <SegmentBuilder open onClose={() => setNewSegment(false)} /> : null}
+      {editing ? <SegmentBuilder key={editing.id} open segment={editing} onClose={() => setEditing(null)} /> : null}
     </Screen>
   );
 }

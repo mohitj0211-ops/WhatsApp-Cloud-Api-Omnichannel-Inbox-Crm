@@ -8,7 +8,7 @@ import type { Chat, Message } from '@ab-ecosystem/cpaas';
 import { describeCrmError } from '@/services/crm/client';
 import { senderContext, sendSession } from '@/services/crm/whatsapp';
 import { whatsAppConfig } from '@/stores/whatsapp';
-import { addPending, failPending, inboxFor, setPendingLink, notePendingDraft } from './manager';
+import { addPending, failPending, inboxFor, setPendingLink, notePendingDraft, settlePending } from './manager';
 import type { Prepared, SendKind } from './media';
 import { rememberSticker } from './stickers';
 import { uploadMedia, type UploadSource } from './upload';
@@ -57,6 +57,7 @@ export const sendText = async (acct: string, chat: Chat, channel: string, text: 
       local.id,
       await inbox.messages.send({ channel, contact: { id: chat.id, identifier: identifierOf(chat) }, content, context: ctx(replyTo) }),
     );
+    settlePending(acct, chat.id);
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
   }
@@ -88,6 +89,7 @@ export const sendFile = async (acct: string, chat: Chat, channel: string, f: Pre
       context: ctx(replyTo),
     });
     notePendingDraft(acct, chat.id, local.id, row);
+    settlePending(acct, chat.id);
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
   }
@@ -113,6 +115,7 @@ export const sendSticker = async (acct: string, chat: Chat, channel: string, fro
       local.id,
       await inbox.messages.sendMedia({ channel, contact: { id: chat.id, identifier: identifierOf(chat) }, kind: 'sticker', link }),
     );
+    settlePending(acct, chat.id);
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
   }
@@ -131,6 +134,7 @@ export const sendReaction = async (acct: string, chat: Chat, channel: string, ta
   addPending(acct, chat.id, local);
   try {
     notePendingDraft(acct, chat.id, local.id, await inbox.messages.send({ channel: via, contact: { id: chat.id, identifier: identifierOf(chat) }, content }));
+    settlePending(acct, chat.id);
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
     throw e;
@@ -181,6 +185,7 @@ export const sendContents = async (acct: string, chat: Chat, channel: string, co
     addPending(acct, chat.id, local);
     try {
       notePendingDraft(acct, chat.id, local.id, await inbox.messages.send({ channel, contact: { id: chat.id, identifier: identifierOf(chat) }, content }));
+      settlePending(acct, chat.id);
     } catch (e) {
       failPending(acct, chat.id, local.id, describeCrmError(e));
     }

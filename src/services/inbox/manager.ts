@@ -56,7 +56,9 @@ const isOutbound = (m: Message) => m.direction === 'outbound' || m.status !== 'r
  * API), same kind, and for text the same words.
  */
 const fromAgentRow = (m: Message) => isOutbound(m) && !String(m.id).startsWith('local-');
-const fromAgent = (m: Message) => isOutbound(m) && !m.sent_by_campaign && !m.sent_by_bot && !m.sent_by_api;
+// Sends from this app go through the SDK, so the stored row may be flagged `sent_by_api`; only
+// campaign and bot sends are never ours.
+const fromAgent = (m: Message) => isOutbound(m) && !m.sent_by_campaign && !m.sent_by_bot;
 /** Adds a stored row; one that stands for an optimistic bubble takes its place (no flicker, no jump). */
 const addMessage = (acct: string, m: Message) =>
   patch(acct, (a) => {
@@ -392,6 +394,26 @@ export const notePendingDraft = (acct: string, chatId: string, id: string, draft
       : list.map((x) => (x === bubble ? noted : x));
     return { threads: { ...a.threads, [chatId]: next } };
   });
+
+/**
+ * Safety net for a send whose stored row never reaches this socket (the bubble would sit on
+ * the clock until a reload): re-reads the thread a few seconds later, which swaps any bubble
+ * whose row is now stored for that row, ticks included. Stops once nothing is pending.
+ */
+const settleTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
+export const settlePending = (acct: string, chatId: string) => {
+  const key = `${acct}|${chatId}`;
+  for (const t of settleTimers.get(key) ?? []) clearTimeout(t);
+  const stillPending = () => (inboxOf(acct).threads[chatId] ?? []).some((x) => x.pending);
+  settleTimers.set(
+    key,
+    [3000, 8000, 20000].map((ms) =>
+      setTimeout(() => {
+        if (stillPending()) void loadThread(acct, chatId).catch(() => undefined);
+      }, ms),
+    ),
+  );
+};
 
 export const addPending = (acct: string, chatId: string, echo: Message | ChatMessage) =>
   patch(acct, (a) => ({ threads: { ...a.threads, [chatId]: [...(a.threads[chatId] ?? []), { ...echo, pending: true }] } }));
