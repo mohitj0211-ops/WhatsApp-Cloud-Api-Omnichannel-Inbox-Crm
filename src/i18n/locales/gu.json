@@ -249,7 +249,8 @@
     "conditions": "શરતો: {{count}}",
     "empty": "હજી કોઈ સેગમેન્ટ નથી. લીડ અને ઑટો ડાયલમાં ફિલ્ટર ફરી વાપરવા એક બનાવો.",
     "deleteTitle": "“{{name}}” કાઢી નાખવું છે?",
-    "deleteBody": "લીડમાં કોઈ ફેરફાર નહીં થાય. તેનો ઉપયોગ કરતી ડાયલ લિસ્ટ મેચ થવાનું બંધ કરશે."
+    "deleteBody": "લીડમાં કોઈ ફેરફાર નહીં થાય. તેનો ઉપયોગ કરતી ડાયલ લિસ્ટ મેચ થવાનું બંધ કરશે.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "નિષ્ક્રિય",

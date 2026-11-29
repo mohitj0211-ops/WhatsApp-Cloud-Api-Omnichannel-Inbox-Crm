@@ -249,7 +249,8 @@
     "conditions": "Condições: {{count}}",
     "empty": "Nenhum segmento ainda. Crie um para reutilizar um filtro em Leads e Discagem automática.",
     "deleteTitle": "Excluir “{{name}}”?",
-    "deleteBody": "Os leads não são alterados. As listas de discagem que o usam deixam de corresponder."
+    "deleteBody": "Os leads não são alterados. As listas de discagem que o usam deixam de corresponder.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "inativo",

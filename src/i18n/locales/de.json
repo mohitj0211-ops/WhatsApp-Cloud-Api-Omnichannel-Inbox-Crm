@@ -249,7 +249,8 @@
     "conditions": "Bedingungen: {{count}}",
     "empty": "Noch keine Segmente. Erstelle eines, um einen Filter in Leads und Auto-Wahl wiederzuverwenden.",
     "deleteTitle": "„{{name}}“ löschen?",
-    "deleteBody": "Leads bleiben unverändert. Wahllisten, die es verwenden, finden keine Treffer mehr."
+    "deleteBody": "Leads bleiben unverändert. Wahllisten, die es verwenden, finden keine Treffer mehr.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "inaktiv",

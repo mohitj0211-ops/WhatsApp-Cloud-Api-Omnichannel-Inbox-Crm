@@ -249,7 +249,8 @@
     "conditions": "条件: {{count}}",
     "empty": "セグメントはまだありません。作成すると、リードと自動発信でフィルターを再利用できます。",
     "deleteTitle": "「{{name}}」を削除しますか？",
-    "deleteBody": "リードは変更されません。このセグメントを使う発信リストは一致しなくなります。"
+    "deleteBody": "リードは変更されません。このセグメントを使う発信リストは一致しなくなります。",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "無効",

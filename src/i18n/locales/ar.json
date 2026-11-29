@@ -249,7 +249,8 @@
     "conditions": "الشروط: {{count}}",
     "empty": "لا توجد شرائح بعد. أنشئ شريحة لإعادة استخدام عامل تصفية في جهات الاتصال والاتصال التلقائي.",
     "deleteTitle": "حذف «{{name}}»؟",
-    "deleteBody": "لن تتغير بيانات العملاء المحتملين. ستتوقف قوائم الاتصال التي تستخدمها عن المطابقة."
+    "deleteBody": "لن تتغير بيانات العملاء المحتملين. ستتوقف قوائم الاتصال التي تستخدمها عن المطابقة.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "غير نشطة",

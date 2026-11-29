@@ -249,7 +249,8 @@
     "conditions": "条件：{{count}}",
     "empty": "暂无分组。创建分组后可在“线索”和“自动拨号”中复用筛选。",
     "deleteTitle": "删除“{{name}}”？",
-    "deleteBody": "线索不会被更改。使用此分组的拨号列表将不再匹配。"
+    "deleteBody": "线索不会被更改。使用此分组的拨号列表将不再匹配。",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "未启用",

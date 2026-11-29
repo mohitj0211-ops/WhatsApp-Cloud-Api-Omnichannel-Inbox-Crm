@@ -249,7 +249,8 @@
     "conditions": "अटी: {{count}}",
     "empty": "अजून सेगमेंट नाहीत. लीड आणि ऑटो डायलमध्ये फिल्टर पुन्हा वापरण्यासाठी एक तयार करा.",
     "deleteTitle": "“{{name}}” हटवायचा?",
-    "deleteBody": "लीड बदलणार नाहीत. हा वापरणाऱ्या डायल लिस्ट जुळणे थांबवतील."
+    "deleteBody": "लीड बदलणार नाहीत. हा वापरणाऱ्या डायल लिस्ट जुळणे थांबवतील.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "निष्क्रिय",

@@ -249,7 +249,8 @@
     "conditions": "Conditions: {{count}}",
     "empty": "No segments yet. Create one to reuse a filter in Contacts and Campaigns.",
     "deleteTitle": "Delete “{{name}}”?",
-    "deleteBody": "Contacts are not changed. Campaigns that used it keep their recipients."
+    "deleteBody": "Contacts are not changed. Campaigns that used it keep their recipients.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "inactive",

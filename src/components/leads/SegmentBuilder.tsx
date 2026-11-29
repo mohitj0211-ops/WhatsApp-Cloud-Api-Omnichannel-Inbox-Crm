@@ -219,6 +219,35 @@ export const completeEntries = (rows: Cond[], defs: FieldDef[]) =>
     .map((e, i) => ({ ...e, operator: i === 0 ? null : e.operator }));
 export const entriesToRows = (entries: ContactFilterEntry[] | undefined, defs: FieldDef[]): Cond[] => (entries ?? []).map((e) => fromEntry(e, defs));
 
+/** A condition list in words: "Masterclass Date is 28-11-26 or Tags is VIP". */
+export const useDescribeConditions = () => {
+  const { t } = useTranslation();
+  const defs = useFieldDefs();
+  const tags = useTags();
+  return (entries: ContactFilterEntry[] | undefined): string =>
+    (entries ?? [])
+      .map((e, i) => {
+        const def = defs.find((d) => d.id === e.field_id);
+        const cond = t(`segBuilder.cond.${e.condition.replace(/ /g, '_')}`, { defaultValue: e.condition });
+        const x = e as ContactFilterEntry & { direction?: string; timeUnit?: string };
+        let v = '';
+        if (NO_VALUE.has(e.condition)) v = '';
+        else if (e.condition === 'within')
+          v = x.direction === 'TODAY' ? t('segBuilder.today').toLowerCase() : `${t(x.direction === 'NEXT' ? 'segBuilder.next' : 'segBuilder.last').toLowerCase()} ${String(e.value ?? '')} ${t(`segBuilder.${x.timeUnit ?? 'days'}`)}`;
+        else if (Array.isArray(e.value)) v = e.value.map((id) => (tags.data ?? []).find((tg) => tg.id === id)?.name ?? String(id)).join(', ');
+        else if (typeof e.value === 'string' && e.value.startsWith('[')) {
+          try {
+            v = (JSON.parse(e.value) as string[]).join(' – ');
+          } catch {
+            v = e.value;
+          }
+        } else v = e.value == null ? '' : String(e.value);
+        const text = [def?.label ?? e.field_id, cond, v].filter(Boolean).join(' ');
+        return i === 0 ? text : `${e.operator === 'or' ? t('segBuilder.or') : t('segBuilder.and')} ${text}`;
+      })
+      .join(' ');
+};
+
 /** How many contacts match a condition list, a moment after the last change. */
 export function useMatchCount(conditions: ContactFilterEntry[], enabled = true, segment?: string) {
   const [count, setCount] = useState<{ n: number | null; loading: boolean; error?: string }>({ n: null, loading: false });

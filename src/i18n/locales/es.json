@@ -249,7 +249,8 @@
     "conditions": "Condiciones: {{count}}",
     "empty": "Aún no hay segmentos. Crea uno para reutilizar un filtro en Contactos y Marcación automática.",
     "deleteTitle": "¿Eliminar “{{name}}”?",
-    "deleteBody": "Los contactos no cambian. Las listas de marcación que lo usan dejarán de coincidir."
+    "deleteBody": "Los contactos no cambian. Las listas de marcación que lo usan dejarán de coincidir.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "inactivo",

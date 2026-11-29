@@ -14,7 +14,7 @@ import type { Template } from '@ab-ecosystem/cpaas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, FileSpreadsheet, Filter, FlaskConical, Hash, Paperclip, Send, Target, UserCheck, UserRound, Users, X } from 'lucide-react-native';
+import { Check, FileSpreadsheet, Filter, FlaskConical, Hash, Layers, Paperclip, Send, Target, UserCheck, UserRound, Users, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -22,6 +22,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LeadPickerSheet } from '@/components/campaigns/LeadPickerSheet';
 import { campaignKeys } from '@/components/campaigns/shared';
 import { FilterSheet } from '@/components/leads/FilterSheet';
+import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
+import { canSaveAsSegment } from '@/services/crm/segments';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
@@ -95,6 +97,8 @@ const parseFilter = (raw?: string): LeadFilter => {
       tags: strings(f.tags),
       fields,
       createdWithinDays: typeof f.createdWithinDays === 'number' ? f.createdWithinDays : undefined,
+      // Condition-builder rows from the contacts filter, passed through as they are.
+      conditions: Array.isArray(f.conditions) ? (f.conditions as LeadFilter['conditions']) : undefined,
       search: typeof f.search === 'string' ? f.search : undefined,
     };
   } catch {
@@ -145,6 +149,8 @@ function NewCampaign() {
   const [kind, setKind] = useState<AudienceKind>(selectedIds.length ? 'selected' : params.retarget ? 'retarget' : 'leads');
   const [filter, setFilter] = useState<LeadFilter>(() => parseFilter(params.filter));
   const [filterOpen, setFilterOpen] = useState(false);
+  const [saveSegOpen, setSaveSegOpen] = useState(false);
+  const describe = useDescribeConditions();
   const [numbers, setNumbers] = useState('');
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const [column, setColumn] = useState('');
@@ -555,8 +561,8 @@ function NewCampaign() {
                         ? t('filter.active', { count: countActiveFilters(filter) })
                         : t('camp.allLeads')}
                   </Text>
-                  <Text variant="caption" tone="muted">
-                    {t('camp.filterHint')}
+                  <Text variant="caption" tone="muted" numberOfLines={3}>
+                    {filter.conditions?.length ? `${filter.segment ? `${t('segBuilder.and')} ` : ''}${describe(filter.conditions)}` : t('camp.filterHint')}
                   </Text>
                 </View>
               </Pressable>
@@ -569,6 +575,16 @@ function NewCampaign() {
               <Text variant="caption" tone="faint">
                 {t('camp.leadsNote')}
               </Text>
+              {canSaveAsSegment(filter) ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  title={t('segments.saveAs')}
+                  icon={<Layers size={14} color={colors.primary} />}
+                  style={{ alignSelf: 'flex-start' }}
+                  onPress={() => setSaveSegOpen(true)}
+                />
+              ) : null}
             </View>
           ) : null}
 
@@ -743,6 +759,17 @@ function NewCampaign() {
           }}
         />
       ) : null}
+      <FilterSheet
+        open={saveSegOpen}
+        mode="segment"
+        value={filter}
+        onClose={() => setSaveSegOpen(false)}
+        onApply={(f) => {
+          setFilter(f);
+          setSaveSegOpen(false);
+          showAlert(t('segments.saved'));
+        }}
+      />
       <FilterSheet
         open={filterOpen}
         value={filter}

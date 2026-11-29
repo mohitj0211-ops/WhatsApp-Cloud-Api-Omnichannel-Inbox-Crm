@@ -249,7 +249,8 @@
     "conditions": "షరతులు: {{count}}",
     "empty": "ఇంకా సెగ్మెంట్లు లేవు. లీడ్స్ మరియు ఆటో డయల్‌లో ఫిల్టర్‌ను మళ్లీ వాడటానికి ఒకటి సృష్టించండి.",
     "deleteTitle": "“{{name}}” తొలగించాలా?",
-    "deleteBody": "లీడ్స్ మారవు. దీన్ని వాడే డయల్ లిస్ట్‌లు ఇక మ్యాచ్ కావు."
+    "deleteBody": "లీడ్స్ మారవు. దీన్ని వాడే డయల్ లిస్ట్‌లు ఇక మ్యాచ్ కావు.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "నిష్క్రియం",

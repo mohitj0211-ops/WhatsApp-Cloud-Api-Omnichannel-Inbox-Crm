@@ -249,7 +249,8 @@
     "conditions": "Kondisi: {{count}}",
     "empty": "Belum ada segmen. Buat satu untuk memakai ulang filter di Prospek dan Panggil Otomatis.",
     "deleteTitle": "Hapus “{{name}}”?",
-    "deleteBody": "Prospek tidak berubah. Daftar panggilan yang memakainya tidak lagi cocok."
+    "deleteBody": "Prospek tidak berubah. Daftar panggilan yang memakainya tidak lagi cocok.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "tidak aktif",

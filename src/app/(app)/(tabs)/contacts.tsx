@@ -16,6 +16,7 @@ import { tagLabel } from '@/components/leads/ContactChips';
 import { FilterSheet } from '@/components/leads/FilterSheet';
 import { LeadCard } from '@/components/leads/LeadCard';
 import { LeadTableHeader, LeadTableRow } from '@/components/leads/LeadTable';
+import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { useDesktop } from '@/hooks/useDesktop';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Text } from '@/components/ui';
@@ -42,6 +43,8 @@ function LeadsScreen() {
   const [filter, setFilter] = useState<LeadFilter>({});
   const [search, setSearch] = useState('');
   const [showFilter, setShowFilter] = useState(false);
+  const [saveSegOpen, setSaveSegOpen] = useState(false);
+  const describe = useDescribeConditions();
   // What the role allows here (owners: everything).
   const can = {
     create: useCan(P.contacts.create),
@@ -248,7 +251,7 @@ function LeadsScreen() {
           </Row>
         }
       />
-      {quickCount || (desktop && can.campaign && items.length) ? (
+      {quickCount || activeCount || (desktop && can.campaign && items.length) ? (
         <Row gap={8} style={{ marginTop: 12, paddingEnd: desktop ? 16 : 0, alignItems: 'center' }}>
           <View style={{ flex: 1, minWidth: 0, marginStart: 16 }}>
             {quickCount ? (
@@ -283,6 +286,15 @@ function LeadsScreen() {
               </ChipRow>
             ) : null}
           </View>
+          {activeCount ? (
+            <Button
+              title={t('segments.saveAs')}
+              size="sm"
+              variant="ghost"
+              icon={<Layers size={14} color={colors.primary} />}
+              onPress={() => setSaveSegOpen(true)}
+            />
+          ) : null}
           {/* Desktop: a campaign to the list on screen sits beside the filters. */}
           {desktop && can.campaign && items.length ? (
             <Button
@@ -293,6 +305,14 @@ function LeadsScreen() {
               onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { filter: JSON.stringify(effective) } })}
             />
           ) : null}
+        </Row>
+      ) : null}
+      {filter.conditions?.length ? (
+        <Row gap={8} style={{ marginHorizontal: 16, marginTop: 10, alignItems: 'center' }}>
+          <ListFilter size={14} color={colors.primary} />
+          <Text variant="caption" tone="muted" numberOfLines={2} style={{ flex: 1 }}>
+            {describe(filter.conditions)}
+          </Text>
         </Row>
       ) : null}
       <View style={{ height: 10 }} />
@@ -461,6 +481,16 @@ function LeadsScreen() {
         </View>
       ) : null}
 
+      <FilterSheet
+        open={saveSegOpen}
+        mode="segment"
+        value={filter}
+        onClose={() => setSaveSegOpen(false)}
+        onApply={() => {
+          setSaveSegOpen(false);
+          showAlert(t('segments.saved'));
+        }}
+      />
       <FilterSheet
         open={showFilter}
         value={filter}

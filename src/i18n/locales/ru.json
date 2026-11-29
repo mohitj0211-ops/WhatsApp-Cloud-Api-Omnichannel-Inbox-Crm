@@ -249,7 +249,8 @@
     "conditions": "Условий: {{count}}",
     "empty": "Сегментов пока нет. Создайте сегмент, чтобы использовать фильтр в лидах и автодозвоне.",
     "deleteTitle": "Удалить «{{name}}»?",
-    "deleteBody": "Лиды не изменятся. Списки обзвона с этим сегментом перестанут находить совпадения."
+    "deleteBody": "Лиды не изменятся. Списки обзвона с этим сегментом перестанут находить совпадения.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "неактивен",

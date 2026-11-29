@@ -249,7 +249,8 @@
     "conditions": "Conditions : {{count}}",
     "empty": "Aucun segment pour l'instant. Créez-en un pour réutiliser un filtre dans Contacts et Appel auto.",
     "deleteTitle": "Supprimer « {{name}} » ?",
-    "deleteBody": "Les prospects ne sont pas modifiés. Les listes d'appel qui l'utilisent ne correspondront plus."
+    "deleteBody": "Les prospects ne sont pas modifiés. Les listes d'appel qui l'utilisent ne correspondront plus.",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "inactif",

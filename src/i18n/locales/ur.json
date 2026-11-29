@@ -249,7 +249,8 @@
     "conditions": "شرائط: {{count}}",
     "empty": "ابھی کوئی سیگمنٹ نہیں۔ لیڈز اور آٹو ڈائل میں فلٹر دوبارہ استعمال کرنے کے لیے ایک بنائیں۔",
     "deleteTitle": "“{{name}}” حذف کریں؟",
-    "deleteBody": "لیڈز میں کوئی تبدیلی نہیں ہوگی۔ اسے استعمال کرنے والی ڈائل لسٹس میل کھانا بند کر دیں گی۔"
+    "deleteBody": "لیڈز میں کوئی تبدیلی نہیں ہوگی۔ اسے استعمال کرنے والی ڈائل لسٹس میل کھانا بند کر دیں گی۔",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "غیر فعال",

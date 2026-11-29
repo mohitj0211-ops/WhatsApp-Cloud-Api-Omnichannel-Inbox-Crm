@@ -249,7 +249,8 @@
     "conditions": "শর্ত: {{count}}",
     "empty": "এখনও কোনো সেগমেন্ট নেই। লিড ও অটো ডায়ালে ফিল্টার আবার ব্যবহার করতে একটি তৈরি করুন।",
     "deleteTitle": "“{{name}}” মুছবেন?",
-    "deleteBody": "লিড পরিবর্তন হবে না। এটি ব্যবহারকারী ডায়াল তালিকা আর মিলবে না।"
+    "deleteBody": "লিড পরিবর্তন হবে না। এটি ব্যবহারকারী ডায়াল তালিকা আর মিলবে না।",
+    "saved": "Segment saved. Find it under Saved segments in Contacts, filters and campaigns."
   },
   "whatsapp": {
     "inactive": "নিষ্ক্রিয়",
