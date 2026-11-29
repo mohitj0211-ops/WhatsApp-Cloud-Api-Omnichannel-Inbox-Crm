@@ -1,23 +1,39 @@
 /**
- * Desktop contacts list: one row per contact in aligned columns (name, labels
- * and tags, last updated), a checkbox to select, hover highlight, and the row
- * opens the contact panel.
+ * Desktop contacts list: one row per contact in aligned columns (name, tags,
+ * any custom fields the viewer picked, last updated), a checkbox to select,
+ * hover highlight, and the row opens the contact panel. The columns button at
+ * the end of the header picks which columns show.
  */
-import { Check, MessageCircle } from 'lucide-react-native';
-import { memo } from 'react';
+import type { CustomField } from '@ab-ecosystem/cpaas';
+import { Check, MessageCircle, Search, SlidersHorizontal } from 'lucide-react-native';
+import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ContactChips } from '@/components/leads/ContactChips';
-import { Avatar, Text } from '@/components/ui';
+import { Avatar, Button, Row, Sheet, Text } from '@/components/ui';
+import { useFields } from '@/hooks/queries';
 import { messageOnWhatsApp } from '@/lib/actions';
 import { formatPhone } from '@/lib/phone';
 import { fromNow } from '@/lib/time';
+import { fieldLabel, formatFieldValue } from '@/services/crm/fields';
 import type { Lead } from '@/services/crm/leads';
+import { MAX_FIELD_COLUMNS, useContactColumns } from '@/stores/contactColumns';
 import { openContact } from '@/stores/contactPanel';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 
-const COLS = { name: 2.4, labels: 3.2, updated: 1.2 };
+const COLS = { name: 2.4, labels: 3.2, tagsWithFields: 2, field: 1.4, updated: 1.1 };
+
+/** The picked field columns that still exist, in the order picked. */
+const usePickedFields = (): CustomField[] => {
+  const [cols] = useContactColumns();
+  const fields = useFields();
+  return useMemo(
+    () => cols.fields.map((slug) => (fields.data ?? []).find((f) => f.slug === slug)).filter((f): f is CustomField => !!f),
+    [cols.fields, fields.data],
+  );
+};
 
 export function LeadTableHeader({ allSelected, onSelectAll }: { allSelected: boolean; onSelectAll: () => void }) {
   const { t } = useTranslation();
@@ -27,14 +43,113 @@ export function LeadTableHeader({ allSelected, onSelectAll }: { allSelected: boo
       {label.toUpperCase()}
     </Text>
   );
+  const [cols] = useContactColumns();
+  const picked = usePickedFields();
+  const [picking, setPicking] = useState(false);
   return (
     <View style={[styles.row, styles.header, { borderBottomColor: colors.border }]}>
       <Box checked={allSelected} onPress={onSelectAll} />
       {cell(t('common.name'), COLS.name)}
-      {cell(t('leads.labels'), COLS.labels)}
+      {cols.tags ? cell(picked.length ? t('columns.tags') : t('leads.labels'), picked.length ? COLS.tagsWithFields : COLS.labels) : null}
+      {picked.map((f) => cell(fieldLabel(f), COLS.field))}
       {cell(t('leads.updated'), COLS.updated)}
-      <View style={{ width: 42 }} />
+      <Pressable
+        onPress={() => setPicking(true)}
+        hitSlop={6}
+        accessibilityLabel={t('columns.title')}
+        style={(state) => [styles.colBtn, { backgroundColor: (state as { hovered?: boolean }).hovered ? colors.surfacePressed : colors.surfaceAlt }]}
+      >
+        <SlidersHorizontal size={15} color={colors.textMuted} />
+      </Pressable>
+      {picking ? <ColumnPicker onClose={() => setPicking(false)} /> : null}
     </View>
+  );
+}
+
+/** Choose the table's columns: tags on/off and up to MAX_FIELD_COLUMNS custom fields. */
+function ColumnPicker({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const fields = useFields();
+  const [cols, setCols] = useContactColumns();
+  const [draft, setDraft] = useState(cols);
+  const [q, setQ] = useState('');
+  const all = fields.data ?? [];
+  const shown = all.filter((f) => !q.trim() || fieldLabel(f).toLowerCase().includes(q.trim().toLowerCase()));
+  const full = draft.fields.length >= MAX_FIELD_COLUMNS;
+  const toggle = (slug: string) =>
+    setDraft((d) => (d.fields.includes(slug) ? { ...d, fields: d.fields.filter((x) => x !== slug) } : full ? d : { ...d, fields: [...d.fields, slug] }));
+  const item = (key: string, label: string, checked: boolean, onPress: () => void, disabled?: boolean, hint?: string) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [styles.pickRow, { borderRadius: radius.sm, backgroundColor: pressed ? colors.surfaceAlt : 'transparent', opacity: disabled ? 0.45 : 1 }]}
+    >
+      <Box checked={checked} onPress={onPress} />
+      <Text style={{ flex: 1, fontWeight: checked ? '600' : '400' }} numberOfLines={1}>
+        {label}
+      </Text>
+      {hint ? (
+        <Text variant="caption" tone="faint">
+          {hint}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={t('columns.title')}
+      subtitle={t('columns.subtitle', { max: MAX_FIELD_COLUMNS })}
+      scroll={false}
+      footer={
+        <Row gap={10}>
+          <Button title={t('columns.reset')} variant="ghost" onPress={() => setDraft({ tags: true, fields: [] })} />
+          <Button
+            title={t('columns.apply')}
+            full
+            style={{ flex: 1 }}
+            onPress={() => {
+              setCols(draft);
+              onClose();
+            }}
+          />
+        </Row>
+      }
+    >
+      <View style={{ gap: 6 }}>
+        {item('tags', t('columns.tags'), draft.tags, () => setDraft((d) => ({ ...d, tags: !d.tags })))}
+        <Text variant="micro" tone="faint" style={{ paddingTop: 10, paddingHorizontal: 4 }}>
+          {t('columns.customFields', { count: draft.fields.length, max: MAX_FIELD_COLUMNS }).toUpperCase()}
+        </Text>
+        {all.length > 8 ? (
+          <Row gap={8} style={[styles.search, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+            <Search size={16} color={colors.textMuted} />
+            <TextInput
+              value={q}
+              onChangeText={setQ}
+              placeholder={t('segBuilder.searchFields')}
+              placeholderTextColor={colors.textFaint}
+              style={{ flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 8 }}
+            />
+          </Row>
+        ) : null}
+        <ScrollView style={{ maxHeight: 380 }}>
+          {shown.map((f) => {
+            const on = draft.fields.includes(f.slug);
+            const pos = draft.fields.indexOf(f.slug);
+            return item(f.slug, fieldLabel(f), on, () => toggle(f.slug), !on && full, on ? `#${pos + 1}` : undefined);
+          })}
+          {!all.length ? (
+            <Text variant="caption" tone="muted" style={{ padding: 8 }}>
+              {t('columns.noFields')}
+            </Text>
+          ) : null}
+        </ScrollView>
+      </View>
+    </Sheet>
   );
 }
 
@@ -50,6 +165,8 @@ function Box({ checked, onPress }: { checked: boolean; onPress: () => void }) {
 function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead; selected: boolean; selecting: boolean; onSelect: () => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const [cols] = useContactColumns();
+  const picked = usePickedFields();
   return (
     <Pressable
       onPress={() => (selecting ? onSelect() : openContact(lead.id))}
@@ -70,9 +187,20 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
           </Text>
         </View>
       </View>
-      <View style={{ flex: COLS.labels, overflow: 'hidden' }}>
-        <ContactChips hash={lead.fields} tags={lead.tags} />
-      </View>
+      {cols.tags ? (
+        <View style={{ flex: picked.length ? COLS.tagsWithFields : COLS.labels, overflow: 'hidden' }}>
+          {/* With field columns picked, this column is tags only; otherwise it keeps the "show as label" fields too. */}
+          <ContactChips hash={picked.length ? null : lead.fields} tags={lead.tags} max={picked.length ? 2 : 4} />
+        </View>
+      ) : null}
+      {picked.map((f) => {
+        const v = formatFieldValue(f, lead.fields?.[f.slug]);
+        return (
+          <Text key={f.slug} variant="caption" tone={v ? undefined : 'faint'} numberOfLines={2} style={{ flex: COLS.field }}>
+            {v || '—'}
+          </Text>
+        );
+      })}
       <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: COLS.updated }}>
         {fromNow(lead.updatedAt)}
       </Text>
@@ -92,6 +220,9 @@ const styles = StyleSheet.create({
   header: { paddingVertical: 8 },
   box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   nameCell: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  colBtn: { width: 32, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginStart: 10 },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingVertical: 10 },
+  search: { paddingHorizontal: 12, alignItems: 'center' },
   actions: { width: 42, flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
   act: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

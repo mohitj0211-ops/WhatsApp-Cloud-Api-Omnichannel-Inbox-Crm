@@ -1420,5 +1420,14 @@
     "saveFailed": "Couldn't save the segment",
     "groupRecent": "Recently used",
     "duplicateRow": "Duplicate condition"
+  },
+  "columns": {
+    "title": "Columns",
+    "subtitle": "Pick what the contacts table shows. Up to {{max}} custom fields.",
+    "tags": "Tags",
+    "customFields": "Custom fields ({{count}}/{{max}})",
+    "reset": "Reset",
+    "apply": "Show columns",
+    "noFields": "No custom fields yet"
   }
 }
