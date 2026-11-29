@@ -68,6 +68,17 @@ export const channelColor = (c: Channel) => c.basic_details?.color_code || kindC
 export const walletBalance = (c: Channel): number | null => (typeof c.wallet?.balance === 'number' ? c.wallet.balance : null);
 
 /**
+ * The balance when the channel record hides it ('NULL' for this login): the
+ * closing balance of the newest wallet entry, which is the balance after the
+ * last top-up or charge. Null when there is no history either.
+ */
+export const balanceFromLog = async (id: string): Promise<number | null> => {
+  const res = await crm().wallet.list(id, { page: 1, rows: 1 });
+  const last = res.data[0];
+  return last && typeof last.endBalance === 'number' ? last.endBalance / 10000 : null;
+};
+
+/**
  * Where a channel stands, for a badge:
  * - `setup`: a WhatsApp number that is created but not yet registered with Meta.
  * - `off`: switched off.

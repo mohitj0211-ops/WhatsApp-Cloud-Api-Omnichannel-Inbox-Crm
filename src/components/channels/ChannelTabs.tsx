@@ -13,7 +13,7 @@ import { qualityColor, SetupCard, useKindLabel } from '@/components/channels/Cha
 import { Avatar, Button, Card, Chip, Columns, Divider, EmptyState, Input, Loading, Row, Stack, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { StatusPill } from '@/components/ui/kit';
-import { channelKeys, useRefreshChannels } from '@/hooks/channels';
+import { channelKeys, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
 import { pickFromGallery } from '@/lib/pickFile';
@@ -38,7 +38,6 @@ import {
   updateChannel,
   uploadProfilePicture,
   VERTICALS,
-  walletBalance,
   walletLog,
   whatsAppManagerUrl,
   type Channel,
@@ -86,7 +85,7 @@ export function OverviewTab({ channel }: { channel: Channel }) {
     enabled: wa && canRead && healthAsked,
     retry: false,
   });
-  const balance = walletBalance(channel);
+  const { balance } = useWalletBalance(channel);
   const [fixing, setFixing] = useState(false);
 
   const fixDelivery = async () => {
@@ -242,7 +241,8 @@ function DetailsCard({ channel }: { channel: Channel }) {
 function WalletSummary({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const balance = walletBalance(channel) ?? 0;
+  const wallet = useWalletBalance(channel);
+  const balance = wallet.balance ?? 0;
   const topUp = () =>
     void rechargeUrl(channel.id)
       .then(async (url) => {
@@ -261,7 +261,7 @@ function WalletSummary({ channel }: { channel: Channel }) {
             {t('channels.walletBalance')}
           </Text>
           <Text variant="h2" tone={balance < 0 ? 'danger' : 'default'}>
-            {formatMoney(balance, channel.wallet.currency)}
+            {formatMoney(balance, wallet.currency)}
           </Text>
         </View>
         <Button title={t('channels.topUp')} size="sm" onPress={topUp} />
@@ -484,6 +484,7 @@ export function ProfileTab({ channel }: { channel: Channel }) {
 /* --------------------------------- wallet --------------------------------- */
 
 export function WalletTab({ channel }: { channel: Channel }) {
+  const wb = useWalletBalance(channel);
   const { t } = useTranslation();
   const { colors } = useTheme();
   const canSeeUsage = useCan('CRM.CHANNEL.USAGE.READ');
@@ -505,7 +506,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
   return (
     <Columns widths={[340, undefined]}>
       <Stack>
-        {walletBalance(channel) != null ? <WalletSummary channel={channel} /> : null}
+        {wb.balance != null ? <WalletSummary channel={channel} /> : null}
         {!canSeeUsage ? <EmptyState title={t('channels.noUsageAccess')} /> : null}
 
         {spend.data?.length ? (

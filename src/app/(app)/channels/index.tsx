@@ -10,10 +10,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ChannelIcon, ChannelStateBadge, useKindLabel } from '@/components/channels/ChannelBits';
 import { Card, Chip, Divider, EmptyState, Loading, Row, Screen, Text } from '@/components/ui';
-import { useChannels, useRefreshChannels } from '@/hooks/channels';
+import { useChannels, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { formatMoney } from '@/lib/money';
 import { rtlFlip } from '@/lib/rtl';
-import { channelColor, channelIdentity, channelName, channelType, sortKinds, walletBalance, type Channel, type ChannelKind } from '@/services/crm/channels';
+import { channelColor, channelIdentity, channelName, channelType, sortKinds, type Channel, type ChannelKind } from '@/services/crm/channels';
 import { useDesktop } from '@/hooks/useDesktop';
 import { describeCrmError } from '@/services/crm/client';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -79,7 +79,6 @@ function ChannelsScreen() {
         ) : (
           <Card padded={false}>
             {shown.map((c, i) => {
-              const balance = walletBalance(c);
               const isDefault = channelType(c) === 'whatsapp' && c.id === defaultId;
               return (
                 <View key={c.id}>
@@ -97,7 +96,7 @@ function ChannelsScreen() {
                       <Text variant="caption" tone="muted" numberOfLines={1}>
                         {[kindLabel(channelType(c)), channelIdentity(c)].filter(Boolean).join(' · ')}
                       </Text>
-                      <ChannelMeta channel={c} isDefault={isDefault} balance={balance} />
+                      <ChannelMeta channel={c} isDefault={isDefault} />
                     </View>
                     <ChevronRight size={18} color={colors.textFaint} style={rtlFlip()} />
                   </Pressable>
@@ -115,8 +114,9 @@ function ChannelsScreen() {
 const openChannel = (id: string) => router.push({ pathname: '/(app)/channels/[id]', params: { id } });
 
 /** Status, default and balance, under a channel's name. */
-function ChannelMeta({ channel: c, isDefault, balance }: { channel: Channel; isDefault: boolean; balance: number | null }) {
+function ChannelMeta({ channel: c, isDefault }: { channel: Channel; isDefault: boolean }) {
   const { t } = useTranslation();
+  const { balance, currency } = useWalletBalance(c);
   const { colors } = useTheme();
   return (
     <Row gap={6} style={{ flexWrap: 'wrap' }}>
@@ -131,7 +131,7 @@ function ChannelMeta({ channel: c, isDefault, balance }: { channel: Channel; isD
       ) : null}
       {balance != null ? (
         <Text variant="micro" tone={balance < 0 ? 'danger' : 'faint'}>
-          {t('channels.balance', { amount: formatMoney(balance, c.wallet.currency) })}
+          {t('channels.balance', { amount: formatMoney(balance, currency) })}
         </Text>
       ) : null}
     </Row>
@@ -169,7 +169,7 @@ function ChannelTile({ channel: c, isDefault }: { channel: Channel; isDefault: b
         </View>
       </Row>
       <Text numberOfLines={1}>{channelIdentity(c) || ' '}</Text>
-      <ChannelMeta channel={c} isDefault={isDefault} balance={walletBalance(c)} />
+      <ChannelMeta channel={c} isDefault={isDefault} />
     </Pressable>
   );
 }

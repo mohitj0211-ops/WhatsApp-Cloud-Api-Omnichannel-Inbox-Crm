@@ -17,10 +17,10 @@ import { ChannelIcon, ChannelStateBadge, useKindLabel } from '@/components/chann
 import { ActivityTab, OverviewTab, ProfileTab, SettingsTab, WalletTab } from '@/components/channels/ChannelTabs';
 import { TemplateLibrary } from '@/components/whatsapp/TemplateLibrary';
 import { Button, Card, EmptyState, Loading, Row, Screen, Text, UnderlineTabs } from '@/components/ui';
-import { useChannel, useRefreshChannels } from '@/hooks/channels';
+import { useChannel, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { useDesktop } from '@/hooks/useDesktop';
 import { showAlert } from '@/lib/dialog';
-import { channelColor, channelIdentity, channelName, channelType, rechargeUrl, walletBalance, whatsAppManagerUrl, type Channel } from '@/services/crm/channels';
+import { channelColor, channelIdentity, channelName, channelType, rechargeUrl, whatsAppManagerUrl, type Channel } from '@/services/crm/channels';
 import { describeCrmError } from '@/services/crm/client';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -38,6 +38,7 @@ export default function ChannelScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const channel = useChannel(id);
+  const wallet = useWalletBalance(channel.data);
   const refresh = useRefreshChannels();
   const desktop = useDesktop();
   const kindLabel = useKindLabel();
@@ -63,7 +64,7 @@ export default function ChannelScreen() {
     { value: 'overview', label: t('channels.tab.overview') },
     ...(wa ? [{ value: 'profile' as Tab, label: t('channels.tab.profile') }] : []),
     ...(wa && c.meta?.support_template !== false ? [{ value: 'templates' as Tab, label: t('whatsapp.templates') }] : []),
-    ...(walletBalance(c) != null ? [{ value: 'wallet' as Tab, label: t('channels.tab.wallet') }] : []),
+    ...(wallet.balance != null ? [{ value: 'wallet' as Tab, label: t('channels.tab.wallet') }] : []),
     { value: 'activity', label: t('channels.tab.activity') },
     { value: 'settings', label: t('channels.tab.settings') },
   ];
@@ -109,6 +110,7 @@ function DesktopHeader({ channel: c }: { channel: Channel }) {
   const { colors } = useTheme();
   const kindLabel = useKindLabel();
   const wa = channelType(c) === 'whatsapp';
+  const wallet = useWalletBalance(c);
   return (
     <Row gap={18} style={styles.desktopHeader}>
       <ChannelIcon type={channelType(c)} color={channelColor(c)} size={64} />
@@ -129,7 +131,7 @@ function DesktopHeader({ channel: c }: { channel: Channel }) {
           onPress={openLink(() => whatsAppManagerUrl(c.id), t('common.errorTitle'))}
         />
       ) : null}
-      {walletBalance(c) != null ? (
+      {wallet.balance != null ? (
         <Button
           title={t('channels.topUp')}
           icon={<Wallet size={16} color={colors.onPrimary} />}

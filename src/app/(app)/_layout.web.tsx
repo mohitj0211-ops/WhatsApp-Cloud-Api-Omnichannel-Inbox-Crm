@@ -17,6 +17,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
 import { BrandLogo } from '@/components/Brand';
+import { SidebarWallet } from '@/components/channels/SidebarWallet';
 import { ContactPanel } from '@/components/leads/ContactPanel';
 import { HIDDEN } from '@/components/navigation/FloatingTabBar';
 import { AppLockGate } from '@/components/accounts/AppLock';
@@ -181,6 +182,7 @@ export default function AppLayoutWeb() {
             {group(t('more.whatsapp'), whatsapp)}
           </ScrollView>
           <View style={styles.footer}>
+            {can.channels ? <SidebarWallet /> : null}
             {row(settings)}
             <Pressable
               onPress={() => router.navigate('/(app)/settings/profile')}
