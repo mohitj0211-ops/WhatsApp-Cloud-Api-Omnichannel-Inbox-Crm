@@ -48,6 +48,7 @@ export function VariableMapper({
   onChange,
   resolve,
   extraFields,
+  samples,
 }: {
   slots: Slot[];
   mapping: Record<string, VariableSource>;
@@ -56,6 +57,8 @@ export function VariableMapper({
   resolve?: (slot: Slot) => string;
   /** More sources offered first, e.g. a CSV file's columns. */
   extraFields?: FieldOption[];
+  /** Meta's approved sample value per slot key, shown as a hint with a "Use sample" shortcut. */
+  samples?: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const leadFields = useVariableFields();
@@ -89,6 +92,7 @@ export function VariableMapper({
           onChange={(v) => set(s.key, v)}
           resolved={resolve?.(s)}
           showResolved={!!resolve}
+          sample={samples?.[s.key]}
         />
       ))}
     </View>
@@ -104,6 +108,7 @@ function VariableRow({
   onChange,
   resolved,
   showResolved,
+  sample,
 }: {
   slot: Slot;
   text: string;
@@ -113,6 +118,7 @@ function VariableRow({
   onChange: (v: string) => void;
   resolved?: string;
   showResolved: boolean;
+  sample?: string;
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
@@ -152,6 +158,23 @@ function VariableRow({
           </Pressable>
         ) : null}
       </View>
+      {sample ? (
+        <View style={styles.sampleRow}>
+          <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {t('wa.sampleValue')}{' '}
+            <Text variant="caption" style={{ fontWeight: '600' }}>
+              {sample}
+            </Text>
+          </Text>
+          {text !== sample ? (
+            <Pressable onPress={() => onChange(sample)} hitSlop={8} accessibilityLabel={t('wa.useSample')}>
+              <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
+                {t('wa.useSample')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {hasTokens ? (
         <Text variant="caption" tone="muted" numberOfLines={2}>
           {t('wa.looksLike')}{' '}
@@ -179,5 +202,6 @@ function VariableRow({
 const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1 },
   slot: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  sampleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
   input: { flex: 1, fontSize: 15, lineHeight: 20, paddingVertical: 6, maxHeight: 120 },
 });

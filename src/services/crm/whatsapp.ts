@@ -310,6 +310,28 @@ export const templateSamples = (tpl: Template): TemplateSamples => {
   return out;
 };
 
+/**
+ * Meta's sample value for each fillable slot of a template, keyed like
+ * `slotsOf` keys (`header:1`, `body:name`, `button:0:1`). A URL button's sample
+ * is the whole example link, so the part the variable fills is cut out of it.
+ */
+export const slotSamples = (tpl: Template): Record<string, string> => {
+  const s = templateSamples(tpl);
+  const parsed = parseTemplate(tpl.components);
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(s.header)) if (v) out[`header:${k}`] = v;
+  for (const [k, v] of Object.entries(s.body)) if (v) out[`body:${k}`] = v;
+  parsed.buttons.forEach((b, i) => {
+    const example = s.buttons[i];
+    if (b.type !== 'URL' || !example) return;
+    const vars = variablesIn(b.url);
+    if (vars.length !== 1) return;
+    const [before, after = ''] = b.url.split(/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/);
+    if (example.startsWith(before) && example.endsWith(after)) out[`button:${i}:${vars[0]}`] = example.slice(before.length, example.length - after.length);
+  });
+  return out;
+};
+
 /** Merges `patch` into a template's `extra` (never sent to Meta) and updates the on-device copy. */
 export const setTemplateExtra = async (channelId: string, tpl: Template, patch: Record<string, unknown>): Promise<Template> => {
   const extra = { ...((tpl.extra as Record<string, unknown> | undefined) ?? {}), ...patch };

@@ -61,7 +61,9 @@ import {
   parseTemplateForSend,
   reusableHeaderUrl,
   senderContext,
+  slotSamples,
   slotsOf,
+  templateDefaultMedia,
   uploadSendMedia,
   type MediaFormat,
   type PickedFile,
@@ -159,6 +161,8 @@ function NewCampaign() {
 
   const parsed = useMemo(() => (template ? parseTemplateForSend(template) : null), [template]);
   const slots = useMemo(() => (parsed ? slotsOf(parsed) : []), [parsed]);
+  const samples = useMemo(() => (template ? slotSamples(template) : {}), [template]);
+  const defaultMedia = template ? templateDefaultMedia(template) : null;
   const mediaFormat = parsed && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(parsed.header.format) ? (parsed.header.format as MediaFormat) : null;
   const columns = useMemo(() => (kind === 'file' && sheet ? sheet.headers.map((h, i) => ({ key: columnKey(i), label: h })) : []), [kind, sheet]);
   const labelOf = (k: string) => columns.find((c) => c.key === k)?.label ?? leadFields.find((f) => f.key === k)?.label ?? k;
@@ -467,12 +471,21 @@ function NewCampaign() {
                 <Text variant="bodyStrong">{t('wa.headerMedia')}</Text>
                 <Pressable
                   onPress={() => void pickMedia()}
-                  style={[styles.drop, { borderColor: media ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
+                  style={[styles.drop, { borderColor: media || defaultMedia ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
                 >
-                  <Paperclip size={20} color={media ? colors.success : colors.primary} />
+                  <Paperclip size={20} color={media || defaultMedia ? colors.success : colors.primary} />
                   <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                    {media ? media.name : t('wa.pickMedia', { kind: t(`wa.headerType.${mediaFormat}`).toLowerCase() })}
+                    {media
+                      ? media.name
+                      : defaultMedia
+                        ? t('wa.usingDefault', { name: defaultMedia.filename || t(`wa.headerType.${mediaFormat}`).toLowerCase() })
+                        : t('wa.pickMedia', { kind: t(`wa.headerType.${mediaFormat}`).toLowerCase() })}
                   </Text>
+                  {!media && defaultMedia ? (
+                    <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
+                      {t('wa.changeMedia')}
+                    </Text>
+                  ) : null}
                 </Pressable>
               </View>
             ) : null}
@@ -482,7 +495,7 @@ function NewCampaign() {
                 <Text variant="caption" tone="muted">
                   {kind === 'file' ? t('camp.varsFile') : kind === 'leads' || kind === 'selected' ? t('camp.varsLeads') : t('camp.varsFixed')}
                 </Text>
-                <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} />
+                <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} samples={samples} />
               </View>
             ) : null}
           </Step>

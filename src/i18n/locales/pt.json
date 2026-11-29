@@ -413,7 +413,11 @@
     "sendTemplate": "Send template",
     "missingValues": "Some fields in this message are empty for this contact",
     "typeOrField": "Digite, cole ou toque em um campo abaixo",
-    "clearValue": "Limpar"
+    "clearValue": "Limpar",
+    "sampleValue": "Sample:",
+    "useSample": "Use sample",
+    "usingDefault": "Using default: {{name}}",
+    "changeMedia": "Change"
   },
   "followup": {
     "pickTemplate": "Escolha um template",
@@ -1318,5 +1322,11 @@
     "example": "e.g. {{value}}",
     "quickReply": "Sends the reply “{{text}}” back to you.",
     "delete": "Delete template"
+  },
+  "tplPicker": {
+    "vars": "{{count}} variables",
+    "buttons": "{{count}} buttons",
+    "defaultMedia": "default {{kind}} set",
+    "needsMedia": "needs {{kind}}"
   }
 }

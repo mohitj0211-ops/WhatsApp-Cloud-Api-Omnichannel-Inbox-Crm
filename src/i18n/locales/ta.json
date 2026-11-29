@@ -413,7 +413,11 @@
     "sendTemplate": "Send template",
     "missingValues": "Some fields in this message are empty for this contact",
     "typeOrField": "தட்டச்சு செய்யவும், ஒட்டவும் அல்லது கீழே புலத்தைத் தட்டவும்",
-    "clearValue": "அழி"
+    "clearValue": "அழி",
+    "sampleValue": "Sample:",
+    "useSample": "Use sample",
+    "usingDefault": "Using default: {{name}}",
+    "changeMedia": "Change"
   },
   "followup": {
     "pickTemplate": "ஒரு டெம்ப்ளேட்டைத் தேர்வு செய்",
@@ -1318,5 +1322,11 @@
     "example": "e.g. {{value}}",
     "quickReply": "Sends the reply “{{text}}” back to you.",
     "delete": "Delete template"
+  },
+  "tplPicker": {
+    "vars": "{{count}} variables",
+    "buttons": "{{count}} buttons",
+    "defaultMedia": "default {{kind}} set",
+    "needsMedia": "needs {{kind}}"
   }
 }

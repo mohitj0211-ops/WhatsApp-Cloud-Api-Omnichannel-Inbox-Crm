@@ -35,6 +35,7 @@ import {
   senderContext,
   sendSession,
   sendTemplate,
+  slotSamples,
   slotsOf,
   uploadSendMedia,
   type MediaFormat,
@@ -375,7 +376,7 @@ function Compose({
 
         <Card style={{ gap: 10 }}>
           <Text variant="h3">{t('wa.variables')}</Text>
-          <VariableMapper slots={slots} mapping={mapping} onChange={setLocalMapping} resolve={(s) => values[s.key] ?? ''} />
+          <VariableMapper slots={slots} mapping={mapping} onChange={setLocalMapping} resolve={(s) => values[s.key] ?? ''} samples={slotSamples(template)} />
         </Card>
 
         <Card style={{ gap: 10 }}>
