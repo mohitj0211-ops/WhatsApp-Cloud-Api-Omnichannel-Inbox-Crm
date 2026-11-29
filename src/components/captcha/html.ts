@@ -11,9 +11,16 @@
  */
 import type { CaptchaConfig } from '@ab-ecosystem/sso';
 
+import { env } from '@/config/env';
+
 export type CaptchaMode = 'v2' | 'v3' | 'hcaptcha';
 
-export const captchaMode = (c: CaptchaConfig): CaptchaMode => (c.provider === 'hcaptcha' ? 'hcaptcha' : (c.version ?? 'v2') === 'v3' ? 'v3' : 'v2');
+/**
+ * The SSO auth-config may omit `version`; `EXPO_PUBLIC_RECAPTCHA_VERSION`
+ * then says which kind of reCAPTCHA key the workspace uses (default v2).
+ */
+export const captchaMode = (c: CaptchaConfig): CaptchaMode =>
+  c.provider === 'hcaptcha' ? 'hcaptcha' : (c.version ?? env.recaptchaVersion ?? 'v2') === 'v3' ? 'v3' : 'v2';
 
 export const captchaScriptUrl = (c: CaptchaConfig, onload = 'onCaptchaLoad', lang?: string): string => {
   const hl = lang ? `&hl=${encodeURIComponent(lang)}` : '';

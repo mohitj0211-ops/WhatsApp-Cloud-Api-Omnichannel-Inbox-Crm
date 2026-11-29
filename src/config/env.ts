@@ -20,6 +20,7 @@ const raw = {
   EXPO_PUBLIC_APP_ORIGIN: clean(process.env.EXPO_PUBLIC_APP_ORIGIN),
   EXPO_PUBLIC_INBOX_URL: clean(process.env.EXPO_PUBLIC_INBOX_URL),
   EXPO_PUBLIC_FIREBASE_VAPID_KEY: clean(process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY),
+  EXPO_PUBLIC_RECAPTCHA_VERSION: clean(process.env.EXPO_PUBLIC_RECAPTCHA_VERSION),
 } as const;
 
 // The project id is the user's "Access ID", chosen per account at sign-in
@@ -41,6 +42,11 @@ export const env = {
   inboxUrl: raw.EXPO_PUBLIC_INBOX_URL,
   /** Web push only (Firebase Console > Cloud Messaging > Web Push certificates). */
   firebaseVapidKey: raw.EXPO_PUBLIC_FIREBASE_VAPID_KEY,
+  /** reCAPTCHA key type when the SSO auth-config does not say: 'v2' or 'v3'. */
+  recaptchaVersion: (raw.EXPO_PUBLIC_RECAPTCHA_VERSION === 'v3' ? 'v3' : raw.EXPO_PUBLIC_RECAPTCHA_VERSION === 'v2' ? 'v2' : undefined) as
+    | 'v2'
+    | 'v3'
+    | undefined,
   /** Recorded on SSO sessions as the `client` of select-account. */
   ssoClientLabel: 'inbox-campaigns-app',
 } as const;
