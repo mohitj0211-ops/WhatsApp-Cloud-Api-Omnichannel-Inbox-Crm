@@ -223,6 +223,43 @@ export const fetchAndCacheTemplates = async (channelId: string, onMore?: (all: T
 };
 export const deleteTemplate = (channelId: string, id: string) => crm().templates.delete(channelId, id);
 
+// ---------- templates: folders ----------
+//
+// A template's folder is kept on the template itself, in `extra.folder`, so it
+// follows the template to every device and team member. Updating only `extra`
+// never sends anything to Meta (no `applyForApproval`, no `status`). Folders
+// with no template in them yet are remembered on this device until one is.
+
+const foldersKey = (channelId: string) => `wa.templateFolders.${channelId}`;
+
+/** The folder a template is filed in, or null when it is unfiled. */
+export const templateFolder = (tpl: Template): string | null => {
+  const f = (tpl.extra as { folder?: unknown } | undefined)?.folder;
+  return typeof f === 'string' && f.trim() ? f.trim() : null;
+};
+
+/** Empty folders created on this device for a channel. */
+export const savedFolders = (channelId: string): string[] => readJson<string[]>(foldersKey(channelId)) ?? [];
+export const saveFolders = (channelId: string, names: string[]) =>
+  writeJson(foldersKey(channelId), [...new Set(names.map((n) => n.trim()).filter(Boolean))]);
+
+/** Every folder for a channel: those templates are filed in, plus saved empty ones, A–Z. */
+export const allFolders = (channelId: string, templates: Template[]): string[] =>
+  [...new Set([...templates.map(templateFolder).filter((f): f is string => !!f), ...savedFolders(channelId)])].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  );
+
+/** Files a template in a folder (null = unfiled) and updates the on-device copy. */
+export const setTemplateFolder = async (channelId: string, tpl: Template, folder: string | null): Promise<Template> => {
+  const extra = { ...((tpl.extra as Record<string, unknown> | undefined) ?? {}), folder: folder?.trim() || null };
+  const updated = await crm().templates.update(channelId, tpl.id, { extra: extra as Template['extra'] });
+  // Keep fields the update may not echo back, and record the folder we set.
+  const merged: Template = { ...tpl, ...updated, extra: { ...((updated.extra as object | undefined) ?? {}), ...extra } as Template['extra'] };
+  const cache = cachedTemplates(channelId);
+  if (cache) writeJson(tplKey(channelId), { ...cache, templates: cache.templates.map((x) => (x.id === tpl.id ? merged : x)) } satisfies TemplateCache);
+  return merged;
+};
+
 export type TemplateDraft = {
   name: string;
   category: TemplateCategory;

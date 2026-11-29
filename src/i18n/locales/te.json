@@ -1230,5 +1230,39 @@
     "sendTo": "ఎవరికి పంపాలి",
     "noChats": "చాట్‌లు లేవు",
     "windowNote": "24 గంటల విండో బయట టెంప్లేట్‌లు మాత్రమే పంపగలరు, కాబట్టి పంపడం విఫలం కావచ్చు."
+  },
+  "templateFolders": {
+    "title": "Folders",
+    "all": "All",
+    "unfiled": "Unfiled",
+    "new": "New folder",
+    "rename": "Rename folder",
+    "deleteFolder": "Delete folder",
+    "allCategories": "All categories",
+    "showing": "Showing {{count}} of {{total}}",
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "updated": "Recently updated",
+      "name": "Name A–Z"
+    },
+    "createdOn": "Created {{date}}",
+    "updatedOn": "Updated {{date}}",
+    "moveTo": "Folder",
+    "moveFailed": "Couldn't move the template",
+    "someFailed": "{{count}} template(s) could not be moved. Try again.",
+    "exists": "A folder named \"{{name}}\" already exists",
+    "deleteTitle": "Delete folder \"{{name}}\"?",
+    "deleteBody": "Its {{count}} template(s) stay on the channel and move to Unfiled.",
+    "deleteEmpty": "The folder is empty.",
+    "emptyFolder": "This folder is empty",
+    "emptyFolderBody": "Open a template and pick this folder to file it here.",
+    "newTitle": "New folder",
+    "renameTitle": "Rename folder",
+    "newFor": "For {{name}}",
+    "create": "Create folder",
+    "save": "Save",
+    "nameLabel": "Folder name",
+    "namePlaceholder": "e.g. Masterclass reminders"
   }
 }
