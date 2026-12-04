@@ -16,7 +16,25 @@ import type { Template } from '@ab-ecosystem/cpaas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, CalendarClock, Check, ChevronLeft, FileSpreadsheet, FileText, FlaskConical, Hash, MessageSquareText, Paperclip, Send, Target, UserCheck, UserRound, Users, X, Zap } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  CalendarClock,
+  Check,
+  ChevronLeft,
+  FileSpreadsheet,
+  FileText,
+  FlaskConical,
+  Hash,
+  MessageSquareText,
+  Paperclip,
+  Send,
+  Target,
+  UserCheck,
+  UserRound,
+  Users,
+  X,
+  Zap,
+} from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -424,7 +442,10 @@ function NewCampaign() {
             : t('camp.retargetCount', { group: t(`camp.group.${group}`) });
   const countLabel =
     kind === 'retarget' ? null : count != null ? t(kind === 'leads' || kind === 'selected' ? 'camp.upTo' : 'camp.recipients', { count }) : null;
-  const whenLabel = when === 'later' ? `${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${repeat !== 'off' ? ` · ${t(`camp.rep.${repeat}`)}` : ''}` : t(`camp.when.${when}`);
+  const whenLabel =
+    when === 'later'
+      ? `${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${repeat !== 'off' ? ` · ${t(`camp.rep.${repeat}`)}` : ''}`
+      : t(`camp.when.${when}`);
 
   if (!channels.isLoading && !channel) {
     return (
@@ -473,7 +494,12 @@ function NewCampaign() {
         { i: 2, icon: <Users size={16} color={colors.primary} />, label: t('wiz.who'), value: [audienceLabel, countLabel].filter(Boolean).join(' · ') },
         { i: 3, icon: <CalendarClock size={16} color={colors.primary} />, label: t('wiz.when'), value: whenLabel },
       ].map((r) => (
-        <Pressable key={r.label} onPress={() => go(r.i)} disabled={!reachable(r.i)} style={({ pressed }) => [styles.sumRow, pressed && { backgroundColor: colors.surfaceAlt }]}>
+        <Pressable
+          key={r.label}
+          onPress={() => go(r.i)}
+          disabled={!reachable(r.i)}
+          style={({ pressed }) => [styles.sumRow, pressed && { backgroundColor: colors.surfaceAlt }]}
+        >
           <View style={[styles.sumIcon, { backgroundColor: colors.primarySoft }]}>{r.icon}</View>
           <View style={{ flex: 1, gap: 1 }}>
             <Text variant="micro" tone="faint" style={{ letterSpacing: 0.4 }}>
@@ -642,7 +668,10 @@ function NewCampaign() {
 
           {kind === 'file' ? (
             <View style={{ gap: 10 }}>
-              <Pressable onPress={() => void pickFile()} style={[styles.drop, { borderColor: sheet ? colors.success : colors.borderStrong, borderRadius: radius.md }]}>
+              <Pressable
+                onPress={() => void pickFile()}
+                style={[styles.drop, { borderColor: sheet ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
+              >
                 <FileSpreadsheet size={20} color={sheet ? colors.success : colors.primary} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>
@@ -693,7 +722,9 @@ function NewCampaign() {
                 {(past.data?.data ?? []).map((c) => (
                   <Chip key={c.id} small label={c.name} selected={retargetId === c.id} onPress={() => setRetargetId(c.id)} />
                 ))}
-                {retargetId && !past.data?.data.some((c) => c.id === retargetId) ? <Chip small label={t('camp.thisCampaign')} selected onPress={() => {}} /> : null}
+                {retargetId && !past.data?.data.some((c) => c.id === retargetId) ? (
+                  <Chip small label={t('camp.thisCampaign')} selected onPress={() => {}} />
+                ) : null}
               </Row>
               <Text variant="caption" tone="muted">
                 {t('camp.sendTo')}
@@ -743,7 +774,13 @@ function NewCampaign() {
           </View>
           {when === 'later' ? (
             <View style={{ gap: 10 }}>
-              <DateTimeField label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} value={at} onChange={setAt} minimumDate={new Date()} selected />
+              <DateTimeField
+                label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                value={at}
+                onChange={setAt}
+                minimumDate={new Date()}
+                selected
+              />
               <Text variant="caption" tone="muted">
                 {t('camp.repeat')}
               </Text>
@@ -824,7 +861,13 @@ function NewCampaign() {
       ) : null}
       <Row gap={10}>
         {stepIdx > 0 ? (
-          <Button variant="secondary" title={t('wiz.back')} icon={<ChevronLeft size={18} color={colors.text} />} onPress={() => go(stepIdx - 1)} style={{ minWidth: 110 }} />
+          <Button
+            variant="secondary"
+            title={t('wiz.back')}
+            icon={<ChevronLeft size={18} color={colors.text} />}
+            onPress={() => go(stepIdx - 1)}
+            style={{ minWidth: 110 }}
+          />
         ) : null}
         {last ? (
           <Button
@@ -845,7 +888,14 @@ function NewCampaign() {
   return (
     <Screen title={t('camp.new')} back scroll footer={footer} maxWidth={desktop ? 1180 : undefined}>
       <View style={{ gap: 18, marginTop: 8, paddingBottom: 24 }}>
-        <Stepper steps={STEPS} current={stepIdx} reachable={reachable} onPick={go} compact={!desktop} />
+        <Stepper
+          steps={STEPS}
+          current={stepIdx}
+          reachable={reachable}
+          onPick={go}
+          compact={!desktop}
+          audience={countLabel ?? (kind === 'retarget' ? t(`camp.group.${group}`) : null)}
+        />
         {desktop ? (
           <Row gap={24} style={{ alignItems: 'flex-start' }}>
             <Card style={{ flex: 1, minWidth: 0, gap: 16, padding: 24 }}>{content}</Card>
@@ -895,70 +945,104 @@ function Stepper({
   reachable,
   onPick,
   compact,
+  audience,
 }: {
   steps: { key: string; label: string; ok: boolean }[];
   current: number;
   reachable: (i: number) => boolean;
   onPick: (i: number) => void;
   compact: boolean;
+  /** Who it goes to, e.g. "Up to 299 recipients": always in view. */
+  audience: string | null;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const reach = audience ? (
+    <Pressable onPress={() => onPick(2)} disabled={!reachable(2)} style={[styles.reach, { backgroundColor: colors.primarySoft }]} accessibilityLabel={audience}>
+      <Users size={14} color={colors.primary} />
+      <Text variant="caption" tone="primary" style={{ fontWeight: '800' }} numberOfLines={1}>
+        {audience}
+      </Text>
+    </Pressable>
+  ) : null;
   if (compact) {
     return (
       <View style={{ gap: 8 }}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text variant="bodyStrong">{steps[current].label}</Text>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <Text variant="caption" tone="muted">
             {t('wiz.stepOf', { n: current + 1, total: steps.length })}
           </Text>
+          {reach}
         </Row>
         <Row gap={6}>
-          {steps.map((s, i) => (
-            <Pressable
-              key={s.key}
-              onPress={() => onPick(i)}
-              disabled={!reachable(i)}
-              hitSlop={8}
-              style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < current || (i === current && s.ok) ? colors.primary : i === current ? `${colors.primary}66` : colors.surfaceAlt }}
-            />
-          ))}
+          {steps.map((s, i) => {
+            const done = i < current && s.ok;
+            const on = i === current;
+            return (
+              <Pressable key={s.key} onPress={() => onPick(i)} disabled={!reachable(i)} hitSlop={6} style={{ flex: 1, gap: 6 }}>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: done ? colors.success : on ? colors.primary : colors.surfaceAlt }} />
+                <Row gap={3} style={{ alignItems: 'center', justifyContent: 'center' }}>
+                  {done ? <Check size={11} color={colors.success} strokeWidth={3} /> : null}
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 11,
+                      textAlign: 'center',
+                      fontWeight: on ? '800' : '600',
+                      color: on ? colors.primary : done ? colors.success : colors.textFaint,
+                    }}
+                  >
+                    {s.label}
+                  </Text>
+                </Row>
+              </Pressable>
+            );
+          })}
         </Row>
       </View>
     );
   }
   return (
-    <Row style={{ alignItems: 'center', width: '100%', overflow: 'hidden' }}>
-      {steps.map((s, i) => {
-        const done = i < current && s.ok;
-        const on = i === current;
-        const can = reachable(i);
-        return (
-          <Row key={s.key} style={i < steps.length - 1 ? { flex: 1, minWidth: 0, alignItems: 'center' } : { flexShrink: 0, alignItems: 'center' }}>
-            <Pressable onPress={() => onPick(i)} disabled={!can} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0, opacity: can || on ? 1 : 0.5 }}>
-              <View
-                style={[
-                  styles.dot,
-                  { backgroundColor: done ? colors.success : on ? colors.primary : colors.surfaceAlt, borderColor: on ? colors.primary : 'transparent' },
-                ]}
+    <View style={{ gap: 10 }}>
+      {reach ? <Row style={{ justifyContent: 'flex-end' }}>{reach}</Row> : null}
+      <Row style={{ alignItems: 'center', width: '100%', overflow: 'hidden' }}>
+        {steps.map((s, i) => {
+          const done = i < current && s.ok;
+          const on = i === current;
+          const can = reachable(i);
+          return (
+            <Row key={s.key} style={i < steps.length - 1 ? { flex: 1, minWidth: 0, alignItems: 'center' } : { flexShrink: 0, alignItems: 'center' }}>
+              <Pressable
+                onPress={() => onPick(i)}
+                disabled={!can}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0, opacity: can || on ? 1 : 0.5 }}
               >
-                {done ? (
-                  <Check size={14} color="#fff" strokeWidth={3} />
-                ) : (
-                  <Text variant="caption" style={{ color: on ? '#fff' : colors.textMuted, fontWeight: '800' }}>
-                    {i + 1}
-                  </Text>
-                )}
-              </View>
-              <Text variant="bodyStrong" numberOfLines={1} style={{ color: on ? colors.text : colors.textMuted, flexShrink: 1 }}>
-                {s.label}
-              </Text>
-            </Pressable>
-            {i < steps.length - 1 ? <View style={{ flex: 1, minWidth: 12, height: 2, marginHorizontal: 8, backgroundColor: done ? colors.success : colors.border }} /> : null}
-          </Row>
-        );
-      })}
-    </Row>
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: done ? colors.success : on ? colors.primary : colors.surfaceAlt, borderColor: on ? colors.primary : 'transparent' },
+                  ]}
+                >
+                  {done ? (
+                    <Check size={14} color="#fff" strokeWidth={3} />
+                  ) : (
+                    <Text variant="caption" style={{ color: on ? '#fff' : colors.textMuted, fontWeight: '800' }}>
+                      {i + 1}
+                    </Text>
+                  )}
+                </View>
+                <Text variant="bodyStrong" numberOfLines={1} style={{ color: on ? colors.text : colors.textMuted, flexShrink: 1 }}>
+                  {s.label}
+                </Text>
+              </Pressable>
+              {i < steps.length - 1 ? (
+                <View style={{ flex: 1, minWidth: 12, height: 2, marginHorizontal: 8, backgroundColor: done ? colors.success : colors.border }} />
+              ) : null}
+            </Row>
+          );
+        })}
+      </Row>
+    </View>
   );
 }
 
@@ -983,6 +1067,7 @@ const styles = StyleSheet.create({
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 10 },
   sumIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   warn: { padding: 12, alignItems: 'center' },
+  reach: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, maxWidth: 260 },
   dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
 });
 

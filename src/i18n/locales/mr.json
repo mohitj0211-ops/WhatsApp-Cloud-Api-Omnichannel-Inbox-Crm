@@ -1507,10 +1507,10 @@
   },
   "wiz": {
     "message": "Message",
-    "personalise": "Personalise",
+    "personalise": "Details",
     "audience": "Audience",
     "schedule": "Schedule",
-    "review": "Review & send",
+    "review": "Send",
     "next": "Next: {{step}}",
     "back": "Back",
     "stepOf": "Step {{n}} of {{total}}",
@@ -1552,5 +1552,23 @@
   "theme": {
     "toLight": "Switch to light theme",
     "toDark": "Switch to dark theme"
+  },
+  "tplCard": {
+    "blank": "blank {{n}}",
+    "hasMedia": "Has {{kind}}",
+    "needsMedia": "Needs {{kind}}",
+    "blanks_one": "{{count}} blank to fill",
+    "blanks_other": "{{count}} blanks to fill",
+    "allTemplates": "All templates",
+    "sampleNote": "Shown with WhatsApp's sample values. You choose the real values in the next step.",
+    "use": "Use this template",
+    "chosen": "Using this template",
+    "inUse": "In use",
+    "sort": "Change sort order",
+    "fieldHint_one": "{{count}} approved template to choose from",
+    "fieldHint_other": "{{count}} approved templates to choose from",
+    "change": "Change",
+    "browse": "Browse",
+    "clickToPreview": "Click a template to preview it here."
   }
 }

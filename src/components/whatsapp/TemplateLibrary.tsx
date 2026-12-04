@@ -38,6 +38,7 @@ import {
 } from '@/services/crm/whatsapp';
 import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
+import { CategoryBadge, ReadableBody } from '@/components/whatsapp/TemplatePicker';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TemplateDetail } from './TemplateDetail';
 
@@ -697,7 +698,7 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
         />
       ) : null}
       {list.map((tpl, i) => {
-        const body = parseTemplate(tpl.components).body;
+        const parsedTpl = parseTemplate(tpl.components);
         const f = templateFolder(tpl);
         const border = i < list.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : null;
         const isSel = selected.has(tpl.id);
@@ -718,14 +719,12 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
                 <Text variant="bodyStrong" numberOfLines={1}>
                   {tpl.name}
                 </Text>
-                <Text variant="caption" tone="muted" numberOfLines={1}>
-                  {body.replace(/\s+/g, ' ') || '—'}
-                </Text>
+                <ReadableBody tpl={tpl} parsed={parsedTpl} lines={1} />
               </View>
             </Row>
-            <Text variant="caption" tone="muted" style={styles.cCat} numberOfLines={1}>
-              {t(`whatsapp.category.${tpl.category}`, { defaultValue: tpl.category })}
-            </Text>
+            <View style={styles.cCat}>
+              <CategoryBadge category={tpl.category} />
+            </View>
             <View style={styles.cFolder}>
               {f ? (
                 <Row gap={6}>
@@ -761,13 +760,14 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
               <Text variant="bodyStrong" numberOfLines={1}>
                 {tpl.name}
               </Text>
-              <Text variant="caption" tone="muted" numberOfLines={2}>
-                {body || '—'}
-              </Text>
-              <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }} numberOfLines={1}>
-                {t(`whatsapp.category.${tpl.category}`, { defaultValue: tpl.category })} · {dateOf(tpl)}
-                {f ? ` · ${f}` : ''}
-              </Text>
+              <ReadableBody tpl={tpl} parsed={parsedTpl} lines={2} />
+              <Row gap={8} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <CategoryBadge category={tpl.category} />
+                <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }} numberOfLines={1}>
+                  {dateOf(tpl)}
+                  {f ? ` · ${f}` : ''}
+                </Text>
+              </Row>
             </View>
             <StatusPill label={t(`whatsapp.status.${tpl.status}`)} color={statusColor(tpl.status)} />
           </Pressable>

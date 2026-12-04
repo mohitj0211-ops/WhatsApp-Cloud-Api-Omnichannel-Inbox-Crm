@@ -1,39 +1,135 @@
 /**
- * A row showing the chosen approved template; tapping opens a browser of the
- * channel's approved templates (from the saved copy) with the same tools as
- * template management: folders, search, category filter and sort. Each row
- * says what the template needs: variables, buttons, and whether a default
- * header media is saved.
+ * Choosing an approved template, made easy to scan.
  *
- * Desktop: a wide dialog with folders on the left. Phones: folder chips above
- * the list.
+ * The field shows the chosen template; tapping it opens the chooser:
+ * - every template as a readable card: its message with Meta's sample values
+ *   filled in (blanks marked), a coloured type badge, what it needs (image,
+ *   blanks, buttons), its folder and date;
+ * - search, folders, type and sort;
+ * - a big WhatsApp preview before choosing: beside the list on wide screens
+ *   (click a card to preview, "Use this template" to choose, or double-click),
+ *   or as its own page on phones (tap a card, then "Use this template").
  */
 import type { Template, TemplateCategory } from '@ab-ecosystem/cpaas';
 import dayjs from 'dayjs';
-import { Check, ChevronDown, FileText, Folder, FolderOpen, Image as ImageIcon, Inbox, LayoutGrid, MessageSquareText, Video } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  Check,
+  ChevronDown,
+  FileText,
+  Folder,
+  FolderOpen,
+  Image as ImageIcon,
+  Inbox,
+  LayoutGrid,
+  ListChecks,
+  MessageSquareText,
+  MousePointerClick,
+  Video,
+} from 'lucide-react-native';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Chip, ChipRow, Row, SearchField, SegmentedControl, Sheet, Text } from '@/components/ui';
+import { Button, Row, SearchField, Sheet, Text } from '@/components/ui';
+import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
-import { allFolders, parseTemplate, slotsOf, templateDefaultMedia, templateFolder } from '@/services/crm/whatsapp';
+import { allFolders, parseTemplate, slotsOf, templateDefaultMedia, templateFolder, templateSamples, type ParsedTemplate } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type SortBy = 'newest' | 'oldest' | 'name';
 type FolderFilter = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'folder'; name: string };
 const CATEGORIES: TemplateCategory[] = ['MARKETING', 'UTILITY', 'AUTHENTICATION'];
+const SORTS: SortBy[] = ['newest', 'oldest', 'name'];
 const time = (iso: string | undefined) => (iso ? new Date(iso).getTime() || 0 : 0);
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
+
+/** Each template type gets its own colour, everywhere templates are shown. */
+export function useCategoryColor() {
+  const { colors } = useTheme();
+  return (c: string | undefined) => (c === 'MARKETING' ? colors.accent : c === 'UTILITY' ? colors.primary : c === 'AUTHENTICATION' ? colors.warning : colors.textMuted);
+}
+
+export function CategoryBadge({ category }: { category: string | undefined }) {
+  const { t } = useTranslation();
+  const color = useCategoryColor()(category);
+  return (
+    <View style={[styles.badge, { backgroundColor: `${color}22` }]}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text variant="micro" style={{ color, letterSpacing: 0.3, fontWeight: '700' }}>
+        {t(`whatsapp.category.${category}`, { defaultValue: category ?? '' }).toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+function Tag({ icon, label, tone }: { icon: ReactNode; label: string; tone?: 'warn' | 'ok' }) {
+  const { colors } = useTheme();
+  const fg = tone === 'warn' ? colors.warning : tone === 'ok' ? colors.success : colors.textMuted;
+  const bg = tone === 'warn' ? colors.warningSoft : tone === 'ok' ? colors.successSoft : colors.surfaceAlt;
+  return (
+    <View style={[styles.tag, { backgroundColor: bg }]}>
+      {icon}
+      <Text variant="micro" style={{ color: fg, letterSpacing: 0, fontWeight: '600' }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** The message as people read it: sample values filled in (bold), blanks without a sample shown as a soft chip. */
+export function ReadableBody({ tpl, parsed, lines = 3 }: { tpl: Template; parsed: ParsedTemplate; lines?: number }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const samples = templateSamples(tpl).body;
+  const parts = (parsed.body || '—').replace(/\*([^*\n]+)\*/g, '$1').replace(/\s*\n+\s*/g, ' ').split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g);
+  return (
+    <Text numberOfLines={lines} style={{ color: colors.textMuted, fontSize: 14, lineHeight: 20 }}>
+      {parts.map((p, i) => {
+        const m = /^\{\{\s*([a-zA-Z0-9_]+)\s*\}\}$/.exec(p);
+        if (!m) return <Fragment key={i}>{p}</Fragment>;
+        const v = samples[m[1]];
+        return (
+          <Text key={i} style={{ color: v ? colors.text : colors.primary, fontWeight: '700', backgroundColor: v ? 'transparent' : colors.primarySoft }}>
+            {v || ` ${t('tplCard.blank', { n: m[1] })} `}
+          </Text>
+        );
+      })}
+    </Text>
+  );
+}
+
+/** What a template needs and has, as small tags. */
+function Needs({ tpl, parsed }: { tpl: Template; parsed: ParsedTemplate }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const vars = slotsOf(parsed).length;
+  const fmt = parsed.header.format;
+  const media = fmt === 'IMAGE' || fmt === 'VIDEO' || fmt === 'DOCUMENT';
+  const hasDefault = !!templateDefaultMedia(tpl);
+  const MediaIcon = fmt === 'VIDEO' ? Video : fmt === 'DOCUMENT' ? FileText : ImageIcon;
+  const kind = media ? t(`tplDetail.header.${fmt}`).toLowerCase() : '';
+  return (
+    <Row gap={6} style={{ flexWrap: 'wrap' }}>
+      {media ? (
+        <Tag
+          icon={<MediaIcon size={12} color={hasDefault ? colors.success : colors.warning} />}
+          label={hasDefault ? t('tplCard.hasMedia', { kind }) : t('tplCard.needsMedia', { kind })}
+          tone={hasDefault ? 'ok' : 'warn'}
+        />
+      ) : null}
+      {vars ? <Tag icon={<ListChecks size={12} color={colors.textMuted} />} label={t('tplCard.blanks', { count: vars })} /> : null}
+      {parsed.buttons.length ? <Tag icon={<MousePointerClick size={12} color={colors.textMuted} />} label={t('tplPicker.buttons', { count: parsed.buttons.length })} /> : null}
+    </Row>
+  );
+}
 
 function SideItem({ icon, label, count, selected, onPress }: { icon: ReactNode; label: string; count: number; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      onPress={onPress}
-      style={(state) => [styles.side, { backgroundColor: selected ? colors.primarySoft : isHovered(state) ? colors.surfaceAlt : 'transparent' }]}
-    >
+    <Pressable onPress={onPress} style={(state) => [styles.side, { backgroundColor: selected ? colors.primarySoft : isHovered(state) ? colors.surfaceAlt : 'transparent' }]}>
       {icon}
       <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: selected ? '700' : '500', color: selected ? colors.primary : colors.text }}>
         {label}
@@ -45,16 +141,74 @@ function SideItem({ icon, label, count, selected, onPress }: { icon: ReactNode; 
   );
 }
 
+function Pill({ label, on, onPress, color, icon }: { label: string; on: boolean; onPress: () => void; color?: string; icon?: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.pill, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}
+    >
+      {icon ?? (color ? <View style={[styles.dot, { backgroundColor: color }]} /> : null)}
+      <Text variant="caption" style={{ color: on ? colors.primary : colors.text, fontWeight: on ? '700' : '500' }} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The big preview of one template, with its facts and the choose button. */
+function TemplateFocus({ tpl, chosen, onUse, onBack }: { tpl: Template; chosen: boolean; onUse: () => void; onBack?: () => void }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const parsed = parseTemplate(tpl.components);
+  const samples = templateSamples(tpl);
+  const f = templateFolder(tpl);
+  return (
+    <View style={{ gap: 12, flex: 1 }}>
+      {onBack ? (
+        <Pressable onPress={onBack} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
+          <ArrowLeft size={18} color={colors.primary} />
+          <Text variant="bodyStrong" tone="primary">
+            {t('tplCard.allTemplates')}
+          </Text>
+        </Pressable>
+      ) : null}
+      <View style={{ gap: 6 }}>
+        <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+          <CategoryBadge category={tpl.category} />
+          {f ? <Tag icon={<Folder size={12} color={colors.textMuted} />} label={f} /> : null}
+          <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
+            {[tpl.language, dayjs(tpl.createdAt).format('D MMM YYYY')].filter(Boolean).join(' · ')}
+          </Text>
+        </Row>
+        <Text variant="h3" selectable>
+          {tpl.name}
+        </Text>
+        <Needs tpl={tpl} parsed={parsed} />
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
+        <TemplatePreview template={parsed} values={(n) => samples.body[n] || undefined} headerValues={(n) => samples.header[n] || undefined} />
+        <Text variant="micro" tone="faint" style={{ marginTop: 8, letterSpacing: 0 }}>
+          {t('tplCard.sampleNote')}
+        </Text>
+      </ScrollView>
+      <Button title={chosen ? t('tplCard.chosen') : t('tplCard.use')} icon={chosen ? <Check size={18} color="#fff" /> : undefined} onPress={onUse} />
+    </View>
+  );
+}
+
 export function TemplatePicker({ channelId, value, onPick, label }: { channelId: string | null; value: string; onPick: (t: Template) => void; label?: string }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
+  const catColor = useCategoryColor();
   const templates = useTemplates(channelId, 'approved');
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<'all' | TemplateCategory>('all');
   const [sortBy, setSortBy] = useState<SortBy>('newest');
   const [folder, setFolder] = useState<FolderFilter>({ kind: 'all' });
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   const data = useMemo(() => templates.data ?? [], [templates.data]);
   const current = data.find((x) => x.id === value);
@@ -82,14 +236,16 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
     return out.sort(by[sortBy]);
   }, [data, q, category, folder, sortBy]);
 
+  const focus = data.find((x) => x.id === focusId) ?? (desktop ? (current ?? list[0]) : undefined);
   const pick = (x: Template) => {
     onPick(x);
     setOpen(false);
+    setFocusId(null);
   };
   const isFolder = (name: string) => folder.kind === 'folder' && folder.name === name;
 
   const sidebar = (
-    <View style={{ width: 210, gap: 2 }}>
+    <View style={{ width: 200, gap: 2 }}>
       <Text variant="micro" tone="faint" style={{ paddingHorizontal: 10, paddingBottom: 6 }}>
         {t('templateFolders.title').toUpperCase()}
       </Text>
@@ -120,118 +276,157 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
     </View>
   );
 
-  const folderChips = (
-    <ChipRow bleed={0}>
-      <Chip small label={`${t('templateFolders.all')} · ${data.length}`} selected={folder.kind === 'all'} onPress={() => setFolder({ kind: 'all' })} />
-      <Chip
-        small
-        label={`${t('templateFolders.unfiled')} · ${countIn({ kind: 'unfiled' })}`}
-        selected={folder.kind === 'unfiled'}
-        onPress={() => setFolder({ kind: 'unfiled' })}
-      />
-      {folders.map((f) => (
-        <Chip
-          key={f}
-          small
-          icon={<Folder size={14} color={isFolder(f) ? colors.primary : colors.textMuted} />}
-          label={`${f} · ${countIn({ kind: 'folder', name: f })}`}
-          selected={isFolder(f)}
-          onPress={() => setFolder({ kind: 'folder', name: f })}
-        />
-      ))}
-    </ChipRow>
-  );
-
-  const renderItem = ({ item }: { item: Template }) => {
+  const card = ({ item }: { item: Template }) => {
     const parsed = parseTemplate(item.components);
-    const vars = slotsOf(parsed).length;
+    const chosen = item.id === value;
+    const focused = desktop && focus?.id === item.id;
     const f = templateFolder(item);
-    const hasDefault = !!templateDefaultMedia(item);
-    const fmt = parsed.header.format;
-    const Icon = fmt === 'IMAGE' ? ImageIcon : fmt === 'VIDEO' ? Video : fmt === 'DOCUMENT' ? FileText : MessageSquareText;
-    const selected = item.id === value;
     return (
       <Pressable
-        onPress={() => pick(item)}
+        onPress={() => setFocusId(item.id)}
+        // Double-click chooses straight away on wide screens.
+        {...(desktop ? ({ onDoubleClick: () => pick(item) } as object) : {})}
         style={(state) => [
-          styles.option,
+          styles.card,
           {
-            borderRadius: radius.md,
-            borderColor: selected ? colors.primary : colors.border,
-            backgroundColor: selected ? colors.primarySoft : isHovered(state) || state.pressed ? colors.surfaceAlt : colors.surface,
+            borderRadius: radius.lg,
+            borderColor: focused ? colors.primary : chosen ? colors.success : colors.border,
+            borderLeftColor: catColor(item.category),
+            backgroundColor: focused ? colors.primarySoft : isHovered(state) || state.pressed ? colors.surfaceAlt : colors.surface,
           },
         ]}
       >
-        <View style={[styles.kind, { backgroundColor: hasDefault ? colors.successSoft : colors.surfaceAlt }]}>
-          <Icon size={16} color={hasDefault ? colors.success : colors.textMuted} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Row gap={6}>
-            <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {item.name}
+        <Row gap={8} style={{ alignItems: 'center' }}>
+          <CategoryBadge category={item.category} />
+          {f ? (
+            <Row gap={4} style={{ alignItems: 'center', flexShrink: 1 }}>
+              <Folder size={12} color={colors.textFaint} />
+              <Text variant="micro" tone="faint" numberOfLines={1} style={{ letterSpacing: 0, flexShrink: 1 }}>
+                {f}
+              </Text>
+            </Row>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {chosen ? (
+            <Row gap={4} style={{ alignItems: 'center' }}>
+              <Check size={14} color={colors.success} strokeWidth={3} />
+              <Text variant="micro" style={{ color: colors.success, letterSpacing: 0, fontWeight: '700' }}>
+                {t('tplCard.inUse')}
+              </Text>
+            </Row>
+          ) : (
+            <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
+              {dayjs(item.createdAt).format('D MMM YYYY')}
             </Text>
-            {selected ? <Check size={16} color={colors.primary} /> : null}
-          </Row>
-          <Text variant="caption" tone="muted" numberOfLines={2}>
-            {parsed.body || '—'}
-          </Text>
-          <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }} numberOfLines={1}>
-            {[
-              t(`whatsapp.category.${item.category}`, { defaultValue: item.category }),
-              t('tplPicker.vars', { count: vars }),
-              parsed.buttons.length ? t('tplPicker.buttons', { count: parsed.buttons.length }) : null,
-              fmt === 'IMAGE' || fmt === 'VIDEO' || fmt === 'DOCUMENT'
-                ? hasDefault
-                  ? t('tplPicker.defaultMedia', { kind: t(`tplDetail.header.${fmt}`).toLowerCase() })
-                  : t('tplPicker.needsMedia', { kind: t(`tplDetail.header.${fmt}`).toLowerCase() })
-                : null,
-              f,
-              dayjs(item.createdAt).format('D MMM YYYY'),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
+          )}
+        </Row>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {item.name}
+        </Text>
+        <ReadableBody tpl={item} parsed={parsed} lines={desktop ? 2 : 3} />
+        <Needs tpl={item} parsed={parsed} />
       </Pressable>
     );
   };
 
-  const browser = (
-    <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+  const filters = (
+    <View style={{ gap: 10 }}>
       <SearchField value={q} onChangeText={setQ} placeholder={t('whatsapp.searchTemplates')} autoFocus={desktop} />
-      {!desktop ? folderChips : null}
-      <View style={desktop ? styles.toolbarRow : { gap: 8 }}>
-        <ChipRow bleed={0}>
-          <Chip small label={t('templateFolders.allCategories')} selected={category === 'all'} onPress={() => setCategory('all')} />
-          {CATEGORIES.map((c) => (
-            <Chip key={c} small label={t(`whatsapp.category.${c}`)} selected={category === c} onPress={() => setCategory(c)} />
+      {!desktop ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Pill label={`${t('templateFolders.all')} · ${data.length}`} on={folder.kind === 'all'} onPress={() => setFolder({ kind: 'all' })} />
+          <Pill label={`${t('templateFolders.unfiled')} · ${countIn({ kind: 'unfiled' })}`} on={folder.kind === 'unfiled'} onPress={() => setFolder({ kind: 'unfiled' })} />
+          {folders.map((f) => (
+            <Pill
+              key={f}
+              icon={<Folder size={13} color={isFolder(f) ? colors.primary : colors.textMuted} />}
+              label={`${f} · ${countIn({ kind: 'folder', name: f })}`}
+              on={isFolder(f)}
+              onPress={() => setFolder({ kind: 'folder', name: f })}
+            />
           ))}
-        </ChipRow>
-        <View style={desktop ? { width: 270 } : undefined}>
-          <SegmentedControl
-            value={sortBy}
-            onChange={setSortBy}
-            options={[
-              { value: 'newest', label: t('templateFolders.sort.newest') },
-              { value: 'oldest', label: t('templateFolders.sort.oldest') },
-              { value: 'name', label: t('templateFolders.sort.name') },
-            ]}
-          />
-        </View>
-      </View>
+        </ScrollView>
+      ) : null}
+      <Row gap={8} style={{ alignItems: 'center' }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flex: 1 }}>
+          <Pill label={t('templateFolders.allCategories')} on={category === 'all'} onPress={() => setCategory('all')} />
+          {CATEGORIES.map((c) => (
+            <Pill key={c} label={t(`whatsapp.category.${c}`)} color={catColor(c)} on={category === c} onPress={() => setCategory(c)} />
+          ))}
+        </ScrollView>
+        <Pressable
+          onPress={() => setSortBy(SORTS[(SORTS.indexOf(sortBy) + 1) % SORTS.length])}
+          style={[styles.pill, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('tplCard.sort')}
+        >
+          <ArrowUpDown size={13} color={colors.textMuted} />
+          <Text variant="caption" style={{ fontWeight: '600' }}>
+            {t(`templateFolders.sort.${sortBy}`)}
+          </Text>
+        </Pressable>
+      </Row>
       <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
         {t('templateFolders.showing', { count: list.length, total: data.length })}
       </Text>
-      {templates.isLoading ? <ActivityIndicator color={colors.primary} style={{ margin: 16 }} /> : null}
-      <FlatList
-        data={list}
-        keyExtractor={(x) => x.id}
-        style={{ maxHeight: desktop ? 460 : 420 }}
-        ListEmptyComponent={templates.isLoading ? undefined : <Text tone="muted">{t('wa.noApproved')}</Text>}
-        renderItem={renderItem}
-        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-      />
     </View>
+  );
+
+  const listView = (
+    <FlatList
+      data={list}
+      keyExtractor={(x) => x.id}
+      style={{ maxHeight: desktop ? 470 : undefined, flexGrow: desktop ? 0 : 1 }}
+      contentContainerStyle={{ paddingBottom: 8 }}
+      ListEmptyComponent={templates.isLoading ? <ActivityIndicator color={colors.primary} style={{ margin: 16 }} /> : <Text tone="muted">{t('wa.noApproved')}</Text>}
+      renderItem={card}
+      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+    />
+  );
+
+  const field = (
+    <Pressable
+      onPress={() => setOpen(true)}
+      disabled={!channelId}
+      style={(state) => [
+        styles.select,
+        {
+          borderRadius: radius.lg,
+          borderColor: current ? catColor(current.category) : colors.border,
+          backgroundColor: isHovered(state) ? colors.surfaceAlt : colors.surface,
+          opacity: channelId ? 1 : 0.5,
+        },
+      ]}
+    >
+      <View style={[styles.fieldIcon, { backgroundColor: current ? `${catColor(current.category)}22` : colors.surfaceAlt }]}>
+        <MessageSquareText size={18} color={current ? catColor(current.category) : colors.textMuted} />
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        {current ? (
+          <>
+            <Row gap={8} style={{ alignItems: 'center' }}>
+              <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {current.name}
+              </Text>
+              <CategoryBadge category={current.category} />
+            </Row>
+            <ReadableBody tpl={current} parsed={parseTemplate(current.components)} lines={2} />
+          </>
+        ) : (
+          <>
+            <Text variant="bodyStrong">{t('followup.pickTemplate')}</Text>
+            <Text variant="caption" tone="muted">
+              {t('tplCard.fieldHint', { count: data.length })}
+            </Text>
+          </>
+        )}
+      </View>
+      <View style={[styles.change, { backgroundColor: colors.primarySoft }]}>
+        <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
+          {current ? t('tplCard.change') : t('tplCard.browse')}
+        </Text>
+        <ChevronDown size={14} color={colors.primary} />
+      </View>
+    </Pressable>
   );
 
   return (
@@ -241,39 +436,45 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
           {label}
         </Text>
       ) : null}
-      <Pressable
-        onPress={() => setOpen(true)}
-        disabled={!channelId}
-        style={[styles.select, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface, opacity: channelId ? 1 : 0.5 }]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" numberOfLines={1} tone={current ? 'default' : 'muted'}>
-            {current?.name ?? t('followup.pickTemplate')}
-          </Text>
-          {current ? (
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {[templateFolder(current), parseTemplate(current.components).body].filter(Boolean).join(' · ')}
-            </Text>
-          ) : null}
-        </View>
-        <ChevronDown size={18} color={colors.textMuted} />
-      </Pressable>
+      {field}
       {open ? (
         <Sheet
           open
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            setFocusId(null);
+          }}
           title={t('followup.pickTemplate')}
           subtitle={t('followup.approvedOnly')}
           scroll={false}
-          width={desktop ? 920 : undefined}
+          width={desktop ? 1180 : undefined}
         >
           {desktop ? (
-            <Row gap={16} style={{ alignItems: 'flex-start' }}>
+            <Row gap={18} style={{ alignItems: 'stretch', height: 640 }}>
               {sidebar}
-              {browser}
+              <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+                {filters}
+                {listView}
+              </View>
+              <View style={[styles.focusPane, { borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.lg }]}>
+                {focus ? (
+                  <TemplateFocus tpl={focus} chosen={focus.id === value} onUse={() => pick(focus)} />
+                ) : (
+                  <Text tone="muted" center style={{ marginTop: 40 }}>
+                    {t('tplCard.clickToPreview')}
+                  </Text>
+                )}
+              </View>
             </Row>
+          ) : focus ? (
+            <View style={{ height: 620 }}>
+              <TemplateFocus tpl={focus} chosen={focus.id === value} onUse={() => pick(focus)} onBack={() => setFocusId(null)} />
+            </View>
           ) : (
-            browser
+            <View style={{ gap: 12, height: 620 }}>
+              {filters}
+              {listView}
+            </View>
           )}
         </Sheet>
       ) : null}
@@ -282,9 +483,14 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
 }
 
 const styles = StyleSheet.create({
-  select: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 54, borderWidth: 1 },
-  option: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderWidth: 1 },
-  kind: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 64, borderWidth: 1.5 },
+  fieldIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  change: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  card: { padding: 14, gap: 8, borderWidth: 1, borderLeftWidth: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
   side: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
-  toolbarRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  focusPane: { width: 380, padding: 16, borderWidth: StyleSheet.hairlineWidth },
 });
