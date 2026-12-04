@@ -4,7 +4,7 @@
  * tap inserts that field (filled per lead at send time). A value that is just
  * one field is stored as that field. Everything starts empty.
  */
-import { X } from 'lucide-react-native';
+import { Check, Sparkles, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +49,7 @@ export function VariableMapper({
   resolve,
   extraFields,
   samples,
+  contextOf,
 }: {
   slots: Slot[];
   mapping: Record<string, VariableSource>;
@@ -59,6 +60,8 @@ export function VariableMapper({
   extraFields?: FieldOption[];
   /** Meta's approved sample value per slot key, shown as a hint with a "Use sample" shortcut. */
   samples?: Record<string, string>;
+  /** The words around a slot in the message ("Hi … , this is Pooja"), so it's clear what goes there. */
+  contextOf?: (slot: Slot) => string | undefined;
 }) {
   const { t } = useTranslation();
   const leadFields = useVariableFields();
@@ -81,9 +84,11 @@ export function VariableMapper({
 
   return (
     <View style={{ gap: 10 }}>
-      {slots.map((s) => (
+      {slots.map((s, i) => (
         <VariableRow
           key={s.key}
+          index={i + 1}
+          context={contextOf?.(s)}
           slot={s}
           text={toText(mapping[s.key])}
           fields={fields}
@@ -100,6 +105,8 @@ export function VariableMapper({
 }
 
 function VariableRow({
+  index,
+  context,
   slot,
   text,
   fields,
@@ -110,6 +117,8 @@ function VariableRow({
   showResolved,
   sample,
 }: {
+  index: number;
+  context?: string;
   slot: Slot;
   text: string;
   fields: FieldOption[];
@@ -132,14 +141,48 @@ function VariableRow({
   };
   const hasTokens = /\[\[\s*[a-zA-Z0-9_]+\s*\]\]/.test(text);
 
+  const filled = !!text.trim();
   return (
-    <View style={{ gap: 6 }}>
-      <View style={[styles.box, { borderRadius: radius.md, borderColor: active ? colors.primary : text ? colors.border : colors.warning, backgroundColor: colors.surface }]}>
-        <View style={[styles.slot, { backgroundColor: colors.primarySoft }]}>
-          <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
-            {slotLabel(slot, t)}
-          </Text>
+    <View
+      style={[
+        styles.card,
+        {
+          borderRadius: radius.lg,
+          backgroundColor: colors.surfaceAlt,
+          borderColor: active ? colors.primary : colors.border,
+          borderLeftColor: filled ? colors.success : colors.warning,
+        },
+      ]}
+    >
+      <View style={styles.head}>
+        <View style={[styles.num, { backgroundColor: filled ? colors.success : colors.primary }]}>
+          {filled ? <Check size={13} color="#fff" strokeWidth={3} /> : <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{index}</Text>}
         </View>
+        <Text variant="bodyStrong" style={{ flex: 1 }}>
+          {slot.part === 'button' ? t('wa.blankLink', { n: slot.name }) : slot.part === 'header' ? t('wa.blankHeader', { n: slot.name }) : t('wa.blankN', { n: slot.name })}
+        </Text>
+        <Text variant="micro" style={{ color: filled ? colors.success : colors.warning, letterSpacing: 0.3, fontWeight: '700' }}>
+          {(filled ? t('wa.filled') : t('wa.needed')).toUpperCase()}
+        </Text>
+      </View>
+      {context ? (
+        <Text variant="caption" tone="muted" numberOfLines={2}>
+          {context.split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g).map((p, i) =>
+            /^\{\{/.test(p) ? (
+              new RegExp(`^\\{\\{\\s*${slot.name}\\s*\\}\\}$`).test(p) ? (
+                <Text key={i} variant="caption" style={{ color: colors.primary, fontWeight: '800', backgroundColor: colors.primarySoft }}>
+                  {` ${t('wa.thisBlank')} `}
+                </Text>
+              ) : (
+                '…'
+              )
+            ) : (
+              p
+            ),
+          )}
+        </Text>
+      ) : null}
+      <View style={[styles.box, { borderRadius: radius.md, borderColor: active ? colors.primary : colors.borderStrong, backgroundColor: colors.surface }]}>
         <TextInput
           value={text}
           onChangeText={onChange}
@@ -158,27 +201,10 @@ function VariableRow({
           </Pressable>
         ) : null}
       </View>
-      {sample ? (
-        <View style={styles.sampleRow}>
-          <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {t('wa.sampleValue')}{' '}
-            <Text variant="caption" style={{ fontWeight: '600' }}>
-              {sample}
-            </Text>
-          </Text>
-          {text !== sample ? (
-            <Pressable onPress={() => onChange(sample)} hitSlop={8} accessibilityLabel={t('wa.useSample')}>
-              <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
-                {t('wa.useSample')}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
       {hasTokens ? (
         <Text variant="caption" tone="muted" numberOfLines={2}>
           {t('wa.looksLike')}{' '}
-          <Text variant="caption" style={{ fontWeight: '600' }}>
+          <Text variant="caption" style={{ fontWeight: '600', color: colors.text }}>
             {text.replace(FIELD_TOKEN, (_: string, k: string) => `{${labelOf(k)}}`)}
           </Text>
         </Text>
@@ -188,20 +214,29 @@ function VariableRow({
           {resolved ? `→ ${resolved}` : t('wa.emptyForLead')}
         </Text>
       ) : null}
-      {active ? (
-        <ChipRow bleed={0}>
-          {fields.map((f) => (
-            <Chip key={f.key} small label={`+ ${f.label}`} onPress={() => insert(f.key)} />
-          ))}
-        </ChipRow>
-      ) : null}
+      {/* Quick fills: the approved sample, then contact fields (all of them while typing in this box). */}
+      <ChipRow bleed={0}>
+        {sample && text !== sample ? (
+          <Pressable onPress={() => onChange(sample)} style={[styles.quick, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]} accessibilityLabel={t('wa.useSample')}>
+            <Sparkles size={13} color={colors.primary} />
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.primary, fontWeight: '700', maxWidth: 260 }}>
+              {t('wa.useSampleValue', { value: sample })}
+            </Text>
+          </Pressable>
+        ) : null}
+        {(active ? fields : fields.slice(0, 2)).map((f) => (
+          <Chip key={f.key} small label={`+ ${f.label}`} onPress={() => insert(f.key)} />
+        ))}
+      </ChipRow>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1 },
-  slot: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  sampleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
-  input: { flex: 1, fontSize: 15, lineHeight: 20, paddingVertical: 6, maxHeight: 120 },
+  card: { padding: 14, gap: 10, borderWidth: 1, borderLeftWidth: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  num: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1 },
+  quick: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  input: { flex: 1, fontSize: 16, lineHeight: 22, paddingVertical: 8, maxHeight: 140 },
 });

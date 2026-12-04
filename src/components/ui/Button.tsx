@@ -49,7 +49,9 @@ export function Button({
     whatsapp: { bg: colors.whatsappSoft, fg: '#128C7E' },
     light: { bg: colors.heroGlass, fg: colors.onHero },
   };
-  const p = palette[variant];
+  const off = disabled && !loading && (variant === 'primary' || variant === 'success');
+  // A disabled main button reads as a clear neutral, not a faded colour.
+  const p = off ? { bg: colors.surfaceAlt, fg: colors.textMuted, border: colors.border } : palette[variant];
   const height = { sm: 36, md: 46, lg: 52 }[size];
   const isDisabled = disabled || loading;
   const content = loading ? (
@@ -81,7 +83,7 @@ export function Button({
         {
           height,
           borderRadius: size === 'sm' ? 10 : 12,
-          opacity: isDisabled ? 0.5 : pressed ? 0.88 : 1,
+          opacity: off ? 1 : isDisabled ? 0.5 : pressed ? 0.88 : 1,
           backgroundColor: variant === 'primary' && pressed ? colors.primaryStrong : p.bg,
           borderWidth: p.border ? 1 : 0,
           borderColor: p.border,

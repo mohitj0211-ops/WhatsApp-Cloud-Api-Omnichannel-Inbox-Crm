@@ -189,6 +189,17 @@ function NewCampaign() {
   const slots = useMemo(() => (parsed ? slotsOf(parsed) : []), [parsed]);
   const samples = useMemo(() => (template ? slotSamples(template) : {}), [template]);
   const defaultMedia = template ? templateDefaultMedia(template) : null;
+  /** The words around a blank in the message, e.g. "…Hi {{1}}, this is Pooja…". */
+  const contextOf = (slot: { part: string; name: string; buttonIndex?: number }) => {
+    if (!parsed) return undefined;
+    const src = slot.part === 'header' ? parsed.header.text : slot.part === 'button' ? (parsed.buttons[slot.buttonIndex ?? 0] as { url?: string })?.url : parsed.body;
+    if (!src) return undefined;
+    const flat = src.replace(/\*([^*\n]+)\*/g, '$1').replace(/\s+/g, ' ');
+    const m = new RegExp(`\\{\\{\\s*${slot.name}\\s*\\}\\}`).exec(flat);
+    if (!m) return undefined;
+    const a = Math.max(0, m.index - 40), b = Math.min(flat.length, m.index + m[0].length + 40);
+    return `${a > 0 ? '…' : ''}${flat.slice(a, b).trim()}${b < flat.length ? '…' : ''}`;
+  };
   const mediaFormat = parsed && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(parsed.header.format) ? (parsed.header.format as MediaFormat) : null;
   const columns = useMemo(() => (kind === 'file' && sheet ? sheet.headers.map((h, i) => ({ key: columnKey(i), label: h })) : []), [kind, sheet]);
   const labelOf = (k: string) => columns.find((c) => c.key === k)?.label ?? leadFields.find((f) => f.key === k)?.label ?? k;
@@ -579,7 +590,7 @@ function NewCampaign() {
               <Text variant="caption" tone="muted">
                 {kind === 'file' ? t('camp.varsFile') : kind === 'leads' || kind === 'selected' ? t('camp.varsLeads') : t('camp.varsFixed')}
               </Text>
-              <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} samples={samples} />
+              <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} samples={samples} contextOf={contextOf} />
             </View>
           ) : null}
           {!desktop ? (

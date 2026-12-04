@@ -420,7 +420,14 @@
     "sampleValue": "Sample:",
     "useSample": "Use sample",
     "usingDefault": "Using default: {{name}}",
-    "changeMedia": "Change"
+    "changeMedia": "Change",
+    "blankN": "Blank {{n}}",
+    "blankLink": "Link blank {{n}}",
+    "blankHeader": "Header blank {{n}}",
+    "filled": "Filled",
+    "needed": "Needed",
+    "useSampleValue": "Use sample: {{value}}",
+    "thisBlank": "this blank"
   },
   "followup": {
     "pickTemplate": "اختر قالبًا",
