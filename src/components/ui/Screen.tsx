@@ -8,6 +8,7 @@ import { goBack } from '@/lib/nav';
 
 import { useTabBarInset } from '@/components/navigation/FloatingTabBar';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
 import { rtlFlip } from '@/lib/rtl';
@@ -113,6 +114,7 @@ export function Screen({
             ) : null}
           </View>
           {right}
+          {title ? <ThemeToggle /> : null}
         </View>
       ) : null}
       {scroll ? (

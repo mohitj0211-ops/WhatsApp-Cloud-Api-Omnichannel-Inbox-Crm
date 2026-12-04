@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesktop } from '@/hooks/useDesktop';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
 
@@ -67,6 +68,7 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
               ) : null}
             </View>
             {right}
+            {title ? <ThemeToggle onHero /> : null}
           </View>
         ) : null}
         {children ? <View style={{ marginTop: 16 }}>{children}</View> : null}
