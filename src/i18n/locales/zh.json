@@ -799,11 +799,12 @@
     "varsFixed": "粘贴的号码不包含其他信息，因此变量请使用固定文本。",
     "audience": "受众",
     "aud": {
-      "leads": "线索",
+      "leads": "All contacts",
       "numbers": "粘贴号码",
       "file": "CSV / Excel",
       "retarget": "再营销",
-      "selected": "所选线索"
+      "selected": "所选线索",
+      "segment": "Saved segment"
     },
     "allLeads": "所有线索",
     "filterHint": "点按可按状态、标签、分组等筛选",
@@ -938,11 +939,12 @@
     "failedN_other": "{{count}} failed",
     "message": "Message",
     "audHint": {
-      "leads": "Everyone matching a filter or segment",
+      "leads": "Everyone, or narrow it with conditions",
       "selected": "The contacts you picked",
       "numbers": "Paste numbers, one per line",
       "file": "A CSV or Excel file",
-      "retarget": "People from an earlier campaign"
+      "retarget": "People from an earlier campaign",
+      "segment": "A segment you saved, adjustable here"
     },
     "searchingOlder": "Searching older campaigns…",
     "summaryOfLatest": "Counts from your latest {{count}} campaigns",
@@ -1554,7 +1556,16 @@
     "reset": "Undo changes",
     "updateSegment": "Update “{{name}}”",
     "editedNote": "This campaign will use your edited conditions. The saved segment “{{name}}” stays as it was unless you press Update.",
-    "segmentUpdated": "“{{name}}” updated"
+    "segmentUpdated": "“{{name}}” updated",
+    "segment": "Segment",
+    "pickSegment_one": "Choose from your {{count}} segment",
+    "pickSegment_other": "Choose from your {{count}} segments",
+    "chooseSegment": "Choose a segment",
+    "chooseSegmentHint": "Each shows its conditions and how many contacts match right now.",
+    "searchSegments": "Search segments",
+    "contacts": "contacts",
+    "noSegments": "No saved segments yet. Pick All contacts, add conditions, then Save as segment to reuse them.",
+    "needSegment": "Choose a segment"
   },
   "theme": {
     "toLight": "Switch to light theme",

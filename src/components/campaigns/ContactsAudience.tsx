@@ -9,13 +9,15 @@
  * - All contacts: add conditions to narrow it, or leave it empty.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { Layers, RotateCcw, Save, Users } from 'lucide-react-native';
+import { Check, ChevronDown, Layers, RotateCcw, Save, Search } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { blankCond, completeEntries, ConditionRows, entriesToRows, MatchCount, useFieldDefs, useMatchCount, type Cond } from '@/components/leads/SegmentBuilder';
-import { Button, Input, Row, Text } from '@/components/ui';
+import { blankCond, completeEntries, ConditionRows, entriesToRows, MatchCount, useDescribeConditions, useFieldDefs, useMatchCount, type Cond } from '@/components/leads/SegmentBuilder';
+import { Button, Input, Row, Sheet, Text } from '@/components/ui';
+import { useDesktop } from '@/hooks/useDesktop';
+import { fonts } from '@/theme/tokens';
 import { keys, useSegments } from '@/hooks/queries';
 import { showAlert } from '@/lib/dialog';
 import { buildContactFilter, countActiveFilters, type LeadFilter } from '@/lib/filters';
@@ -27,7 +29,11 @@ const FILTER_TAG = 'filter' as const;
 /** Conditions only, comparable regardless of row keys. */
 const sig = (rows: Cond[], defs: ReturnType<typeof useFieldDefs>) => JSON.stringify(completeEntries(rows, defs));
 
-export function ContactsAudience({ value, onChange }: { value: LeadFilter; onChange: (f: LeadFilter) => void }) {
+/**
+ * `mode`: "contacts" (everyone, narrowed by conditions) or "segment" (pick one
+ * saved segment from a searchable list, then adjust its conditions if needed).
+ */
+export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value: LeadFilter; onChange: (f: LeadFilter) => void; mode?: 'contacts' | 'segment' }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const qc = useQueryClient();
@@ -108,35 +114,24 @@ export function ContactsAudience({ value, onChange }: { value: LeadFilter; onCha
     }
   };
 
-  const chip = (id: string | undefined, label: string, icon: React.ReactNode) => {
-    const on = segId === id;
+
+  const [choosing, setChoosing] = useState(false);
+  if (mode === 'segment' && !seg) {
     return (
-      <Pressable
-        key={id ?? 'all'}
-        onPress={() => pick(id)}
-        accessibilityRole="radio"
-        accessibilityState={{ checked: on }}
-        style={[styles.seg, { borderRadius: radius.pill, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}
-      >
-        {icon}
-        <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text }} numberOfLines={1}>
-          {label}
-        </Text>
-      </Pressable>
+      <View style={{ gap: 12 }}>
+        <SegmentSelect value={undefined} onPick={pick} open={choosing} setOpen={setChoosing} />
+        {!segments.isLoading && !segments.data?.length ? (
+          <Text variant="caption" tone="muted">
+            {t('aud.noSegments')}
+          </Text>
+        ) : null}
+      </View>
     );
-  };
+  }
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ gap: 8 }}>
-        <Text variant="caption" tone="muted">
-          {t('aud.startFrom')}
-        </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
-          {chip(undefined, t('aud.allContacts'), <Users size={15} color={!segId ? colors.primary : colors.textMuted} />)}
-          {(segments.data ?? []).map((s) => chip(s.id, s.name, <Layers size={15} color={segId === s.id ? colors.primary : colors.textMuted} />))}
-        </ScrollView>
-      </View>
+      {mode === 'segment' ? <SegmentSelect value={seg} onPick={pick} open={choosing} setOpen={setChoosing} /> : null}
 
       <View style={[styles.box, { borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surfaceAlt }]}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -199,7 +194,122 @@ export function ContactsAudience({ value, onChange }: { value: LeadFilter; onCha
   );
 }
 
+type Seg = NonNullable<ReturnType<typeof useSegments>['data']>[number];
+
+/** One segment in the list: name, its conditions in words, and how many contacts it matches. */
+function SegmentOption({ s, selected, onPress }: { s: Seg; selected: boolean; onPress: () => void }) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const describe = useDescribeConditions();
+  const count = useMatchCount([], true, s.id);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.opt,
+        { borderRadius: radius.md, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primarySoft : pressed ? colors.surfaceAlt : colors.surface },
+      ]}
+    >
+      <View style={[styles.optIcon, { backgroundColor: colors.primarySoft }]}>
+        <Layers size={16} color={colors.primary} />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {s.name}
+        </Text>
+        <Text variant="caption" tone="muted" numberOfLines={2}>
+          {s.filter?.conditions?.length ? describe(s.filter.conditions) : s.description || t('aud.segEmpty')}
+        </Text>
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <Text variant="bodyStrong" tone="primary">
+          {count.n != null ? count.n.toLocaleString() : '…'}
+        </Text>
+        <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
+          {t('aud.contacts')}
+        </Text>
+      </View>
+      {selected ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+    </Pressable>
+  );
+}
+
+/** A dropdown-style field for the saved segment, opening a searchable list. */
+function SegmentSelect({ value, onPick, open, setOpen }: { value?: Seg; onPick: (id?: string) => void; open: boolean; setOpen: (v: boolean) => void }) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const desktop = useDesktop();
+  const segments = useSegments();
+  const [q, setQ] = useState('');
+  const list = (segments.data ?? []).filter((s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [
+          styles.field,
+          { borderRadius: radius.lg, borderColor: value ? colors.primary : colors.borderStrong, backgroundColor: pressed ? colors.surfaceAlt : colors.surface },
+        ]}
+      >
+        <View style={[styles.optIcon, { backgroundColor: colors.primarySoft }]}>
+          <Layers size={18} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="micro" tone="faint" style={{ letterSpacing: 0.4 }}>
+            {t('aud.segment').toUpperCase()}
+          </Text>
+          <Text variant="bodyStrong" numberOfLines={1} tone={value ? 'default' : 'muted'}>
+            {value ? value.name : t('aud.pickSegment', { count: segments.data?.length ?? 0 })}
+          </Text>
+        </View>
+        <ChevronDown size={18} color={colors.textMuted} />
+      </Pressable>
+      {open ? (
+        <Sheet open onClose={() => setOpen(false)} title={t('aud.chooseSegment')} subtitle={t('aud.chooseSegmentHint')} scroll={false} width={desktop ? 640 : undefined}>
+          <View style={{ gap: 12, maxHeight: desktop ? 560 : 600 }}>
+            {(segments.data?.length ?? 0) > 5 ? (
+              <Row gap={8} style={[styles.search, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+                <Search size={16} color={colors.textMuted} />
+                <TextInput
+                  value={q}
+                  onChangeText={setQ}
+                  placeholder={t('aud.searchSegments')}
+                  placeholderTextColor={colors.textFaint}
+                  style={{ flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 10 }}
+                  autoFocus={desktop}
+                />
+              </Row>
+            ) : null}
+            <ScrollView contentContainerStyle={{ gap: 8 }}>
+              {list.map((s) => (
+                <SegmentOption
+                  key={s.id}
+                  s={s}
+                  selected={value?.id === s.id}
+                  onPress={() => {
+                    onPick(s.id);
+                    setOpen(false);
+                  }}
+                />
+              ))}
+              {!segments.isLoading && !list.length ? (
+                <Text tone="muted" style={{ padding: 8 }}>
+                  {segments.data?.length ? t('camp.noMatch') : t('aud.noSegments')}
+                </Text>
+              ) : null}
+            </ScrollView>
+          </View>
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 64, borderWidth: 1.5 },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
+  optIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  search: { paddingHorizontal: 12, alignItems: 'center' },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1.5 },
   box: { padding: 14, gap: 12, borderWidth: StyleSheet.hairlineWidth },
 });

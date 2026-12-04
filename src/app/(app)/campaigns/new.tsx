@@ -25,6 +25,7 @@ import {
   FileText,
   FlaskConical,
   Hash,
+  Layers,
   MessageSquareText,
   Paperclip,
   Send,
@@ -101,7 +102,6 @@ type SheetData = { fileName: string; headers: string[]; rows: Record<string, str
 type When = 'now' | 'later' | 'draft';
 type RepeatKey = 'off' | 'days' | 'weeks' | 'months';
 
-const AUDIENCES: AudienceKind[] = ['leads', 'numbers', 'file', 'retarget'];
 
 /** The contacts filter passed in the route, keeping only the keys (and shapes) a filter has. */
 const parseFilter = (raw?: string): LeadFilter => {
@@ -168,6 +168,8 @@ function NewCampaign() {
   }
 
   const [kind, setKind] = useState<AudienceKind>(selectedIds.length ? 'selected' : params.retarget ? 'retarget' : 'leads');
+  // "Saved segment" is its own tile, though it sends to contacts like "Contacts" does.
+  const [segTile, setSegTile] = useState(false);
   const [filter, setFilter] = useState<LeadFilter>(() => parseFilter(params.filter));
   const describe = useDescribeConditions();
   const [numbers, setNumbers] = useState('');
@@ -209,7 +211,9 @@ function NewCampaign() {
 
   const audience: CampaignAudience | null =
     kind === 'leads'
-      ? { kind, filter }
+      ? segTile && !filter.segment && !filter.conditions?.length
+        ? null
+        : { kind, filter }
       : kind === 'selected'
         ? { kind, ids: selectedIds }
         : kind === 'numbers'
@@ -425,7 +429,7 @@ function NewCampaign() {
       ok: step2,
       why: !template ? t('camp.needTemplate') : !mappingComplete(template, mapping) ? t('wa.fillVariables') : step2 ? null : t('wa.needMedia'),
     },
-    { key: 'audience', label: t('wiz.audience'), ok: step3, why: !audience ? t('camp.needAudience') : step3 ? null : t('camp.noRecipients') },
+    { key: 'audience', label: t('wiz.audience'), ok: step3, why: !audience ? (kind === 'leads' && segTile ? t('aud.needSegment') : t('camp.needAudience')) : step3 ? null : t('camp.noRecipients') },
     { key: 'schedule', label: t('wiz.schedule'), ok: step4, why: step4 ? null : t('camp.pastTime') },
     { key: 'review', label: t('wiz.review'), ok: !blocker, why: blocker },
   ];
@@ -606,15 +610,19 @@ function NewCampaign() {
         <View style={{ gap: 16 }}>
           <StepIntro title={t('wiz.audienceTitle')} hint={t('wiz.audienceHint')} />
           <View style={styles.audiences}>
-            {(selectedIds.length ? (['selected', ...AUDIENCES] as AudienceKind[]) : AUDIENCES).map((a) => {
+            {(selectedIds.length ? (['selected', ...TILES] as Tile[]) : TILES).map((a) => {
               const Icon = AUDIENCE_ICON[a];
-              const on = kind === a;
+              const on = a === 'segment' ? kind === 'leads' && segTile : kind === a && !(a === 'leads' && segTile);
               return (
                 <Pressable
                   key={a}
                   onPress={() => {
-                    setKind(a);
-                    setMapping((m) => pruneColumns(m, a === 'file' ? (sheet?.headers.length ?? 0) : 0));
+                    if (on) return;
+                    const next: AudienceKind = a === 'segment' ? 'leads' : a;
+                    if (next === 'leads') setFilter({});
+                    setSegTile(a === 'segment');
+                    setKind(next);
+                    setMapping((m) => pruneColumns(m, next === 'file' ? (sheet?.headers.length ?? 0) : 0));
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
@@ -647,7 +655,7 @@ function NewCampaign() {
 
           {kind === 'leads' ? (
             <View style={{ gap: 8 }}>
-              <ContactsAudience value={filter} onChange={setFilter} />
+              <ContactsAudience key={segTile ? 'segment' : 'contacts'} value={filter} onChange={setFilter} mode={segTile ? 'segment' : 'contacts'} />
               <Text variant="caption" tone="faint">
                 {t('camp.leadsNote')}
               </Text>
@@ -1059,7 +1067,10 @@ function Stepper({
 
 type WizStep = 'message' | 'personalise' | 'audience' | 'schedule' | 'review';
 
-const AUDIENCE_ICON: Record<AudienceKind, typeof Users> = {
+type Tile = AudienceKind | 'segment';
+const TILES: Tile[] = ['leads', 'segment', 'numbers', 'file', 'retarget'];
+const AUDIENCE_ICON: Record<Tile, typeof Users> = {
+  segment: Layers,
   leads: Users,
   selected: UserCheck,
   numbers: Hash,

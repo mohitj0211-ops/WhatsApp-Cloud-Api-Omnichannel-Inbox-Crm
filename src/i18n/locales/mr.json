@@ -799,11 +799,12 @@
     "varsFixed": "पेस्ट केलेल्या नंबरमध्ये माहिती नसते, म्हणून व्हेरिएबलसाठी ठरावीक मजकूर वापरा.",
     "audience": "प्रेक्षक",
     "aud": {
-      "leads": "लीड",
+      "leads": "All contacts",
       "numbers": "नंबर पेस्ट करा",
       "file": "CSV / Excel",
       "retarget": "री-टार्गेट",
-      "selected": "निवडलेले लीड"
+      "selected": "निवडलेले लीड",
+      "segment": "Saved segment"
     },
     "allLeads": "सर्व लीड",
     "filterHint": "स्थिती, टॅग, सेगमेंट इत्यादीने फिल्टर करण्यासाठी टॅप करा",
@@ -938,11 +939,12 @@
     "failedN_other": "{{count}} failed",
     "message": "Message",
     "audHint": {
-      "leads": "Everyone matching a filter or segment",
+      "leads": "Everyone, or narrow it with conditions",
       "selected": "The contacts you picked",
       "numbers": "Paste numbers, one per line",
       "file": "A CSV or Excel file",
-      "retarget": "People from an earlier campaign"
+      "retarget": "People from an earlier campaign",
+      "segment": "A segment you saved, adjustable here"
     },
     "searchingOlder": "Searching older campaigns…",
     "summaryOfLatest": "Counts from your latest {{count}} campaigns",
@@ -1554,7 +1556,16 @@
     "reset": "Undo changes",
     "updateSegment": "Update “{{name}}”",
     "editedNote": "This campaign will use your edited conditions. The saved segment “{{name}}” stays as it was unless you press Update.",
-    "segmentUpdated": "“{{name}}” updated"
+    "segmentUpdated": "“{{name}}” updated",
+    "segment": "Segment",
+    "pickSegment_one": "Choose from your {{count}} segment",
+    "pickSegment_other": "Choose from your {{count}} segments",
+    "chooseSegment": "Choose a segment",
+    "chooseSegmentHint": "Each shows its conditions and how many contacts match right now.",
+    "searchSegments": "Search segments",
+    "contacts": "contacts",
+    "noSegments": "No saved segments yet. Pick All contacts, add conditions, then Save as segment to reuse them.",
+    "needSegment": "Choose a segment"
   },
   "theme": {
     "toLight": "Switch to light theme",

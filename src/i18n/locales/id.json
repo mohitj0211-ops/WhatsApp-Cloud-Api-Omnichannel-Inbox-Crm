@@ -799,11 +799,12 @@
     "varsFixed": "Nomor yang ditempel tidak membawa detail, jadi gunakan teks tetap untuk variabel.",
     "audience": "Audiens",
     "aud": {
-      "leads": "Prospek",
+      "leads": "All contacts",
       "numbers": "Tempel nomor",
       "file": "CSV / Excel",
       "retarget": "Target ulang",
-      "selected": "Prospek terpilih"
+      "selected": "Prospek terpilih",
+      "segment": "Saved segment"
     },
     "allLeads": "Semua prospek",
     "filterHint": "Ketuk untuk memfilter berdasarkan status, tag, segmen, dan lainnya",
@@ -938,11 +939,12 @@
     "failedN_other": "{{count}} failed",
     "message": "Message",
     "audHint": {
-      "leads": "Everyone matching a filter or segment",
+      "leads": "Everyone, or narrow it with conditions",
       "selected": "The contacts you picked",
       "numbers": "Paste numbers, one per line",
       "file": "A CSV or Excel file",
-      "retarget": "People from an earlier campaign"
+      "retarget": "People from an earlier campaign",
+      "segment": "A segment you saved, adjustable here"
     },
     "searchingOlder": "Searching older campaigns…",
     "summaryOfLatest": "Counts from your latest {{count}} campaigns",
@@ -1554,7 +1556,16 @@
     "reset": "Undo changes",
     "updateSegment": "Update “{{name}}”",
     "editedNote": "This campaign will use your edited conditions. The saved segment “{{name}}” stays as it was unless you press Update.",
-    "segmentUpdated": "“{{name}}” updated"
+    "segmentUpdated": "“{{name}}” updated",
+    "segment": "Segment",
+    "pickSegment_one": "Choose from your {{count}} segment",
+    "pickSegment_other": "Choose from your {{count}} segments",
+    "chooseSegment": "Choose a segment",
+    "chooseSegmentHint": "Each shows its conditions and how many contacts match right now.",
+    "searchSegments": "Search segments",
+    "contacts": "contacts",
+    "noSegments": "No saved segments yet. Pick All contacts, add conditions, then Save as segment to reuse them.",
+    "needSegment": "Choose a segment"
   },
   "theme": {
     "toLight": "Switch to light theme",

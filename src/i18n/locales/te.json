@@ -799,11 +799,12 @@
     "varsFixed": "పేస్ట్ చేసిన నంబర్లలో వివరాలు ఉండవు, కాబట్టి వేరియబుల్స్‌కు స్థిర టెక్స్ట్ వాడండి.",
     "audience": "ప్రేక్షకులు",
     "aud": {
-      "leads": "లీడ్‌లు",
+      "leads": "All contacts",
       "numbers": "నంబర్లు పేస్ట్ చేయండి",
       "file": "CSV / Excel",
       "retarget": "రీ-టార్గెట్",
-      "selected": "ఎంచుకున్న లీడ్‌లు"
+      "selected": "ఎంచుకున్న లీడ్‌లు",
+      "segment": "Saved segment"
     },
     "allLeads": "అన్ని లీడ్‌లు",
     "filterHint": "స్థితి, ట్యాగ్, సెగ్మెంట్ మొదలైనవాటితో ఫిల్టర్ చేయడానికి ట్యాప్ చేయండి",
@@ -938,11 +939,12 @@
     "failedN_other": "{{count}} failed",
     "message": "Message",
     "audHint": {
-      "leads": "Everyone matching a filter or segment",
+      "leads": "Everyone, or narrow it with conditions",
       "selected": "The contacts you picked",
       "numbers": "Paste numbers, one per line",
       "file": "A CSV or Excel file",
-      "retarget": "People from an earlier campaign"
+      "retarget": "People from an earlier campaign",
+      "segment": "A segment you saved, adjustable here"
     },
     "searchingOlder": "Searching older campaigns…",
     "summaryOfLatest": "Counts from your latest {{count}} campaigns",
@@ -1554,7 +1556,16 @@
     "reset": "Undo changes",
     "updateSegment": "Update “{{name}}”",
     "editedNote": "This campaign will use your edited conditions. The saved segment “{{name}}” stays as it was unless you press Update.",
-    "segmentUpdated": "“{{name}}” updated"
+    "segmentUpdated": "“{{name}}” updated",
+    "segment": "Segment",
+    "pickSegment_one": "Choose from your {{count}} segment",
+    "pickSegment_other": "Choose from your {{count}} segments",
+    "chooseSegment": "Choose a segment",
+    "chooseSegmentHint": "Each shows its conditions and how many contacts match right now.",
+    "searchSegments": "Search segments",
+    "contacts": "contacts",
+    "noSegments": "No saved segments yet. Pick All contacts, add conditions, then Save as segment to reuse them.",
+    "needSegment": "Choose a segment"
   },
   "theme": {
     "toLight": "Switch to light theme",
