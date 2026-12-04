@@ -1484,6 +1484,25 @@
       "general": "Campaign",
       "bulk_campaign": "Bulk campaign",
       "quick": "Quick campaign"
+    },
+    "cost": "Cost {{amount}}",
+    "costUnavailable": "Cost unavailable",
+    "costTitle": "Cost",
+    "spentShown_one": "Spent on the {{count}} completed campaign shown",
+    "spentShown_other": "Spent on the {{count}} completed campaigns shown",
+    "convs_one": "{{count}} conversation",
+    "convs_other": "{{count}} conversations",
+    "perMessage": "About {{amount}} per message sent",
+    "noCharges": "No charges in this campaign's sending window.",
+    "costHow": "What the wallet was charged while this campaign was sending (it also includes anything else sent from this number in those same minutes).",
+    "costShared_one": "Sent at the same time as {{count}} other campaign: the charges for that window are split by how many people each went to.",
+    "costShared_other": "Sent at the same time as {{count}} other campaigns: the charges for that window are split by how many people each went to.",
+    "cat": {
+      "marketing": "Marketing",
+      "marketing_lite": "Marketing (lite)",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
     }
   }
 }

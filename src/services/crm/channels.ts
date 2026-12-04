@@ -236,6 +236,13 @@ export const walletLog = async (id: string, page = 1): Promise<{ rows: WalletLog
 };
 
 /** What conversations cost over the last `days`, by message category. */
+/** What one (new-panel) campaign has been charged on a channel, in currency units. */
+export const campaignCost = async (channelId: string, campaignId: string) => {
+  const res = await crm().billing.stats(channelId, 'summary', { campaign: [campaignId] });
+  const rows = res.data ?? [];
+  return { amount: rows.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0) / 10000, conversations: rows.reduce((n, r) => n + (r.totalRecords || 0), 0) };
+};
+
 export const spendByCategory = async (id: string, days = 30) => {
   const start = Math.floor(Date.now() / 1000) - days * 86400;
   const res = await crm().billing.stats(id, 'summary', { range: { start, end: 0 } });

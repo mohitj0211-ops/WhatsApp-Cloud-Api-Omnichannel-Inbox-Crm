@@ -4,16 +4,20 @@
  * went (or goes) out and to how many; tapping one opens its delivery report:
  * sent, delivered, read, replied, failed, and the counts of each button reply.
  */
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { CalendarClock, CheckCheck, ChevronDown, ChevronUp, History, MessageCircleReply, MousePointerClick, Send, Users, XCircle } from 'lucide-react-native';
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { CalendarClock, CheckCheck, ChevronDown, ChevronUp, History, IndianRupee, MessageCircleReply, MousePointerClick, Send, Users, XCircle } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, EmptyState, Row, StatusPill, Text } from '@/components/ui';
-import { legacyCampaigns, legacyReport, type LegacyCampaign } from '@/services/legacy';
+import { formatMoney } from '@/lib/money';
+import { costWindows, legacyCampaigns, legacyCharges, legacyReport, type LegacyCampaign, type LegacyCharges } from '@/services/legacy';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
+
+/** One campaign's cost: its share of the charges in its sending window. */
+export type CampaignCost = { amount: number; currency: string; conversations: number; categories: LegacyCharges['categories']; sharedWith: number; loading: boolean; error?: string };
 
 const fmt = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -35,6 +39,40 @@ export function LegacyCampaigns({ search }: { search: string }) {
     return term ? all.filter((c) => c.name.toLowerCase().includes(term)) : all;
   }, [q.data, term]);
 
+  // Cost per completed campaign, from the charges in its sending window.
+  const allRows = useMemo(() => q.data?.pages.flatMap((p) => p.rows) ?? [], [q.data]);
+  const windows = useMemo(() => costWindows(allRows), [allRows]);
+  const charges = useQueries({
+    queries: windows.map((w) => ({
+      queryKey: ['legacy-charges', channelId, w.start, w.end],
+      queryFn: () => legacyCharges(channelId!, w.start, w.end),
+      enabled: !!channelId,
+      staleTime: 10 * 60_000,
+    })),
+  });
+  const costs = useMemo(() => {
+    const out: Record<string, CampaignCost> = {};
+    windows.forEach((w, i) => {
+      const r = charges[i];
+      const total = Object.values(w.weights).reduce((a, b) => a + b, 0) || 1;
+      for (const id of w.ids) {
+        const f = w.weights[id] / total;
+        out[id] = {
+          amount: (r?.data?.total ?? 0) * f,
+          currency: r?.data?.currency ?? 'INR',
+          conversations: Math.round((r?.data?.conversations ?? 0) * f),
+          categories: (r?.data?.categories ?? []).map((c) => ({ ...c, amount: c.amount * f, conversations: Math.round(c.conversations * f) })),
+          sharedWith: w.ids.length - 1,
+          loading: !!r?.isLoading,
+          error: r?.error ? (r.error as Error).message : undefined,
+        };
+      }
+    });
+    return out;
+  }, [windows, charges]);
+  const shownCost = rows.reduce((n, c) => n + (costs[c.id]?.amount ?? 0), 0);
+  const costReady = rows.some((c) => costs[c.id] && !costs[c.id].loading);
+
   if (!channelId) return <EmptyState title={t('legacy.noChannel')} />;
   return (
     <View style={{ gap: 10 }}>
@@ -44,18 +82,29 @@ export function LegacyCampaigns({ search }: { search: string }) {
           {t('legacy.note', { channel: channelName || '' })}
         </Text>
       </Row>
+      {costReady ? (
+        <Card style={{ gap: 4 }}>
+          <Row gap={8} style={{ alignItems: 'center' }}>
+            <IndianRupee size={16} color={colors.primary} />
+            <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+              {t('legacy.spentShown', { count: rows.filter((c) => costs[c.id]).length })}
+            </Text>
+            <Text variant="h2">{formatMoney(shownCost, 'INR')}</Text>
+          </Row>
+        </Card>
+      ) : null}
       {q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 24 }} /> : null}
       {q.error ? <EmptyState title={t('common.errorTitle')} body={(q.error as Error).message} action={t('common.retry')} onAction={() => void q.refetch()} /> : null}
       {!q.isLoading && !q.error && !rows.length ? <EmptyState title={term ? t('camp.noMatch') : t('legacy.empty')} /> : null}
       {rows.map((c) => (
-        <LegacyCard key={c.id} channelId={channelId} c={c} />
+        <LegacyCard key={c.id} channelId={channelId} c={c} cost={costs[c.id]} />
       ))}
       {q.hasNextPage ? <Button variant="secondary" title={t('camp.loadMore')} loading={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} /> : null}
     </View>
   );
 }
 
-function LegacyCard({ channelId, c }: { channelId: string; c: LegacyCampaign }) {
+function LegacyCard({ channelId, c, cost }: { channelId: string; c: LegacyCampaign; cost?: CampaignCost }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const [open, setOpen] = useState(false);
@@ -108,6 +157,18 @@ function LegacyCard({ channelId, c }: { channelId: string; c: LegacyCampaign }) 
           <Text variant="caption" tone="faint">
             {t(`legacy.type.${c.type}`, { defaultValue: c.type })}
           </Text>
+          {cost ? (
+            <Row gap={4} style={{ marginStart: 'auto' }}>
+              <IndianRupee size={13} color={colors.text} />
+              {cost.loading ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Text variant="caption" style={{ fontWeight: '800' }}>
+                  {cost.error ? t('legacy.costUnavailable') : t('legacy.cost', { amount: formatMoney(cost.amount, cost.currency) })}
+                </Text>
+              )}
+            </Row>
+          ) : null}
         </Row>
 
         {report.data && base ? (
@@ -148,6 +209,37 @@ function LegacyCard({ channelId, c }: { channelId: string; c: LegacyCampaign }) 
                 </Text>
               </Row>
             ))}
+          </View>
+        ) : null}
+        {open && cost && !cost.loading && !cost.error ? (
+          <View style={{ gap: 6, paddingTop: 4 }}>
+            <Text variant="micro" tone="faint">
+              {t('legacy.costTitle').toUpperCase()}
+            </Text>
+            {cost.categories.length ? (
+              cost.categories.map((k) => (
+                <Row key={k.category} gap={8}>
+                  <Text variant="caption" style={{ flex: 1 }}>
+                    {t(`legacy.cat.${k.category}`, { defaultValue: k.category })} · {t('legacy.convs', { count: k.conversations })}
+                  </Text>
+                  <Text variant="caption" style={{ fontWeight: '700' }}>
+                    {formatMoney(k.amount, cost.currency)}
+                  </Text>
+                </Row>
+              ))
+            ) : (
+              <Text variant="caption" tone="muted">
+                {t('legacy.noCharges')}
+              </Text>
+            )}
+            {sum.sent ? (
+              <Text variant="caption" tone="muted">
+                {t('legacy.perMessage', { amount: formatMoney(cost.amount / Math.max(1, sum.sent), cost.currency) })}
+              </Text>
+            ) : null}
+            <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
+              {cost.sharedWith ? t('legacy.costShared', { count: cost.sharedWith }) : t('legacy.costHow')}
+            </Text>
           </View>
         ) : null}
         {open && report.data && !base ? (

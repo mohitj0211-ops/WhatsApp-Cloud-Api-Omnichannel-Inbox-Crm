@@ -52,3 +52,39 @@ export const legacyCampaigns = (channelId: string, page: number) =>
 
 export const legacyReport = (channelId: string, campaignId: string) =>
   get<LegacyReport>(`/legacy/channels/${channelId}/campaigns/${campaignId}/report`);
+
+export type LegacyCharges = {
+  start: number;
+  end: number;
+  currency: string;
+  total: number;
+  conversations: number;
+  categories: { category: string; conversations: number; amount: number }[];
+};
+
+/** What the channel was charged between two times (unix seconds), by category. */
+export const legacyCharges = (channelId: string, start: number, end: number) =>
+  get<LegacyCharges>(`/legacy/channels/${channelId}/charges?start=${start}&end=${end}`);
+
+/**
+ * Sending windows for completed campaigns, merged where they overlap (two
+ * campaigns sent at the same minute share one window, and its cost is split
+ * between them by how many people each went to).
+ */
+export type CostWindow = { start: number; end: number; ids: string[]; weights: Record<string, number> };
+export const costWindows = (rows: LegacyCampaign[]): CostWindow[] => {
+  const spans = rows
+    .filter((c) => c.status === 'completed' && c.completedAt && (c.processedAt || c.scheduledAt))
+    .map((c) => ({ id: c.id, w: c.receivers || 1, start: Math.floor((c.processedAt || c.scheduledAt)! / 1000) - 30, end: Math.ceil(c.completedAt! / 1000) + 90 }))
+    .sort((a, b) => a.start - b.start);
+  const out: CostWindow[] = [];
+  for (const s of spans) {
+    const last = out[out.length - 1];
+    if (last && s.start <= last.end && Math.max(last.end, s.end) - last.start <= 6 * 3600) {
+      last.end = Math.max(last.end, s.end);
+      last.ids.push(s.id);
+      last.weights[s.id] = s.w;
+    } else out.push({ start: s.start, end: Math.min(s.end, s.start + 6 * 3600), ids: [s.id], weights: { [s.id]: s.w } });
+  }
+  return out;
+};

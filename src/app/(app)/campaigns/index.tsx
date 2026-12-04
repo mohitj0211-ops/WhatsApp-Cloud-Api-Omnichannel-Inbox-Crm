@@ -23,6 +23,8 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { P } from '@/lib/permissions';
 import { campaignRan, campaignState, campaignStats, listCampaigns, type CampaignState } from '@/services/crm/campaigns';
+import { campaignCost } from '@/services/crm/channels';
+import { formatMoney } from '@/lib/money';
 import { describeCrmError } from '@/services/crm/client';
 import { useCan } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -198,6 +200,8 @@ function CampaignCard({ campaign: c, channel }: { campaign: Campaign; channel: s
   // Delivery numbers for campaigns that have gone out (kept a minute; the report has the live ones).
   const stats = useQuery({ queryKey: campaignKeys.stats(c.id), queryFn: () => campaignStats(c.id), enabled: ran, staleTime: 5 * 60_000 });
   const s = stats.data;
+  const chId = channelOf(c);
+  const cost = useQuery({ queryKey: ['campaign-cost', c.id], queryFn: () => campaignCost(chId, c.id), enabled: ran && !!chId, staleTime: 10 * 60_000, retry: false });
   const rate = (n: number) => (s?.total ? Math.round((n / s.total) * 100) : 0);
   const when =
     state === 'scheduled' && c.scheduledAt
@@ -233,6 +237,11 @@ function CampaignCard({ campaign: c, channel }: { campaign: Campaign; channel: s
           {c.receivers ? <Meta icon={<Users size={13} color={colors.textMuted} />} text={t('camp.recipients', { count: c.receivers })} /> : null}
           {c.isRepeating && c.repeat ? (
             <Meta icon={<Repeat size={13} color={colors.textMuted} />} text={t(`camp.rep.${c.repeat.unit}`, { defaultValue: c.repeat.unit })} />
+          ) : null}
+          {cost.data && cost.data.conversations ? (
+            <Text variant="caption" style={{ fontWeight: '800', marginStart: 'auto' }}>
+              {t('legacy.cost', { amount: formatMoney(cost.data.amount, 'INR') })}
+            </Text>
           ) : null}
           {c.type === 'retarget' ? (
             <Text variant="caption" tone="primary">
