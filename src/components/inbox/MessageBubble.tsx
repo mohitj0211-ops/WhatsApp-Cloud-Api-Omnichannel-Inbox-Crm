@@ -164,9 +164,11 @@ function Body({
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
-  const text = mine ? '#0E0E11' : colors.text;
-  const muted = mine ? '#4B5563' : colors.textMuted;
-  const link = mine ? '#027EB5' : colors.primary;
+  // Own messages sit on WhatsApp's green: light text on the dark-mode green, dark text on the light one.
+  const darkMine = mine && colors.scheme === 'dark';
+  const text = mine ? (darkMine ? '#E9EDEF' : '#0E0E11') : colors.text;
+  const muted = mine ? (darkMine ? 'rgba(233,237,239,0.72)' : '#4B5563') : colors.textMuted;
+  const link = mine ? (darkMine ? '#53BDEB' : '#027EB5') : colors.primary;
   void lookup;
 
   switch (r.kind) {
@@ -290,8 +292,8 @@ function Body({
           {r.body ? <LinkText text={r.body} style={{ color: text, fontSize: 15, lineHeight: 21 }} linkColor={link} /> : null}
           {r.footer ? <Text style={{ color: muted, fontSize: 12 }}>{r.footer}</Text> : null}
           {r.buttons.map((b, i) => (
-            <View key={i} style={[styles.ibtn, { borderTopColor: mine ? 'rgba(0,0,0,0.08)' : colors.border }]}>
-              <Text style={{ color: '#027EB5', fontWeight: '600' }}>{b}</Text>
+            <View key={i} style={[styles.ibtn, { borderTopColor: mine ? (darkMine ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)') : colors.border }]}>
+              <Text style={{ color: colors.scheme === 'dark' ? '#53BDEB' : '#027EB5', fontWeight: '600' }}>{b}</Text>
             </View>
           ))}
         </View>
