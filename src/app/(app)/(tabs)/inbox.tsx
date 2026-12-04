@@ -25,6 +25,8 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { BrandMark, Reveal } from '@/components/Brand';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View, type ListViewToken } from 'react-native';
 
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
@@ -541,8 +543,18 @@ function InboxBody() {
           <ChatView key={openId} id={openId} embedded />
         ) : (
           <View style={styles.noChat}>
-            <MessageCircle size={40} color={colors.textFaint} />
-            <Text tone="muted">{t('inbox.pickChat')}</Text>
+            <Reveal style={{ alignItems: 'center', gap: 14 }}>
+              <View style={{ padding: 12, borderRadius: 34, backgroundColor: colors.primarySoft }}>
+                <BrandMark size={84} animated />
+              </View>
+              <Text style={{ fontSize: 26, letterSpacing: 0.3, color: colors.text }}>
+                <Text style={{ fontSize: 26, fontWeight: '300', letterSpacing: 2, color: colors.primary }}>WA </Text>
+                <Text style={{ fontSize: 26, fontWeight: '900', color: colors.text }}>STARBUZ</Text>
+              </Text>
+              <Text tone="muted" center style={{ maxWidth: 320 }}>
+                {t('inbox.pickChat')}
+              </Text>
+            </Reveal>
           </View>
         )}
       </View>

@@ -162,7 +162,7 @@ export default function AppLayoutWeb() {
         <LinearGradient colors={['#020B24', '#04184A', '#062A72']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.sidebar}>
           <StarField />
           <View style={styles.brand}>
-            <BrandLogo height={30} light animated />
+            <BrandLogo height={34} light animated />
           </View>
           <View style={{ paddingHorizontal: 12, gap: 10 }}>
             <AccountPill />
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flex: 1, position: 'relative', overflow: 'hidden' },
   sidebar: { width: 252 },
-  brand: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 16 },
+  brand: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

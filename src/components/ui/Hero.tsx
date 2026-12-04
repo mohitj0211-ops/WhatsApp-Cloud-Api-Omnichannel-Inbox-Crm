@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesktop } from '@/hooks/useDesktop';
+import { BrandMark, StarField } from '@/components/Brand';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
@@ -51,6 +52,17 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
           },
         ]}
       >
+        <StarField />
+        {/* Phones have no sidebar: the brand rides along at the top of each main page. */}
+        {!desktop && !compact && title ? (
+          <View style={styles.brandRow}>
+            <BrandMark size={20} />
+            <Text style={{ color: colors.onHero, fontSize: 12, letterSpacing: 1.2 }}>
+              <Text style={{ color: '#9CC2FF', fontSize: 12, fontWeight: '300', letterSpacing: 1.6 }}>WA </Text>
+              <Text style={{ color: colors.onHero, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 }}>STARBUZ</Text>
+            </Text>
+          </View>
+        ) : null}
         {top}
         {title || left || right ? (
           <View style={styles.row}>
@@ -105,6 +117,7 @@ export function HeroButton({
 const styles = StyleSheet.create({
   gradient: { paddingHorizontal: 20, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, opacity: 0.95 },
   overlap: { marginTop: -32, paddingHorizontal: 16 },
   heroBtn: {
     width: 38,
