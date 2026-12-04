@@ -928,14 +928,14 @@ function Stepper({
     );
   }
   return (
-    <Row style={{ alignItems: 'center' }}>
+    <Row style={{ alignItems: 'center', width: '100%', overflow: 'hidden' }}>
       {steps.map((s, i) => {
         const done = i < current && s.ok;
         const on = i === current;
         const can = reachable(i);
         return (
-          <Row key={s.key} style={{ flex: i < steps.length - 1 ? 1 : 0, alignItems: 'center' }}>
-            <Pressable onPress={() => onPick(i)} disabled={!can} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: can || on ? 1 : 0.5 }}>
+          <Row key={s.key} style={{ flex: i < steps.length - 1 ? 1 : 0, flexShrink: 1, minWidth: 0, alignItems: 'center' }}>
+            <Pressable onPress={() => onPick(i)} disabled={!can} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0, opacity: can || on ? 1 : 0.5 }}>
               <View
                 style={[
                   styles.dot,
@@ -950,11 +950,11 @@ function Stepper({
                   </Text>
                 )}
               </View>
-              <Text variant="bodyStrong" style={{ color: on ? colors.text : colors.textMuted }}>
+              <Text variant="bodyStrong" numberOfLines={1} style={{ color: on ? colors.text : colors.textMuted, flexShrink: 1 }}>
                 {s.label}
               </Text>
             </Pressable>
-            {i < steps.length - 1 ? <View style={{ flex: 1, height: 2, marginHorizontal: 12, backgroundColor: done ? colors.success : colors.border }} /> : null}
+            {i < steps.length - 1 ? <View style={{ flex: 1, minWidth: 12, height: 2, marginHorizontal: 8, backgroundColor: done ? colors.success : colors.border }} /> : null}
           </Row>
         );
       })}
@@ -976,7 +976,7 @@ const styles = StyleSheet.create({
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
   audiences: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   audience: { flexBasis: '47%', flexGrow: 1, gap: 6, padding: 14, borderWidth: 1.5 },
-  audienceWide: { flexBasis: '22%' },
+  audienceWide: { flexBasis: '47%' },
   whenWide: { flexBasis: '30%' },
   side: { width: 380, gap: 12 },
   previewEmpty: { padding: 28, alignItems: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed' },
