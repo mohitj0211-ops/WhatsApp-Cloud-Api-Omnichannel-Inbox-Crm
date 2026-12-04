@@ -6,7 +6,6 @@
  */
 import { Check, Sparkles, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
 
@@ -31,9 +30,6 @@ export const useVariableFields = (): FieldOption[] => {
     [fields.data, t],
   );
 };
-
-const slotLabel = (s: Slot, t: TFunction) =>
-  s.part === 'header' ? t('wa.slotHeader', { name: s.name }) : s.part === 'button' ? t('wa.slotButton', { name: s.name }) : `{{${s.name}}}`;
 
 const toText = (src?: VariableSource) => (!src ? '' : src.kind === 'field' ? fieldToken(src.key) : src.value);
 const toSource = (text: string): VariableSource | null => {
