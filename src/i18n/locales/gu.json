@@ -1461,5 +1461,29 @@
     "featCrmHint": "Custom fields, tags and smart segments",
     "featCampaigns": "Campaigns",
     "featCampaignsHint": "Approved templates, sent to the right people at the right time"
+  },
+  "legacy": {
+    "tab": "From old panel",
+    "note": "Campaigns created in the old WA Starbuz panel for {{channel}}. View only: they keep running from the old panel. Tap one for its report.",
+    "noChannel": "Pick a default WhatsApp channel first.",
+    "empty": "No campaigns in the old panel yet.",
+    "sent": "Sent",
+    "failed": "Failed",
+    "buttons": "Button replies",
+    "noReport": "No delivery report yet.",
+    "status": {
+      "completed": "Completed",
+      "scheduled": "Scheduled",
+      "pending": "Pending",
+      "processing": "Sending",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "draft": "Draft"
+    },
+    "type": {
+      "general": "Campaign",
+      "bulk_campaign": "Bulk campaign",
+      "quick": "Quick campaign"
+    }
   }
 }

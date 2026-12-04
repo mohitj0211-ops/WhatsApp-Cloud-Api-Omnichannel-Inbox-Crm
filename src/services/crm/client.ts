@@ -42,6 +42,9 @@ const accessOf = (accountId: string | null) => {
   return getAuthAccessId();
 };
 
+/** The Access ID (client id) the active account calls CPaaS with. */
+export const activeClientId = () => accessOf(activeAccountId());
+
 // The client id is fixed per CrmClient, so clients are cached per Access ID.
 const activeClients = new Map<string, CrmClient>();
 const pinned = new Map<string, CrmClient>();

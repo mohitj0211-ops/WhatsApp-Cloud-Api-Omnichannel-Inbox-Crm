@@ -12,7 +12,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { LegacyCampaigns } from '@/components/campaigns/LegacyCampaigns';
 import { campaignKeys, useStateColor } from '@/components/campaigns/shared';
+import { legacyEnabled } from '@/services/legacy';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { Button, Card, EmptyState, Hero, HeroButton, Row, SearchField, StatTile, StatusPill, Text, UnderlineTabs } from '@/components/ui';
 import { RequireCan } from '@/components/RequireCan';
@@ -26,6 +28,7 @@ import { useCan } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const FILTERS: (CampaignStatus | 'all')[] = ['all', 'pending', 'processing', 'completed', 'failed', 'cancelled'];
+type Tab = CampaignStatus | 'all' | 'legacy';
 
 const templateOf = (c: Campaign) => (c.messages?.[0]?.message as { template?: { name?: string } } | undefined)?.template?.name ?? '';
 const channelOf = (c: Campaign) => c.messages?.[0]?.channel?.id ?? '';
@@ -36,7 +39,9 @@ function CampaignsScreen() {
   const { colors, radius, shadow } = useTheme();
   const canCreate = useCan(P.campaigns.create);
   const desktop = useDesktop();
-  const [status, setStatus] = useState<CampaignStatus | 'all'>('all');
+  const [tab, setTab] = useState<Tab>('all');
+  const legacy = tab === 'legacy';
+  const status: CampaignStatus | 'all' = legacy ? 'all' : tab;
   const [search, setSearch] = useState('');
   const q = useInfiniteQuery({
     queryKey: campaignKeys.list(status),
@@ -83,7 +88,10 @@ function CampaignsScreen() {
   }, [term, status, items.length, q]);
   const searchingOlder = (!!term || status !== 'all') && !items.length && q.isFetchingNextPage;
 
-  const tabs = FILTERS.map((f) => ({ value: f, label: t(`camp.filter.${f}`) }));
+  const tabs: { value: Tab; label: string }[] = [
+    ...FILTERS.map((f) => ({ value: f as Tab, label: t(`camp.filter.${f}`) })),
+    ...(legacyEnabled() ? [{ value: 'legacy' as Tab, label: t('legacy.tab') }] : []),
+  ];
 
   const header = (
     <View>
@@ -127,13 +135,14 @@ function CampaignsScreen() {
           </Text>
         ) : null}
 
-        <UnderlineTabs value={status} options={tabs} onChange={setStatus} />
+        <UnderlineTabs value={tab} options={tabs} onChange={setTab} />
+        {legacy ? <LegacyCampaigns search={search} /> : null}
 
-        {q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 24 }} /> : null}
-        {q.error && !q.data ? (
+        {!legacy && q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 24 }} /> : null}
+        {!legacy && q.error && !q.data ? (
           <EmptyState title={t('common.errorTitle')} body={describeCrmError(q.error)} action={t('common.retry')} onAction={() => void q.refetch()} />
         ) : null}
-        {!q.isLoading && !q.error && !items.length && !searchingOlder ? (
+        {!legacy && !q.isLoading && !q.error && !items.length && !searchingOlder ? (
           <EmptyState
             icon={<Megaphone size={26} color="#fff" />}
             title={search ? t('camp.noMatch') : t('camp.empty')}
@@ -149,7 +158,7 @@ function CampaignsScreen() {
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}
-      data={items}
+      data={legacy ? [] : items}
       keyExtractor={(c) => c.id}
       // Only cards near the screen mount, so only they load their delivery numbers.
       renderItem={({ item }) => (
@@ -168,7 +177,7 @@ function CampaignsScreen() {
               </Text>
             </Row>
           ) : null}
-          {q.hasNextPage && !searchingOlder ? (
+          {!legacy && q.hasNextPage && !searchingOlder ? (
             <Button variant="secondary" title={t('camp.loadMore')} loading={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} />
           ) : null}
         </View>

@@ -21,6 +21,7 @@ const raw = {
   EXPO_PUBLIC_INBOX_URL: clean(process.env.EXPO_PUBLIC_INBOX_URL),
   EXPO_PUBLIC_FIREBASE_VAPID_KEY: clean(process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY),
   EXPO_PUBLIC_RECAPTCHA_VERSION: clean(process.env.EXPO_PUBLIC_RECAPTCHA_VERSION),
+  EXPO_PUBLIC_LEGACY_URL: clean(process.env.EXPO_PUBLIC_LEGACY_URL),
 } as const;
 
 // The project id is the user's "Access ID", chosen per account at sign-in
@@ -47,6 +48,8 @@ export const env = {
     | 'v2'
     | 'v3'
     | undefined,
+  /** Read-only connector to the old panel (campaign history). Empty: the "From old panel" tab is hidden. */
+  legacyUrl: raw.EXPO_PUBLIC_LEGACY_URL,
   /** Recorded on SSO sessions as the `client` of select-account. */
   ssoClientLabel: 'inbox-campaigns-app',
 } as const;
