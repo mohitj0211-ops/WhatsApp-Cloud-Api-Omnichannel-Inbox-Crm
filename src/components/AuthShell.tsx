@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BrandLogo } from '@/components/Brand';
+import { BrandLogo, Reveal, StarField } from '@/components/Brand';
 import { Text } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { rtlFlip } from '@/lib/rtl';
@@ -39,13 +39,12 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
-          colors={[colors.heroFrom, colors.heroTo]}
+          colors={['#0B0820', '#1E1170', '#3A22C9']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.top, { paddingTop: insets.top + 14 }]}
         >
-          <View pointerEvents="none" style={[styles.orb, { width: 260, height: 260, top: -110, end: -80 }]} />
-          <View pointerEvents="none" style={[styles.orb, { width: 160, height: 160, bottom: -40, start: -50 }]} />
+          <StarField dense />
           <View style={styles.topRow}>
             {back ? (
               <Pressable onPress={onBack ?? (() => goBack())} hitSlop={10} style={[styles.back, { backgroundColor: colors.heroGlass }]}>
@@ -53,17 +52,27 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
               </Pressable>
             ) : null}
           </View>
-          {showLogo ? <BrandLogo height={40} light /> : null}
-          <Text variant="display" style={{ color: '#fff', marginTop: 18 }}>
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text style={{ color: colors.onHeroMuted, marginTop: 6 }} variant="body">
-              {subtitle}
+          {showLogo ? (
+            <Reveal>
+              <BrandLogo height={40} light animated />
+            </Reveal>
+          ) : null}
+          <Reveal delay={120}>
+            <Text variant="display" style={{ color: '#fff', marginTop: 18 }}>
+              {title}
             </Text>
+          </Reveal>
+          {subtitle ? (
+            <Reveal delay={220}>
+              <Text style={{ color: colors.onHeroMuted, marginTop: 6 }} variant="body">
+                {subtitle}
+              </Text>
+            </Reveal>
           ) : null}
         </LinearGradient>
-        <View style={[styles.card, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.xl }]}>{children}</View>
+        <Reveal delay={260} style={[styles.card, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.xl }]}>
+          {children}
+        </Reveal>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -79,11 +88,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  orb: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.07)',
   },
   card: { marginHorizontal: 16, marginTop: -40, padding: 20, gap: 14 },
   footer: {

@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
-import { BrandLogo } from '@/components/Brand';
+import { BrandLogo, StarField } from '@/components/Brand';
 import { SidebarWallet } from '@/components/channels/SidebarWallet';
 import { ContactPanel } from '@/components/leads/ContactPanel';
 import { HIDDEN } from '@/components/navigation/FloatingTabBar';
@@ -79,7 +79,7 @@ export default function AppLayoutWeb() {
   const section = [...work, ...whatsapp].find((i) => i.show && isActive(pathname, i.match)) ?? (isActive(pathname, settings.match) ? settings : null);
   const sectionLabel = section?.label;
   useEffect(() => {
-    if (typeof document !== 'undefined') document.title = sectionLabel ? `${sectionLabel} · Team Inbox & Campaigns` : 'Team Inbox & Campaigns';
+    if (typeof document !== 'undefined') document.title = sectionLabel ? `${sectionLabel} · WA Starbuz` : 'WA Starbuz';
   }, [sectionLabel]);
 
   const row = (i: Item) => {
@@ -159,9 +159,10 @@ export default function AppLayoutWeb() {
   return (
     <AppLockGate>
       <View style={[styles.root, { backgroundColor: colors.background, flexDirection: 'row' }]}>
-        <LinearGradient colors={[colors.heroFrom, colors.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.sidebar}>
+        <LinearGradient colors={['#0B0820', '#170F4F', '#22166B']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.sidebar}>
+          <StarField />
           <View style={styles.brand}>
-            <BrandLogo height={30} light />
+            <BrandLogo height={30} light animated />
           </View>
           <View style={{ paddingHorizontal: 12, gap: 10 }}>
             <AccountPill />

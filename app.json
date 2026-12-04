@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Team Inbox & Campaigns",
+    "name": "WA Starbuz",
     "slug": "inbox-and-campaigns",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -26,7 +26,7 @@
       "package": "com.team.inbox",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#4F46E5",
+        "backgroundColor": "#4B2FE0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -57,11 +57,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1B1464",
+          "backgroundColor": "#1E1170",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#0F0B3D"
+            "backgroundColor": "#0B0820"
           }
         }
       ],
@@ -84,14 +84,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Team Inbox & Campaigns to use the camera to scan your Access ID QR code.",
+          "cameraPermission": "Allow WA Starbuz to use the camera to scan your Access ID QR code.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Team Inbox & Campaigns to attach photos to WhatsApp messages."
+          "photosPermission": "Allow WA Starbuz to attach photos to WhatsApp messages."
         }
       ],
       "expo-font",
@@ -106,7 +106,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Team Inbox & Campaigns to record voice notes for WhatsApp.",
+          "microphonePermission": "Allow WA Starbuz to record voice notes for WhatsApp.",
           "enableBackgroundPlayback": false
         }
       ],
@@ -117,8 +117,8 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow Team Inbox & Campaigns to save photos and videos from your chats.",
-          "savePhotosPermission": "Allow Team Inbox & Campaigns to save photos and videos from your chats to your library.",
+          "photosPermission": "Allow WA Starbuz to save photos and videos from your chats.",
+          "savePhotosPermission": "Allow WA Starbuz to save photos and videos from your chats to your library.",
           "granularPermissions": []
         }
       ],
@@ -156,7 +156,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Allow Team Inbox & Campaigns to read your contacts so you can add them to your CRM. You choose automatic or manual sync, and can block contacts from ever being added."
+          "contactsPermission": "Allow WA Starbuz to read your contacts so you can add them to your CRM. You choose automatic or manual sync, and can block contacts from ever being added."
         }
       ]
     ],

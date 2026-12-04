@@ -1,15 +1,15 @@
 /**
  * The startup screen shown after the native splash while the app loads
  * (fonts, saved sign-in). Android's native splash can only be one colour, so
- * this carries the look: a deep indigo gradient with soft light, the app icon
- * gently scaling in, the name, and a quiet progress line. Fades out when ready.
+ * this carries the look: the WA Starbuz night sky (drifting glows, twinkling
+ * stars), the mark popping in with its star breathing, the name, and a gold
+ * progress line. Fades out when ready.
  */
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+
+import { BrandMark, StarField } from '@/components/Brand';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-
-const ICON = require('../../assets/images/icon.png');
 
 export function BootSplash({ visible }: { visible: boolean }) {
   const [fade] = useState(() => new Animated.Value(1));
@@ -33,16 +33,16 @@ export function BootSplash({ visible }: { visible: boolean }) {
   if (gone) return null;
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade, overflow: 'hidden' }]}>
-      <LinearGradient colors={['#1B1464', '#3B2FC9', '#5B4BF5']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
-      {/* Soft light blobs for depth. */}
-      <View style={[styles.blob, { top: -80, start: -60, width: 280, height: 280, backgroundColor: 'rgba(124,108,255,0.35)' }]} />
-      <View style={[styles.blob, { bottom: -100, end: -70, width: 340, height: 340, backgroundColor: 'rgba(34,197,148,0.18)' }]} />
+      <LinearGradient colors={['#0B0820', '#1E1170', '#3A22C9']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      <StarField dense />
       <View style={styles.center}>
         <Animated.View style={[styles.iconWrap, { transform: [{ scale: pop }] }]}>
-          <Image source={ICON} style={styles.icon} contentFit="cover" />
+          <BrandMark size={112} animated />
         </Animated.View>
-        <Text style={styles.name}>Team Inbox & Campaigns</Text>
-        <Text style={styles.tag}>WhatsApp · Contacts · Campaigns</Text>
+        <Text style={styles.name}>
+          WA <Text style={{ color: '#FFC233' }}>Starbuz</Text>
+        </Text>
+        <Text style={styles.tag}>WhatsApp · CRM · Campaigns</Text>
         <View style={styles.track}>
           <Animated.View
             style={[styles.bar, { transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-60, 120] }) }] }]}
@@ -54,7 +54,6 @@ export function BootSplash({ visible }: { visible: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  blob: { position: 'absolute', borderRadius: 999 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   iconWrap: {
     width: 112,
@@ -68,9 +67,8 @@ const styles = StyleSheet.create({
     elevation: 14,
     marginBottom: 10,
   },
-  icon: { width: 112, height: 112 },
   name: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: 0.3 },
   tag: { color: 'rgba(255,255,255,0.72)', fontSize: 14, fontWeight: '500' },
   track: { width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden', marginTop: 22 },
-  bar: { width: 60, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.9)' },
+  bar: { width: 60, height: 4, borderRadius: 2, backgroundColor: '#FFC233' },
 });

@@ -19,7 +19,7 @@ import type { Metadata } from 'expo-router/server';
 
 /** Web: this page's title and description for search and link previews. */
 export function generateMetadata(): Metadata {
-  return { title: 'Verify your email · Team Inbox & Campaigns', description: 'Confirm your email address to finish setting up Team Inbox & Campaigns.' };
+  return { title: 'Verify your email · WA Starbuz', description: 'Confirm your email address to finish setting up WA Starbuz.' };
 }
 
 export default function VerifyEmail() {

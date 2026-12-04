@@ -1,21 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs>
-  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#6D5BFF"/>
-    <stop offset="1" stop-color="#2E1FB8"/>
-  </linearGradient>
-  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#22D3A6"/>
-    <stop offset="1" stop-color="#0EA371"/>
-  </linearGradient></defs>
-  <rect width="1024" height="1024" rx="232" fill="url(#g)"/>
-  <clipPath id="c232"><rect width="1024" height="1024" rx="232"/></clipPath><g clip-path="url(#c232)"><circle cx="820" cy="200" r="220" fill="#FFFFFF" opacity="0.07"/><circle cx="180" cy="880" r="170" fill="#FFFFFF" opacity="0.06"/></g>
-  <path d="M300 230h360a120 120 0 0 1 120 120v200a120 120 0 0 1-120 120H430l-130 104v-104a120 120 0 0 1-120-120V350a120 120 0 0 1 120-120z" fill="#FFFFFF"/>
-  
-  <rect x="292" y="362" width="376" height="46" rx="23" fill="#4F3FE0"/>
-  <rect x="292" y="446" width="250" height="46" rx="23" fill="#4F3FE0" opacity="0.55"/>
-  <circle cx="742" cy="742" r="196" fill="url(#b)" stroke="#FFFFFF" stroke-width="28"/>
-  
-  <rect x="640" y="704" width="56" height="78" rx="18" fill="#FFFFFF"/>
-  <path d="M690 704L808 650c12-5 22 2 22 15v156c0 13-10 20-22 15L690 782z" fill="#FFFFFF"/>
-  <rect x="664" y="770" width="40" height="84" rx="18" fill="#FFFFFF"/>
-  <path d="M856 708a46 46 0 0 1 0 72" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7B5CFF"/>
+      <stop offset="0.55" stop-color="#4B2FE0"/>
+      <stop offset="1" stop-color="#1E1170"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.7">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE680"/>
+      <stop offset="0.5" stop-color="#FFC233"/>
+      <stop offset="1" stop-color="#FF9F1C"/>
+    </linearGradient>
+    <linearGradient id="wa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3BE38B"/>
+      <stop offset="1" stop-color="#0FA968"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#glow)"/>
+  <!-- chat bubble -->
+  <path fill="#FFFFFF" d="M512 196c-174 0-316 132-316 296 0 64 22 124 60 172l-40 132c-4 13 9 24 21 18l140-62c42 22 89 36 135 36 174 0 316-132 316-296S686 196 512 196z"/>
+  <!-- star -->
+  <path fill="url(#gold)" d="M512 300c16 104 52 148 160 192-108 44-144 88-160 192-16-104-52-148-160-192 108-44 144-88 160-192z"/>
+  <!-- small sparkle -->
+  <path fill="#FFFFFF" d="M820 150c6 40 20 56 60 70-40 14-54 30-60 70-6-40-20-56-60-70 40-14 54-30 60-70z" opacity="0.95"/>
+  <!-- online dot -->
+  <circle cx="770" cy="760" r="78" fill="url(#wa)" stroke="#FFFFFF" stroke-width="26"/>
+</svg>
