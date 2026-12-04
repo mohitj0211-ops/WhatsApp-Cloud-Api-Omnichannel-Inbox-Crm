@@ -1,5 +1,7 @@
 /**
- * New WhatsApp campaign.
+ * New WhatsApp campaign, as a step-by-step wizard: Message → Personalise →
+ * Audience → Schedule → Review & send. Each step says what is missing before
+ * Next; on wide screens a live WhatsApp preview and a summary stay beside it.
  *
  * 1. Name, channel and an approved template; each variable maps to a lead
  *    field, a file column or fixed text (header media from the phone).
@@ -14,16 +16,15 @@ import type { Template } from '@ab-ecosystem/cpaas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, FileSpreadsheet, Filter, FlaskConical, Hash, Layers, Paperclip, Send, Target, UserCheck, UserRound, Users, X } from 'lucide-react-native';
+import { AlertTriangle, CalendarClock, Check, ChevronLeft, FileSpreadsheet, FileText, FlaskConical, Hash, MessageSquareText, Paperclip, Send, Target, UserCheck, UserRound, Users, X, Zap } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { LeadPickerSheet } from '@/components/campaigns/LeadPickerSheet';
 import { campaignKeys } from '@/components/campaigns/shared';
-import { FilterSheet } from '@/components/leads/FilterSheet';
+import { ContactsAudience } from '@/components/campaigns/ContactsAudience';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
-import { canSaveAsSegment } from '@/services/crm/segments';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
@@ -31,9 +32,10 @@ import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useVariableFields, VariableMapper } from '@/components/whatsapp/VariableMapper';
 import { useSegments, useTemplates, useWaChannels } from '@/hooks/queries';
+import { useDesktop } from '@/hooks/useDesktop';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { readIds } from '@/lib/handoff';
-import { countActiveFilters, type LeadFilter } from '@/lib/filters';
+import { type LeadFilter } from '@/lib/filters';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { formatPhone } from '@/lib/phone';
 import { isOverdue } from '@/lib/time';
@@ -119,6 +121,7 @@ const REPEATS: RepeatKey[] = ['off', 'days', 'weeks', 'months'];
 function NewCampaign() {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
+  const desktop = useDesktop();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string }>();
   const selectedIds = useMemo(() => readIds(params.leadIds), [params.leadIds]);
@@ -148,8 +151,6 @@ function NewCampaign() {
 
   const [kind, setKind] = useState<AudienceKind>(selectedIds.length ? 'selected' : params.retarget ? 'retarget' : 'leads');
   const [filter, setFilter] = useState<LeadFilter>(() => parseFilter(params.filter));
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [saveSegOpen, setSaveSegOpen] = useState(false);
   const describe = useDescribeConditions();
   const [numbers, setNumbers] = useState('');
   const [sheet, setSheet] = useState<SheetData | null>(null);
@@ -381,12 +382,49 @@ function NewCampaign() {
     }
   };
 
-  // Each step ticks off once it is complete; the footer names what is still missing.
+  // Each step is complete on its own; Next names what is still missing.
   const step1 = !!template && !!name.trim();
   const step2 = !!template && mappingComplete(template, mapping) && !(mediaFormat && !media && !(parsed && reusableHeaderUrl(parsed)));
   const step3 = !!audience && (kind === 'retarget' || (count ?? 0) > 0);
   const step4 = !(when === 'later' && isOverdue(new Date(at.getTime() - 60_000)));
   const blocker = template ? problem() : null;
+  const STEPS: { key: WizStep; label: string; ok: boolean; why: string | null }[] = [
+    { key: 'message', label: t('wiz.message'), ok: step1, why: !template ? t('camp.needTemplate') : !name.trim() ? t('wiz.needName') : null },
+    {
+      key: 'personalise',
+      label: t('wiz.personalise'),
+      ok: step2,
+      why: !template ? t('camp.needTemplate') : !mappingComplete(template, mapping) ? t('wa.fillVariables') : step2 ? null : t('wa.needMedia'),
+    },
+    { key: 'audience', label: t('wiz.audience'), ok: step3, why: !audience ? t('camp.needAudience') : step3 ? null : t('camp.noRecipients') },
+    { key: 'schedule', label: t('wiz.schedule'), ok: step4, why: step4 ? null : t('camp.pastTime') },
+    { key: 'review', label: t('wiz.review'), ok: !blocker, why: blocker },
+  ];
+  const [stepIdx, setStepIdx] = useState(0);
+  const cur = STEPS[stepIdx];
+  // A step can be opened once every step before it is complete.
+  const reachable = (i: number) => STEPS.slice(0, i).every((x) => x.ok);
+  const go = (i: number) => {
+    if (i < 0 || i >= STEPS.length || !reachable(i)) return;
+    setStepIdx(i);
+  };
+  const audienceLabel =
+    kind === 'leads'
+      ? filter.segment
+        ? (segments.data?.find((x) => x.id === filter.segment)?.name ?? t('wiz.segment'))
+        : filter.conditions?.length
+          ? describe(filter.conditions)
+          : t('camp.allLeads')
+      : kind === 'selected'
+        ? t('camp.aud.selected')
+        : kind === 'numbers'
+          ? t('camp.aud.numbers')
+          : kind === 'file'
+            ? (sheet?.fileName ?? t('camp.aud.file'))
+            : t('camp.retargetCount', { group: t(`camp.group.${group}`) });
+  const countLabel =
+    kind === 'retarget' ? null : count != null ? t(kind === 'leads' || kind === 'selected' ? 'camp.upTo' : 'camp.recipients', { count }) : null;
+  const whenLabel = when === 'later' ? `${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${repeat !== 'off' ? ` · ${t(`camp.rep.${repeat}`)}` : ''}` : t(`camp.when.${when}`);
 
   if (!channels.isLoading && !channel) {
     return (
@@ -411,38 +449,55 @@ function NewCampaign() {
     );
   }
 
-  return (
-    <Screen
-      title={t('camp.new')}
-      back
-      scroll
-      footer={
-        <View style={{ gap: 8 }}>
-          {/* What will happen, in one line, right above the button that does it. */}
-          <Row gap={6} style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Text variant="caption" tone={blocker ? 'warning' : 'muted'} numberOfLines={1} center>
-              {blocker ??
-                [
-                  template?.name,
-                  kind === 'retarget' ? t(`camp.group.${group}`) : count != null ? t(kind === 'leads' || kind === 'selected' ? 'camp.upTo' : 'camp.recipients', { count }) : null,
-                  when === 'later' ? at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : t(`camp.when.${when}`),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+  const previewCard = parsed ? (
+    <TemplatePreview
+      template={parsed}
+      values={(n) => shown(`body:${n}`)}
+      headerValues={(n) => shown(`header:${n}`)}
+      mediaUri={media?.uri}
+      mediaName={media?.name}
+    />
+  ) : (
+    <View style={[styles.previewEmpty, { borderColor: colors.border, borderRadius: radius.lg }]}>
+      <MessageSquareText size={28} color={colors.textFaint} />
+      <Text variant="caption" tone="muted" center>
+        {t('wiz.previewEmpty')}
+      </Text>
+    </View>
+  );
+
+  const summary = (
+    <View style={{ gap: 2 }}>
+      {[
+        { i: 0, icon: <FileText size={16} color={colors.primary} />, label: t('wiz.template'), value: template?.name ?? '—' },
+        { i: 2, icon: <Users size={16} color={colors.primary} />, label: t('wiz.who'), value: [audienceLabel, countLabel].filter(Boolean).join(' · ') },
+        { i: 3, icon: <CalendarClock size={16} color={colors.primary} />, label: t('wiz.when'), value: whenLabel },
+      ].map((r) => (
+        <Pressable key={r.label} onPress={() => go(r.i)} disabled={!reachable(r.i)} style={({ pressed }) => [styles.sumRow, pressed && { backgroundColor: colors.surfaceAlt }]}>
+          <View style={[styles.sumIcon, { backgroundColor: colors.primarySoft }]}>{r.icon}</View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text variant="micro" tone="faint" style={{ letterSpacing: 0.4 }}>
+              {r.label.toUpperCase()}
             </Text>
-          </Row>
-          <Button
-            title={busy ?? (when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'))}
-            icon={<Send size={18} color="#fff" />}
-            loading={!!busy}
-            disabled={!!busy}
-            onPress={() => void submit()}
-          />
-        </View>
-      }
-    >
-      <View style={{ gap: 14, marginTop: 8, paddingBottom: 24 }}>
-        <Step n={1} title={t('camp.stepMessage')} done={step1}>
+            <Text variant="body" numberOfLines={2} style={{ fontWeight: '600' }}>
+              {r.value}
+            </Text>
+          </View>
+          {reachable(r.i) && stepIdx !== r.i ? (
+            <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
+              {t('wiz.edit')}
+            </Text>
+          ) : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const content = (
+    <>
+      {cur.key === 'message' ? (
+        <View style={{ gap: 16 }}>
+          <StepIntro title={t('wiz.messageTitle')} hint={t('wiz.messageHint')} />
           <Input label={t('camp.name')} value={name} onChangeText={setName} placeholder={t('camp.namePh')} />
           {(channels.data?.length ?? 0) > 1 ? (
             <ChannelSelect
@@ -462,54 +517,57 @@ function NewCampaign() {
               {t('camp.retargetMsgHint')}
             </Text>
           ) : null}
-        </Step>
+          {!desktop && template ? previewCard : null}
+        </View>
+      ) : null}
 
-        {parsed ? (
-          <Step n={2} title={t('camp.stepPersonalise')} done={step2}>
-            <TemplatePreview
-              template={parsed}
-              values={(n) => shown(`body:${n}`)}
-              headerValues={(n) => shown(`header:${n}`)}
-              mediaUri={media?.uri}
-              mediaName={media?.name}
-            />
-            {mediaFormat ? (
-              <View style={{ gap: 8 }}>
-                <Text variant="bodyStrong">{t('wa.headerMedia')}</Text>
-                <Pressable
-                  onPress={() => void pickMedia()}
-                  style={[styles.drop, { borderColor: media || defaultMedia ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
-                >
-                  <Paperclip size={20} color={media || defaultMedia ? colors.success : colors.primary} />
-                  <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                    {media
-                      ? media.name
-                      : defaultMedia
-                        ? t('wa.usingDefault', { name: defaultMedia.filename || t(`wa.headerType.${mediaFormat}`).toLowerCase() })
-                        : t('wa.pickMedia', { kind: t(`wa.headerType.${mediaFormat}`).toLowerCase() })}
-                  </Text>
-                  {!media && defaultMedia ? (
-                    <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
-                      {t('wa.changeMedia')}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              </View>
-            ) : null}
-            {slots.length ? (
-              <View style={{ gap: 8 }}>
-                <Text variant="bodyStrong">{t('wa.variables')}</Text>
-                <Text variant="caption" tone="muted">
-                  {kind === 'file' ? t('camp.varsFile') : kind === 'leads' || kind === 'selected' ? t('camp.varsLeads') : t('camp.varsFixed')}
+      {cur.key === 'personalise' ? (
+        <View style={{ gap: 16 }}>
+          <StepIntro title={t('wiz.personaliseTitle')} hint={slots.length || mediaFormat ? t('wiz.personaliseHint') : t('wiz.nothingToFill')} />
+          {mediaFormat ? (
+            <View style={{ gap: 8 }}>
+              <Text variant="bodyStrong">{t('wa.headerMedia')}</Text>
+              <Pressable
+                onPress={() => void pickMedia()}
+                style={[styles.drop, { borderColor: media || defaultMedia ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
+              >
+                <Paperclip size={20} color={media || defaultMedia ? colors.success : colors.primary} />
+                <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                  {media
+                    ? media.name
+                    : defaultMedia
+                      ? t('wa.usingDefault', { name: defaultMedia.filename || t(`wa.headerType.${mediaFormat}`).toLowerCase() })
+                      : t('wa.pickMedia', { kind: t(`wa.headerType.${mediaFormat}`).toLowerCase() })}
                 </Text>
-                <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} samples={samples} />
-              </View>
-            ) : null}
-          </Step>
-        ) : null}
+                {!media && defaultMedia ? (
+                  <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
+                    {t('wa.changeMedia')}
+                  </Text>
+                ) : null}
+              </Pressable>
+            </View>
+          ) : null}
+          {slots.length ? (
+            <View style={{ gap: 8 }}>
+              <Text variant="bodyStrong">{t('wa.variables')}</Text>
+              <Text variant="caption" tone="muted">
+                {kind === 'file' ? t('camp.varsFile') : kind === 'leads' || kind === 'selected' ? t('camp.varsLeads') : t('camp.varsFixed')}
+              </Text>
+              <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} samples={samples} />
+            </View>
+          ) : null}
+          {!desktop ? (
+            <View style={{ gap: 8 }}>
+              <Text variant="bodyStrong">{t('wiz.preview')}</Text>
+              {previewCard}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
-        <Step n={parsed ? 3 : 2} title={t('camp.audience')} done={step3}>
-          {/* Who gets it: a tile per kind of audience, each saying what it is. */}
+      {cur.key === 'audience' ? (
+        <View style={{ gap: 16 }}>
+          <StepIntro title={t('wiz.audienceTitle')} hint={t('wiz.audienceHint')} />
           <View style={styles.audiences}>
             {(selectedIds.length ? (['selected', ...AUDIENCES] as AudienceKind[]) : AUDIENCES).map((a) => {
               const Icon = AUDIENCE_ICON[a];
@@ -525,14 +583,18 @@ function NewCampaign() {
                   accessibilityState={{ checked: on }}
                   style={[
                     styles.audience,
+                    desktop && styles.audienceWide,
                     { borderRadius: radius.md, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface },
                   ]}
                 >
-                  <Icon size={18} color={on ? colors.primary : colors.textMuted} />
-                  <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text }} numberOfLines={1}>
-                    {t(`camp.aud.${a}`)}
-                  </Text>
-                  <Text variant="micro" tone="muted" numberOfLines={2} style={{ letterSpacing: 0 }}>
+                  <Row gap={8} style={{ alignItems: 'center' }}>
+                    <Icon size={18} color={on ? colors.primary : colors.textMuted} />
+                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }} numberOfLines={1}>
+                      {t(`camp.aud.${a}`)}
+                    </Text>
+                    {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+                  </Row>
+                  <Text variant="caption" tone="muted" numberOfLines={2}>
                     {t(`camp.audHint.${a}`)}
                   </Text>
                 </Pressable>
@@ -548,43 +610,10 @@ function NewCampaign() {
 
           {kind === 'leads' ? (
             <View style={{ gap: 8 }}>
-              <Pressable
-                onPress={() => setFilterOpen(true)}
-                style={[styles.drop, { borderColor: colors.border, borderRadius: radius.md, borderStyle: 'solid' }]}
-              >
-                <Filter size={18} color={colors.primary} />
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">
-                    {filter.segment
-                      ? (segments.data?.find((s) => s.id === filter.segment)?.name ?? filter.segment)
-                      : countActiveFilters(filter)
-                        ? t('filter.active', { count: countActiveFilters(filter) })
-                        : t('camp.allLeads')}
-                  </Text>
-                  <Text variant="caption" tone="muted" numberOfLines={3}>
-                    {filter.conditions?.length ? `${filter.segment ? `${t('segBuilder.and')} ` : ''}${describe(filter.conditions)}` : t('camp.filterHint')}
-                  </Text>
-                </View>
-              </Pressable>
-              {leadCount.isFetching ? <ActivityIndicator color={colors.primary} /> : null}
-              {count != null && !leadCount.isFetching ? (
-                <Text tone="primary" variant="bodyStrong">
-                  {t('camp.upTo', { count })}
-                </Text>
-              ) : null}
+              <ContactsAudience value={filter} onChange={setFilter} />
               <Text variant="caption" tone="faint">
                 {t('camp.leadsNote')}
               </Text>
-              {canSaveAsSegment(filter) ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  title={t('segments.saveAs')}
-                  icon={<Layers size={14} color={colors.primary} />}
-                  style={{ alignSelf: 'flex-start' }}
-                  onPress={() => setSaveSegOpen(true)}
-                />
-              ) : null}
             </View>
           ) : null}
 
@@ -595,7 +624,7 @@ function NewCampaign() {
                 onChangeText={setNumbers}
                 placeholder={t('camp.numbersPh')}
                 multiline
-                style={{ minHeight: 110, textAlignVertical: 'top' }}
+                style={{ minHeight: 130, textAlignVertical: 'top' }}
                 keyboardType="phone-pad"
               />
               {preview ? (
@@ -613,10 +642,7 @@ function NewCampaign() {
 
           {kind === 'file' ? (
             <View style={{ gap: 10 }}>
-              <Pressable
-                onPress={() => void pickFile()}
-                style={[styles.drop, { borderColor: sheet ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
-              >
+              <Pressable onPress={() => void pickFile()} style={[styles.drop, { borderColor: sheet ? colors.success : colors.borderStrong, borderRadius: radius.md }]}>
                 <FileSpreadsheet size={20} color={sheet ? colors.success : colors.primary} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>
@@ -667,9 +693,7 @@ function NewCampaign() {
                 {(past.data?.data ?? []).map((c) => (
                   <Chip key={c.id} small label={c.name} selected={retargetId === c.id} onPress={() => setRetargetId(c.id)} />
                 ))}
-                {retargetId && !past.data?.data.some((c) => c.id === retargetId) ? (
-                  <Chip small label={t('camp.thisCampaign')} selected onPress={() => {}} />
-                ) : null}
+                {retargetId && !past.data?.data.some((c) => c.id === retargetId) ? <Chip small label={t('camp.thisCampaign')} selected onPress={() => {}} /> : null}
               </Row>
               <Text variant="caption" tone="muted">
                 {t('camp.sendTo')}
@@ -681,28 +705,45 @@ function NewCampaign() {
               </Row>
             </View>
           ) : null}
-        </Step>
+        </View>
+      ) : null}
 
-        <Step n={parsed ? 4 : 3} title={t('wa.when')} done={step4}>
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {(['now', 'later', 'draft'] as When[]).map((w) => (
-              <Chip key={w} label={t(`camp.when.${w}`)} selected={when === w} onPress={() => setWhen(w)} />
-            ))}
-          </Row>
-          {when === 'now' ? (
-            <Text variant="caption" tone="muted">
-              {t('camp.nowHint')}
-            </Text>
-          ) : null}
+      {cur.key === 'schedule' ? (
+        <View style={{ gap: 16 }}>
+          <StepIntro title={t('wiz.scheduleTitle')} hint={t('wiz.scheduleHint')} />
+          <View style={styles.audiences}>
+            {(['now', 'later', 'draft'] as When[]).map((w) => {
+              const on = when === w;
+              const Icon = w === 'now' ? Zap : w === 'later' ? CalendarClock : FileText;
+              return (
+                <Pressable
+                  key={w}
+                  onPress={() => setWhen(w)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  style={[
+                    styles.audience,
+                    desktop && styles.whenWide,
+                    { borderRadius: radius.md, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface },
+                  ]}
+                >
+                  <Row gap={8} style={{ alignItems: 'center' }}>
+                    <Icon size={18} color={on ? colors.primary : colors.textMuted} />
+                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }}>
+                      {t(`camp.when.${w}`)}
+                    </Text>
+                    {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+                  </Row>
+                  <Text variant="caption" tone="muted" numberOfLines={2}>
+                    {t(w === 'now' ? 'camp.nowHint' : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
           {when === 'later' ? (
             <View style={{ gap: 10 }}>
-              <DateTimeField
-                label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                value={at}
-                onChange={setAt}
-                minimumDate={new Date()}
-                selected
-              />
+              <DateTimeField label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} value={at} onChange={setAt} minimumDate={new Date()} selected />
               <Text variant="caption" tone="muted">
                 {t('camp.repeat')}
               </Text>
@@ -713,15 +754,37 @@ function NewCampaign() {
               </Row>
             </View>
           ) : null}
-          {when === 'draft' ? (
-            <Text variant="caption" tone="muted">
-              {t('camp.draftHint')}
-            </Text>
-          ) : null}
-        </Step>
+        </View>
+      ) : null}
 
-        {template ? (
-          <Step n={5} title={t('camp.test')} optional icon={<FlaskConical size={14} color={colors.textMuted} />}>
+      {cur.key === 'review' ? (
+        <View style={{ gap: 16 }}>
+          <StepIntro title={t('wiz.reviewTitle')} hint={t('wiz.reviewHint')} />
+          <Card style={{ gap: 4, paddingVertical: 8 }}>{summary}</Card>
+          {blocker ? (
+            <Row gap={8} style={[styles.warn, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
+              <AlertTriangle size={16} color={colors.warning} />
+              <Text variant="caption" style={{ flex: 1 }}>
+                {blocker}
+              </Text>
+            </Row>
+          ) : null}
+          {!desktop ? (
+            <View style={{ gap: 8 }}>
+              <Text variant="bodyStrong">{t('wiz.preview')}</Text>
+              {previewCard}
+            </View>
+          ) : null}
+          <Card style={{ gap: 10 }}>
+            <Row gap={8} style={{ alignItems: 'center' }}>
+              <FlaskConical size={16} color={colors.primary} />
+              <Text variant="bodyStrong" style={{ flex: 1 }}>
+                {t('camp.test')}
+              </Text>
+              <Text variant="micro" tone="faint">
+                {t('camp.optional')}
+              </Text>
+            </Row>
             <Text variant="caption" tone="muted">
               {t('camp.testHint')}
             </Text>
@@ -745,8 +808,58 @@ function NewCampaign() {
               ) : null}
             </Pressable>
             <Button variant="secondary" size="sm" title={t('camp.sendTest')} disabled={!testLead} loading={testing} onPress={() => void test()} />
-          </Step>
+          </Card>
+        </View>
+      ) : null}
+    </>
+  );
+
+  const last = stepIdx === STEPS.length - 1;
+  const footer = (
+    <View style={{ gap: 8 }}>
+      {!cur.ok && cur.why ? (
+        <Text variant="caption" tone="warning" center numberOfLines={2}>
+          {cur.why}
+        </Text>
+      ) : null}
+      <Row gap={10}>
+        {stepIdx > 0 ? (
+          <Button variant="secondary" title={t('wiz.back')} icon={<ChevronLeft size={18} color={colors.text} />} onPress={() => go(stepIdx - 1)} style={{ minWidth: 110 }} />
         ) : null}
+        {last ? (
+          <Button
+            title={busy ?? (when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'))}
+            icon={<Send size={18} color="#fff" />}
+            loading={!!busy}
+            disabled={!!busy || !!blocker}
+            onPress={() => void submit()}
+            style={{ flex: 1 }}
+          />
+        ) : (
+          <Button title={t('wiz.next', { step: STEPS[stepIdx + 1].label })} disabled={!cur.ok} onPress={() => go(stepIdx + 1)} style={{ flex: 1 }} />
+        )}
+      </Row>
+    </View>
+  );
+
+  return (
+    <Screen title={t('camp.new')} back scroll footer={footer} maxWidth={desktop ? 1180 : undefined}>
+      <View style={{ gap: 18, marginTop: 8, paddingBottom: 24 }}>
+        <Stepper steps={STEPS} current={stepIdx} reachable={reachable} onPick={go} compact={!desktop} />
+        {desktop ? (
+          <Row gap={24} style={{ alignItems: 'flex-start' }}>
+            <Card style={{ flex: 1, minWidth: 0, gap: 16, padding: 24 }}>{content}</Card>
+            <View style={[styles.side, Platform.OS === 'web' ? ({ position: 'sticky', top: 12 } as object) : null]}>
+              <Text variant="micro" tone="faint" style={{ letterSpacing: 0.6 }}>
+                {t('wiz.livePreview').toUpperCase()}
+              </Text>
+              {previewCard}
+              <Card style={{ gap: 4, paddingVertical: 8 }}>{summary}</Card>
+            </View>
+          </Row>
+        ) : (
+          <Card style={{ gap: 16 }}>{content}</Card>
+        )}
       </View>
 
       {pickingTest ? (
@@ -759,75 +872,97 @@ function NewCampaign() {
           }}
         />
       ) : null}
-      <FilterSheet
-        open={saveSegOpen}
-        mode="segment"
-        value={filter}
-        onClose={() => setSaveSegOpen(false)}
-        onApply={(f) => {
-          setFilter(f);
-          setSaveSegOpen(false);
-          showAlert(t('segments.saved'));
-        }}
-      />
-      <FilterSheet
-        open={filterOpen}
-        value={filter}
-        title={t('camp.audience')}
-        onClose={() => setFilterOpen(false)}
-        onApply={(f) => {
-          setFilter(f);
-          setFilterOpen(false);
-        }}
-      />
     </Screen>
   );
 }
 
-/** One numbered step of the form; its number turns into a tick when it is complete. */
-function Step({
-  n,
-  title,
-  done,
-  optional,
-  icon,
-  children,
+/** A step's heading and one line saying what to do. */
+function StepIntro({ title, hint }: { title: string; hint: string }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Text variant="h2">{title}</Text>
+      <Text tone="muted" style={{ fontSize: 15, lineHeight: 21 }}>
+        {hint}
+      </Text>
+    </View>
+  );
+}
+
+/** Progress across the steps: numbers (ticks once done) with labels; a bar and "Step 2 of 5" on phones. */
+function Stepper({
+  steps,
+  current,
+  reachable,
+  onPick,
+  compact,
 }: {
-  n: number;
-  title: string;
-  done?: boolean;
-  optional?: boolean;
-  icon?: React.ReactNode;
-  children: React.ReactNode;
+  steps: { key: string; label: string; ok: boolean }[];
+  current: number;
+  reachable: (i: number) => boolean;
+  onPick: (i: number) => void;
+  compact: boolean;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  return (
-    <Card style={{ gap: 12 }}>
-      <Row gap={10}>
-        <View style={[styles.stepBadge, { backgroundColor: done ? colors.success : colors.primarySoft }]}>
-          {done ? (
-            <Check size={14} color="#fff" strokeWidth={3} />
-          ) : (
-            <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
-              {n}
-            </Text>
-          )}
-        </View>
-        <Text variant="h3" style={{ flex: 1 }}>
-          {title}
-        </Text>
-        {icon}
-        {optional ? (
-          <Text variant="micro" tone="faint">
-            {t('camp.optional')}
+  if (compact) {
+    return (
+      <View style={{ gap: 8 }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Text variant="bodyStrong">{steps[current].label}</Text>
+          <Text variant="caption" tone="muted">
+            {t('wiz.stepOf', { n: current + 1, total: steps.length })}
           </Text>
-        ) : null}
-      </Row>
-      {children}
-    </Card>
+        </Row>
+        <Row gap={6}>
+          {steps.map((s, i) => (
+            <Pressable
+              key={s.key}
+              onPress={() => onPick(i)}
+              disabled={!reachable(i)}
+              hitSlop={8}
+              style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < current || (i === current && s.ok) ? colors.primary : i === current ? `${colors.primary}66` : colors.surfaceAlt }}
+            />
+          ))}
+        </Row>
+      </View>
+    );
+  }
+  return (
+    <Row style={{ alignItems: 'center' }}>
+      {steps.map((s, i) => {
+        const done = i < current && s.ok;
+        const on = i === current;
+        const can = reachable(i);
+        return (
+          <Row key={s.key} style={{ flex: i < steps.length - 1 ? 1 : 0, alignItems: 'center' }}>
+            <Pressable onPress={() => onPick(i)} disabled={!can} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: can || on ? 1 : 0.5 }}>
+              <View
+                style={[
+                  styles.dot,
+                  { backgroundColor: done ? colors.success : on ? colors.primary : colors.surfaceAlt, borderColor: on ? colors.primary : 'transparent' },
+                ]}
+              >
+                {done ? (
+                  <Check size={14} color="#fff" strokeWidth={3} />
+                ) : (
+                  <Text variant="caption" style={{ color: on ? '#fff' : colors.textMuted, fontWeight: '800' }}>
+                    {i + 1}
+                  </Text>
+                )}
+              </View>
+              <Text variant="bodyStrong" style={{ color: on ? colors.text : colors.textMuted }}>
+                {s.label}
+              </Text>
+            </Pressable>
+            {i < steps.length - 1 ? <View style={{ flex: 1, height: 2, marginHorizontal: 12, backgroundColor: done ? colors.success : colors.border }} /> : null}
+          </Row>
+        );
+      })}
+    </Row>
   );
 }
+
+type WizStep = 'message' | 'personalise' | 'audience' | 'schedule' | 'review';
 
 const AUDIENCE_ICON: Record<AudienceKind, typeof Users> = {
   leads: Users,
@@ -839,9 +974,16 @@ const AUDIENCE_ICON: Record<AudienceKind, typeof Users> = {
 
 const styles = StyleSheet.create({
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
-  stepBadge: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  audiences: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  audience: { flexBasis: '47%', flexGrow: 1, gap: 4, padding: 12, borderWidth: 1.5 },
+  audiences: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  audience: { flexBasis: '47%', flexGrow: 1, gap: 6, padding: 14, borderWidth: 1.5 },
+  audienceWide: { flexBasis: '22%' },
+  whenWide: { flexBasis: '30%' },
+  side: { width: 380, gap: 12 },
+  previewEmpty: { padding: 28, alignItems: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed' },
+  sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 10 },
+  sumIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  warn: { padding: 12, alignItems: 'center' },
+  dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
 });
 
 /** Members whose role can't open this page get a short explanation instead. */
