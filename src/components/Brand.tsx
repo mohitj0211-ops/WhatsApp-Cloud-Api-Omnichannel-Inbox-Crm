@@ -7,7 +7,7 @@
  * renders, it just stays still.
  */
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Text } from '@/components/ui/Text';
@@ -257,6 +257,8 @@ function Drift({ style, dx, dy, duration }: { style: StyleProp<ViewStyle>; dx: n
       pointerEvents="none"
       style={[
         { position: 'absolute', borderRadius: 999 },
+        // A soft glow, not a disc: blurred on web; native keeps the faint disc.
+        Platform.OS === 'web' ? ({ filter: 'blur(56px)' } as ViewStyle) : null,
         style,
         {
           transform: [
@@ -287,9 +289,9 @@ export function StarField({ dense = false }: { dense?: boolean }) {
   const stars = dense ? STARS : STARS.filter((_, i) => i % 2 === 0);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
-      <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: 'rgba(123,92,255,0.30)' }} dx={-40} dy={30} duration={9000} />
-      <Drift style={{ width: 220, height: 220, bottom: -90, left: -70, backgroundColor: 'rgba(37,211,102,0.14)' }} dx={36} dy={-24} duration={11000} />
-      <Drift style={{ width: 140, height: 140, top: '35%', left: '45%', backgroundColor: 'rgba(255,194,51,0.10)' }} dx={-30} dy={-20} duration={13000} />
+      <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: Platform.OS === 'web' ? 'rgba(123,92,255,0.55)' : 'rgba(123,92,255,0.22)' }} dx={-40} dy={30} duration={9000} />
+      <Drift style={{ width: 220, height: 220, bottom: -90, left: -70, backgroundColor: Platform.OS === 'web' ? 'rgba(37,211,102,0.30)' : 'rgba(37,211,102,0.10)' }} dx={36} dy={-24} duration={11000} />
+      <Drift style={{ width: 140, height: 140, top: '35%', left: '45%', backgroundColor: Platform.OS === 'web' ? 'rgba(255,194,51,0.22)' : 'rgba(255,194,51,0.07)' }} dx={-30} dy={-20} duration={13000} />
       {stars.map((s, i) => (
         <Twinkle key={i} {...s} />
       ))}
