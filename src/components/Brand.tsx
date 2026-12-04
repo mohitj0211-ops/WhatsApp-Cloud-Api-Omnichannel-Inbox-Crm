@@ -166,10 +166,11 @@ export function BrandLogo({ height = 44, light = false, animated = false }: { he
         </Text>
         <Text
           style={{
-            color: light ? 'rgba(255,255,255,0.68)' : colors.textMuted,
-            fontSize: height * 0.22,
-            fontWeight: '600',
-            letterSpacing: height * 0.04,
+            color: light ? 'rgba(255,255,255,0.9)' : colors.textMuted,
+            fontSize: Math.max(10, height * 0.24),
+            fontWeight: '700',
+            letterSpacing: height * 0.045,
+            marginTop: 2,
           }}
         >
           {APP_TAGLINE}

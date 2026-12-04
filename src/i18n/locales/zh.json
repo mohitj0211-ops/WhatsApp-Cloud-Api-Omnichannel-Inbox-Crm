@@ -1451,5 +1451,15 @@
     "loading_other": "Gathering contacts… {{formatted}}",
     "loadFailed": "Couldn't gather the selected contacts",
     "deleting": "Deleting {{done}} of {{count}}…"
+  },
+  "brand": {
+    "headline": "Every WhatsApp conversation. One smart dashboard.",
+    "sub": "Reply to customers as a team, keep every contact organised, and send campaigns that land, all from WA Starbuz.",
+    "featInbox": "Shared WhatsApp inbox",
+    "featInboxHint": "Your whole team on one number, every chat in one place",
+    "featCrm": "Contacts & CRM",
+    "featCrmHint": "Custom fields, tags and smart segments",
+    "featCampaigns": "Campaigns",
+    "featCampaignsHint": "Approved templates, sent to the right people at the right time"
   }
 }

@@ -128,11 +128,8 @@ export default function LoginScreen() {
         </View>
       ) : null}
       {/* A build for one Access ID has nothing to change: just the workspace's logo, if it has one. */}
-      {ACCESS_LOCKED ? (
-        authConfig.data?.brandLogoUrl ? (
-          <Image source={{ uri: authConfig.data.brandLogoUrl }} style={styles.lockedLogo} contentFit="contain" />
-        ) : null
-      ) : (
+      {/* WA Starbuz carries its own brand in the frame, so a locked build shows no extra workspace logo here. */}
+      {ACCESS_LOCKED ? null : (
         <Pressable onPress={() => router.push('/(auth)/access')} style={[styles.access, { backgroundColor: colors.surfaceAlt }]} hitSlop={4}>
           {authConfig.data?.brandLogoUrl ? (
             <Image source={{ uri: authConfig.data.brandLogoUrl }} style={styles.accessLogo} contentFit="contain" />
