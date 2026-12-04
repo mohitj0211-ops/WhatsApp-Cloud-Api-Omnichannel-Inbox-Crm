@@ -19,6 +19,14 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** One campaign's cost: its share of the charges in its sending window. */
 export type CampaignCost = { amount: number; currency: string; conversations: number; categories: LegacyCharges['categories']; sharedWith: number; loading: boolean; error?: string };
 
+/**
+ * Off: the old panel's charge records cannot be tied to one campaign reliably
+ * (checked 4 Dec 2026: the same figures come back for different windows within
+ * an hour, and counts often don't match the campaign's sent numbers). Turn on
+ * only once the old panel offers per-campaign billing.
+ */
+const SHOW_OLD_PANEL_COST = false;
+
 const fmt = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 export function LegacyCampaigns({ search }: { search: string }) {
@@ -41,7 +49,7 @@ export function LegacyCampaigns({ search }: { search: string }) {
 
   // Cost per completed campaign, from the charges in its sending window.
   const allRows = useMemo(() => q.data?.pages.flatMap((p) => p.rows) ?? [], [q.data]);
-  const windows = useMemo(() => costWindows(allRows), [allRows]);
+  const windows = useMemo(() => (SHOW_OLD_PANEL_COST ? costWindows(allRows) : []), [allRows]);
   const charges = useQueries({
     queries: windows.map((w) => ({
       queryKey: ['legacy-charges', channelId, w.start, w.end],
