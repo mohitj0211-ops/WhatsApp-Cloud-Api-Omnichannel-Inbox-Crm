@@ -634,7 +634,7 @@ function NewCampaign() {
                 >
                   <Row gap={8} style={{ alignItems: 'center' }}>
                     <Icon size={18} color={on ? colors.primary : colors.textMuted} />
-                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }} numberOfLines={1}>
+                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }} numberOfLines={2}>
                       {t(`camp.aud.${a}`)}
                     </Text>
                     {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
