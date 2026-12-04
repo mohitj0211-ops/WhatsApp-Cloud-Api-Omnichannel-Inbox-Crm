@@ -34,7 +34,7 @@ export default function Root({ children }: PropsWithChildren) {
         {hasTitle ? null : <title>{TITLE}</title>}
         {hasDescription ? null : <meta name="description" content={DESCRIPTION} />}
         <meta name="application-name" content="WA Starbuz" />
-        <meta name="theme-color" content="#0B0820" />
+        <meta name="theme-color" content="#020B24" />
         <meta name="color-scheme" content="dark light" />
         <link rel="canonical" href={SITE} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

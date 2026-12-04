@@ -59,9 +59,9 @@ export const buildColors = (scheme: ColorScheme) => {
     text: dark ? '#F4F4F5' : '#0E0E11',
     textMuted: dark ? '#A1A1AA' : '#5F5F6B',
     textFaint: dark ? '#71717A' : '#9A9AA6',
-    primary: dark ? '#9B87FF' : '#5236E8',
-    primaryStrong: dark ? '#7B5CFF' : '#3F24C9',
-    primarySoft: dark ? '#1F1844' : '#EFEBFF',
+    primary: dark ? '#5B9BFF' : '#0050C8',
+    primaryStrong: dark ? '#2E7BFF' : '#003C9E',
+    primarySoft: dark ? '#0E2147' : '#E8F0FF',
     onPrimary: '#FFFFFF',
     success: dark ? '#34D399' : '#059669',
     successSoft: dark ? '#0D2A20' : '#E8F7F0',
@@ -78,9 +78,9 @@ export const buildColors = (scheme: ColorScheme) => {
     overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(10,10,15,0.45)',
     skeleton: dark ? '#1C1C21' : '#EDEDF1',
     tabBar: dark ? '#131316' : '#FFFFFF',
-    /** Header: the WA Starbuz night sky, deep ink into violet. High contrast for white text. */
-    heroFrom: dark ? '#0B0820' : '#0D0A26',
-    heroTo: dark ? '#1E1452' : '#261A6E',
+    /** Header: the WA Starbuz night sky, deep ink into royal blue. High contrast for white text. */
+    heroFrom: dark ? '#020B24' : '#03102E',
+    heroTo: dark ? '#062A72' : '#073488',
     onHero: '#FFFFFF',
     onHeroMuted: 'rgba(255,255,255,0.64)',
     heroGlass: 'rgba(255,255,255,0.10)',
@@ -117,16 +117,18 @@ export const radius = {
  * by `fontWeight`, so `Text` maps each weight to its family.
  */
 export const fonts = {
+  light: 'Inter_300Light',
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',
   bold: 'Inter_700Bold',
   extrabold: 'Inter_800ExtraBold',
+  black: 'Inter_900Black',
 } as const;
 
 export const fontForWeight = (w?: string | number): string => {
   const n = typeof w === 'number' ? w : w === 'bold' ? 700 : w === 'normal' || !w ? 400 : Number(w) || 400;
-  return n >= 800 ? fonts.extrabold : n >= 700 ? fonts.bold : n >= 600 ? fonts.semibold : n >= 500 ? fonts.medium : fonts.regular;
+  return n >= 900 ? fonts.black : n >= 800 ? fonts.extrabold : n >= 700 ? fonts.bold : n >= 600 ? fonts.semibold : n >= 500 ? fonts.medium : n <= 300 ? fonts.light : fonts.regular;
 };
 
 export const typography = {

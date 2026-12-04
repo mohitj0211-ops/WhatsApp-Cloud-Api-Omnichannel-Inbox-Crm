@@ -1,7 +1,7 @@
 /**
- * WA Starbuz brand: the mark (a WhatsApp-style chat bubble holding the
- * Starbuz star, with an "online" dot and a small sparkle), the wordmark, and
- * the motion pieces used on the login and startup screens.
+ * WA Starbuz brand, refined from the Starbuz logo: royal blue, the star seal,
+ * a light "WA" and a heavy "STARBUZ". The mark is the white seal with the
+ * blue star on a royal-blue tile, plus a WhatsApp-green "online" dot.
  *
  * Motion respects the system's "reduce motion" setting: everything still
  * renders, it just stays still.
@@ -16,20 +16,18 @@ import { useTheme } from '@/theme/ThemeProvider';
 export const APP_NAME = 'WA Starbuz';
 export const APP_TAGLINE = 'WHATSAPP · CRM · CAMPAIGNS';
 
-/** Brand colours outside the theme (the mark and the gold of "Starbuz"). */
+/** Brand colours outside the theme. */
 export const BRAND = {
-  violet: '#4B2FE0',
-  violetLight: '#7B5CFF',
-  ink: '#0B0820',
-  gold: '#FFC233',
-  goldDeep: '#C98A00',
+  blue: '#0050C8',
+  blueLight: '#2E7BFF',
+  blueDeep: '#002A73',
+  ink: '#020B24',
+  sky: '#9CC2FF',
   green: '#25D366',
 } as const;
 
-const STAR = 'M512 300c16 104 52 148 160 192-108 44-144 88-160 192-16-104-52-148-160-192 108-44 144-88 160-192z';
-const SPARKLE = 'M820 150c6 40 20 56 60 70-40 14-54 30-60 70-6-40-20-56-60-70 40-14 54-30 60-70z';
-const BUBBLE =
-  'M512 196c-174 0-316 132-316 296 0 64 22 124 60 172l-40 132c-4 13 9 24 21 18l140-62c42 22 89 36 135 36 174 0 316-132 316-296S686 196 512 196z';
+const SEAL = 'M512.0 212.0 L557.5 254.0 L614.6 230.1 L643.0 285.1 L704.8 282.2 L712.7 343.6 L771.8 362.0 L758.2 422.4 L807.4 459.9 L774.0 512.0 L807.4 564.1 L758.2 601.6 L771.8 662.0 L712.7 680.4 L704.8 741.8 L643.0 738.9 L614.6 793.9 L557.5 770.0 L512.0 812.0 L466.5 770.0 L409.4 793.9 L381.0 738.9 L319.2 741.8 L311.3 680.4 L252.2 662.0 L265.8 601.6 L216.6 564.1 L250.0 512.0 L216.6 459.9 L265.8 422.4 L252.2 362.0 L311.3 343.6 L319.2 282.2 L381.0 285.1 L409.4 230.1 L466.5 254.0Z';
+const STAR = 'M512.0 358.0 L554.3 467.8 L671.8 474.1 L580.5 548.2 L610.7 661.9 L512.0 598.0 L413.3 661.9 L443.5 548.2 L352.2 474.1 L469.7 467.8Z';
 
 /** True when the person asked the system for less motion. */
 export function useReducedMotion() {
@@ -67,138 +65,108 @@ function useLoop(duration: number, delay = 0, enabled = true) {
   return v;
 }
 
-/** The background, bubble and online dot (everything that never moves). */
-function MarkBase({ size, star = true, sparkle = true }: { size: number; star?: boolean; sparkle?: boolean }) {
+const GRADIENTS = (
+  <Defs>
+    <LinearGradient id="wasb-bg" x1="0" y1="0" x2="1" y2="1">
+      <Stop offset="0" stopColor="#2E7BFF" />
+      <Stop offset="0.5" stopColor="#0050C8" />
+      <Stop offset="1" stopColor="#002A73" />
+    </LinearGradient>
+    <RadialGradient id="wasb-glow" cx="0.28" cy="0.18" r="0.75">
+      <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.3} />
+      <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+    </RadialGradient>
+    <LinearGradient id="wasb-star" x1="0" y1="0" x2="0" y2="1">
+      <Stop offset="0" stopColor="#1D6FFF" />
+      <Stop offset="1" stopColor="#003A9E" />
+    </LinearGradient>
+    <LinearGradient id="wasb-wa" x1="0" y1="0" x2="1" y2="1">
+      <Stop offset="0" stopColor="#3BE38B" />
+      <Stop offset="1" stopColor="#0FA968" />
+    </LinearGradient>
+  </Defs>
+);
+
+/** One layer of the mark on the shared 1024 grid. */
+function MarkLayer({ size, tile, seal, star, dot }: { size: number; tile?: boolean; seal?: boolean; star?: boolean; dot?: boolean }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 1024 1024">
-      <Defs>
-        <LinearGradient id="wasb-bg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#7B5CFF" />
-          <Stop offset="0.55" stopColor="#4B2FE0" />
-          <Stop offset="1" stopColor="#1E1170" />
-        </LinearGradient>
-        <RadialGradient id="wasb-glow" cx="0.3" cy="0.2" r="0.7">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.28} />
-          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
-        </RadialGradient>
-        <LinearGradient id="wasb-gold" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFE680" />
-          <Stop offset="0.5" stopColor="#FFC233" />
-          <Stop offset="1" stopColor="#FF9F1C" />
-        </LinearGradient>
-        <LinearGradient id="wasb-wa" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#3BE38B" />
-          <Stop offset="1" stopColor="#0FA968" />
-        </LinearGradient>
-      </Defs>
-      <Rect width="1024" height="1024" rx="232" fill="url(#wasb-bg)" />
-      <Rect width="1024" height="1024" rx="232" fill="url(#wasb-glow)" />
-      <Path fill="#FFFFFF" d={BUBBLE} />
-      {star ? <Path fill="url(#wasb-gold)" d={STAR} /> : null}
-      {sparkle ? <Path fill="#FFFFFF" d={SPARKLE} opacity={0.95} /> : null}
-      <Circle cx="770" cy="760" r="78" fill="url(#wasb-wa)" stroke="#FFFFFF" strokeWidth={26} />
+      {GRADIENTS}
+      {tile ? <Rect width="1024" height="1024" rx="232" fill="url(#wasb-bg)" /> : null}
+      {tile ? <Rect width="1024" height="1024" rx="232" fill="url(#wasb-glow)" /> : null}
+      {seal ? <Path fill="#FFFFFF" d={SEAL} /> : null}
+      {star ? <Path fill="url(#wasb-star)" d={STAR} /> : null}
+      {dot ? <Circle cx="780" cy="780" r="74" fill="url(#wasb-wa)" stroke="#FFFFFF" strokeWidth={24} /> : null}
     </Svg>
   );
 }
 
-/** Just the gold star, on a transparent square of the same 1024 grid. */
-function StarLayer({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 1024 1024">
-      <Defs>
-        <LinearGradient id="wasb-gold2" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFE680" />
-          <Stop offset="0.5" stopColor="#FFC233" />
-          <Stop offset="1" stopColor="#FF9F1C" />
-        </LinearGradient>
-      </Defs>
-      <Path fill="url(#wasb-gold2)" d={STAR} />
-    </Svg>
-  );
-}
-
-function SparkleLayer({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 1024 1024">
-      <Path fill="#FFFFFF" d={SPARKLE} />
-    </Svg>
-  );
+/** A value that runs 0 → 1 once per `duration`, forever (a steady turn). */
+function useSpin(duration: number, enabled: boolean) {
+  const [v] = useState(() => new Animated.Value(0));
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!enabled || reduced) return;
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [v, duration, enabled, reduced]);
+  return v;
 }
 
 /**
- * The app mark. `animated`: the star breathes and turns a little and the
- * sparkle twinkles; a gentle, endless loop.
+ * The app mark. `animated`: the seal turns slowly, like a stamp, and the star
+ * breathes; a calm, endless loop.
  */
 export function BrandMark({ size = 64, animated = false }: { size?: number; animated?: boolean }) {
-  const breathe = useLoop(2800, 0, animated);
-  const twinkle = useLoop(1900, 500, animated);
-  if (!animated) return <MarkBase size={size} />;
-  // The star sits at the centre of the 1024 grid (512, 492): scale and turn it about that point.
+  const spin = useSpin(24000, animated);
+  const breathe = useLoop(2600, 0, animated);
+  if (!animated) return <MarkLayer size={size} tile seal star dot />;
   const layer = { position: 'absolute' as const, top: 0, left: 0, width: size, height: size };
+  // The star's centre sits a little below the tile's centre (512, 526): scale it about that point.
+  const dy = (526 - 512) * (size / 1024);
   return (
     <View style={{ width: size, height: size }}>
-      <MarkBase size={size} star={false} sparkle={false} />
+      <MarkLayer size={size} tile />
+      <Animated.View style={[layer, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
+        <MarkLayer size={size} seal />
+      </Animated.View>
       <Animated.View
         style={[
           layer,
           {
             transform: [
-              { translateY: (492 - 512) * (size / 1024) },
-              { scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) },
-              { rotate: breathe.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] }) },
-              { translateY: -(492 - 512) * (size / 1024) },
+              { translateY: dy },
+              { scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.08] }) },
+              { translateY: -dy },
             ],
           },
         ]}
       >
-        <StarLayer size={size} />
+        <MarkLayer size={size} star />
       </Animated.View>
-      <Animated.View
-        style={[
-          layer,
-          {
-            opacity: twinkle.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
-            transform: [{ scale: twinkle.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.04] }) }],
-          },
-        ]}
-      >
-        <SparkleLayer size={size} />
-      </Animated.View>
+      <View style={layer}>
+        <MarkLayer size={size} dot />
+      </View>
     </View>
   );
 }
 
-/** Mark + wordmark. `light` forces light text (for use on the dark hero). */
+/** Mark + wordmark: a light "WA" and a heavy "STARBUZ", as in the logo. `light` for dark backgrounds. */
 export function BrandLogo({ height = 44, light = false, animated = false }: { height?: number; light?: boolean; animated?: boolean }) {
   const { colors } = useTheme();
-  const color = light ? '#FFFFFF' : colors.text;
+  const dark = light || colors.scheme === 'dark';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: height * 0.28 }}>
       <BrandMark size={height} animated={animated} />
       <View>
-        <Text
-          style={{
-            color,
-            fontSize: height * 0.52,
-            lineHeight: height * 0.6,
-            fontWeight: '800',
-            letterSpacing: -0.5,
-          }}
-        >
-          WA{' '}
-          <Text
-            style={{
-              color: light ? BRAND.gold : colors.scheme === 'dark' ? BRAND.gold : BRAND.goldDeep,
-              fontSize: height * 0.52,
-              fontWeight: '800',
-            }}
-          >
-            Starbuz
-          </Text>
+        <Text style={{ fontSize: height * 0.52, lineHeight: height * 0.6, letterSpacing: 0.2 }}>
+          <Text style={{ color: dark ? BRAND.sky : BRAND.blue, fontSize: height * 0.52, fontWeight: '300', letterSpacing: height * 0.05 }}>WA </Text>
+          <Text style={{ color: dark ? '#FFFFFF' : BRAND.blue, fontSize: height * 0.52, fontWeight: '900', letterSpacing: 0.5 }}>STARBUZ</Text>
         </Text>
         <Text
           style={{
-            color: light ? 'rgba(255,255,255,0.7)' : colors.textMuted,
+            color: light ? 'rgba(255,255,255,0.68)' : colors.textMuted,
             fontSize: height * 0.22,
             fontWeight: '600',
             letterSpacing: height * 0.04,
@@ -284,14 +252,14 @@ const STARS: { x: string; y: string; size: number; delay: number; duration: numb
   { x: '75%', y: '86%', size: 6, delay: 600, duration: 3300 },
 ];
 
-/** The starry backdrop: drifting violet and green glows with twinkling stars. Fills its parent. */
+/** The starry backdrop: drifting blue and green glows with twinkling stars. Fills its parent. */
 export function StarField({ dense = false }: { dense?: boolean }) {
   const stars = dense ? STARS : STARS.filter((_, i) => i % 2 === 0);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
-      <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: Platform.OS === 'web' ? 'rgba(123,92,255,0.55)' : 'rgba(123,92,255,0.22)' }} dx={-40} dy={30} duration={9000} />
+      <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: Platform.OS === 'web' ? 'rgba(46,123,255,0.55)' : 'rgba(46,123,255,0.22)' }} dx={-40} dy={30} duration={9000} />
       <Drift style={{ width: 220, height: 220, bottom: -90, left: -70, backgroundColor: Platform.OS === 'web' ? 'rgba(37,211,102,0.30)' : 'rgba(37,211,102,0.10)' }} dx={36} dy={-24} duration={11000} />
-      <Drift style={{ width: 140, height: 140, top: '35%', left: '45%', backgroundColor: Platform.OS === 'web' ? 'rgba(255,194,51,0.22)' : 'rgba(255,194,51,0.07)' }} dx={-30} dy={-20} duration={13000} />
+      <Drift style={{ width: 140, height: 140, top: '35%', left: '45%', backgroundColor: Platform.OS === 'web' ? 'rgba(156,194,255,0.22)' : 'rgba(156,194,255,0.07)' }} dx={-30} dy={-20} duration={13000} />
       {stars.map((s, i) => (
         <Twinkle key={i} {...s} />
       ))}

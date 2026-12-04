@@ -2,7 +2,7 @@
  * The startup screen shown after the native splash while the app loads
  * (fonts, saved sign-in). Android's native splash can only be one colour, so
  * this carries the look: the WA Starbuz night sky (drifting glows, twinkling
- * stars), the mark popping in with its star breathing, the name, and a gold
+ * stars), the seal mark popping in and turning, the name, and a light-blue
  * progress line. Fades out when ready.
  */
 import { LinearGradient } from 'expo-linear-gradient';
@@ -33,14 +33,14 @@ export function BootSplash({ visible }: { visible: boolean }) {
   if (gone) return null;
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade, overflow: 'hidden' }]}>
-      <LinearGradient colors={['#0B0820', '#1E1170', '#3A22C9']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#020B24', '#05205A', '#0A47B8']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
       <StarField dense />
       <View style={styles.center}>
         <Animated.View style={[styles.iconWrap, { transform: [{ scale: pop }] }]}>
           <BrandMark size={112} animated />
         </Animated.View>
         <Text style={styles.name}>
-          WA <Text style={{ color: '#FFC233' }}>Starbuz</Text>
+          <Text style={{ color: '#9CC2FF', fontWeight: '300', letterSpacing: 2 }}>WA </Text>STARBUZ
         </Text>
         <Text style={styles.tag}>WhatsApp · CRM · Campaigns</Text>
         <View style={styles.track}>
@@ -70,5 +70,5 @@ const styles = StyleSheet.create({
   name: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: 0.3 },
   tag: { color: 'rgba(255,255,255,0.72)', fontSize: 14, fontWeight: '500' },
   track: { width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden', marginTop: 22 },
-  bar: { width: 60, height: 4, borderRadius: 2, backgroundColor: '#FFC233' },
+  bar: { width: 60, height: 4, borderRadius: 2, backgroundColor: '#9CC2FF' },
 });

@@ -39,7 +39,7 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
-          colors={['#0B0820', '#1E1170', '#3A22C9']}
+          colors={['#020B24', '#05205A', '#0A47B8']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.top, { paddingTop: insets.top + 14 }]}

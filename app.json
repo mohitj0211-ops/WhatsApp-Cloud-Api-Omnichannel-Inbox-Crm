@@ -26,7 +26,7 @@
       "package": "com.team.inbox",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#4B2FE0",
+        "backgroundColor": "#0050C8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -57,11 +57,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1E1170",
+          "backgroundColor": "#05205A",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#0B0820"
+            "backgroundColor": "#020B24"
           }
         }
       ],

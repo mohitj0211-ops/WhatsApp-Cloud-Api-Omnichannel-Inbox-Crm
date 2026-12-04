@@ -159,7 +159,7 @@ export default function AppLayoutWeb() {
   return (
     <AppLockGate>
       <View style={[styles.root, { backgroundColor: colors.background, flexDirection: 'row' }]}>
-        <LinearGradient colors={['#0B0820', '#170F4F', '#22166B']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.sidebar}>
+        <LinearGradient colors={['#020B24', '#04184A', '#062A72']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.sidebar}>
           <StarField />
           <View style={styles.brand}>
             <BrandLogo height={30} light animated />
