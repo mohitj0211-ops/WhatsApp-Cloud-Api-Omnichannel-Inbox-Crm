@@ -934,7 +934,7 @@ function Stepper({
         const on = i === current;
         const can = reachable(i);
         return (
-          <Row key={s.key} style={{ flex: i < steps.length - 1 ? 1 : 0, flexShrink: 1, minWidth: 0, alignItems: 'center' }}>
+          <Row key={s.key} style={i < steps.length - 1 ? { flex: 1, minWidth: 0, alignItems: 'center' } : { flexShrink: 0, alignItems: 'center' }}>
             <Pressable onPress={() => onPick(i)} disabled={!can} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0, opacity: can || on ? 1 : 0.5 }}>
               <View
                 style={[
