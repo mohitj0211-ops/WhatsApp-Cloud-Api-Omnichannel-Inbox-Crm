@@ -512,8 +512,9 @@
       "unread": "Non lues",
       "open": "Ouvertes",
       "archived": "Archivées",
-      "mine": "Assignés à moi",
-      "unassigned": "Non assignés"
+      "mine": "Mine",
+      "unassigned": "Non assignés",
+      "needs": "Needs reply"
     },
     "empty": "Aucune discussion pour l'instant",
     "emptyBody": "Les nouvelles conversations WhatsApp apparaissent ici dès leur arrivée.",
@@ -639,9 +640,9 @@
     "transferTo": "Transférer à",
     "transferred": "Transféré à {{name}}",
     "assigned": "Attribuée",
-    "filters": "Filtres de la messagerie",
-    "clearFilters": "Tout effacer",
-    "contactFilters": "Filtres de contact",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "Attribuée à",
       "assignment_me": "Moi",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "Aujourd'hui",
-    "yesterday": "Hier",
+    "yesterday": "Yesterday",
     "saveToPhone": "Enregistrer",
     "savedToPhone_one": "Enregistré dans vos photos",
     "savedToPhone_other": "{{count}} enregistrés dans vos photos",
@@ -743,7 +744,20 @@
     "moreReactions": "Plus de réactions",
     "removeReaction": "Retirer la réaction",
     "reactedToMessage": "a réagi à un message",
-    "reactionRemoved": "Réaction retirée"
+    "reactionRemoved": "Réaction retirée",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "Réponses rapides",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

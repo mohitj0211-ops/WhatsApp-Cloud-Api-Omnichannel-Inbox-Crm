@@ -512,8 +512,9 @@
       "unread": "غير مقروءة",
       "open": "مفتوحة",
       "archived": "مؤرشفة",
-      "mine": "المُسندة إليّ",
-      "unassigned": "غير المُسندة"
+      "mine": "Mine",
+      "unassigned": "غير المُسندة",
+      "needs": "Needs reply"
     },
     "empty": "لا توجد محادثات بعد",
     "emptyBody": "تظهر هنا محادثات WhatsApp الجديدة فور وصولها.",
@@ -639,9 +640,9 @@
     "transferTo": "تحويل إلى",
     "transferred": "تم التحويل إلى {{name}}",
     "assigned": "مُسندة",
-    "filters": "عوامل تصفية البريد الوارد",
-    "clearFilters": "مسح الكل",
-    "contactFilters": "عوامل تصفية جهات الاتصال",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "مُسندة إلى",
       "assignment_me": "أنا",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "اليوم",
-    "yesterday": "أمس",
+    "yesterday": "Yesterday",
     "saveToPhone": "حفظ",
     "savedToPhone_one": "تم الحفظ في صورك",
     "savedToPhone_other": "تم حفظ {{count}} في صورك",
@@ -743,7 +744,20 @@
     "moreReactions": "المزيد من التفاعلات",
     "removeReaction": "إزالة التفاعل",
     "reactedToMessage": "تفاعل مع رسالة",
-    "reactionRemoved": "تمت إزالة التفاعل"
+    "reactionRemoved": "تمت إزالة التفاعل",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "الردود السريعة",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

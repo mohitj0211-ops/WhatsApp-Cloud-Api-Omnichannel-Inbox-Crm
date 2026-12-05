@@ -171,6 +171,9 @@ function NewCampaign() {
   const [kind, setKind] = useState<AudienceKind>(selectedIds.length ? 'selected' : params.retarget ? 'retarget' : 'leads');
   // "Saved segment" is its own tile, though it sends to contacts like "Contacts" does.
   const [segTile, setSegTile] = useState(false);
+  // Nobody gets a campaign by default: the audience must be picked (a hand-off from Contacts,
+  // a selection or a re-target counts as picked).
+  const [picked, setPicked] = useState(() => !!selectedIds.length || !!params.retarget || !!params.filter);
   const [filter, setFilter] = useState<LeadFilter>(() => parseFilter(params.filter));
   const describe = useDescribeConditions();
   const [numbers, setNumbers] = useState('');
@@ -207,13 +210,14 @@ function NewCampaign() {
   const columns = useMemo(() => (kind === 'file' && sheet ? sheet.headers.map((h, i) => ({ key: columnKey(i), label: h })) : []), [kind, sheet]);
   const labelOf = (k: string) => columns.find((c) => c.key === k)?.label ?? leadFields.find((f) => f.key === k)?.label ?? k;
 
-  const leadCount = useQuery({ queryKey: ['campaigns', 'count', filter], queryFn: () => countLeads(filter), enabled: kind === 'leads' });
+  const leadCount = useQuery({ queryKey: ['campaigns', 'count', filter], queryFn: () => countLeads(filter), enabled: picked && kind === 'leads' });
   const [includeOptedOut, setIncludeOptedOut] = useState(false);
   const optedOut = useQuery({ queryKey: ['campaigns', 'optedOut', channel], queryFn: () => countOptedOut(channel!), enabled: !!channel, staleTime: 60_000 });
   const past = useQuery({ queryKey: ['campaigns', 'retargetable'], queryFn: () => listCampaigns({ status: 'completed' }), enabled: kind === 'retarget' });
 
-  const audience: CampaignAudience | null =
-    kind === 'leads'
+  const audience: CampaignAudience | null = !picked
+    ? null
+    : kind === 'leads'
       ? segTile && !filter.segment && !filter.conditions?.length
         ? null
         : { kind, filter }
@@ -231,7 +235,7 @@ function NewCampaign() {
               ? { kind, campaignId: retargetId, group }
               : null;
   const preview = audience ? previewAudience(audience) : null;
-  const count = kind === 'leads' ? leadCount.data : kind === 'selected' ? selectedIds.length : preview?.receivers;
+  const count = !picked ? undefined : kind === 'leads' ? leadCount.data : kind === 'selected' ? selectedIds.length : preview?.receivers;
   const sampleRow = kind === 'file' && sheet?.rows[0] ? fileRow(sheet.headers, sheet.rows[0]) : null;
   // With a test lead picked, the preview shows exactly what that lead gets.
   const testValues = template && testLead ? valuesFor(template, mapping, testLead, sampleRow, ctx) : null;
@@ -448,8 +452,9 @@ function NewCampaign() {
     if (i < 0 || i >= STEPS.length || !reachable(i)) return;
     setStepIdx(i);
   };
-  const audienceLabel =
-    kind === 'leads'
+  const audienceLabel = !picked
+    ? t('wiz.notChosen')
+    : kind === 'leads'
       ? filter.segment
         ? (segments.data?.find((x) => x.id === filter.segment)?.name ?? t('wiz.segment'))
         : filter.conditions?.length
@@ -463,7 +468,7 @@ function NewCampaign() {
             ? (sheet?.fileName ?? t('camp.aud.file'))
             : t('camp.retargetCount', { group: t(`camp.group.${group}`) });
   const countLabel =
-    kind === 'retarget' ? null : count != null ? t(kind === 'leads' || kind === 'selected' ? 'camp.upTo' : 'camp.recipients', { count }) : null;
+    !picked || kind === 'retarget' ? null : count != null ? t(kind === 'leads' || kind === 'selected' ? 'camp.upTo' : 'camp.recipients', { count }) : null;
   const whenLabel =
     when === 'later'
       ? `${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${repeat !== 'off' ? ` · ${t(`camp.rep.${repeat}`)}` : ''}`
@@ -619,11 +624,12 @@ function NewCampaign() {
           <View style={styles.audiences}>
             {(selectedIds.length ? (['selected', ...TILES] as Tile[]) : TILES).map((a) => {
               const Icon = AUDIENCE_ICON[a];
-              const on = a === 'segment' ? kind === 'leads' && segTile : kind === a && !(a === 'leads' && segTile);
+              const on = picked && (a === 'segment' ? kind === 'leads' && segTile : kind === a && !(a === 'leads' && segTile));
               return (
                 <Pressable
                   key={a}
                   onPress={() => {
+                    setPicked(true);
                     if (on) return;
                     const next: AudienceKind = a === 'segment' ? 'leads' : a;
                     if (next === 'leads') setFilter({});
@@ -654,22 +660,32 @@ function NewCampaign() {
             })}
           </View>
 
-          {kind === 'selected' ? (
+          {picked && kind === 'selected' ? (
             <Text tone="primary" variant="bodyStrong">
               {t('camp.recipients', { count: selectedIds.length })}
             </Text>
           ) : null}
 
-          {kind === 'leads' ? (
+          {picked && kind === 'leads' ? (
             <View style={{ gap: 8 }}>
               <ContactsAudience key={segTile ? 'segment' : 'contacts'} value={filter} onChange={setFilter} mode={segTile ? 'segment' : 'contacts'} />
+              {!segTile && !filter.segment && !filter.conditions?.length ? (
+                <View style={[styles.allWarn, { backgroundColor: colors.warningSoft, borderColor: colors.warning, borderRadius: radius.md }]}>
+                  <Text variant="bodyStrong" style={{ color: colors.warning }}>
+                    {t('wiz.allWarnTitle', { count: leadCount.data ?? 0 })}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {t('wiz.allWarnHint')}
+                  </Text>
+                </View>
+              ) : null}
               <Text variant="caption" tone="faint">
                 {t('camp.leadsNote')}
               </Text>
             </View>
           ) : null}
 
-          {kind === 'numbers' ? (
+          {picked && kind === 'numbers' ? (
             <View style={{ gap: 6 }}>
               <Input
                 value={numbers}
@@ -692,7 +708,7 @@ function NewCampaign() {
             </View>
           ) : null}
 
-          {kind === 'file' ? (
+          {picked && kind === 'file' ? (
             <View style={{ gap: 10 }}>
               <Pressable
                 onPress={() => void pickFile()}
@@ -733,7 +749,7 @@ function NewCampaign() {
             </View>
           ) : null}
 
-          {kind === 'retarget' ? (
+          {picked && kind === 'retarget' ? (
             <View style={{ gap: 10 }}>
               <Text variant="caption" tone="muted">
                 {t('camp.retargetFrom')}
@@ -763,7 +779,7 @@ function NewCampaign() {
             </View>
           ) : null}
 
-          {kind ? (
+          {picked ? (
             <View style={[styles.optOut, { borderColor: includeOptedOut ? colors.warning : colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="bodyStrong">{t('optout.include')}</Text>
@@ -1102,6 +1118,7 @@ const AUDIENCE_ICON: Record<Tile, typeof Users> = {
 };
 
 const styles = StyleSheet.create({
+  allWarn: { padding: 12, gap: 4, borderWidth: 1 },
   optOut: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
   audiences: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

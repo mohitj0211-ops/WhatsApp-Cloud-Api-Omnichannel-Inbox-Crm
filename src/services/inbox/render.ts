@@ -162,11 +162,22 @@ export const templateButtonUrl = (r: Extract<Rendered, { kind: 'template' }>, ur
 /** A template's text with its values filled in; else 📋 and its name (or just "Template"). */
 const templatePreview = (r: Extract<Rendered, { kind: 'template' }>) => {
   const body = r.parsed ? r.parsed.body.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, k: string) => r.values[k] ?? '') : '';
-  return (r.fallback || body).replace(/\s+/g, ' ').trim() || `📋 ${r.name.replace(/_/g, ' ') || 'Template'}`;
+  return (r.fallback || body).replace(/\s+/g, ' ').trim() || `📋 ${r.name.replace(/_+/g, ' ').trim() || 'Template'}`;
 };
 
 /** One line for the chat list and notifications. */
-export const previewText = (content: unknown, lookupTemplate?: (name: string, language: string) => Template | undefined): string => {
+/** One line of plain text: WhatsApp's *bold*, _italic_, ~strike~ and ```mono``` marks dropped, lines joined. */
+export const plainLine = (s: string) =>
+  s
+    .replace(/```([^`]*)```/g, '$1')
+    .replace(/(^|[\s(])([*_~])(\S(?:[^\n]*?\S)?)\2(?=[\s).,!?:;]|$)/g, '$1$3')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export const previewText = (content: unknown, lookupTemplate?: (name: string, language: string) => Template | undefined): string =>
+  plainLine(previewRaw(content, lookupTemplate));
+
+const previewRaw = (content: unknown, lookupTemplate?: (name: string, language: string) => Template | undefined): string => {
   const r = renderContent(content, lookupTemplate);
   switch (r.kind) {
     case 'text':

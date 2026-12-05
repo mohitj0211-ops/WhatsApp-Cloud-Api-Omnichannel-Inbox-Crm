@@ -512,8 +512,9 @@
       "unread": "చదవనివి",
       "open": "ఓపెన్",
       "archived": "ఆర్కైవ్",
-      "mine": "నాకు కేటాయించినవి",
-      "unassigned": "కేటాయించనివి"
+      "mine": "Mine",
+      "unassigned": "కేటాయించనివి",
+      "needs": "Needs reply"
     },
     "empty": "ఇంకా చాట్‌లు లేవు",
     "emptyBody": "కొత్త WhatsApp సంభాషణలు రాగానే ఇక్కడ కనిపిస్తాయి.",
@@ -639,9 +640,9 @@
     "transferTo": "ఎవరికి బదిలీ చేయాలి",
     "transferred": "{{name}} కు బదిలీ చేశాం",
     "assigned": "కేటాయించబడింది",
-    "filters": "ఇన్‌బాక్స్ ఫిల్టర్లు",
-    "clearFilters": "అన్నీ తీసివేయి",
-    "contactFilters": "కాంటాక్ట్ ఫిల్టర్లు",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "ఎవరికి కేటాయించారు",
       "assignment_me": "నాకు",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "ఈరోజు",
-    "yesterday": "నిన్న",
+    "yesterday": "Yesterday",
     "saveToPhone": "సేవ్ చేయి",
     "savedToPhone_one": "మీ ఫోటోలలో సేవ్ అయింది",
     "savedToPhone_other": "{{count}} ఫోటోలలో సేవ్ అయ్యాయి",
@@ -743,7 +744,20 @@
     "moreReactions": "మరిన్ని ప్రతిస్పందనలు",
     "removeReaction": "ప్రతిస్పందనను తీసివేయండి",
     "reactedToMessage": "ఒక సందేశానికి ప్రతిస్పందించారు",
-    "reactionRemoved": "ప్రతిస్పందన తీసివేయబడింది"
+    "reactionRemoved": "ప్రతిస్పందన తీసివేయబడింది",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "క్విక్ రిప్లైలు",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

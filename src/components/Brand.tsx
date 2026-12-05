@@ -153,7 +153,17 @@ export function BrandMark({ size = 64, animated = false }: { size?: number; anim
 }
 
 /** Mark + wordmark: a light "WA" and a heavy "STARBUZ", as in the logo. `light` for dark backgrounds. */
-export function BrandLogo({ height = 44, light = false, animated = false }: { height?: number; light?: boolean; animated?: boolean }) {
+export function BrandLogo({
+  height = 44,
+  light = false,
+  animated = false,
+  tagline = true,
+}: {
+  height?: number;
+  light?: boolean;
+  animated?: boolean;
+  tagline?: boolean;
+}) {
   const { colors } = useTheme();
   const dark = light || colors.scheme === 'dark';
   return (
@@ -164,17 +174,20 @@ export function BrandLogo({ height = 44, light = false, animated = false }: { he
           <Text style={{ color: dark ? BRAND.sky : BRAND.blue, fontSize: height * 0.52, fontWeight: '300', letterSpacing: height * 0.05 }}>WA </Text>
           <Text style={{ color: dark ? '#FFFFFF' : BRAND.blue, fontSize: height * 0.52, fontWeight: '900', letterSpacing: 0.5 }}>STARBUZ</Text>
         </Text>
-        <Text
-          style={{
-            color: light ? 'rgba(255,255,255,0.9)' : colors.textMuted,
-            fontSize: Math.max(10, height * 0.24),
-            fontWeight: '700',
-            letterSpacing: height * 0.045,
-            marginTop: 2,
-          }}
-        >
-          {APP_TAGLINE}
-        </Text>
+        {tagline ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              color: light ? 'rgba(255,255,255,0.9)' : colors.textMuted,
+              fontSize: Math.max(9, height * 0.22),
+              fontWeight: '700',
+              letterSpacing: height * 0.03,
+              marginTop: 2,
+            }}
+          >
+            {APP_TAGLINE}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -253,9 +266,16 @@ const STARS: { x: string; y: string; size: number; delay: number; duration: numb
   { x: '75%', y: '86%', size: 6, delay: 600, duration: 3300 },
 ];
 
+/** Headers and the sidebar hold text on the left: their few stars stay small and off to the far right. */
+const QUIET_STARS: typeof STARS = [
+  { x: '93%', y: '12%', size: 6, delay: 0, duration: 3000 },
+  { x: '80%', y: '8%', size: 5, delay: 900, duration: 3400 },
+  { x: '95%', y: '78%', size: 5, delay: 1600, duration: 2800 },
+];
+
 /** The starry backdrop: drifting blue and green glows with twinkling stars. Fills its parent. */
 export function StarField({ dense = false }: { dense?: boolean }) {
-  const stars = dense ? STARS : STARS.filter((_, i) => i % 2 === 0);
+  const stars = dense ? STARS : QUIET_STARS;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
       <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: Platform.OS === 'web' ? 'rgba(46,123,255,0.55)' : 'rgba(46,123,255,0.22)' }} dx={-40} dy={30} duration={9000} />

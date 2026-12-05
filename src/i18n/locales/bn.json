@@ -512,8 +512,9 @@
       "unread": "অপঠিত",
       "open": "খোলা",
       "archived": "আর্কাইভ করা",
-      "mine": "আমাকে দেওয়া",
-      "unassigned": "কাউকে দেওয়া হয়নি"
+      "mine": "Mine",
+      "unassigned": "কাউকে দেওয়া হয়নি",
+      "needs": "Needs reply"
     },
     "empty": "এখনও কোনো চ্যাট নেই",
     "emptyBody": "নতুন WhatsApp কথোপকথন আসার সাথে সাথে এখানে দেখা যাবে।",
@@ -639,9 +640,9 @@
     "transferTo": "যাকে ট্রান্সফার করবেন",
     "transferred": "{{name}}-কে ট্রান্সফার করা হয়েছে",
     "assigned": "অ্যাসাইন করা",
-    "filters": "ইনবক্স ফিল্টার",
-    "clearFilters": "সব মুছুন",
-    "contactFilters": "কন্টাক্ট ফিল্টার",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "যাকে অ্যাসাইন করা",
       "assignment_me": "আমি",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "আজ",
-    "yesterday": "গতকাল",
+    "yesterday": "Yesterday",
     "saveToPhone": "সেভ করুন",
     "savedToPhone_one": "আপনার ছবিতে সেভ হয়েছে",
     "savedToPhone_other": "{{count}}টি ছবিতে সেভ হয়েছে",
@@ -743,7 +744,20 @@
     "moreReactions": "আরও প্রতিক্রিয়া",
     "removeReaction": "প্রতিক্রিয়া সরান",
     "reactedToMessage": "একটি মেসেজে প্রতিক্রিয়া দিয়েছে",
-    "reactionRemoved": "প্রতিক্রিয়া সরানো হয়েছে"
+    "reactionRemoved": "প্রতিক্রিয়া সরানো হয়েছে",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "দ্রুত উত্তর",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

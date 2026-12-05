@@ -512,8 +512,9 @@
       "unread": "படிக்காதவை",
       "open": "திறந்தவை",
       "archived": "காப்பகம்",
-      "mine": "எனக்கு ஒதுக்கப்பட்டவை",
-      "unassigned": "ஒதுக்கப்படாதவை"
+      "mine": "Mine",
+      "unassigned": "ஒதுக்கப்படாதவை",
+      "needs": "Needs reply"
     },
     "empty": "இன்னும் உரையாடல்கள் இல்லை",
     "emptyBody": "புதிய WhatsApp உரையாடல்கள் வந்தவுடன் இங்கே தோன்றும்.",
@@ -639,9 +640,9 @@
     "transferTo": "யாருக்கு மாற்றுவது",
     "transferred": "{{name}} க்கு மாற்றப்பட்டது",
     "assigned": "ஒதுக்கப்பட்டது",
-    "filters": "இன்பாக்ஸ் வடிகட்டிகள்",
-    "clearFilters": "அனைத்தையும் அழி",
-    "contactFilters": "தொடர்பு வடிகட்டிகள்",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "யாருக்கு ஒதுக்கப்பட்டது",
       "assignment_me": "எனக்கு",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "இன்று",
-    "yesterday": "நேற்று",
+    "yesterday": "Yesterday",
     "saveToPhone": "சேமி",
     "savedToPhone_one": "உங்கள் படங்களில் சேமிக்கப்பட்டது",
     "savedToPhone_other": "{{count}} படங்களில் சேமிக்கப்பட்டன",
@@ -743,7 +744,20 @@
     "moreReactions": "மேலும் எதிர்வினைகள்",
     "removeReaction": "எதிர்வினையை நீக்கு",
     "reactedToMessage": "ஒரு செய்திக்கு எதிர்வினையாற்றினார்",
-    "reactionRemoved": "எதிர்வினை நீக்கப்பட்டது"
+    "reactionRemoved": "எதிர்வினை நீக்கப்பட்டது",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "விரைவு பதில்கள்",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

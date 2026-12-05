@@ -512,8 +512,9 @@
       "unread": "未読",
       "open": "対応中",
       "archived": "アーカイブ",
-      "mine": "自分の担当",
-      "unassigned": "未割り当て"
+      "mine": "Mine",
+      "unassigned": "未割り当て",
+      "needs": "Needs reply"
     },
     "empty": "チャットはまだありません",
     "emptyBody": "新しい WhatsApp の会話は届き次第ここに表示されます。",
@@ -639,9 +640,9 @@
     "transferTo": "担当を移管",
     "transferred": "{{name}} に移管しました",
     "assigned": "割り当て済み",
-    "filters": "受信箱のフィルター",
-    "clearFilters": "すべてクリア",
-    "contactFilters": "連絡先フィルター",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "担当者",
       "assignment_me": "自分",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "今日",
-    "yesterday": "昨日",
+    "yesterday": "Yesterday",
     "saveToPhone": "保存",
     "savedToPhone_one": "写真に保存しました",
     "savedToPhone_other": "{{count}} 件を写真に保存しました",
@@ -743,7 +744,20 @@
     "moreReactions": "その他のリアクション",
     "removeReaction": "リアクションを削除",
     "reactedToMessage": "メッセージにリアクションしました",
-    "reactionRemoved": "リアクションが削除されました"
+    "reactionRemoved": "リアクションが削除されました",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "クイック返信",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

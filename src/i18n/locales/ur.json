@@ -512,8 +512,9 @@
       "unread": "بغیر پڑھے",
       "open": "کھلی",
       "archived": "آرکائیو",
-      "mine": "مجھے سونپے گئے",
-      "unassigned": "غیر تفویض شدہ"
+      "mine": "Mine",
+      "unassigned": "غیر تفویض شدہ",
+      "needs": "Needs reply"
     },
     "empty": "ابھی کوئی چیٹ نہیں",
     "emptyBody": "نئی WhatsApp گفتگو آتے ہی یہاں دکھائی دے گی۔",
@@ -639,9 +640,9 @@
     "transferTo": "کسے منتقل کریں",
     "transferred": "{{name}} کو منتقل کر دیا",
     "assigned": "تفویض",
-    "filters": "ان باکس فلٹرز",
-    "clearFilters": "سب صاف کریں",
-    "contactFilters": "رابطہ فلٹرز",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "کسے تفویض",
       "assignment_me": "مجھے",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "آج",
-    "yesterday": "کل",
+    "yesterday": "Yesterday",
     "saveToPhone": "محفوظ کریں",
     "savedToPhone_one": "آپ کی تصاویر میں محفوظ ہو گیا",
     "savedToPhone_other": "{{count}} تصاویر میں محفوظ ہو گئے",
@@ -743,7 +744,20 @@
     "moreReactions": "مزید ردعمل",
     "removeReaction": "ردعمل ہٹائیں",
     "reactedToMessage": "ایک پیغام پر ردعمل دیا",
-    "reactionRemoved": "ردعمل ہٹا دیا گیا"
+    "reactionRemoved": "ردعمل ہٹا دیا گیا",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "فوری جوابات",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

@@ -105,9 +105,25 @@ export const initI18n = (language: LanguageCode) => {
     },
     lng: language,
     fallbackLng: 'en',
-    interpolation: { escapeValue: false },
+    interpolation: {
+      escapeValue: false,
+      // Numbers read with thousands separators everywhere ("66,671 contacts").
+      alwaysFormat: true,
+    },
     returnNull: false,
   });
+  // alwaysFormat sends every {{value}} through the interpolator's format: give big numbers separators.
+  type Fmt = (value: unknown, format: string | undefined, lng: string | undefined, options: unknown) => unknown;
+  const ip = i18next.services.interpolator as unknown as { format: Fmt } | undefined;
+  if (ip) {
+    const base = ip.format;
+    ip.format = (value, format, lng, options) =>
+      format
+        ? base(value, format, lng, options)
+        : typeof value === 'number' && Number.isFinite(value) && Math.abs(value) >= 1000
+          ? value.toLocaleString('en-IN')
+          : value;
+  }
   return i18next;
 };
 

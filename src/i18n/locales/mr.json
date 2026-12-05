@@ -512,8 +512,9 @@
       "unread": "न वाचलेले",
       "open": "उघडे",
       "archived": "आर्काइव्ह",
-      "mine": "मला दिलेले",
-      "unassigned": "कोणालाही न दिलेले"
+      "mine": "Mine",
+      "unassigned": "कोणालाही न दिलेले",
+      "needs": "Needs reply"
     },
     "empty": "अजून चॅट नाहीत",
     "emptyBody": "नवीन WhatsApp संभाषणे येताच येथे दिसतील.",
@@ -639,9 +640,9 @@
     "transferTo": "कोणाला ट्रान्सफर करायचे",
     "transferred": "{{name}} यांना ट्रान्सफर केले",
     "assigned": "असाइन",
-    "filters": "इनबॉक्स फिल्टर",
-    "clearFilters": "सर्व काढा",
-    "contactFilters": "संपर्क फिल्टर",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "कोणाला असाइन",
       "assignment_me": "मला",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "आज",
-    "yesterday": "काल",
+    "yesterday": "Yesterday",
     "saveToPhone": "सेव्ह करा",
     "savedToPhone_one": "तुमच्या फोटोमध्ये सेव्ह झाले",
     "savedToPhone_other": "{{count}} फोटोमध्ये सेव्ह झाले",
@@ -743,7 +744,20 @@
     "moreReactions": "आणखी प्रतिक्रिया",
     "removeReaction": "प्रतिक्रिया काढा",
     "reactedToMessage": "एका मेसेजवर प्रतिक्रिया दिली",
-    "reactionRemoved": "प्रतिक्रिया काढली"
+    "reactionRemoved": "प्रतिक्रिया काढली",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "क्विक रिप्लाय",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",

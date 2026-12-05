@@ -23,7 +23,7 @@ import {
   X,
   UserPlus,
 } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
@@ -58,19 +58,42 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
 import { useCan, usePermissionsSettled } from '@/stores/auth';
 
-type Filter = 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'archived';
+type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'archived';
 /** Views the live list can't answer (who a chat is assigned to, archived ones): asked of the server. */
 const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'archived'];
-const VIEWS: Filter[] = ['all', 'unread', 'mine', 'unassigned', 'open', 'archived'];
+/** The tabs; the rarer views sit in the Filters sheet. */
+const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
+const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'archived'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
 
-const when = (ts?: number) => {
+const DAY = 86_400;
+/** Today: the time. Yesterday: "Yesterday". Older: the date. */
+const when = (ts: number | undefined, yesterday: string) => {
   if (!ts) return '';
   const d = new Date(ts * 1000);
-  return d.toDateString() === new Date().toDateString()
-    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === new Date(today.getTime() - DAY * 1000).toDateString()) return yesterday;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 };
+
+/**
+ * Who wrote last, and when. The chat's own preview says so (`message.direction`: 0 the
+ * customer, 1 us); a message this device has that is newer wins.
+ */
+const lastTurn = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg | undefined): { fromCustomer: boolean; at: number } | null => {
+  const m = ((c.last_interaction_props ?? {}) as { message?: { direction?: number; timestamp?: number } }).message;
+  const own = thread?.[thread.length - 1];
+  const local = own && fetched ? ((fetched.timestamp ?? 0) > (own.timestamp ?? 0) ? fetched : own) : (own ?? fetched);
+  const at = m?.timestamp ?? 0;
+  if (local && (local.timestamp ?? 0) >= at)
+    return { fromCustomer: !(local.direction === 'outbound' || (!!local.status && local.status !== 'received')), at: local.timestamp ?? at };
+  if (m && typeof m.direction === 'number') return { fromCustomer: m.direction === 0, at };
+  return null;
+};
+/** Waiting on us: the customer wrote last and the chat isn't closed. */
+const needsReply = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg | undefined) =>
+  !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done && !!lastTurn(c, thread, fetched)?.fromCustomer;
 
 const nameOf = (c: Chat) => [c.name?.first_name, c.name?.last_name].filter(Boolean).join(' ') || formatPhone(identifierOf(c)) || '—';
 type ThreadMsg = { content: unknown; direction?: string; status?: string; pending?: boolean; timestamp?: number };
@@ -93,7 +116,8 @@ const previewOf = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg 
     const out = last.direction === 'outbound' || (!!last.status && last.status !== 'received');
     return { text: previewText(last.content, lookup), status: out ? (last.status ?? 'sent') : '', pending: !!last.pending };
   }
-  const outbound = p.direction === 'outbound' || (typeof p.status === 'string' && OUT_STATES.includes(p.status));
+  const msg = (p.message ?? {}) as { direction?: number; type?: string; text?: string };
+  const outbound = p.direction === 'outbound' || msg.direction === 1 || (typeof p.status === 'string' && OUT_STATES.includes(p.status));
   const status = outbound ? (typeof p.status === 'string' && OUT_STATES.includes(p.status) ? p.status : 'sent') : '';
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   for (const src of [p.content, p.message, p.type ? p : undefined]) {
@@ -124,7 +148,14 @@ function InboxBody() {
     },
     [acct],
   );
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>('needs');
+  const [viewsOpen, setViewsOpen] = useState(false);
+  // The clock for "reply within": ticks once a minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Chat[] | null>(null);
   const [more, setMore] = useState(false);
@@ -196,7 +227,9 @@ function InboxBody() {
     // Server rows take live updates (read state, archive…) from the socket's copy.
     const base = results ?? (serverMode ? (server?.chats ?? []).map((c) => inbox.chats.find((x) => x.id === c.id) ?? c) : live);
     const shown = base.filter((c) =>
-      filter === 'unread'
+      filter === 'needs' && !results
+        ? needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id])
+        : filter === 'unread'
         ? (c.chat_metadata?.unread ?? 0) > 0 || c.chat_metadata?.marked_as_unread
         : filter === 'open'
           ? !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done
@@ -206,6 +239,24 @@ function InboxBody() {
     const rank = (c: Chat) => (pins.includes(c.id) ? pins.indexOf(c.id) : Number.MAX_SAFE_INTEGER);
     return [...shown].sort((a, b) => rank(a) - rank(b));
   })();
+
+  // Tab counts, from the live list.
+  const counts = (() => {
+    const live = inbox.chats.filter((c) => !c.chat_metadata?.archived);
+    return {
+      needs: live.filter((c) => needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id])).length,
+      unread: live.filter((c) => (c.chat_metadata?.unread ?? 0) > 0 || c.chat_metadata?.marked_as_unread).length,
+      unassigned: live.filter((c) => !c.agent).length,
+    };
+  })();
+
+  // The first rows load their newest message straight away (web lists don't always report what's on screen).
+  const firstIds = list.slice(0, 25).map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!acct) return;
+    for (const c of list.slice(0, 25)) ensureLastMessage(acct, c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acct, firstIds]);
 
   const pickFilter = (f: Filter) => {
     setFilter(f);
@@ -264,42 +315,40 @@ function InboxBody() {
             <Hero
               top={<AccountPill inPage />}
               title={t('inbox.title')}
-              subtitle={status}
+              subtitle={
+                inbox.state !== 'connected'
+                  ? status
+                  : counts.needs
+                    ? t('inbox.needsCount', { count: counts.needs })
+                    : t('inbox.caughtUp')
+              }
               right={
-                <Row gap={10}>
-                  <HeroButton onPress={() => router.push('/(app)/trash')}>
-                    <Trash2 size={18} color="#fff" />
+                desktop ? (
+                  <HeroButton label={t('trash.title')} onPress={() => router.push('/(app)/trash')}>
+                    <Trash2 size={16} color="#fff" />
                   </HeroButton>
-                  <View
-                    style={[
-                      styles.live,
-                      { backgroundColor: inbox.state === 'connected' ? '#22C55E' : inbox.state === 'error' ? colors.danger : colors.warning },
-                    ]}
-                  />
-                </Row>
+                ) : undefined
               }
               overlap={<SearchField value={search} onChangeText={(q) => void runSearch(q)} placeholder={t('inbox.search')} elevated />}
             />
-            {/* One row that scrolls sideways: the views never wrap onto a second line. */}
+            {/* Four tabs with counts; everything rarer is behind Filters. */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
               <Pressable
-                onPress={() => setAdvOpen(true)}
-                style={[styles.advBtn, { backgroundColor: viewCount ? colors.primary : colors.surface, borderColor: colors.border }]}
+                onPress={() => setViewsOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('inbox.filters')}
+                style={[styles.advBtn, { backgroundColor: advCount || MORE_VIEWS.includes(filter) ? colors.primary : colors.surface, borderColor: colors.border }]}
               >
-                <ListFilter size={15} color={viewCount ? '#fff' : colors.text} />
-                {viewCount ? <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{viewCount}</Text> : null}
+                <ListFilter size={15} color={advCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text} />
+                <Text style={{ color: advCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text, fontSize: 12, fontWeight: '700' }}>
+                  {MORE_VIEWS.includes(filter) ? t(viewLabel(filter)) : t('inbox.filters')}
+                  {advCount ? ` · ${advCount}` : ''}
+                </Text>
               </Pressable>
-              {/* Contact conditions (tags, stages, fields, segments): used often, so a button of their own. */}
-              <Pressable
-                onPress={() => setLeadOpen(true)}
-                style={[styles.advBtn, { backgroundColor: leadCount ? colors.accent : colors.surface, borderColor: colors.border }]}
-              >
-                <UsersRound size={15} color={leadCount ? '#fff' : colors.text} />
-                {leadCount ? <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{leadCount}</Text> : null}
-              </Pressable>
-              {VIEWS.map((f) => (
-                <Chip key={f} small label={t(viewLabel(f))} selected={filter === f} onPress={() => pickFilter(f)} />
-              ))}
+              {TABS.map((f) => {
+                const n = f === 'needs' ? counts.needs : f === 'unread' ? counts.unread : 0;
+                return <Chip key={f} small label={n ? `${t(viewLabel(f))} · ${n}` : t(viewLabel(f))} selected={filter === f} onPress={() => pickFilter(f)} />;
+              })}
             </ScrollView>
             {noMatch && typedPhone ? (
               <Pressable
@@ -336,6 +385,11 @@ function InboxBody() {
           const flagged = unread > 0 || !!c.chat_metadata?.marked_as_unread;
           const isSelected = selected.has(c.id);
           const preview = previewOf(c, inbox.threads[c.id], inbox.lasts?.[c.id], lookup);
+          // Waiting on us: how long WhatsApp still allows a free reply (24 hours from their message).
+          const turn = lastTurn(c, inbox.threads[c.id], inbox.lasts?.[c.id]);
+          const waiting = !!turn?.fromCustomer && !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done;
+          const windowLeft = turn ? turn.at + DAY - now / 1000 : 0;
+          const agentName = c.agent ? (team.data?.find((m) => m.userId === c.agent)?.name.split(' ')[0] ?? '') : '';
           return (
             <Pressable
               onPress={() => (selecting ? toggleSelect(c) : desktop ? setOpenId(c.id) : router.push({ pathname: '/(app)/chat/[id]', params: { id: c.id } }))}
@@ -364,7 +418,7 @@ function InboxBody() {
                   ) : null}
                   {pins.includes(c.id) ? <Pin size={13} color={colors.textFaint} style={{ marginHorizontal: 4 }} /> : null}
                   <Text variant="micro" style={{ color: flagged ? colors.primary : colors.textFaint, letterSpacing: 0 }}>
-                    {when(c.last_seen)}
+                    {when(c.last_seen, t('inbox.yesterday'))}
                   </Text>
                 </Row>
                 <Row style={{ justifyContent: 'space-between' }}>
@@ -382,6 +436,24 @@ function InboxBody() {
                     </View>
                   ) : null}
                 </Row>
+                {waiting || agentName ? (
+                  <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                    {waiting ? (
+                      <View style={[styles.pill, { backgroundColor: windowLeft > 0 ? colors.successSoft : colors.warningSoft }]}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: windowLeft > 0 ? colors.success : colors.warning }}>
+                          {windowLeft > 0 ? t('inbox.replyWithin', { hours: Math.max(1, Math.floor(windowLeft / 3600)) }) : t('inbox.templateOnly')}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {agentName ? (
+                      <View style={[styles.pill, { backgroundColor: colors.surfaceAlt }]}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }} numberOfLines={1}>
+                          {t('inbox.handledBy', { name: agentName })}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Row>
+                ) : null}
                 <ContactChips hash={c.custom_field_hash as Record<string, unknown> | undefined} tags={c.tags} max={3} />
               </View>
             </Pressable>
@@ -393,16 +465,82 @@ function InboxBody() {
             <ActivityIndicator style={{ padding: 32 }} color={colors.primary} />
           ) : (
             <View style={[{ margin: 16 }, shadow.card]}>
-              <EmptyState
-                icon={<MessageCircle size={26} color="#fff" />}
-                title={results ? t('inbox.noResults') : t('inbox.empty')}
-                body={results ? undefined : t('inbox.emptyBody')}
-              />
+              {filter === 'needs' && !results ? (
+                <EmptyState
+                  icon={<CheckCheck size={26} color="#fff" />}
+                  title={t('inbox.caughtUpTitle')}
+                  body={t('inbox.caughtUpBody')}
+                  action={t('inbox.seeAll')}
+                  onAction={() => pickFilter('all')}
+                />
+              ) : (
+                <EmptyState
+                  icon={<MessageCircle size={26} color="#fff" />}
+                  title={results ? t('inbox.noResults') : t('inbox.empty')}
+                  body={results ? undefined : t('inbox.emptyBody')}
+                />
+              )}
             </View>
           )
         }
         ListFooterComponent={more ? <ActivityIndicator style={{ padding: 16 }} color={colors.primary} /> : undefined}
       />
+      {viewsOpen ? (
+        <Sheet open onClose={() => setViewsOpen(false)} title={t('inbox.filters')}>
+          <View style={{ gap: 4 }}>
+            <Text variant="micro" tone="faint">
+              {t('inbox.moreViews').toUpperCase()}
+            </Text>
+            <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+              {MORE_VIEWS.map((f) => (
+                <Chip
+                  key={f}
+                  label={f === 'unassigned' && counts.unassigned ? `${t(viewLabel(f))} · ${counts.unassigned}` : t(viewLabel(f))}
+                  selected={filter === f}
+                  onPress={() => {
+                    setViewsOpen(false);
+                    pickFilter(filter === f ? 'all' : f);
+                  }}
+                />
+              ))}
+            </Row>
+            {[
+              { key: 'chat', icon: <ListFilter size={18} color={colors.text} />, label: t('inbox.chatFilters'), hint: t('inbox.chatFiltersHint'), n: viewCount, on: () => setAdvOpen(true) },
+              { key: 'lead', icon: <UsersRound size={18} color={colors.text} />, label: t('inbox.contactFilters'), hint: t('inbox.contactFiltersHint'), n: leadCount, on: () => setLeadOpen(true) },
+            ].map((x) => (
+              <Pressable
+                key={x.key}
+                onPress={() => {
+                  setViewsOpen(false);
+                  x.on();
+                }}
+                style={({ pressed }) => [styles.memberRow, { borderRadius: radius.md, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' }]}
+              >
+                {x.icon}
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{x.label}</Text>
+                  <Text variant="caption" tone="muted">
+                    {x.hint}
+                  </Text>
+                </View>
+                {x.n ? <Chip small label={String(x.n)} selected onPress={x.on} /> : null}
+              </Pressable>
+            ))}
+            {advCount || MORE_VIEWS.includes(filter) ? (
+              <Button
+                variant="secondary"
+                title={t('inbox.clearFilters')}
+                onPress={() => {
+                  setViewsOpen(false);
+                  setAdv(EMPTY_INBOX_FILTER);
+                  setFilter('needs');
+                  setServer(null);
+                }}
+              />
+            ) : null}
+          </View>
+        </Sheet>
+      ) : null}
       <FilterSheet
         open={leadOpen}
         value={adv.lead}
@@ -543,17 +681,38 @@ function InboxBody() {
           <ChatView key={openId} id={openId} embedded />
         ) : (
           <View style={styles.noChat}>
-            <Reveal style={{ alignItems: 'center', gap: 14 }}>
-              <View style={{ padding: 12, borderRadius: 34, backgroundColor: colors.primarySoft }}>
-                <BrandMark size={84} animated />
+            <Reveal style={{ alignItems: 'center', gap: 18, width: '100%', maxWidth: 520 }}>
+              <BrandMark size={56} animated />
+              <View style={{ alignItems: 'center', gap: 4 }}>
+                <Text variant="h2">{counts.needs ? t('inbox.needsCount', { count: counts.needs }) : t('inbox.caughtUpTitle')}</Text>
+                <Text tone="muted" center>
+                  {t('inbox.pickChat')}
+                </Text>
               </View>
-              <Text style={{ fontSize: 26, letterSpacing: 0.3, color: colors.text }}>
-                <Text style={{ fontSize: 26, fontWeight: '300', letterSpacing: 2, color: colors.primary }}>WA </Text>
-                <Text style={{ fontSize: 26, fontWeight: '900', color: colors.text }}>STARBUZ</Text>
-              </Text>
-              <Text tone="muted" center style={{ maxWidth: 320 }}>
-                {t('inbox.pickChat')}
-              </Text>
+              <Row gap={10} style={{ width: '100%' }}>
+                {(
+                  [
+                    { f: 'needs', n: counts.needs, tone: colors.warning },
+                    { f: 'unread', n: counts.unread, tone: colors.primary },
+                    { f: 'unassigned', n: counts.unassigned, tone: colors.textMuted },
+                  ] as { f: Filter; n: number; tone: string }[]
+                ).map((x) => (
+                  <Pressable
+                    key={x.f}
+                    onPress={() => pickFilter(x.f)}
+                    style={({ pressed }) => [
+                      styles.paneTile,
+                      shadow.card,
+                      { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: filter === x.f ? colors.primary : colors.border, opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 26, fontWeight: '900', color: x.tone }}>{x.n.toLocaleString('en-IN')}</Text>
+                    <Text variant="caption" tone="muted">
+                      {t(viewLabel(x.f))}
+                    </Text>
+                  </Pressable>
+                ))}
+              </Row>
             </Reveal>
           </View>
         )}
@@ -564,9 +723,10 @@ function InboxBody() {
 
 const styles = StyleSheet.create({
   listPane: { width: 420, borderEndWidth: StyleSheet.hairlineWidth },
-  noChat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  noChat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
+  paneTile: { flex: 1, padding: 14, gap: 2, borderWidth: 1 },
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 8, padding: 12 },
-  live: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)' },
+  pill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, maxWidth: 180 },
   filters: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
   advBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, borderRadius: 15, borderWidth: StyleSheet.hairlineWidth },
   err: { marginHorizontal: 16, padding: 12, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },

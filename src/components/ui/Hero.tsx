@@ -5,7 +5,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesktop } from '@/hooks/useDesktop';
@@ -45,8 +45,8 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
         style={[
           styles.gradient,
           {
-            paddingTop: insets.top + (compact ? 8 : 14),
-            paddingBottom: overlap ? 44 : compact ? 16 : 22,
+            paddingTop: insets.top + (compact ? 8 : desktop ? 14 : 10),
+            paddingBottom: overlap ? (desktop ? 44 : 40) : compact ? 16 : desktop ? 22 : 16,
             borderBottomLeftRadius: round,
             borderBottomRightRadius: round,
           },
@@ -54,18 +54,22 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
       >
         <StarField />
         {/* Phones have no sidebar: the brand rides along at the top of each main page. */}
+        {/* Phones: one slim line with the brand and, when the page has one, the account switcher. */}
         {!desktop && !compact && title ? (
           <View style={styles.brandRow}>
-            <BrandLogo height={32} light animated />
+            <BrandLogo height={24} light animated tagline={false} />
+            <View style={{ flex: 1 }} />
+            {top}
           </View>
-        ) : null}
-        {top}
+        ) : (
+          top
+        )}
         {title || left || right ? (
           <View style={styles.row}>
             {left}
             <View style={{ flex: 1 }}>
               {title ? (
-                <Text variant={compact ? 'h2' : 'h1'} style={{ color: colors.onHero }} numberOfLines={1}>
+                <Text variant={compact || !desktop ? 'h2' : 'h1'} style={[{ color: colors.onHero }, !desktop && !compact && styles.phoneTitle]} numberOfLines={1}>
                   {title}
                 </Text>
               ) : null}
@@ -76,7 +80,8 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
               ) : null}
             </View>
             {right}
-            {title ? <ThemeToggle onHero /> : null}
+            {/* Phones switch theme from More → Appearance. */}
+            {title && desktop ? <ThemeToggle onHero /> : null}
           </View>
         ) : null}
         {children ? <View style={{ marginTop: 16 }}>{children}</View> : null}
@@ -91,21 +96,40 @@ export function HeroButton({
   children,
   onPress,
   label,
+  primary,
+  phoneLabel,
 }: {
   children: ReactNode;
   onPress?: () => void;
-  /** What it does, for screen readers (it shows only an icon). */ label?: string;
+  /** What it does: shown beside the icon on wide screens, read out by screen readers everywhere. */
+  label?: string;
+  /** The page's main action: a solid white button. */
+  primary?: boolean;
+  /** Show the label on phones too. */
+  phoneLabel?: boolean;
 }) {
   const { colors } = useTheme();
+  const desktop = useDesktop();
+  const showText = !!label && (desktop || phoneLabel);
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.heroBtn, { backgroundColor: colors.heroGlass, opacity: pressed ? 0.7 : 1 }]}
+      {...(Platform.OS === 'web' && label ? ({ title: label } as object) : {})}
+      style={({ pressed }) => [
+        styles.heroBtn,
+        showText && styles.heroBtnText,
+        { backgroundColor: primary ? '#FFFFFF' : colors.heroGlass, opacity: pressed ? 0.7 : 1 },
+      ]}
     >
       {children}
+      {showText ? (
+        <Text variant="caption" style={{ color: primary ? colors.primary : '#FFFFFF', fontWeight: '800' }} numberOfLines={1}>
+          {label}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -113,7 +137,8 @@ export function HeroButton({
 const styles = StyleSheet.create({
   gradient: { paddingHorizontal: 20, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 8 },
+  phoneTitle: { fontSize: 24, lineHeight: 30 },
   overlap: { marginTop: -32, paddingHorizontal: 16 },
   heroBtn: {
     width: 38,
@@ -122,4 +147,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  heroBtnText: { width: 'auto', paddingHorizontal: 12, flexDirection: 'row', gap: 6 },
 });

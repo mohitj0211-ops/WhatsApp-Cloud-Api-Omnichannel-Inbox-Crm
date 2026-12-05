@@ -386,7 +386,7 @@ function MessageBubbleInner({
               {quoted.direction === 'outbound' || quoted.status !== 'received' ? '↩ You' : '↩'}
             </Text>
             <Text numberOfLines={2} style={{ color: mine && !dark ? '#4B5563' : colors.textMuted, fontSize: 13 }}>
-              {previewText(quoted.content)}
+              {previewText(quoted.content, lookup)}
             </Text>
           </View>
         ) : null}

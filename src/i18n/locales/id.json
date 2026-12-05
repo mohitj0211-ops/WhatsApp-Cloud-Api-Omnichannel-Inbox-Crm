@@ -512,8 +512,9 @@
       "unread": "Belum dibaca",
       "open": "Terbuka",
       "archived": "Diarsipkan",
-      "mine": "Ditugaskan ke saya",
-      "unassigned": "Belum ditugaskan"
+      "mine": "Mine",
+      "unassigned": "Belum ditugaskan",
+      "needs": "Needs reply"
     },
     "empty": "Belum ada chat",
     "emptyBody": "Percakapan WhatsApp baru akan muncul di sini saat masuk.",
@@ -639,9 +640,9 @@
     "transferTo": "Alihkan ke",
     "transferred": "Dialihkan ke {{name}}",
     "assigned": "Ditugaskan",
-    "filters": "Filter kotak masuk",
-    "clearFilters": "Hapus semua",
-    "contactFilters": "Filter kontak",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "contactFilters": "Contact filters",
     "f": {
       "assignment": "Ditugaskan ke",
       "assignment_me": "Saya",
@@ -722,7 +723,7 @@
     "quickStatus": "Chat status",
     "noTeammates": "No teammates to assign to.",
     "today": "Hari ini",
-    "yesterday": "Kemarin",
+    "yesterday": "Yesterday",
     "saveToPhone": "Simpan",
     "savedToPhone_one": "Tersimpan di foto Anda",
     "savedToPhone_other": "{{count}} tersimpan di foto Anda",
@@ -743,7 +744,20 @@
     "moreReactions": "Reaksi lainnya",
     "removeReaction": "Hapus reaksi",
     "reactedToMessage": "memberi reaksi pada pesan",
-    "reactionRemoved": "Reaksi dihapus"
+    "reactionRemoved": "Reaksi dihapus",
+    "needsCount_one": "{{count}} chat needs a reply",
+    "needsCount_other": "{{count}} chats need a reply",
+    "caughtUp": "All caught up",
+    "caughtUpTitle": "All caught up",
+    "caughtUpBody": "Nobody is waiting for a reply. New messages from customers land here first.",
+    "seeAll": "See all chats",
+    "moreViews": "More views",
+    "chatFilters": "Chat filters",
+    "chatFiltersHint": "Status, assignment, channel and more",
+    "contactFiltersHint": "Tags, custom fields and saved segments",
+    "replyWithin": "Reply within {{hours}}h",
+    "templateOnly": "Template only",
+    "handledBy": "With {{name}}"
   },
   "quick": {
     "title": "Balasan cepat",
@@ -1546,7 +1560,10 @@
     "segment": "Segment",
     "preview": "Preview",
     "livePreview": "Live preview",
-    "previewEmpty": "Pick a template to see the message here."
+    "previewEmpty": "Pick a template to see the message here.",
+    "notChosen": "Not chosen yet",
+    "allWarnTitle": "This sends to all {{count}} contacts",
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
   },
   "aud": {
     "startFrom": "Start from",
