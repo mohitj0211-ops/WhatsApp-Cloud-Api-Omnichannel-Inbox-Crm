@@ -124,6 +124,22 @@ export const syncOptOuts = async (channelId: string): Promise<number> => {
   return changed;
 };
 
+/** Asks the connector to add the channel's STOP webhook (with this login), once per channel per device. */
+const ensureWebhook = async (channelId: string) => {
+  if (!env.legacyUrl) return;
+  const key = `optout.hook.${channelId}`;
+  if (readJson<boolean>(key)) return;
+  try {
+    const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/optouts/setup`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId() },
+    });
+    if (res.ok) writeJson(key, true);
+  } catch {
+    /* next app start */
+  }
+};
+
 const synced = new Set<string>();
 /** Runs `syncOptOuts` once per channel per app session (and again every 10 minutes while open). */
 export const syncOptOutsInBackground = (channelIds: string[]) => {
@@ -132,6 +148,7 @@ export const syncOptOutsInBackground = (channelIds: string[]) => {
     if (synced.has(k)) continue;
     synced.add(k);
     const run = () => void syncOptOuts(id).catch(() => 0);
+    void ensureWebhook(id);
     run();
     setInterval(run, 10 * 60_000);
   }
