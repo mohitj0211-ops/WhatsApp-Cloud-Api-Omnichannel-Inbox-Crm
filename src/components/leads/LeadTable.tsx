@@ -12,7 +12,8 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { ContactChips } from '@/components/leads/ContactChips';
 import { Avatar, Button, Row, Sheet, Text } from '@/components/ui';
-import { useFields } from '@/hooks/queries';
+import { useFields, useTags } from '@/hooks/queries';
+import { isOptedOutValue, OPT_OUT_FIELD } from '@/services/optout';
 import { messageOnWhatsApp } from '@/lib/actions';
 import { formatPhone } from '@/lib/phone';
 import { fromNow } from '@/lib/time';
@@ -24,6 +25,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 
 const COLS = { name: 2.4, labels: 3.2, tagsWithFields: 2, field: 1.4, updated: 1.1 };
+
+/** The tags column shows only once the account has tags (an empty column for everyone helps nobody). */
+const useShowTags = () => {
+  const [cols] = useContactColumns();
+  const tags = useTags();
+  return cols.tags && (tags.isLoading || (tags.data?.length ?? 0) > 0);
+};
 
 /** The picked field columns that still exist, in the order picked. */
 const usePickedFields = (): CustomField[] => {
@@ -43,14 +51,14 @@ export function LeadTableHeader({ allSelected, onSelectAll }: { allSelected: boo
       {label.toUpperCase()}
     </Text>
   );
-  const [cols] = useContactColumns();
   const picked = usePickedFields();
+  const showTags = useShowTags();
   const [picking, setPicking] = useState(false);
   return (
     <View style={[styles.row, styles.header, { borderBottomColor: colors.border }]}>
       <Box checked={allSelected} onPress={onSelectAll} />
       {cell(t('common.name'), COLS.name)}
-      {cols.tags ? cell(picked.length ? t('columns.tags') : t('leads.labels'), picked.length ? COLS.tagsWithFields : COLS.labels) : null}
+      {showTags ? cell(t('columns.tags'), picked.length ? COLS.tagsWithFields : COLS.labels) : null}
       {picked.map((f) => cell(fieldLabel(f), COLS.field))}
       {cell(t('leads.updated'), COLS.updated)}
       <Pressable
@@ -165,8 +173,9 @@ function Box({ checked, onPress }: { checked: boolean; onPress: () => void }) {
 function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead; selected: boolean; selecting: boolean; onSelect: () => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const [cols] = useContactColumns();
   const picked = usePickedFields();
+  const showTags = useShowTags();
+  const optedOut = isOptedOutValue(lead.fields?.[OPT_OUT_FIELD]);
   return (
     <Pressable
       onPress={() => (selecting ? onSelect() : openContact(lead.id))}
@@ -179,15 +188,22 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
       <View style={[styles.nameCell, { flex: COLS.name }]}>
         <Avatar name={lead.name} uri={lead.avatarUrl} size={34} />
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" numberOfLines={1}>
-            {lead.name}
-          </Text>
+          <Row gap={6}>
+            <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {lead.name}
+            </Text>
+            {optedOut ? (
+              <View style={[styles.optPill, { backgroundColor: colors.dangerSoft }]}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.danger }}>{t('optout.badge')}</Text>
+              </View>
+            ) : null}
+          </Row>
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {lead.phone ? formatPhone(lead.phone) : t('leads.noNumber')}
           </Text>
         </View>
       </View>
-      {cols.tags ? (
+      {showTags ? (
         <View style={{ flex: picked.length ? COLS.tagsWithFields : COLS.labels, overflow: 'hidden' }}>
           {/* With field columns picked, this column is tags only; otherwise it keeps the "show as label" fields too. */}
           <ContactChips hash={picked.length ? null : lead.fields} tags={lead.tags} max={picked.length ? 2 : 4} />
@@ -205,7 +221,13 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
         {fromNow(lead.updatedAt)}
       </Text>
       <View style={styles.actions}>
-        <Pressable onPress={() => messageOnWhatsApp({ phone: lead.phone, leadId: lead.id })} disabled={!lead.phone} style={[styles.act, { backgroundColor: colors.whatsappSoft }]}>
+        <Pressable
+          onPress={() => messageOnWhatsApp({ phone: lead.phone, leadId: lead.id })}
+          disabled={!lead.phone}
+          accessibilityLabel={t('leads.openChat')}
+          {...({ title: t('leads.openChat') } as object)}
+          style={[styles.act, { backgroundColor: colors.whatsappSoft }]}
+        >
           <MessageCircle size={16} color={colors.whatsapp} />
         </Pressable>
       </View>
@@ -224,5 +246,6 @@ const styles = StyleSheet.create({
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingVertical: 10 },
   search: { paddingHorizontal: 12, alignItems: 'center' },
   actions: { width: 42, flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
+  optPill: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
   act: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

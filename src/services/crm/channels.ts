@@ -253,3 +253,6 @@ export const activityLog = async (id: string, page = 1): Promise<{ rows: Activit
   const res = await crm().activity.list(id, { page, rows: 25 });
   return { rows: res.data, pages: res.pagination.pages };
 };
+
+/** Below this (in the wallet's currency) the dashboard warns that the next campaign may not go out. */
+export const LOW_BALANCE = 500;

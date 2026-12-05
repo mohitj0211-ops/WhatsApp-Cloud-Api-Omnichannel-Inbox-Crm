@@ -14,7 +14,8 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 
 import { LegacyCampaigns } from '@/components/campaigns/LegacyCampaigns';
 import { campaignKeys, useStateColor } from '@/components/campaigns/shared';
-import { legacyEnabled } from '@/services/legacy';
+import { legacyCampaigns, legacyEnabled } from '@/services/legacy';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { Button, Card, EmptyState, Hero, HeroButton, Row, SearchField, StatTile, StatusPill, Text, UnderlineTabs } from '@/components/ui';
 import { RequireCan } from '@/components/RequireCan';
@@ -58,7 +59,19 @@ function CampaignsScreen() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
-  const pull = usePullRefresh(() => Promise.all([q.refetch(), everything.refetch()]));
+  // Old-panel campaigns count in the totals and show under All too.
+  const { channelId } = useWhatsAppConfig();
+  const showOld = legacyEnabled() && !!channelId;
+  const old = useInfiniteQuery({
+    queryKey: ['legacy-campaigns', channelId],
+    queryFn: ({ pageParam }) => legacyCampaigns(channelId!, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.more ? last.page + 1 : undefined),
+    enabled: showOld,
+    staleTime: 60_000,
+  });
+  const oldRows = useMemo(() => old.data?.pages.flatMap((p) => p.rows) ?? [], [old.data]);
+  const pull = usePullRefresh(() => Promise.all([q.refetch(), everything.refetch(), old.refetch()]));
   const channels = useWaChannels();
   const channelName = (id: string) => channels.data?.find((c) => c.id === id)?.name ?? '';
 
@@ -72,8 +85,12 @@ function CampaignsScreen() {
   const summary = useMemo(() => {
     const counts: Record<CampaignState, number> = { draft: 0, scheduled: 0, sending: 0, completed: 0, failed: 0, cancelled: 0 };
     for (const c of everything.data?.pages.flatMap((p) => p.data) ?? []) counts[campaignState(c)] += 1;
+    for (const c of oldRows) {
+      const st = c.status === 'completed' ? 'completed' : c.status === 'scheduled' || c.status === 'pending' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
+      counts[st] += 1;
+    }
     return counts;
-  }, [everything.data]);
+  }, [everything.data, oldRows]);
   const loadedAll = everything.data?.pages.reduce((n, p) => n + p.data.length, 0) ?? 0;
 
   // There is no server-side search (and the status filter may be ignored): while a search or tab
@@ -102,8 +119,8 @@ function CampaignsScreen() {
         subtitle={t('camp.sub')}
         right={
           canCreate ? (
-            <HeroButton label={t('camp.new')} onPress={() => router.push('/(app)/campaigns/new')}>
-              <Plus size={18} color="#fff" />
+            <HeroButton label={t('camp.new')} primary phoneLabel onPress={() => router.push('/(app)/campaigns/new')}>
+              <Plus size={16} color={colors.primary} />
             </HeroButton>
           ) : undefined
         }
@@ -112,7 +129,27 @@ function CampaignsScreen() {
 
       <View style={[styles.body, desktop && styles.bodyWide]}>
         {/* What is going on right now, at a glance. */}
-        <View style={styles.tiles}>
+        {!desktop ? (
+          // Phones: one line instead of four tiles.
+          <Row gap={14} style={[styles.summaryLine, { backgroundColor: colors.surface, borderRadius: radius.lg }, shadow.card]}>
+            {(
+              [
+                ['scheduled', summary.scheduled, colors.warning],
+                ['sending', summary.sending, colors.primary],
+                ['completed', summary.completed, colors.success],
+                ['draft', summary.draft, colors.textMuted],
+              ] as [CampaignState, number, string][]
+            ).map(([k, n, c]) => (
+              <View key={k} style={{ flex: 1, alignItems: 'center' }}>
+                <Text style={{ fontSize: 18, fontWeight: '900', color: n ? c : colors.textFaint }}>{n}</Text>
+                <Text variant="micro" tone="muted" style={{ letterSpacing: 0 }} numberOfLines={1}>
+                  {t(`camp.state.${k}`)}
+                </Text>
+              </View>
+            ))}
+          </Row>
+        ) : null}
+        <View style={[styles.tiles, !desktop && { display: 'none' }]}>
           <StatTile
             icon={<CalendarClock size={18} color={colors.warning} />}
             tint={colors.warning}
@@ -144,7 +181,7 @@ function CampaignsScreen() {
         {!legacy && q.error && !q.data ? (
           <EmptyState title={t('common.errorTitle')} body={describeCrmError(q.error)} action={t('common.retry')} onAction={() => void q.refetch()} />
         ) : null}
-        {!legacy && !q.isLoading && !q.error && !items.length && !searchingOlder ? (
+        {!legacy && !q.isLoading && !q.error && !items.length && !searchingOlder && !(tab === 'all' && !search && oldRows.length) ? (
           <EmptyState
             icon={<Megaphone size={26} color="#fff" />}
             title={search ? t('camp.noMatch') : t('camp.empty')}
@@ -181,6 +218,16 @@ function CampaignsScreen() {
           ) : null}
           {!legacy && q.hasNextPage && !searchingOlder ? (
             <Button variant="secondary" title={t('camp.loadMore')} loading={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} />
+          ) : null}
+          {tab === 'all' && showOld ? (
+            <View style={{ gap: 10, marginTop: items.length ? 18 : 0 }}>
+              {items.length ? (
+                <Text variant="micro" tone="faint">
+                  {t('legacy.tab').toUpperCase()}
+                </Text>
+              ) : null}
+              <LegacyCampaigns search={search} />
+            </View>
           ) : null}
         </View>
       }
@@ -308,6 +355,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, gap: 14, marginTop: 16 },
   bodyWide: { paddingHorizontal: 24 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  summaryLine: { paddingVertical: 12, paddingHorizontal: 8 },
   tile: { flexBasis: '22%', flexGrow: 1, minWidth: 140 },
   item: { paddingHorizontal: 16, paddingBottom: 10 },
   itemWide: { paddingHorizontal: 24, maxWidth: 1100, width: '100%', alignSelf: 'center' },

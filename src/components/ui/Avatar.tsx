@@ -18,7 +18,7 @@ export function Avatar({ name, uri, size = 44, ring }: Props) {
       .join('') || '#';
   const { bg, fg } = avatarColors(name || '?', scheme);
   const inner = uri ? (
-    <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={150} />
+    <Image source={{ uri }} accessibilityLabel={name} alt={name} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={150} />
   ) : (
     <View
       style={[

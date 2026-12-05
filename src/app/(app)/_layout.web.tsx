@@ -19,6 +19,7 @@ import { AccountPill } from '@/components/accounts/AccountSwitcher';
 import { BrandLogo, StarField } from '@/components/Brand';
 import { SidebarWallet } from '@/components/channels/SidebarWallet';
 import { ContactPanel } from '@/components/leads/ContactPanel';
+import { ToastHost } from '@/components/ui/ToastHost';
 import { HIDDEN } from '@/components/navigation/FloatingTabBar';
 import { AppLockGate } from '@/components/accounts/AppLock';
 import { Avatar, Text } from '@/components/ui';
@@ -207,6 +208,7 @@ export default function AppLayoutWeb() {
         <View style={styles.content}>
           {stack}
           <ContactPanel />
+          <ToastHost />
         </View>
       </View>
     </AppLockGate>

@@ -181,10 +181,11 @@ function Body({
             <Pressable onLongPress={onLongPress} delayLongPress={250} onPress={() => (onOpen ? onOpen(r) : open(r.link))}>
               <Image
                 source={{ uri: r.link }}
+                accessibilityLabel={r.caption || (r.media === 'sticker' ? 'Sticker' : 'Photo')}
                 placeholder={localUri ? { uri: localUri } : undefined}
                 placeholderContentFit="cover"
                 transition={localUri ? 0 : 150}
-                style={r.media === 'sticker' ? styles.sticker : [styles.image, { borderRadius: radius.sm }]}
+                style={r.media === 'sticker' ? styles.sticker : [styles.image, { borderRadius: radius.sm, backgroundColor: colors.surfaceAlt }]}
                 contentFit={r.media === 'sticker' ? 'contain' : 'cover'}
               />
               {uploading ? <UploadSpinner /> : null}

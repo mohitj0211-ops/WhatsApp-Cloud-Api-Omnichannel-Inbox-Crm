@@ -16,6 +16,9 @@ import { StatusPill } from '@/components/ui/kit';
 import { channelKeys, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
+import { useTemplates } from '@/hooks/queries';
+import { countOptedOut } from '@/services/optout';
+import { LOW_BALANCE } from '@/services/crm/channels';
 import { pickFromGallery } from '@/lib/pickFile';
 import { formatWhen } from '@/lib/time';
 import {
@@ -77,13 +80,14 @@ export function OverviewTab({ channel }: { channel: Channel }) {
   const canRead = useCan(channelPermission(type, 'READ'));
   const canFixDelivery = useCan('CRM.CHANNEL.WEBHOOK.UPDATE');
   const desktop = useDesktop();
-  // Meta's number health is only asked for when the user taps "Check" (it is a live call to Meta).
-  const [healthAsked, setHealthAsked] = useState(false);
+  // Meta's number health loads with the page (a live call to Meta, kept 30 minutes).
+  const [healthAsked, setHealthAsked] = useState(true);
   const health = useQuery({
     queryKey: channelKeys.prop(channel.id, 'general'),
     queryFn: () => numberHealth(channel.id),
     enabled: wa && canRead && healthAsked,
     retry: false,
+    staleTime: 30 * 60_000,
   });
   const { balance } = useWalletBalance(channel);
   const [fixing, setFixing] = useState(false);
@@ -225,6 +229,9 @@ export function OverviewTab({ channel }: { channel: Channel }) {
 function DetailsCard({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
   const kindLabel = useKindLabel();
+  const wa = channelType(channel) === 'whatsapp';
+  const templates = useTemplates(wa ? channel.id : undefined, 'approved');
+  const optedOut = useQuery({ queryKey: ['campaigns', 'optedOut', channel.id], queryFn: () => countOptedOut(channel.id), enabled: wa, staleTime: 5 * 60_000 });
   return (
     <Card padded={false}>
       <Text variant="micro" tone="faint" style={styles.cardTitle}>
@@ -234,6 +241,8 @@ function DetailsCard({ channel }: { channel: Channel }) {
       <Field label={t('channels.identityLabel')} value={channelIdentity(channel)} />
       <Field label={t('channels.provider')} value={channel.meta?.provider} />
       <Field label={t('channels.speed')} value={channel.campaign_tps ? t('channels.speedValue', { count: channel.campaign_tps }) : undefined} />
+      {wa ? <Field label={t('channels.approvedTemplates')} value={templates.data ? String(templates.data.length) : undefined} /> : null}
+      {wa && optedOut.data != null ? <Field label={t('channels.optedOut')} value={t('channels.optedOutValue', { count: optedOut.data })} /> : null}
     </Card>
   );
 }
@@ -266,9 +275,9 @@ function WalletSummary({ channel }: { channel: Channel }) {
         </View>
         <Button title={t('channels.topUp')} size="sm" onPress={topUp} />
       </Row>
-      {balance <= 0 ? (
+      {balance < LOW_BALANCE ? (
         <Text variant="caption" tone="warning">
-          {t('channels.lowBalance')}
+          {balance <= 0 ? t('channels.lowBalance') : t('channels.lowBalanceSoon', { amount: formatMoney(LOW_BALANCE, wallet.currency) })}
         </Text>
       ) : null}
     </Card>

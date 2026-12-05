@@ -211,11 +211,12 @@ export function Composer({
             onPress={() => router.push({ pathname: '/(app)/whatsapp/send', params: { leadId: chat.id } })}
             style={[styles.round, { backgroundColor: disabled ? colors.primary : colors.surfaceAlt }]}
             accessibilityLabel={t('inbox.sendTemplate')}
+            {...(Platform.OS === 'web' ? ({ title: t('inbox.sendTemplate') } as object) : {})}
           >
             <LayoutTemplate size={20} color={disabled ? '#fff' : colors.text} />
           </Pressable>
           {!disabled ? (
-            <Pressable onPress={() => setMenu(true)} style={[styles.round, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel={t('inbox.attach')}>
+            <Pressable onPress={() => setMenu(true)} style={[styles.round, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel={t('inbox.attach')} {...(Platform.OS === 'web' ? ({ title: t('inbox.attach') } as object) : {})}>
               {preparing ? <ActivityIndicator color={colors.primary} /> : <Paperclip size={20} color={colors.text} />}
             </Pressable>
           ) : null}
@@ -224,7 +225,7 @@ export function Composer({
               value={text}
               onChangeText={setText}
               editable={!disabled}
-              placeholder={disabled ? t('inbox.sessionExpiredShort') : t('inbox.typeMessage')}
+              placeholder={disabled ? t('inbox.sessionExpiredShort') : t('inbox.typeMessageHint')}
               placeholderTextColor={colors.textFaint}
               multiline
               style={[styles.input, { color: colors.text, fontFamily: fonts.regular }]}

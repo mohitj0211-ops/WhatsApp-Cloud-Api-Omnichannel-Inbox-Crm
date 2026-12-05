@@ -33,6 +33,21 @@ function BoardsScreen() {
   const pull = usePullRefresh(() => fieldsQ.refetch());
   const [adding, setAdding] = useState(false);
   const desktop = useDesktop();
+  // One tap: a "Lead stage" dropdown with the usual stages, which is the board.
+  const quickStart = async () => {
+    try {
+      const f = await createField({
+        name: t('board.leadStage'),
+        type: 'dropdown',
+        options: [t('board.st.new'), t('board.st.interested'), t('board.st.registered'), t('board.st.attended'), t('board.st.paid')],
+        taken: (fieldsQ.data ?? []).map((x) => x.slug),
+      });
+      await fieldsQ.refetch();
+      router.push({ pathname: '/(app)/board/[slug]', params: { slug: f.slug } });
+    } catch (e) {
+      showAlert(t('common.errorTitle'), describeCrmError(e));
+    }
+  };
 
   return (
     <ScrollView
@@ -49,8 +64,8 @@ function BoardsScreen() {
         // New board at the top, as on Campaigns and Contacts.
         right={
           canCreate ? (
-            <HeroButton label={t('board.add')} onPress={() => setAdding(true)}>
-              <Plus size={18} color="#fff" />
+            <HeroButton label={t('board.add')} primary onPress={() => setAdding(true)}>
+              <Plus size={16} color={colors.primary} />
             </HeroButton>
           ) : undefined
         }
@@ -59,13 +74,18 @@ function BoardsScreen() {
       <View style={[styles.body, desktop && styles.grid]}>
         {isLoading ? <Loading /> : null}
         {!isLoading && !boards.length ? (
-          <EmptyState
-            icon={<Columns3 size={28} color="#fff" />}
-            title={t('board.noneTitle')}
-            body={t('board.noneBody')}
-            action={canCreate ? t('board.add') : undefined}
-            onAction={canCreate ? () => setAdding(true) : undefined}
-          />
+          <View style={{ gap: 12 }}>
+            <EmptyState
+              icon={<Columns3 size={28} color="#fff" />}
+              title={t('board.noneTitle')}
+              body={t('board.noneBodySimple')}
+              action={canCreate ? t('board.quickStart') : undefined}
+              onAction={canCreate ? () => void quickStart() : undefined}
+            />
+            {canCreate ? (
+              <Button variant="ghost" title={t('board.ownStages')} onPress={() => setAdding(true)} />
+            ) : null}
+          </View>
         ) : null}
         {boards.map((b) => (
           <Card

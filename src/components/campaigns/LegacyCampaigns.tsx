@@ -162,9 +162,11 @@ function LegacyCard({ channelId, c, cost }: { channelId: string; c: LegacyCampai
               {t('camp.recipients', { count: c.receivers })}
             </Text>
           </Row>
-          <Text variant="caption" tone="faint">
-            {t(`legacy.type.${c.type}`, { defaultValue: c.type })}
-          </Text>
+          {c.type && c.type !== 'campaign' ? (
+            <Text variant="caption" tone="faint">
+              {t(`legacy.type.${c.type}`, { defaultValue: c.type })}
+            </Text>
+          ) : null}
           {cost ? (
             <Row gap={4} style={{ marginStart: 'auto' }}>
               <IndianRupee size={13} color={colors.text} />

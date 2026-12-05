@@ -108,7 +108,7 @@ export function TemplatePreview({
         {media ? (
           header.format === 'IMAGE' && uri && /^(https?|file|content|data|blob):/.test(uri) && !META_SAMPLE.test(uri) ? (
             <Pressable onPress={onMediaPress} onLongPress={onLongPress} delayLongPress={250} disabled={!onMediaPress}>
-              <Image source={{ uri }} style={styles.media} contentFit="cover" />
+              <Image source={{ uri }} accessibilityLabel="Template header image" style={[styles.media, { backgroundColor: dark ? '#2A3942' : '#E9EDEF' }]} contentFit="cover" transition={150} />
             </Pressable>
           ) : (
             <Pressable

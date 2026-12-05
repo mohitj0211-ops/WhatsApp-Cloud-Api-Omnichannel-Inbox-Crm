@@ -29,7 +29,8 @@
     "errorTitle": "حدث خطأ ما",
     "couldNotSave": "تعذّر الحفظ",
     "ok": "حسنًا",
-    "name": "الاسم"
+    "name": "الاسم",
+    "done": "Done"
   },
   "auth": {
     "email": "البريد الإلكتروني",
@@ -124,11 +125,15 @@
     "moreActions": "إجراءات أخرى",
     "copyNumber": "نسخ الرقم",
     "addedWeek": "Last 7 days",
-    "labels": "Labels",
+    "labels": "Tags",
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console"
+    "editElsewhere": "Edited in your CPaaS console",
+    "numberCopied": "Number copied",
+    "openChat": "Open WhatsApp chat",
+    "segmentsLabel": "Segments",
+    "allContacts": "All contacts"
   },
   "filter": {
     "title": "تصفية جهات الاتصال",
@@ -481,7 +486,7 @@
     "more": "+{{count}} أخرى",
     "move": "نقل",
     "moveTitle": "نقل {{name}}",
-    "listSub": "اختر لوحة. كل حقل قائمة منسدلة يمثل لوحة.",
+    "listSub": "Contacts in columns by stage",
     "columns": "الأعمدة: {{count}}",
     "add": "إضافة لوحة",
     "addSub": "سمِّ اللوحة، ثم أضف مراحلها بالترتيب. تصبح كل مرحلة عمودًا.",
@@ -497,7 +502,18 @@
     "noneTitle": "No boards yet",
     "noneBody": "Every dropdown custom field is a board. Create one here, or add a dropdown field in Settings → Custom Fields.",
     "notFound": "This board no longer exists.",
-    "other": "Other"
+    "other": "Other",
+    "noneBodySimple": "A board shows your contacts in columns by stage (like New → Interested → Paid) so you can see and move them at a glance.",
+    "quickStart": "Create a Lead stages board",
+    "ownStages": "Or set up your own stages",
+    "leadStage": "Lead stage",
+    "st": {
+      "new": "New",
+      "interested": "Interested",
+      "registered": "Registered",
+      "attended": "Attended",
+      "paid": "Paid"
+    }
   },
   "inbox": {
     "title": "البريد الوارد",
@@ -757,7 +773,12 @@
     "contactFiltersHint": "Tags, custom fields and saved segments",
     "replyWithin": "Reply within {{hours}}h",
     "templateOnly": "Template only",
-    "handledBy": "With {{name}}"
+    "handledBy": "With {{name}}",
+    "resolve": "Resolve",
+    "resolved": "Resolved",
+    "assign": "Assign",
+    "windowUntil": "You can reply freely until {{time}}",
+    "typeMessageHint": "Message · type / for quick replies"
   },
   "quick": {
     "title": "الردود السريعة",
@@ -1152,7 +1173,13 @@
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
     "healthEmpty": "Meta returned no health details for this number.",
-    "signupNoToken": "The WhatsApp signup came back without its signup details. Please start connecting the number again."
+    "signupNoToken": "The WhatsApp signup came back without its signup details. Please start connecting the number again.",
+    "approvedTemplates": "Approved templates",
+    "optedOut": "Opted out (replied STOP)",
+    "optedOutValue_one": "{{count}} contact",
+    "optedOutValue_other": "{{count}} contacts",
+    "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
+    "walletLow": "Low balance"
   },
   "searchPage": {
     "hintTitle": "ابحث عن جهة اتصال",
@@ -1617,6 +1644,34 @@
     "includeOn": "On: people who replied STOP will get this message too. Use only for messages they still need.",
     "skipped_one": "{{count}} opted-out contact skipped.",
     "skipped_other": "{{count}} opted-out contacts skipped.",
-    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message."
+    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message.",
+    "badge": "OPTED OUT",
+    "badgeLong": "Opted out of broadcasts"
+  },
+  "io": {
+    "import": "Import",
+    "export": "Export",
+    "exporting": "Exporting… {{count}}",
+    "importTitle": "Import contacts",
+    "importHint": "A CSV or Excel file with a phone number column. Other columns fill custom fields with the same name.",
+    "pickFile": "Choose a file",
+    "pickHint": "CSV or Excel (.xlsx)",
+    "numberFrom": "WhatsApp number from",
+    "nameFrom": "Name from",
+    "ignored": "Not imported (no matching field): {{cols}}",
+    "updateNote": "Numbers that already have a contact are updated; new numbers become new contacts.",
+    "importN_one": "Import {{count}} row",
+    "importN_other": "Import {{count}} rows",
+    "importing": "Importing {{done}} of {{total}}…",
+    "keepOpen": "Keep this window open until it finishes.",
+    "doneTitle": "Import finished",
+    "doneBody": "New: {{created}} · Updated: {{updated}} · Skipped (no number or repeated): {{skipped}}",
+    "failed_one": "{{count}} row couldn't be saved.",
+    "failed_other": "{{count}} rows couldn't be saved.",
+    "noPhoneTitle": "No phone column",
+    "noPhoneBody": "Name one column Phone, Mobile or WhatsApp and try again.",
+    "exportWebOnly": "Export works on the web dashboard.",
+    "exportEmpty": "No contacts to export.",
+    "exportFailed": "Export failed"
   }
 }

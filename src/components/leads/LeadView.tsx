@@ -20,6 +20,7 @@ import { callPhone, copyPhone, messageOnWhatsApp } from '@/lib/actions';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { describeCrmError, isNotFound } from '@/services/crm/client';
 import { fieldLabel, formatFieldValue } from '@/services/crm/fields';
+import { isOptedOutValue, OPT_OUT_FIELD } from '@/services/optout';
 import { humanizeKind } from '@/services/crm/channels';
 import { useKindLabel } from '@/components/channels/ChannelBits';
 import { tagLabel } from '@/components/leads/ContactChips';
@@ -117,9 +118,15 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
     ...Object.entries(l.raw.profile ?? {})
       .filter(([kind, p]) => kind !== 'whatsapp' && p?.identifier)
       .map(([kind, p]): [string, string, string] => [`__profile:${kind}`, kindLabel(kind), p.identifier]),
-    ...(fields.data ?? []).map((f): [string, string, string] => [f.slug, fieldLabel(f), formatFieldValue(f, l.fields[f.slug])]),
+    // Opt out shows as a badge at the top instead; "0" in a text field is the old panel's "not set".
+    ...(fields.data ?? [])
+      .filter((f) => f.slug !== OPT_OUT_FIELD)
+      .map((f): [string, string, string] => {
+        const v = formatFieldValue(f, l.fields[f.slug]);
+        return [f.slug, fieldLabel(f), f.dataType !== 'number' && v.trim() === '0' ? '' : v];
+      }),
     ...Object.entries(l.fields)
-      .filter(([slug]) => !known.has(slug))
+      .filter(([slug]) => !known.has(slug) && slug !== OPT_OUT_FIELD)
       .map(([slug, v]): [string, string, string] => [`__extra:${slug}`, humanizeKind(slug), loose(v)]),
     ['__tags', t('leads.tags'), l.tags.map(tagLabel).join(', ')],
     ['__created', t('leads.created'), formatWhen(l.createdAt)],
@@ -172,6 +179,11 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
             </Text>
             {l.phone ? <Copy size={13} color={colors.onHeroMuted} /> : null}
           </Pressable>
+          {isOptedOutValue(l.fields[OPT_OUT_FIELD]) ? (
+            <View style={[styles.optBadge, { backgroundColor: 'rgba(239,68,68,0.9)' }]}>
+              <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{t('optout.badgeLong')}</Text>
+            </View>
+          ) : null}
         </View>
       </Row>
 
@@ -513,6 +525,7 @@ function ContactButton({ label, icon, bg, onPress, disabled }: { label: string; 
 }
 
 const styles = StyleSheet.create({
+  optBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   hero: { paddingHorizontal: 16, paddingBottom: 18 },
   glass: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   identity: { marginTop: 10 },

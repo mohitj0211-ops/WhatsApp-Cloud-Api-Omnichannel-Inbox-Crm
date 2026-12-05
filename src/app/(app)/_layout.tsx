@@ -2,6 +2,7 @@ import { Redirect, Stack } from 'expo-router';
 import { useAccountFromLink, useAppGuard, useEndAddingOutsideAuth } from '@/lib/authGuard';
 import { useDefaultChannelSync } from '@/hooks/queries';
 import { useOptOutSync } from '@/hooks/useOptOutSync';
+import { ToastHost } from '@/components/ui/ToastHost';
 import { usePhoneContactsSync } from '@/hooks/usePhoneContactsSync';
 import { View } from 'react-native';
 
@@ -34,6 +35,7 @@ export default function AppLayout() {
           <Stack.Screen name="(tabs)" />
         </Stack>
         <FloatingTabBar />
+        <ToastHost />
       </AppLockGate>
     </View>
   );

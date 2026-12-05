@@ -54,6 +54,8 @@ import { previewText, renderContent } from '@/services/inbox/render';
 import { useTemplateLookup, type TemplateLookup } from '@/hooks/useTemplateLookup';
 import { StatusTicks } from '@/components/inbox/MessageBubble';
 import { useAccountsStore } from '@/stores/accounts';
+import { useContactPanel } from '@/stores/contactPanel';
+import { LeadView } from '@/components/leads/LeadView';
 import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
 import { useCan, usePermissionsSettled } from '@/stores/auth';
@@ -671,12 +673,8 @@ function InboxBody() {
     </View>
   );
 
-  if (!desktop) return listPane;
-  // Desktop: the list on the start side, the open chat beside it.
-  return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
-      <View style={[styles.listPane, { borderEndColor: colors.border }]}>{listPane}</View>
-      <View style={{ flex: 1 }}>
+  const pane = desktop ? (
+    <>
         {openId ? (
           <ChatView key={openId} id={openId} embedded />
         ) : (
@@ -716,13 +714,38 @@ function InboxBody() {
             </Reveal>
           </View>
         )}
-      </View>
+    </>
+  ) : null;
+
+  if (!desktop) return listPane;
+  return <DesktopInbox listPane={listPane} openId={openId} pane={pane} />;
+}
+
+/** Desktop: the list, the open chat, and the contact docked beside it (not over it). */
+function DesktopInbox({ listPane, openId, pane }: { listPane: React.ReactNode; openId: string | null; pane: React.ReactNode }) {
+  const { colors } = useTheme();
+  const contactId = useContactPanel((s) => s.id);
+  const closeContact = useContactPanel((s) => s.close);
+  useEffect(() => {
+    useContactPanel.setState({ docked: true });
+    return () => useContactPanel.setState({ docked: false });
+  }, []);
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
+      <View style={[styles.listPane, { borderEndColor: colors.border }]}>{listPane}</View>
+      <View style={{ flex: 1 }}>{pane}</View>
+      {contactId ? (
+        <View style={[styles.contactPane, { borderStartColor: colors.border, backgroundColor: colors.background }]}>
+          <LeadView key={contactId} id={contactId} onClose={closeContact} />
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  listPane: { width: 420, borderEndWidth: StyleSheet.hairlineWidth },
+  listPane: { width: 400, borderEndWidth: StyleSheet.hairlineWidth },
+  contactPane: { width: 380, borderStartWidth: StyleSheet.hairlineWidth },
   noChat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   paneTile: { flex: 1, padding: 14, gap: 2, borderWidth: 1 },
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 8, padding: 12 },

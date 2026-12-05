@@ -68,9 +68,11 @@ import { useCan } from '@/stores/auth';
 import { isWebPreview } from '@/lib/webPreview';
 import { P } from '@/lib/permissions';
 import { rtlFlip } from '@/lib/rtl';
-import { openContact } from '@/stores/contactPanel';
+import { openContact, useContactPanel } from '@/stores/contactPanel';
 
 const DAY = 24 * 3600;
+/** Hover text on web buttons. */
+const webTitle = (label: string) => (Platform.OS === 'web' ? ({ title: label } as object) : {});
 const dayKey = (ts: number) => dayjs(ts * 1000).format('YYYY-MM-DD');
 
 function DayChip({ label }: { label: string }) {
@@ -208,6 +210,9 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   const phone = chat ? identifierOf(chat) : '';
   const lastInbound = sessions.data ? (sessions.data.find((x) => x.channel === channelId)?.last_seen ?? 0) : (chat?.last_seen ?? 0);
   const expired = !!chat && (!lastInbound || now - lastInbound > DAY);
+  // Desktop chat panes have room to name the header actions (unless the contact is docked beside it).
+  const contactOpen = useContactPanel((s) => !!s.id);
+  const labelled = embedded && !contactOpen;
   const canSend = useCan(P.chats.send);
 
   const loadOlder = async () => {
@@ -430,8 +435,10 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               style={styles.hbtn}
               accessibilityRole="button"
               accessibilityLabel={t('common.call')}
+              {...webTitle(t('common.call'))}
             >
               <Phone size={20} color={colors.textMuted} />
+              {labelled ? <Text variant="caption" tone="muted" style={styles.hlabel}>{t('common.call')}</Text> : null}
             </Pressable>
           ) : null}
           {chat && canUpdate ? (
@@ -441,8 +448,14 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               style={styles.hbtn}
               accessibilityRole="button"
               accessibilityLabel={t('inbox.quickStatus')}
+              {...webTitle(t('inbox.quickStatus'))}
             >
               <CircleCheckBig size={20} color={chat.chat_metadata?.marked_as_done || chat.chat_metadata?.closed ? colors.success : colors.textMuted} />
+              {labelled ? (
+                <Text variant="caption" tone="muted" style={styles.hlabel}>
+                  {chat.chat_metadata?.marked_as_done || chat.chat_metadata?.closed ? t('inbox.resolved') : t('inbox.resolve')}
+                </Text>
+              ) : null}
             </Pressable>
           ) : null}
           {chat && canTransfer ? (
@@ -452,8 +465,10 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               style={styles.hbtn}
               accessibilityRole="button"
               accessibilityLabel={t('inbox.transfer')}
+              {...webTitle(t('inbox.transfer'))}
             >
               <UserRoundCog size={20} color={chat.agent ? colors.primary : colors.textMuted} />
+              {labelled ? <Text variant="caption" tone="muted" style={styles.hlabel}>{t('inbox.assign')}</Text> : null}
             </Pressable>
           ) : null}
           {chat ? (
@@ -463,6 +478,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               style={styles.hbtn}
               accessibilityRole="button"
               accessibilityLabel={t('leads.moreActions')}
+              {...webTitle(t('leads.moreActions'))}
             >
               <EllipsisVertical size={20} color={colors.textMuted} />
             </Pressable>
@@ -566,6 +582,14 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
         </View>
       )}
 
+      {!expired && chat && lastInbound && canSend ? (
+        <View style={[styles.window, { borderTopColor: colors.border, backgroundColor: colors.surface }]}>
+          <View style={[styles.dot, { backgroundColor: colors.success }]} />
+          <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+            {t('inbox.windowUntil', { time: new Date((lastInbound + DAY) * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })}
+          </Text>
+        </View>
+      ) : null}
       {expired ? (
         <View style={[styles.expired, { backgroundColor: colors.warningSoft }]}>
           <Clock size={16} color={colors.warning} />
@@ -696,7 +720,9 @@ const styles = StyleSheet.create({
   floatingDay: { position: 'absolute', top: 2, start: 0, end: 0, alignItems: 'center' },
   botMark: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  hbtn: { padding: 6 },
+  hbtn: { padding: 6, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  hlabel: { fontWeight: '600' },
+  window: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
   expired: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   via: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 7, borderTopWidth: StyleSheet.hairlineWidth },
   dot: { width: 10, height: 10, borderRadius: 5 },

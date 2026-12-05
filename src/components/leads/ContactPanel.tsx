@@ -16,6 +16,7 @@ export function ContactPanel() {
   const { colors, shadow } = useTheme();
   const id = useContactPanel((s) => s.id);
   const close = useContactPanel((s) => s.close);
+  const docked = useContactPanel((s) => s.docked);
   const [slide] = useState(() => new Animated.Value(0));
   // Any navigation (Edit, New message, a settings link…) leaves the panel: the page it opens must be visible.
   const pathname = usePathname();
@@ -38,7 +39,7 @@ export function ContactPanel() {
     return () => window.removeEventListener('keydown', onKey);
   }, [id, close]);
 
-  if (!id) return null;
+  if (!id || docked) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) }]}>

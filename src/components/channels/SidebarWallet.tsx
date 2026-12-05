@@ -14,7 +14,7 @@ import { useChannel, useWalletBalance } from '@/hooks/channels';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
 import { describeCrmError } from '@/services/crm/client';
-import { rechargeUrl } from '@/services/crm/channels';
+import { LOW_BALANCE, rechargeUrl } from '@/services/crm/channels';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
 export function SidebarWallet() {
@@ -40,7 +40,7 @@ export function SidebarWallet() {
   };
 
   const hov = (st: object) => !!(st as { hovered?: boolean }).hovered;
-  const low = balance != null && balance <= 100;
+  const low = balance != null && balance < LOW_BALANCE;
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -51,7 +51,7 @@ export function SidebarWallet() {
         <Wallet size={18} color={low ? '#FCA5A5' : 'rgba(255,255,255,0.62)'} />
         <View style={{ flex: 1 }}>
           <Text variant="micro" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', letterSpacing: 0 }}>
-            {t('channels.walletBalance')}
+            {low ? t('channels.walletLow') : t('channels.walletBalance')}
           </Text>
           {loading ? (
             <ActivityIndicator size="small" color="#fff" style={{ alignSelf: 'flex-start' }} />
@@ -65,7 +65,7 @@ export function SidebarWallet() {
       <Pressable
         onPress={() => void topUp()}
         disabled={opening}
-        style={(st) => [styles.topUp, { backgroundColor: hov(st) ? '#6D5EF6' : '#5B4BF0', opacity: opening ? 0.6 : 1 }]}
+        style={(st) => [styles.topUp, { backgroundColor: low ? (hov(st) ? '#F87171' : '#EF4444') : hov(st) ? '#3F7DF5' : '#0050C8', opacity: opening ? 0.6 : 1 }]}
       >
         <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
           {t('channels.topUp')}

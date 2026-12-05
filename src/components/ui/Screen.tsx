@@ -9,6 +9,7 @@ import { goBack } from '@/lib/nav';
 import { useTabBarInset } from '@/components/navigation/FloatingTabBar';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { Hero } from '@/components/ui/Hero';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
 import { rtlFlip } from '@/lib/rtl';
@@ -31,6 +32,8 @@ type Props = PropsWithChildren<{
   /** Pull-to-refresh on a scrolling screen. */
   onRefresh?: () => unknown;
   edges?: ('top' | 'bottom')[];
+  /** A main list page: the gradient header the other main pages (Inbox, Contacts…) have. */
+  hero?: boolean;
 }>;
 
 /** Set by a layout that already offers the way out (the desktop settings menu): pages under it drop their back button. */
@@ -54,6 +57,7 @@ export function Screen({
   children,
   edges = ['top'],
   onRefresh,
+  hero = false,
 }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -78,12 +82,14 @@ export function Screen({
         styles.root,
         {
           backgroundColor: colors.background,
-          paddingTop: edges.includes('top') ? insets.top : 0,
+          paddingTop: edges.includes('top') && !hero ? insets.top : 0,
           paddingBottom: edges.includes('bottom') ? insets.bottom : 0,
         },
       ]}
     >
-      {title || showBack || right ? (
+      {hero && title ? (
+        <Hero title={title} subtitle={subtitle} right={right} />
+      ) : title || showBack || right ? (
         <View style={[styles.header, cap]}>
           {showBack ? (
             <Pressable
@@ -114,7 +120,8 @@ export function Screen({
             ) : null}
           </View>
           {right}
-          {title ? <ThemeToggle /> : null}
+          {/* Phones switch theme from More → Appearance. */}
+          {title && desktop ? <ThemeToggle /> : null}
         </View>
       ) : null}
       {scroll ? (

@@ -6,7 +6,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight, Layers, ListFilter, Megaphone, PencilLine, Trash2, UserPlus, Users, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Layers, ListFilter, Megaphone, PencilLine, Trash2, Upload, UserPlus, Users, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -14,12 +14,13 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { tagLabel } from '@/components/leads/ContactChips';
 import { FilterSheet } from '@/components/leads/FilterSheet';
+import { ImportSheet, useExportContacts } from '@/components/leads/ImportExport';
 import { LeadCard } from '@/components/leads/LeadCard';
 import { LeadTableHeader, LeadTableRow } from '@/components/leads/LeadTable';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { useDesktop } from '@/hooks/useDesktop';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
-import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Sheet, Text } from '@/components/ui';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { useLeadsPage, useSegments, useTags } from '@/hooks/queries';
 import { stashIds } from '@/lib/handoff';
@@ -44,6 +45,9 @@ function LeadsScreen() {
   const [search, setSearch] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const [saveSegOpen, setSaveSegOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const exporter = useExportContacts();
   const describe = useDescribeConditions();
   // What the role allows here (owners: everything).
   const can = {
@@ -212,13 +216,28 @@ function LeadsScreen() {
               </HeroButton>
             ) : null}
             {can.create ? (
-              <HeroButton label={t('leads.addLead')} onPress={() => router.push('/(app)/lead/new')}>
-                <UserPlus size={18} color="#fff" />
+              <HeroButton label={t('leads.addLead')} primary onPress={() => router.push('/(app)/lead/new')}>
+                <UserPlus size={16} color={colors.primary} />
               </HeroButton>
             ) : null}
-            {can.trash ? (
+            {desktop && can.create ? (
+              <HeroButton label={t('io.import')} onPress={() => setImporting(true)}>
+                <Upload size={16} color="#fff" />
+              </HeroButton>
+            ) : null}
+            {desktop ? (
+              <HeroButton label={exporter.busy != null ? t('io.exporting', { count: exporter.busy }) : t('io.export')} onPress={() => void exporter.run(effective)}>
+                <Download size={16} color="#fff" />
+              </HeroButton>
+            ) : null}
+            {desktop && can.trash ? (
               <HeroButton label={t('trash.title')} onPress={() => router.push('/(app)/trash')}>
-                <Trash2 size={18} color="#fff" />
+                <Trash2 size={16} color="#fff" />
+              </HeroButton>
+            ) : null}
+            {!desktop ? (
+              <HeroButton label={t('leads.moreActions')} onPress={() => setMoreOpen(true)}>
+                <EllipsisVertical size={18} color="#fff" />
               </HeroButton>
             ) : null}
           </Row>
@@ -256,9 +275,14 @@ function LeadsScreen() {
           <View style={{ flex: 1, minWidth: 0, marginStart: 16 }}>
             {quickCount ? (
               <ChipRow>
+                {segments.data?.length ? (
+                  <Text variant="micro" tone="faint" style={{ alignSelf: 'center', letterSpacing: 0.4 }}>
+                    {t('leads.segmentsLabel').toUpperCase()}
+                  </Text>
+                ) : null}
                 <Chip
                   small
-                  label={t('common.all')}
+                  label={t('leads.allContacts')}
                   selected={!filter.segment && !filter.tags?.length}
                   onPress={() => setFilter((f) => ({ ...f, segment: undefined, tags: undefined }))}
                 />
@@ -510,11 +534,40 @@ function LeadsScreen() {
           }}
         />
       ) : null}
+      {importing ? <ImportSheet onClose={() => setImporting(false)} /> : null}
+      {moreOpen ? (
+        <Sheet open onClose={() => setMoreOpen(false)} title={t('leads.title')}>
+          <View style={{ gap: 2 }}>
+            {(
+              [
+              can.create ? { k: 'import', icon: <Upload size={18} color={colors.text} />, label: t('io.import'), on: () => setImporting(true) } : null,
+              { k: 'export', icon: <Download size={18} color={colors.text} />, label: t('io.export'), on: () => void exporter.run(effective) },
+              can.trash ? { k: 'trash', icon: <Trash2 size={18} color={colors.text} />, label: t('trash.title'), on: () => router.push('/(app)/trash') } : null,
+              ] as ({ k: string; icon: React.ReactNode; label: string; on: () => void } | null)[]
+            )
+              .filter((x): x is { k: string; icon: React.ReactNode; label: string; on: () => void } => !!x)
+              .map((x) => (
+                <Pressable
+                  key={x.k}
+                  onPress={() => {
+                    setMoreOpen(false);
+                    x.on();
+                  }}
+                  style={({ pressed }) => [styles.menuRow, { borderRadius: radius.md, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' }]}
+                >
+                  {x.icon}
+                  <Text variant="bodyStrong">{x.label}</Text>
+                </Pressable>
+              ))}
+          </View>
+        </Sheet>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 8 },
   filterBtn: {
     width: 50,
     height: 50,

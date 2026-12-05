@@ -8,9 +8,11 @@ import { create } from 'zustand';
 
 export const DESKTOP_MIN_WIDTH = 900;
 
-export const useContactPanel = create<{ id: string | null; close: () => void }>()((set) => ({
+export const useContactPanel = create<{ id: string | null; close: () => void; docked: boolean }>()((set) => ({
   id: null,
   close: () => set({ id: null }),
+  // A page with room for it (the desktop Inbox) shows the contact as a column of its own instead.
+  docked: false,
 }));
 
 /** Whether this window gets the desktop layout (sidebar, panels, two panes). */

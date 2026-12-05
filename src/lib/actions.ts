@@ -1,6 +1,8 @@
 /**
  * Outbound actions that leave the app: WhatsApp, SMS, copy.
  */
+import { t as tr } from 'i18next';
+import { toast } from '@/lib/toast';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -38,6 +40,7 @@ export const callPhone = async (phone: string) => {
 export const copyPhone = async (phone: string) => {
   await Clipboard.setStringAsync(formatPhone(phone));
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  toast(tr('leads.numberCopied'));
 };
 
 /** `{{name}}` / `{{first_name}}` / `{{product}}` substitution for message templates. */

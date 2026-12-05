@@ -43,6 +43,7 @@ function ChannelsScreen() {
       scroll
       onRefresh={refresh}
       maxWidth={1200}
+      hero={desktop}
     >
       <View style={{ gap: 14, marginTop: 8 }}>
         {present.length > 1 ? (
