@@ -86,7 +86,10 @@
     "captchaHint": "勾选复选框。如果出现图片，请选择匹配的图片后点按“验证”。",
     "expiredTitle": "你的登录已过期",
     "expiredBody": "请重新登录以继续使用 {{workspace}}。此设备上的内容都没有丢失。",
-    "rememberPassword": "记住密码"
+    "rememberPassword": "记住密码",
+    "recaptchaNote": "Protected by reCAPTCHA. Google's",
+    "recaptchaPrivacy": "Privacy Policy",
+    "recaptchaTerms": "Terms apply"
   },
   "leads": {
     "title": "联系人",
@@ -1588,5 +1591,15 @@
     "change": "Change",
     "browse": "Browse",
     "clickToPreview": "Click a template to preview it here."
+  },
+  "optout": {
+    "include": "Also send to people who opted out",
+    "skipHint_one": "{{count}} contact replied STOP or is marked Opt out. They will be skipped.",
+    "skipHint_other": "{{count}} contacts replied STOP or are marked Opt out. They will be skipped.",
+    "skipHintNone": "Anyone who replies STOP or is marked Opt out is skipped automatically.",
+    "includeOn": "On: people who replied STOP will get this message too. Use only for messages they still need.",
+    "skipped_one": "{{count}} opted-out contact skipped.",
+    "skipped_other": "{{count}} opted-out contacts skipped.",
+    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message."
   }
 }

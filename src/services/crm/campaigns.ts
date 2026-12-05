@@ -17,7 +17,8 @@
 import type { Campaign, CampaignMessageRecord, CampaignMessageStats, CampaignRepeat, CampaignReplyBreakdown, Template } from '@ab-ecosystem/cpaas';
 
 import { buildContactFilter, type LeadFilter } from '@/lib/filters';
-import { normalizePhone } from '@/lib/phone';
+import { normalizePhone, phoneKey } from '@/lib/phone';
+import { optedOutKeys, syncOptOuts } from '@/services/optout';
 import type { VariableSource } from '@/stores/whatsapp';
 import { crm } from './client';
 import { getLead, toLead, type Lead } from './leads';
@@ -40,6 +41,8 @@ export type CampaignDraft = {
   headerMedia?: { format: MediaFormat; link: string; filename?: string };
   audience: CampaignAudience;
   repeat?: CampaignRepeat;
+  /** Send to people who replied STOP / are marked opted out too. Default false. */
+  includeOptedOut?: boolean;
 };
 
 type Ctx = { myName: string; workspace: string };
@@ -192,7 +195,7 @@ const retargetRecipients = async (campaignId: string, group: RetargetGroup, onPr
 export const needsFixedValues = (d: Pick<CampaignDraft, 'template' | 'mapping' | 'audience'>) =>
   d.audience.kind === 'numbers' && slotsOf(parseTemplate(d.template.components)).some((s) => isPerRecipient(d.mapping[s.key]));
 
-export type CreateResult = { campaign: Campaign; receivers: number; skipped: number; duplicates: number; incomplete: number };
+export type CreateResult = { campaign: Campaign; receivers: number; skipped: number; duplicates: number; incomplete: number; optedOut: number };
 
 /**
  * Builds the audience and creates the campaign as a draft (nothing is sent).
@@ -222,6 +225,13 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
   let skipped = 0;
   let duplicates = 0;
   let incomplete = 0;
+  let optedOut = 0;
+  // People who replied STOP (or are marked opt_out) are left out unless the sender includes them.
+  let blocked = new Set<string>();
+  if (!d.includeOptedOut) {
+    await syncOptOuts(d.channelId).catch(() => 0);
+    blocked = await optedOutKeys(d.channelId);
+  }
   // Lead numbers are stored with their country code; mark them international.
   const stored = (p: string) => (/^\d{8,15}$/.test(p) ? `+${p}` : p);
   // Numbers without a country code get the default country's.
@@ -229,6 +239,7 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
     const waba = normalizePhone(raw);
     if (!waba) return void (skipped += 1);
     if (seen.has(waba)) return void (duplicates += 1);
+    if (blocked.has(phoneKey(waba))) return void (seen.add(waba), (optedOut += 1));
     const custom = fields(lead, row);
     if (custom.some((f) => !f.value)) return void (incomplete += 1);
     seen.add(waba);
@@ -248,9 +259,9 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
     const { headers, rows, column } = d.audience;
     for (const r of rows) add(String(r[column] ?? ''), null, fileRow(headers, r));
   }
-  if (!receivers.length) throw new Error(incomplete ? 'allIncomplete' : 'noRecipients');
+  if (!receivers.length) throw new Error(incomplete ? 'allIncomplete' : optedOut ? 'allOptedOut' : 'noRecipients');
   const res = await crm().campaigns.createBulk({ name: d.name, audience: { receivers }, messages, ...extra });
-  return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete };
+  return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete, optedOut };
 };
 
 /**

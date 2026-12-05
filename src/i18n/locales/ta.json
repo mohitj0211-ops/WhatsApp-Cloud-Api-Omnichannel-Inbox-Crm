@@ -86,7 +86,10 @@
     "captchaHint": "பெட்டியைத் டிக் செய்யவும். படங்கள் வந்தால் பொருந்துவதைத் தேர்ந்தெடுத்து Verify ஐத் தட்டவும்.",
     "expiredTitle": "உங்கள் அமர்வு காலாவதியானது",
     "expiredBody": "{{workspace}} இல் தொடர மீண்டும் உள்நுழையவும். இந்தச் சாதனத்தில் எதுவும் இழக்கப்படவில்லை.",
-    "rememberPassword": "கடவுச்சொல்லை நினைவில் கொள்"
+    "rememberPassword": "கடவுச்சொல்லை நினைவில் கொள்",
+    "recaptchaNote": "Protected by reCAPTCHA. Google's",
+    "recaptchaPrivacy": "Privacy Policy",
+    "recaptchaTerms": "Terms apply"
   },
   "leads": {
     "title": "தொடர்புகள்",
@@ -1588,5 +1591,15 @@
     "change": "Change",
     "browse": "Browse",
     "clickToPreview": "Click a template to preview it here."
+  },
+  "optout": {
+    "include": "Also send to people who opted out",
+    "skipHint_one": "{{count}} contact replied STOP or is marked Opt out. They will be skipped.",
+    "skipHint_other": "{{count}} contacts replied STOP or are marked Opt out. They will be skipped.",
+    "skipHintNone": "Anyone who replies STOP or is marked Opt out is skipped automatically.",
+    "includeOn": "On: people who replied STOP will get this message too. Use only for messages they still need.",
+    "skipped_one": "{{count}} opted-out contact skipped.",
+    "skipped_other": "{{count}} opted-out contacts skipped.",
+    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message."
   }
 }

@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { useAccountFromLink, useAppGuard, useEndAddingOutsideAuth } from '@/lib/authGuard';
 import { useDefaultChannelSync } from '@/hooks/queries';
+import { useOptOutSync } from '@/hooks/useOptOutSync';
 import { usePhoneContactsSync } from '@/hooks/usePhoneContactsSync';
 import { View } from 'react-native';
 
@@ -14,6 +15,7 @@ export default function AppLayout() {
   const guard = useAppGuard();
   useEndAddingOutsideAuth();
   useDefaultChannelSync();
+  useOptOutSync();
   useAccountFromLink();
   usePhoneContactsSync();
   if (guard.redirect) return <Redirect href={guard.redirect} />;

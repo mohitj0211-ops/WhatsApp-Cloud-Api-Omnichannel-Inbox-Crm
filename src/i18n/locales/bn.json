@@ -86,7 +86,10 @@
     "captchaHint": "বক্সে টিক দিন। ছবি দেখা গেলে মিলে যাওয়াগুলো বেছে যাচাই করুন-এ ট্যাপ করুন।",
     "expiredTitle": "আপনার সেশন শেষ হয়েছে",
     "expiredBody": "{{workspace}}-এ চালিয়ে যেতে আবার সাইন ইন করুন। এই ডিভাইসের কিছুই হারায়নি।",
-    "rememberPassword": "পাসওয়ার্ড মনে রাখুন"
+    "rememberPassword": "পাসওয়ার্ড মনে রাখুন",
+    "recaptchaNote": "Protected by reCAPTCHA. Google's",
+    "recaptchaPrivacy": "Privacy Policy",
+    "recaptchaTerms": "Terms apply"
   },
   "leads": {
     "title": "কন্টাক্ট",
@@ -1588,5 +1591,15 @@
     "change": "Change",
     "browse": "Browse",
     "clickToPreview": "Click a template to preview it here."
+  },
+  "optout": {
+    "include": "Also send to people who opted out",
+    "skipHint_one": "{{count}} contact replied STOP or is marked Opt out. They will be skipped.",
+    "skipHint_other": "{{count}} contacts replied STOP or are marked Opt out. They will be skipped.",
+    "skipHintNone": "Anyone who replies STOP or is marked Opt out is skipped automatically.",
+    "includeOn": "On: people who replied STOP will get this message too. Use only for messages they still need.",
+    "skipped_one": "{{count}} opted-out contact skipped.",
+    "skipped_other": "{{count}} opted-out contacts skipped.",
+    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message."
   }
 }

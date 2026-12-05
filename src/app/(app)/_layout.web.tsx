@@ -25,6 +25,7 @@ import { Avatar, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useAccountFromLink, useAppGuard, useEndAddingOutsideAuth } from '@/lib/authGuard';
 import { useDefaultChannelSync } from '@/hooks/queries';
+import { useOptOutSync } from '@/hooks/useOptOutSync';
 import { useAuthStore, useCan, useCanAny, useMyName } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -51,6 +52,7 @@ export default function AppLayoutWeb() {
   const guard = useAppGuard();
   useEndAddingOutsideAuth();
   useDefaultChannelSync();
+  useOptOutSync();
   useAccountFromLink();
 
   const work: Item[] = [

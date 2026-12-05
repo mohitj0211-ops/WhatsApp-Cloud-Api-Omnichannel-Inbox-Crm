@@ -44,7 +44,7 @@ import { LeadPickerSheet } from '@/components/campaigns/LeadPickerSheet';
 import { campaignKeys } from '@/components/campaigns/shared';
 import { ContactsAudience } from '@/components/campaigns/ContactsAudience';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
-import { Button, Card, Chip, EmptyState, Input, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
@@ -77,6 +77,7 @@ import {
   type RetargetGroup,
 } from '@/services/crm/campaigns';
 import { describeCrmError } from '@/services/crm/client';
+import { countOptedOut } from '@/services/optout';
 import type { Lead } from '@/services/crm/leads';
 import { parseSheetFile } from '@/services/crm/sheets';
 import {
@@ -207,6 +208,8 @@ function NewCampaign() {
   const labelOf = (k: string) => columns.find((c) => c.key === k)?.label ?? leadFields.find((f) => f.key === k)?.label ?? k;
 
   const leadCount = useQuery({ queryKey: ['campaigns', 'count', filter], queryFn: () => countLeads(filter), enabled: kind === 'leads' });
+  const [includeOptedOut, setIncludeOptedOut] = useState(false);
+  const optedOut = useQuery({ queryKey: ['campaigns', 'optedOut', channel], queryFn: () => countOptedOut(channel!), enabled: !!channel, staleTime: 60_000 });
   const past = useQuery({ queryKey: ['campaigns', 'retargetable'], queryFn: () => listCampaigns({ status: 'completed' }), enabled: kind === 'retarget' });
 
   const audience: CampaignAudience | null =
@@ -317,6 +320,7 @@ function NewCampaign() {
       headerMedia: mediaFormat && link ? { format: mediaFormat, link, filename: media?.name } : undefined,
       audience: audience ?? { kind: 'numbers', text: '' },
       repeat: when === 'later' && repeat !== 'off' ? { every: 1, unit: repeat } : undefined,
+      includeOptedOut,
     };
   };
 
@@ -388,7 +392,8 @@ function NewCampaign() {
       void qc.invalidateQueries({ queryKey: campaignKeys.all });
       const extra =
         (res.skipped || res.duplicates ? `\n${t('camp.dropped', { skipped: res.skipped, duplicates: res.duplicates })}` : '') +
-        (res.incomplete ? `\n${t('camp.incomplete', { count: res.incomplete })}` : '');
+        (res.incomplete ? `\n${t('camp.incomplete', { count: res.incomplete })}` : '') +
+        (res.optedOut ? `\n${t('optout.skipped', { count: res.optedOut })}` : '');
       if (warn) showAlert(t('camp.savedNotSent'), warn + extra);
       else
         showAlert(
@@ -404,6 +409,8 @@ function NewCampaign() {
           ? t('camp.noRecipients')
           : code === 'allIncomplete'
             ? t('camp.allIncomplete')
+            : code === 'allOptedOut'
+              ? t('optout.allOptedOut')
             : code === 'numbersNeedFixed'
               ? t('camp.numbersNeedFixed')
               : code === 'fixedEmpty'
@@ -755,6 +762,22 @@ function NewCampaign() {
               </Row>
             </View>
           ) : null}
+
+          {kind ? (
+            <View style={[styles.optOut, { borderColor: includeOptedOut ? colors.warning : colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="bodyStrong">{t('optout.include')}</Text>
+                <Text variant="caption" tone="muted">
+                  {includeOptedOut
+                    ? t('optout.includeOn')
+                    : optedOut.data
+                      ? t('optout.skipHint', { count: optedOut.data })
+                      : t('optout.skipHintNone')}
+                </Text>
+              </View>
+              <Switch value={includeOptedOut} onChange={setIncludeOptedOut} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -1079,6 +1102,7 @@ const AUDIENCE_ICON: Record<Tile, typeof Users> = {
 };
 
 const styles = StyleSheet.create({
+  optOut: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
   audiences: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   audience: { flexBasis: '47%', flexGrow: 1, gap: 6, padding: 14, borderWidth: 1.5 },

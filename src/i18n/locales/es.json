@@ -86,7 +86,10 @@
     "captchaHint": "Marca la casilla. Si aparecen imágenes, elige las que coincidan y toca Verificar.",
     "expiredTitle": "Tu sesión ha caducado",
     "expiredBody": "Vuelve a iniciar sesión para seguir en {{workspace}}. No se ha perdido nada de este dispositivo.",
-    "rememberPassword": "Recordar contraseña"
+    "rememberPassword": "Recordar contraseña",
+    "recaptchaNote": "Protected by reCAPTCHA. Google's",
+    "recaptchaPrivacy": "Privacy Policy",
+    "recaptchaTerms": "Terms apply"
   },
   "leads": {
     "title": "Contactos",
@@ -1588,5 +1591,15 @@
     "change": "Change",
     "browse": "Browse",
     "clickToPreview": "Click a template to preview it here."
+  },
+  "optout": {
+    "include": "Also send to people who opted out",
+    "skipHint_one": "{{count}} contact replied STOP or is marked Opt out. They will be skipped.",
+    "skipHint_other": "{{count}} contacts replied STOP or are marked Opt out. They will be skipped.",
+    "skipHintNone": "Anyone who replies STOP or is marked Opt out is skipped automatically.",
+    "includeOn": "On: people who replied STOP will get this message too. Use only for messages they still need.",
+    "skipped_one": "{{count}} opted-out contact skipped.",
+    "skipped_other": "{{count}} opted-out contacts skipped.",
+    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message."
   }
 }
