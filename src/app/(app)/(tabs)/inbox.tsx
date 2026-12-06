@@ -395,8 +395,10 @@ function InboxBody() {
           // Waiting on us: how long WhatsApp still allows a free reply (24 hours from their message).
           // The reply window: 24 hours from the customer's last message. Shown while it is open, and once it has
           // closed on a chat still waiting for us.
-          const custAt = lastFromCustomer(c, inbox.threads[c.id]);
-          const windowLeft = custAt ? custAt + DAY - now / 1000 : 0;
+          // A time later than now isn't a real message time (some live updates carry one): treat it as unknown.
+          const rawAt = lastFromCustomer(c, inbox.threads[c.id]);
+          const custAt = rawAt && rawAt <= now / 1000 + 60 ? rawAt : 0;
+          const windowLeft = custAt ? Math.min(DAY, custAt + DAY - now / 1000) : 0;
           const waiting = !!custAt && (windowLeft > 0 || needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id]));
           const agentName = c.agent ? (team.data?.find((m) => m.userId === c.agent)?.name.split(' ')[0] ?? '') : '';
           return (
