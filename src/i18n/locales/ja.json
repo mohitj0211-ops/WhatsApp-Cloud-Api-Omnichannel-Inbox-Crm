@@ -7,7 +7,8 @@
     "more": "その他",
     "board": "ボード",
     "inbox": "受信箱",
-    "campaigns": "キャンペーン"
+    "campaigns": "キャンペーン",
+    "templates": "Templates"
   },
   "common": {
     "save": "保存",
@@ -1708,5 +1709,10 @@
     "taps_one": "{{count}} tap",
     "taps_other": "{{count}} taps",
     "campaignOn": "Links in this message become go.starbuz.co links that open your page, so the report shows who tapped and when."
+  },
+  "tplPage": {
+    "noChannel": "No WhatsApp channel yet",
+    "noChannelBody": "Connect a WhatsApp number under Channels to see its templates here.",
+    "moreSub": "Approved messages for campaigns and chats"
   }
 }

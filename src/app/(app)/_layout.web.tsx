@@ -8,7 +8,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { Columns3, Ellipsis, Megaphone, MessageCircle, Radio, Search, Settings, Users, type LucideIcon } from 'lucide-react-native';
+import { Columns3, Ellipsis, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -27,6 +27,8 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { useAccountFromLink, useAppGuard, useEndAddingOutsideAuth } from '@/lib/authGuard';
 import { useDefaultChannelSync } from '@/hooks/queries';
 import { useOptOutSync } from '@/hooks/useOptOutSync';
+import { unreadCount, useAccountInbox } from '@/services/inbox/store';
+import { useAccountsStore } from '@/stores/accounts';
 import { useAuthStore, useCan, useCanAny, useMyName } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -54,6 +56,8 @@ export default function AppLayoutWeb() {
   useEndAddingOutsideAuth();
   useDefaultChannelSync();
   useOptOutSync();
+  // Unread chats, as a badge on the phone strip's Inbox tab.
+  const waiting = unreadCount(useAccountInbox(useAccountsStore((s) => s.activeId)));
   useAccountFromLink();
 
   const work: Item[] = [
@@ -68,7 +72,10 @@ export default function AppLayoutWeb() {
     { href: '/(app)/(tabs)/board', match: ['/board'], label: t('tabs.board'), Icon: Columns3, show: can.contacts },
     { href: '/(app)/campaigns', match: ['/campaigns'], label: t('tabs.campaigns'), Icon: Megaphone, show: can.campaigns },
   ];
-  const whatsapp: Item[] = [{ href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels }];
+  const whatsapp: Item[] = [
+    { href: '/(app)/templates', match: ['/templates'], label: t('whatsapp.templates'), Icon: LayoutTemplate, show: can.channels },
+    { href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels },
+  ];
   const settings: Item = {
     // Wide windows open the settings layout directly; the bottom strip's More page stays the phone way in.
     href: wide ? '/(app)/settings/profile' : '/(app)/(tabs)/more',
@@ -127,9 +134,9 @@ export default function AppLayoutWeb() {
 
   if (!wide) {
     // Phone-sized window: the main sections as a bottom strip, the rest under More.
-    // The same tabs as the phone app: Inbox, Contacts, Boards, Campaigns, More.
-    const main = work.filter((i) => i.show);
-    const bottom = [...main, { ...settings, label: t('tabs.more'), Icon: Ellipsis }];
+    // The same tabs as the phone app: Inbox, Contacts, Campaigns, Templates, More (Board is under More).
+    const main = [...work.filter((i) => i.show && i.match[0] !== '/board'), ...whatsapp.filter((i) => i.show && i.match[0] === '/templates')];
+    const bottom = [...main, { ...settings, label: t('tabs.more'), Icon: Ellipsis, match: [...settings.match, '/board', '/channels', '/whatsapp'] }];
     return (
       <AppLockGate>
         <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -145,8 +152,15 @@ export default function AppLayoutWeb() {
                     onPress={() => router.navigate(i.href)}
                     style={[styles.bottomItem, active && { backgroundColor: colors.primarySoft }]}
                   >
-                    <i.Icon size={22} color={active ? colors.primary : colors.textMuted} />
-                    <Text variant="micro" tone={active ? 'primary' : 'muted'} numberOfLines={1}>
+                    <View>
+                      <i.Icon size={22} color={active ? colors.primary : colors.textMuted} />
+                      {i.match[0] === '/inbox' && waiting > 0 ? (
+                        <View style={[styles.badge, { backgroundColor: colors.danger, borderColor: colors.surface }]}>
+                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{waiting > 99 ? '99+' : waiting}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text variant="micro" tone={active ? 'primary' : 'muted'} numberOfLines={1} style={{ fontWeight: active ? '700' : '500', letterSpacing: 0 }}>
                       {i.label}
                     </Text>
                   </Pressable>
@@ -216,6 +230,7 @@ export default function AppLayoutWeb() {
 }
 
 const styles = StyleSheet.create({
+  badge: { position: 'absolute', top: -5, end: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   root: { flex: 1 },
   content: { flex: 1, position: 'relative', overflow: 'hidden' },
   sidebar: { width: 252 },

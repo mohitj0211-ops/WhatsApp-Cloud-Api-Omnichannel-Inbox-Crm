@@ -2,14 +2,14 @@
  * Bottom tab bar, shown on every screen of the app (not just the tabs): it is
  * drawn once by the app layout and reads the current route itself.
  *
- * Inbox · Contacts · Boards · Campaigns · More
+ * Inbox · Contacts · Campaigns · Templates · More (Board lives under More)
  *
  * A flat bar with a hairline top border and a solid surface; the active tab
  * gets a tinted icon and label.
  */
 import * as Haptics from 'expo-haptics';
 import { router, usePathname, type Href } from 'expo-router';
-import { Columns3, Ellipsis, Megaphone, MessageCircle, Users } from 'lucide-react-native';
+import { Ellipsis, LayoutTemplate, Megaphone, MessageCircle, Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type TabName = 'inbox' | 'contacts' | 'board' | 'campaigns' | 'more';
+type TabName = 'inbox' | 'contacts' | 'campaigns' | 'templates' | 'more';
 
 /** Full-screen pages (a chat with its composer): no bottom bar (phones, and narrow web windows). */
 export const HIDDEN = ['/chat/'];
@@ -37,24 +37,24 @@ export const useTabBarInset = () => {
 const ICONS: Record<TabName, typeof Users> = {
   inbox: MessageCircle,
   contacts: Users,
-  board: Columns3,
   campaigns: Megaphone,
+  templates: LayoutTemplate,
   more: Ellipsis,
 };
 
 const HREF: Record<TabName, Href> = {
   inbox: '/(app)/(tabs)/inbox',
   contacts: '/(app)/(tabs)/contacts',
-  board: '/(app)/(tabs)/board',
   campaigns: '/(app)/campaigns',
+  templates: '/(app)/templates',
   more: '/(app)/(tabs)/more',
 };
 
 const LABEL: Record<TabName, string> = {
   inbox: 'tabs.inbox',
   contacts: 'tabs.leads',
-  board: 'tabs.board',
   campaigns: 'tabs.campaigns',
+  templates: 'tabs.templates',
   more: 'tabs.more',
 };
 
@@ -65,9 +65,9 @@ const tabFor = (path: string): TabName | null => {
   if (path === '/' || path.startsWith('/inbox') || path.startsWith('/chat/')) return 'inbox';
   if (path.startsWith('/contacts') || path.startsWith('/lead/') || path.startsWith('/search') || path.startsWith('/trash'))
     return 'contacts';
-  if (path.startsWith('/board')) return 'board';
   if (path.startsWith('/campaigns')) return 'campaigns';
-  if (path.startsWith('/more') || path.startsWith('/settings') || path.startsWith('/channels') || path.startsWith('/whatsapp'))
+  if (path.startsWith('/templates')) return 'templates';
+  if (path.startsWith('/more') || path.startsWith('/board') || path.startsWith('/settings') || path.startsWith('/channels') || path.startsWith('/whatsapp'))
     return 'more';
   return null;
 };
@@ -82,13 +82,15 @@ export function FloatingTabBar() {
   const canContacts = useCan(P.contacts.list);
   const canChats = useCan(P.chats.list);
   const canCampaigns = useCan(P.campaigns.list);
+  const canTemplates = useCan('CRM.CHANNEL.WHATSAPP.LIST');
   if (HIDDEN.some((h) => pathname.startsWith(h))) return null;
   const activeName = tabFor(pathname);
   // A member sees the sections their role can open.
   const tabs: TabName[] = [
     ...(canChats ? (['inbox'] as const) : []),
-    ...(canContacts ? (['contacts', 'board'] as const) : []),
+    ...(canContacts ? (['contacts'] as const) : []),
     ...(canCampaigns ? (['campaigns'] as const) : []),
+    ...(canTemplates ? (['templates'] as const) : []),
     'more',
   ];
   const bottom = Math.max(insets.bottom, 8);

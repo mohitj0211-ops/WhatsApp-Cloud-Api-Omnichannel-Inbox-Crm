@@ -7,7 +7,8 @@
     "more": "और",
     "board": "बोर्ड",
     "inbox": "इनबॉक्स",
-    "campaigns": "कैंपेन"
+    "campaigns": "कैंपेन",
+    "templates": "Templates"
   },
   "common": {
     "save": "सहेजें",
@@ -1708,5 +1709,10 @@
     "taps_one": "{{count}} tap",
     "taps_other": "{{count}} taps",
     "campaignOn": "Links in this message become go.starbuz.co links that open your page, so the report shows who tapped and when."
+  },
+  "tplPage": {
+    "noChannel": "No WhatsApp channel yet",
+    "noChannelBody": "Connect a WhatsApp number under Channels to see its templates here.",
+    "moreSub": "Approved messages for campaigns and chats"
   }
 }

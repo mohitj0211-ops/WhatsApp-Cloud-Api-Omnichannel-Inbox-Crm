@@ -3,7 +3,7 @@
  */
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Building2, ChevronRight, Info, Languages, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap } from 'lucide-react-native';
+import { Bell, BookUser, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -15,7 +15,7 @@ import { Avatar, Group, GroupRow, Hero, Row, StatusPill, Text } from '@/componen
 import { LANGUAGES } from '@/i18n';
 import { confirmAction } from '@/lib/dialog';
 import { useAccountsStore, useActiveSession } from '@/stores/accounts';
-import { useAuthStore, useCanAny, useIsOwner, useMyName } from '@/stores/auth';
+import { useAuthStore, useCan, useCanAny, useIsOwner, useMyName } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -36,6 +36,7 @@ export default function MoreScreen() {
   const can = {
     trash: useCanAny([P.contacts.update, P.contacts.delete]),
     channels: useCanAny([...P.channelsAny]),
+    board: useCan(P.contacts.list),
     fields: useCanAny([P.fields.create, P.fields.update, P.fields.delete]),
     // Syncing the phone's contacts adds contacts; phones only.
     phoneSync: useCanAny([P.contacts.create]) && Platform.OS !== 'web',
@@ -145,6 +146,14 @@ export default function MoreScreen() {
               subtitle: t('phoneSync.moreSub', { workspace: session?.workspaceName ?? '' }),
               href: '/(app)/settings/phone-contacts',
             },
+            can.board && {
+              key: 'board',
+              icon: <Columns3 size={18} color={colors.primary} />,
+              tint: colors.primary,
+              title: t('tabs.board'),
+              subtitle: t('board.listSub'),
+              href: '/(app)/(tabs)/board',
+            },
             can.trash && {
               key: 'trash',
               icon: <Trash2 size={18} color={colors.danger} />,
@@ -159,6 +168,13 @@ export default function MoreScreen() {
         {/* WhatsApp API channels and their templates. */}
         {can.channels ? (
           <Group style={half} title={t('more.whatsapp')}>
+            <GroupRow
+              icon={<LayoutTemplate size={18} color={colors.primary} />}
+              tint={colors.primary}
+              title={t('whatsapp.templates')}
+              subtitle={t('tplPage.moreSub')}
+              onPress={go('/(app)/templates')}
+            />
             <GroupRow
               last
               icon={<Radio size={18} color={colors.success} />}
