@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { BrandMark, Reveal } from '@/components/Brand';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View, type ListViewToken } from 'react-native';
 
+import { PushPrompt } from '@/components/inbox/PushPrompt';
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { Avatar, Button, Chip, EmptyState, Hero, HeroButton, Input, Row, SearchField, Sheet, Text } from '@/components/ui';
@@ -338,6 +339,7 @@ function InboxBody() {
               }
               overlap={<SearchField value={search} onChangeText={(q) => void runSearch(q)} placeholder={t('inbox.search')} elevated />}
             />
+            <PushPrompt />
             {/* Four tabs with counts; everything rarer is behind Filters. */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
               <Pressable

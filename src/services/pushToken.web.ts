@@ -30,11 +30,12 @@ const showForeground = (messaging: Messaging) => {
 };
 
 export const getPushToken = async (): Promise<string | null> => {
-  if (!env.firebaseVapidKey || !('Notification' in window) || Notification.permission !== 'granted') return null;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return null;
   if (!(await isSupported())) return null;
   const app = getApps()[0] ?? initializeApp(firebaseWebConfig);
   const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
   const messaging = getMessaging(app);
   showForeground(messaging);
-  return getToken(messaging, { vapidKey: env.firebaseVapidKey, serviceWorkerRegistration: registration });
+  // Without our own key, Firebase's default web-push key is used (it works for the platform's project).
+  return getToken(messaging, { ...(env.firebaseVapidKey ? { vapidKey: env.firebaseVapidKey } : {}), serviceWorkerRegistration: registration });
 };

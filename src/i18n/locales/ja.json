@@ -1742,5 +1742,15 @@
     "noChannel": "No WhatsApp channel yet",
     "noChannelBody": "Connect a WhatsApp number under Channels to see its templates here.",
     "moreSub": "Approved messages for campaigns and chats"
+  },
+  "push": {
+    "title": "Get notified of new messages",
+    "body": "Like WhatsApp: a notification on this device whenever a customer writes, even when the app is closed.",
+    "turnOn": "Turn on",
+    "on": "Notifications are on",
+    "onBody": "New customer messages will now pop up on this device.",
+    "blocked": "Notifications are blocked",
+    "blockedBody": "Allow notifications for WA Starbuz in your phone or browser settings, then reopen the app.",
+    "noToken": "This browser couldn't get a push address. Try Chrome, or the Android app."
   }
 }
