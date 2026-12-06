@@ -147,9 +147,12 @@ export const syncOptOutsInBackground = (channelIds: string[]) => {
     const k = `${activeAccountId() ?? ''}|${id}`;
     if (synced.has(k)) continue;
     synced.add(k);
-    const run = () => void syncOptOuts(id).catch(() => 0);
-    void ensureWebhook(id);
-    run();
+    // Both retry on the timer: a login that was still refreshing at start-up is fine ten minutes later.
+    const run = () => {
+      void ensureWebhook(id);
+      void syncOptOuts(id).catch(() => 0);
+    };
+    setTimeout(run, 5000);
     setInterval(run, 10 * 60_000);
   }
 };

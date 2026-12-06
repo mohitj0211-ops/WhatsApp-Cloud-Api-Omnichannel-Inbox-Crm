@@ -181,7 +181,7 @@ function CampaignsScreen() {
         {!legacy && q.error && !q.data ? (
           <EmptyState title={t('common.errorTitle')} body={describeCrmError(q.error)} action={t('common.retry')} onAction={() => void q.refetch()} />
         ) : null}
-        {!legacy && !q.isLoading && !q.error && !items.length && !searchingOlder && !(tab === 'all' && !search && oldRows.length) ? (
+        {!legacy && !q.isLoading && !q.error && !items.length && !searchingOlder && !(tab === 'all' && !search && (oldRows.length || old.isLoading)) ? (
           <EmptyState
             icon={<Megaphone size={26} color="#fff" />}
             title={search ? t('camp.noMatch') : t('camp.empty')}

@@ -162,7 +162,7 @@ function LegacyCard({ channelId, c, cost }: { channelId: string; c: LegacyCampai
               {t('camp.recipients', { count: c.receivers })}
             </Text>
           </Row>
-          {c.type && c.type !== 'campaign' ? (
+          {c.type && !['campaign', 'general', 'broadcast', 'bulk'].includes(String(c.type).toLowerCase()) ? (
             <Text variant="caption" tone="faint">
               {t(`legacy.type.${c.type}`, { defaultValue: c.type })}
             </Text>
