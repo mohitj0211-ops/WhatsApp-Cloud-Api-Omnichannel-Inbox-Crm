@@ -5,14 +5,12 @@ import { RequireCan } from '@/components/RequireCan';
 import { EmptyState, Screen } from '@/components/ui';
 import { TemplateLibrary } from '@/components/whatsapp/TemplateLibrary';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
-import { useDesktop } from '@/hooks/useDesktop';
 
 function TemplatesScreen() {
   const { t } = useTranslation();
   const { channelId, channelName } = useWhatsAppConfig();
-  const desktop = useDesktop();
   return (
-    <Screen title={t('whatsapp.templates')} subtitle={channelName || undefined} hero={desktop} back={!desktop ? false : undefined} scroll maxWidth={1200}>
+    <Screen title={t('whatsapp.templates')} subtitle={channelName || undefined} hero back={false} scroll maxWidth={1200}>
       {channelId ? <TemplateLibrary channelId={channelId} /> : <EmptyState title={t('tplPage.noChannel')} body={t('tplPage.noChannelBody')} />}
     </Screen>
   );
