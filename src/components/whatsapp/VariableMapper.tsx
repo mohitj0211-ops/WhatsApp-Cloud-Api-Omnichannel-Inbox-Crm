@@ -4,12 +4,12 @@
  * tap inserts that field (filled per lead at send time). A value that is just
  * one field is stored as that field. Everything starts empty.
  */
-import { Check, Sparkles, X } from 'lucide-react-native';
+import { Check, MousePointerClick, Sparkles, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
 
-import { Chip, Text } from '@/components/ui';
+import { Chip, Row, Text } from '@/components/ui';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { useFields } from '@/hooks/queries';
 import { fieldLabel } from '@/services/crm/fields';
@@ -39,7 +39,7 @@ const toSource = (text: string): VariableSource | null => {
 };
 
 export function VariableMapper({
-  slots,
+  slots: allSlots,
   mapping,
   onChange,
   resolve,
@@ -64,9 +64,20 @@ export function VariableMapper({
   const fields = extraFields?.length ? [...extraFields, ...leadFields] : leadFields;
   // The box being edited shows the field chips.
   const [active, setActive] = useState<string | null>(null);
+  // Tracked link codes are filled automatically for each person: nothing to ask.
+  const slots = allSlots.filter((s) => !s.tracked);
+  const trackedCount = allSlots.length - slots.length;
+  const trackedNote = trackedCount ? (
+    <Row gap={6} style={{ alignItems: 'center' }}>
+      <MousePointerClick size={14} color="#16A34A" />
+      <Text variant="caption" tone="success">
+        {t('track.auto')}
+      </Text>
+    </Row>
+  ) : null;
 
   if (!slots.length)
-    return (
+    return trackedNote ?? (
       <Text variant="caption" tone="muted">
         {t('wa.noVariables')}
       </Text>
@@ -80,6 +91,7 @@ export function VariableMapper({
 
   return (
     <View style={{ gap: 10 }}>
+      {trackedNote}
       {slots.map((s, i) => (
         <VariableRow
           key={s.key}

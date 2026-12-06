@@ -22,6 +22,7 @@ const raw = {
   EXPO_PUBLIC_FIREBASE_VAPID_KEY: clean(process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY),
   EXPO_PUBLIC_RECAPTCHA_VERSION: clean(process.env.EXPO_PUBLIC_RECAPTCHA_VERSION),
   EXPO_PUBLIC_LEGACY_URL: clean(process.env.EXPO_PUBLIC_LEGACY_URL),
+  EXPO_PUBLIC_TRACK_BASE: clean(process.env.EXPO_PUBLIC_TRACK_BASE),
 } as const;
 
 // The project id is the user's "Access ID", chosen per account at sign-in
@@ -50,6 +51,8 @@ export const env = {
     | undefined,
   /** Read-only connector to the old panel (campaign history). Empty: the "From old panel" tab is hidden. */
   legacyUrl: raw.EXPO_PUBLIC_LEGACY_URL,
+  /** Link-click tracking address: template link buttons point at `${trackBase}{{1}}`. */
+  trackBase: raw.EXPO_PUBLIC_TRACK_BASE || 'https://go.starbuz.co/r/',
   /** Recorded on SSO sessions as the `client` of select-account. */
   ssoClientLabel: 'inbox-campaigns-app',
 } as const;

@@ -7,8 +7,9 @@
  * Phones: the same sections stacked in a bottom sheet.
  */
 import type { Template } from '@ab-ecosystem/cpaas';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { ExternalLink, FileText, Folder, FolderPlus, ImagePlus, Phone, Reply, Trash2, Video } from 'lucide-react-native';
+import { ExternalLink, FileText, Folder, FolderPlus, ImagePlus, MousePointerClick, Phone, Reply, Trash2, Video } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -30,6 +31,9 @@ import {
   type MediaFormat,
 } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useCan } from '@/stores/auth';
+import { P } from '@/lib/permissions';
+import { makeTrackableCopy, untrackedLinks } from '@/services/crm/whatsapp';
 import { TemplatePreview } from './TemplatePreview';
 
 type Props = {
@@ -97,6 +101,22 @@ export function TemplateDetail(props: Props) {
   const desktop = useDesktop();
   const [mode, setMode] = useState<'sample' | 'raw'>('sample');
   const [uploading, setUploading] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const qc = useQueryClient();
+  const canCreate = useCan(P.templates.create);
+  const trackableCopy = async () => {
+    setCopying(true);
+    try {
+      const copy = await makeTrackableCopy(channelId, tpl);
+      void qc.invalidateQueries({ queryKey: ['wa', 'templates', channelId] });
+      showAlert(t('track.copyDone'), t('track.copyDoneBody', { name: copy.name }), 'success');
+    } catch (e) {
+      const code = (e as Error).message;
+      showAlert(t('track.copyFailed'), code === 'noHeaderSample' ? t('track.noHeaderSample') : describeCrmError(e));
+    } finally {
+      setCopying(false);
+    }
+  };
 
   const parsed = useMemo(() => parseTemplateForSend(tpl), [tpl]);
   const samples = useMemo(() => templateSamples(tpl), [tpl]);
@@ -353,7 +373,19 @@ export function TemplateDetail(props: Props) {
           ) : (
             <View />
           )}
-          <Button size="sm" variant="secondary" title={t('common.close')} onPress={onClose} />
+          <Row gap={8}>
+            {canCreate && Object.keys(untrackedLinks(tpl)).length ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<MousePointerClick size={14} color={colors.primary} />}
+                title={t('track.copy')}
+                loading={copying}
+                onPress={() => void trackableCopy()}
+              />
+            ) : null}
+            <Button size="sm" variant="secondary" title={t('common.close')} onPress={onClose} />
+          </Row>
         </Row>
       }
     >

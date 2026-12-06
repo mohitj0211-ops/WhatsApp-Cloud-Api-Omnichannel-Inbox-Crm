@@ -17,7 +17,9 @@ import { activeAccountId, activeSession } from '@/stores/accounts';
 import { useAuthStore } from '@/stores/auth';
 import { uploadMedia } from '@/services/inbox/upload';
 import { crm, crmFor } from './client';
-import { fieldDisplay, type Lead } from './leads';
+import { env } from '@/config/env';
+import { saveTemplateLinks, trackingCodes } from '@/services/links';
+import { fieldDisplay, getLead, type Lead } from './leads';
 
 // ---------- channels ----------
 
@@ -109,13 +111,27 @@ export const variablesIn = (text: string): string[] => {
 };
 
 /** One fillable place in a template. `key` is stable: `header:1`, `body:name`, `button:0:1`. */
-export type Slot = { key: string; part: 'header' | 'body' | 'button'; name: string; buttonIndex?: number };
+export type Slot = {
+  key: string;
+  part: 'header' | 'body' | 'button';
+  name: string;
+  buttonIndex?: number;
+  /** A tracked link button's code: filled automatically per person, never asked for. */
+  tracked?: boolean;
+};
+
+/** A link button that goes through click tracking (`https://go.starbuz.co/r/{{1}}`). */
+export const isTrackedUrl = (url: string | undefined) => !!url && url.startsWith(env.trackBase) && /\{\{/.test(url);
+/** Stands in for a tracked link's code until the send asks the tracker for the real one. */
+export const TRACK_AUTO = '__track__';
 
 export const slotsOf = (t: ParsedTemplate): Slot[] => [
   ...(t.header.format === 'TEXT' ? variablesIn(t.header.text).map((name) => ({ key: `header:${name}`, part: 'header' as const, name })) : []),
   ...variablesIn(t.body).map((name) => ({ key: `body:${name}`, part: 'body' as const, name })),
   ...t.buttons.flatMap((b, i) =>
-    b.type === 'URL' ? variablesIn(b.url).map((name) => ({ key: `button:${i}:${name}`, part: 'button' as const, name, buttonIndex: i })) : [],
+    b.type === 'URL'
+      ? variablesIn(b.url).map((name) => ({ key: `button:${i}:${name}`, part: 'button' as const, name, buttonIndex: i, ...(isTrackedUrl(b.url) ? { tracked: true } : {}) }))
+      : [],
   ),
 ];
 
@@ -451,6 +467,8 @@ export type SendInput = {
   /** slot key → value */
   values: Record<string, string>;
   headerMedia?: { format: MediaFormat; link: string; filename?: string };
+  /** Which campaign a tracked link's clicks count for (default: a chat send). */
+  campaignTag?: string;
   /** Omit to send now. */
   at?: Date;
 };
@@ -530,6 +548,7 @@ export const resolveValues = (
   Object.fromEntries(
     slots.map((s) => {
       const m = mapping[s.key];
+      if (s.tracked) return [s.key, TRACK_AUTO];
       return [s.key, !m ? '' : m.kind === 'text' ? fillTokensStrict(m.value, (k) => leadValue(lead, k, ctx)) : leadValue(lead, m.key, ctx)];
     }),
   );
@@ -631,7 +650,24 @@ const sendNowOrCancel = async (id: string) => {
 };
 
 export const sendTemplate = async (input: SendInput) => {
-  const content = templateContent(input.template, input.values, input.headerMedia);
+  // Tracked link buttons get this person's own code (one call to the tracker).
+  const tracked = slotsOf(parseTemplateForSend(input.template)).filter((s) => s.tracked);
+  let values = input.values;
+  if (tracked.length) {
+    const lead = await getLead(input.contactId).catch(() => null);
+    const codes = await trackingCodes(
+      input.channelId,
+      input.template.name,
+      tracked.map((s) => ({ n: lead?.phone ?? '', btn: s.buttonIndex ?? 0 })),
+      input.campaignTag ?? 'chat',
+    );
+    values = { ...values };
+    tracked.forEach((s, i) => {
+      if (!codes[i]) throw new Error('trackingUnavailable');
+      values[s.key] = codes[i]!;
+    });
+  }
+  const content = templateContent(input.template, values, input.headerMedia);
   const sendNow = !input.at;
   const when = input.at ?? new Date(Date.now() + 2 * 60_000);
   const scheduled = await crm().scheduledMessages.create({
@@ -643,4 +679,53 @@ export const sendTemplate = async (input: SendInput) => {
     content,
   });
   return sendNow ? sendNowOrCancel(scheduled.id) : scheduled;
+};
+
+// ---------- trackable copies ----------
+
+/** Link buttons with a fixed address (not yet tracked): button index → address. */
+export const untrackedLinks = (tpl: Template): Record<string, string> => {
+  const out: Record<string, string> = {};
+  const btns = (tpl.components as { type: string; buttons?: { type: string; url?: string }[] }[]).find((c) => c.type === 'BUTTONS')?.buttons ?? [];
+  btns.forEach((b, i) => {
+    if (b.type === 'URL' && b.url && !/\{\{/.test(b.url)) out[String(i)] = b.url;
+  });
+  return out;
+};
+
+/**
+ * Creates `<name>_tracked`: the same template with its fixed link buttons going through
+ * click tracking, sent to Meta for approval. A media header is uploaded again as the
+ * sample Meta needs.
+ */
+export const makeTrackableCopy = async (channelId: string, tpl: Template) => {
+  const dests = untrackedLinks(tpl);
+  if (!Object.keys(dests).length) throw new Error('noLinks');
+  const name = templateName(`${tpl.name}_tracked`).slice(0, 500);
+  type Comp = { type: string; format?: string; example?: Record<string, unknown>; buttons?: Record<string, unknown>[] } & Record<string, unknown>;
+  const comps = JSON.parse(JSON.stringify(tpl.components)) as Comp[];
+  for (const c of comps) {
+    if (c.type === 'BUTTONS')
+      c.buttons = (c.buttons ?? []).map((b, i) =>
+        dests[String(i)] ? { type: 'URL', text: b.text, url: `${env.trackBase}{{1}}`, example: [`${env.trackBase}a1b2c3d4`] } : b,
+      );
+    if (c.type === 'HEADER' && c.format && c.format !== 'TEXT') {
+      const ex = c.example as { header_handle?: string[]; header_url?: string[] } | undefined;
+      const url = ex?.header_url?.[0] ?? ex?.header_handle?.[0];
+      if (!url) throw new Error('noHeaderSample');
+      const blob = await (await fetch(url)).blob();
+      const kind = c.format === 'IMAGE' ? 'image/jpeg' : c.format === 'VIDEO' ? 'video/mp4' : 'application/pdf';
+      const handle = await uploadHeaderSample(channelId, { uri: url, name: 'header', mimeType: blob.type || kind, size: blob.size, file: blob });
+      c.example = { header_handle: [handle] };
+    }
+  }
+  await saveTemplateLinks(channelId, name, dests);
+  return crm().templates.create(channelId, {
+    name,
+    category: tpl.category,
+    language: tpl.language,
+    components: comps as unknown as CreateTemplateInput['components'],
+    parameterFormat: (tpl as { parameter_format?: string }).parameter_format === 'NAMED' ? 'NAMED' : 'POSITIONAL',
+    applyForApproval: true,
+  });
 };

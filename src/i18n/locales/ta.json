@@ -1692,5 +1692,20 @@
     "more_one": "…and {{count}} more person",
     "more_other": "…and {{count}} more people",
     "startedNow": "Reply tracking has just started: replies from now on will be listed here with what each person said."
+  },
+  "track": {
+    "auto": "Link clicks are tracked: each person gets their own link automatically.",
+    "toggle": "Track link clicks",
+    "toggleOn": "See who tapped each link button and when. The button opens your link through go.starbuz.co.",
+    "toggleOff": "Links open directly; taps aren't recorded.",
+    "copy": "Make trackable copy",
+    "copyDone": "Trackable copy sent for approval",
+    "copyDoneBody": "{{name}} is with Meta for review. Once approved, use it in campaigns to see who taps the link.",
+    "copyFailed": "Couldn't make the copy",
+    "noHeaderSample": "This template's header image couldn't be read. Create the copy from New template with the same image.",
+    "clicksTitle": "Link clicks",
+    "noClicks": "Nobody has tapped the link yet.",
+    "taps_one": "{{count}} tap",
+    "taps_other": "{{count}} taps"
   }
 }

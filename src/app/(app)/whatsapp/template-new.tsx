@@ -7,13 +7,15 @@ import type { TemplateCategory } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/nav';
-import { Bold, Braces, ExternalLink, Italic, Paperclip, Phone, Plus, Reply, Trash2 } from 'lucide-react-native';
+import { Bold, Braces, ExternalLink, Italic, MousePointerClick, Paperclip, Phone, Plus, Reply, Trash2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
 
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
-import { Button, Card, Chip, Input, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Input, Row, Screen, Switch, Text } from '@/components/ui';
+import { env } from '@/config/env';
+import { saveTemplateLinks } from '@/services/links';
 import { showAlert } from '@/lib/dialog';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { describeCrmError } from '@/services/crm/client';
@@ -54,6 +56,8 @@ export default function TemplateNew() {
   const [samples, setSamples] = useState<Record<string, string>>({});
   const [footer, setFooter] = useState('');
   const [buttons, setButtons] = useState<TemplateButton[]>([]);
+  // On by default: who taps each link button is recorded (see services/links).
+  const [track, setTrack] = useState(true);
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
   const selection = useRef({ start: 0, end: 0 });
 
@@ -112,6 +116,16 @@ export default function TemplateNew() {
     if (problem) return showAlert(t('wa.checkTemplate'), problem);
     setSaving(submit ? 'submit' : 'draft');
     try {
+      // Link-click tracking: plain link buttons go out as go.starbuz.co/r/{{1}}; the real address is kept by the tracker.
+      const dests: Record<string, string> = {};
+      const sent = track
+        ? buttons.map((b, i) => {
+            if (b.type !== 'URL' || /\{\{/.test(b.url) || !/^https?:\/\//i.test(b.url.trim())) return b;
+            dests[String(i)] = b.url.trim();
+            return { ...b, url: `${env.trackBase}{{1}}`, example: `${env.trackBase}a1b2c3d4` };
+          })
+        : buttons;
+      if (Object.keys(dests).length) await saveTemplateLinks(channelId, templateName(slug), dests);
       const tpl = await createTemplate(channelId, {
         name: slug,
         category,
@@ -120,9 +134,11 @@ export default function TemplateNew() {
         body,
         bodySamples: samples,
         footer,
-        buttons,
+        buttons: sent,
         submit,
       });
+      // The final name can differ (Meta-safe slug): keep the addresses under it too.
+      if (Object.keys(dests).length && tpl.name !== templateName(slug)) await saveTemplateLinks(channelId, tpl.name, dests).catch(() => undefined);
       await qc.invalidateQueries({ queryKey: ['wa', 'templates', channelId] });
       showAlert(submit ? t('wa.submitted') : t('wa.draftSaved'), submit ? t('wa.submittedBody', { name: tpl.name }) : undefined);
       goBack();
@@ -308,6 +324,18 @@ export default function TemplateNew() {
               ) : null}
             </View>
           ))}
+          {urlCount ? (
+            <View style={[styles.trackRow, { borderColor: track ? colors.success : colors.border, borderRadius: radius.md }]}>
+              <MousePointerClick size={18} color={track ? colors.success : colors.textMuted} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{t('track.toggle')}</Text>
+                <Text variant="caption" tone="muted">
+                  {track ? t('track.toggleOn') : t('track.toggleOff')}
+                </Text>
+              </View>
+              <Switch value={track} onChange={setTrack} />
+            </View>
+          ) : null}
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             <Chip small icon={<Plus size={12} color={colors.textMuted} />} label={t('wa.button.QUICK_REPLY')} onPress={() => addButton('QUICK_REPLY')} />
             {urlCount < 2 ? (
@@ -362,6 +390,7 @@ function ToolBtn({ icon, onPress }: { icon: React.ReactNode; onPress: () => void
 }
 
 const styles = StyleSheet.create({
+  trackRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
   body: { minHeight: 140, padding: 12, fontSize: 15, lineHeight: 21 },
   tool: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },

@@ -38,6 +38,8 @@ import {
 import { describeCrmError } from '@/services/crm/client';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
+import { CampaignClicks } from '@/components/campaigns/CampaignClicks';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 
@@ -69,6 +71,7 @@ export default function CampaignScreen() {
     enabled: ran,
     refetchInterval: state === 'sending' ? 15_000 : false,
   });
+  const waChannel = useWhatsAppConfig().channelId;
   const replies = useQuery({ queryKey: campaignKeys.replies(id), queryFn: () => campaignReplies(id), enabled: ran && !!stats.data?.replied });
   const [rowFilter, setRowFilter] = useState<RowFilter>(ROW_FILTERS[0]);
   const [page, setPage] = useState(1);
@@ -365,6 +368,8 @@ export default function CampaignScreen() {
             ))}
           </Card>
         ) : null}
+
+        {ran && waChannel ? <CampaignClicks channelId={waChannel} campaignId={id} delivered={s?.delivered} /> : null}
 
         {ran && s?.total && can.create ? (
           <Card style={{ gap: 10 }}>

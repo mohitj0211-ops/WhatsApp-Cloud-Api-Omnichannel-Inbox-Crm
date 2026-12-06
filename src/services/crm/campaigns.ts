@@ -22,7 +22,8 @@ import { optedOutKeys, syncOptOuts } from '@/services/optout';
 import type { VariableSource } from '@/stores/whatsapp';
 import { crm } from './client';
 import { getLead, toLead, type Lead } from './leads';
-import { buildSendComponents, FIELD_TOKEN, fillTokensStrict, leadValue, parseTemplate, sendTemplate, slotsOf, type MediaFormat, type Slot } from './whatsapp';
+import { trackingCodes, relabelTracking } from '@/services/links';
+import { buildSendComponents, TRACK_AUTO, FIELD_TOKEN, fillTokensStrict, leadValue, parseTemplate, sendTemplate, slotsOf, type MediaFormat, type Slot } from './whatsapp';
 
 export type RetargetGroup = 'failed' | 'unread' | 'noReply' | 'replied' | 'all';
 
@@ -75,7 +76,8 @@ const isPerRecipient = (src: VariableSource | undefined) => {
 /** Slots that differ per recipient get a variable id; fixed ones stay literal. */
 const planVariables = (slots: Slot[], mapping: Record<string, VariableSource>) => {
   let n = 0;
-  return slots.map((s) => ({ slot: s, varId: isPerRecipient(mapping[s.key]) ? `v${(n += 1)}` : null }));
+  // A tracked link's code is different for everyone, so it is always a per-recipient value.
+  return slots.map((s) => ({ slot: s, varId: s.tracked || isPerRecipient(mapping[s.key]) ? `v${(n += 1)}` : null }));
 };
 
 const templateMessage = (d: CampaignDraft, values: Record<string, string>) => ({
@@ -84,7 +86,8 @@ const templateMessage = (d: CampaignDraft, values: Record<string, string>) => ({
 });
 
 /** Every slot has a source (or the template has none). */
-export const mappingComplete = (template: Template, mapping: Record<string, VariableSource>) => slotsOf(parseTemplate(template.components)).every((s) => !!mapping[s.key]);
+export const mappingComplete = (template: Template, mapping: Record<string, VariableSource>) =>
+  slotsOf(parseTemplate(template.components)).every((s) => s.tracked || !!mapping[s.key]);
 
 /** The contacts query for a lead filter, as the leads list builds it. */
 const contactQuery = (filter: LeadFilter) => {
@@ -207,7 +210,7 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
   const plan = planVariables(slotsOf(parseTemplate(d.template.components)), d.mapping);
   const values: Record<string, string> = {};
   for (const { slot, varId } of plan) {
-    if (varId) {
+    if (varId || slot.tracked) {
       values[slot.key] = `{{${varId}}}`;
       continue;
     }
@@ -218,7 +221,9 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
   }
   const messages = [{ channel: { id: d.channelId }, message: templateMessage(d, values) }];
   const extra = d.repeat ? { isRepeating: true, repeat: d.repeat } : {};
-  const fields = (lead: Lead | null, row: Row | null) => plan.filter((p) => p.varId).map((p) => ({ id: p.varId!, value: valueFor(d.mapping[p.slot.key], lead, row, ctx).trim() }));
+  // Tracked links get their code once the recipients are known (below); until then a stand-in.
+  const fields = (lead: Lead | null, row: Row | null) =>
+    plan.filter((p) => p.varId).map((p) => ({ id: p.varId!, value: p.slot.tracked ? TRACK_AUTO : valueFor(d.mapping[p.slot.key], lead, row, ctx).trim() }));
 
   const receivers: { waba: string; custom_fields: { id: string; value: string }[] }[] = [];
   const seen = new Set<string>();
@@ -260,7 +265,19 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
     for (const r of rows) add(String(r[column] ?? ''), null, fileRow(headers, r));
   }
   if (!receivers.length) throw new Error(incomplete ? 'allIncomplete' : optedOut ? 'allOptedOut' : 'noRecipients');
+  // Link-click tracking: one code per person per tracked button, all tagged with this campaign.
+  const tracked = plan.filter((p) => p.slot.tracked && p.varId);
+  const tag = tracked.length ? `pending:${Date.now()}:${Math.random().toString(36).slice(2, 8)}` : '';
+  for (const p of tracked) {
+    const codes = await trackingCodes(d.channelId, d.template.name, receivers.map((r) => ({ n: r.waba, btn: p.slot.buttonIndex ?? 0 })), tag);
+    receivers.forEach((r, i) => {
+      const f = r.custom_fields.find((x) => x.id === p.varId);
+      if (!codes[i]) throw new Error('trackingUnavailable');
+      if (f) f.value = codes[i]!;
+    });
+  }
   const res = await crm().campaigns.createBulk({ name: d.name, audience: { receivers }, messages, ...extra });
+  if (tag) await relabelTracking(d.channelId, tag, res.campaign.id).catch(() => undefined);
   return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete, optedOut };
 };
 
