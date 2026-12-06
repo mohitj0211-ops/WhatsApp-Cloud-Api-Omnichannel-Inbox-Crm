@@ -43,6 +43,9 @@ export function Chip({ label, selected, tone = 'neutral', icon, onPress, style, 
   }
   return (
     <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={label}
+      accessibilityState={onPress ? { selected: !!selected } : undefined}
       disabled={!onPress}
       onPress={() => {
         void Haptics.selectionAsync();

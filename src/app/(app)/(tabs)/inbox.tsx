@@ -79,23 +79,26 @@ const when = (ts: number | undefined, yesterday: string) => {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 };
 
-/**
- * Who wrote last, and when. The chat's own preview says so (`message.direction`: 0 the
- * customer, 1 us); a message this device has that is newer wins.
- */
-const lastTurn = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg | undefined): { fromCustomer: boolean; at: number } | null => {
+/** When the customer last wrote (seconds), from the chat's own record (`ic_message`) or a newer message this device has. */
+const lastFromCustomer = (c: Chat, thread: ThreadMsg[] | undefined): number => {
+  const p = (c.last_interaction_props ?? {}) as { ic_message?: { timestamp?: number }; message?: { direction?: number; timestamp?: number } };
+  let at = p.ic_message?.timestamp ?? (p.message?.direction === 0 ? (p.message.timestamp ?? 0) : 0);
+  for (const m of thread ?? []) if (m.direction !== 'outbound' && (!m.status || m.status === 'received') && (m.timestamp ?? 0) > at) at = m.timestamp ?? at;
+  return at;
+};
+/** Did the customer write last? (`message.direction`: 0 the customer, 1 us; a newer local message wins.) */
+const customerLast = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg | undefined) => {
   const m = ((c.last_interaction_props ?? {}) as { message?: { direction?: number; timestamp?: number } }).message;
   const own = thread?.[thread.length - 1];
   const local = own && fetched ? ((fetched.timestamp ?? 0) > (own.timestamp ?? 0) ? fetched : own) : (own ?? fetched);
-  const at = m?.timestamp ?? 0;
-  if (local && (local.timestamp ?? 0) >= at)
-    return { fromCustomer: !(local.direction === 'outbound' || (!!local.status && local.status !== 'received')), at: local.timestamp ?? at };
-  if (m && typeof m.direction === 'number') return { fromCustomer: m.direction === 0, at };
-  return null;
+  if (local && (local.timestamp ?? 0) >= (m?.timestamp ?? 0)) return !(local.direction === 'outbound' || (!!local.status && local.status !== 'received'));
+  return m?.direction === 0;
 };
-/** Waiting on us: the customer wrote last and the chat isn't closed. */
+/** Waiting on us: unread, or the customer wrote last; and the chat isn't closed. */
 const needsReply = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg | undefined) =>
-  !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done && !!lastTurn(c, thread, fetched)?.fromCustomer;
+  !c.chat_metadata?.closed &&
+  !c.chat_metadata?.marked_as_done &&
+  ((c.chat_metadata?.unread ?? 0) > 0 || !!c.chat_metadata?.marked_as_unread || customerLast(c, thread, fetched));
 
 const nameOf = (c: Chat) => [c.name?.first_name, c.name?.last_name].filter(Boolean).join(' ') || formatPhone(identifierOf(c)) || '—';
 type ThreadMsg = { content: unknown; direction?: string; status?: string; pending?: boolean; timestamp?: number };
@@ -307,6 +310,8 @@ function InboxBody() {
             return;
           }
           if (!acct || results || more || inbox.nextPage === null) return;
+          // Short views (Needs reply, Unread) would otherwise page through every chat ever: stop at the recent ones.
+          if ((filter === 'needs' || filter === 'unread') && inbox.chats.length >= 300) return;
           setMore(true);
           await loadChats(acct).catch(() => undefined);
           setMore(false);
@@ -388,9 +393,11 @@ function InboxBody() {
           const isSelected = selected.has(c.id);
           const preview = previewOf(c, inbox.threads[c.id], inbox.lasts?.[c.id], lookup);
           // Waiting on us: how long WhatsApp still allows a free reply (24 hours from their message).
-          const turn = lastTurn(c, inbox.threads[c.id], inbox.lasts?.[c.id]);
-          const waiting = !!turn?.fromCustomer && !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done;
-          const windowLeft = turn ? turn.at + DAY - now / 1000 : 0;
+          // The reply window: 24 hours from the customer's last message. Shown while it is open, and once it has
+          // closed on a chat still waiting for us.
+          const custAt = lastFromCustomer(c, inbox.threads[c.id]);
+          const windowLeft = custAt ? custAt + DAY - now / 1000 : 0;
+          const waiting = !!custAt && (windowLeft > 0 || needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id]));
           const agentName = c.agent ? (team.data?.find((m) => m.userId === c.agent)?.name.split(' ')[0] ?? '') : '';
           return (
             <Pressable
