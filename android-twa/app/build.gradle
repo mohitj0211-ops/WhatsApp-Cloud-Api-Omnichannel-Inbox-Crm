@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'co.starbuz.wapp'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'co.starbuz.wapp'
+        minSdk 24
+        targetSdk 34
+        versionCode (System.getenv('VERSION_CODE') ?: '1').toInteger()
+        versionName System.getenv('VERSION_NAME') ?: '1.0'
+    }
+    buildTypes {
+        // Signed after the build (v2 signature) with the WA Starbuz key, which stays off GitHub.
+        release { minifyEnabled false }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

@@ -71,3 +71,7 @@ Thumbs.db
 !.vscode/settings.json
 .idea/
 .env.preview
+# Android build output
+android-twa/.gradle/
+android-twa/build/
+android-twa/app/build/
