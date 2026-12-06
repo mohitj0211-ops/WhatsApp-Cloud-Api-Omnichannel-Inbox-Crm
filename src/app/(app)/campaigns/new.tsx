@@ -36,8 +36,10 @@ import {
   X,
   Zap,
   MousePointerClick,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -57,7 +59,7 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { readIds } from '@/lib/handoff';
 import { type LeadFilter } from '@/lib/filters';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone, normalizePhone } from '@/lib/phone';
 import { isOverdue } from '@/lib/time';
 import {
   columnKey,
@@ -69,6 +71,9 @@ import {
   mappingComplete,
   previewAudience,
   sendTest,
+  contactForNumber,
+  testReport as fetchTestReport,
+  type TestReport,
   triggerCampaign,
   fileRow,
   valuesFor,
@@ -189,6 +194,11 @@ function NewCampaign() {
   const [testLead, setTestLead] = useState<Lead | null>(null);
   const [pickingTest, setPickingTest] = useState(false);
   const [testing, setTesting] = useState(false);
+  // A typed number (need not be a contact) or a picked contact; after sending, where the message got to.
+  const [testPhone, setTestPhone] = useState('');
+  const [report, setReport] = useState<(TestReport & { to: string }) | null>(null);
+  const watch = useRef(0);
+  useEffect(() => () => void (watch.current += 1), []);
   const [busy, setBusy] = useState<string | null>(null);
   const uploaded = useRef<{ uri: string; link: string } | null>(null);
 
@@ -345,19 +355,47 @@ function NewCampaign() {
     return null;
   };
 
+  /** Polls the test message's chat until it is delivered, read or failed (about two minutes at most). */
+  const follow = async (contactId: string, since: number, to: string) => {
+    const run = (watch.current += 1);
+    for (let i = 0; i < 40 && run === watch.current; i += 1) {
+      await new Promise((r) => setTimeout(r, i < 5 ? 2000 : 4000));
+      if (run !== watch.current) return;
+      const r = await fetchTestReport(contactId, since).catch(() => null);
+      if (r) setReport({ ...r, to });
+      if (r && (r.stage === 'read' || r.stage === 'failed' || (r.stage === 'delivered' && i > 10))) return;
+    }
+  };
+
   const test = async () => {
     const p = problem();
     if (p && p !== t('camp.needAudience') && p !== t('camp.noRecipients')) return showAlert(p);
-    if (!testLead) return setPickingTest(true);
-    // WhatsApp refuses empty parameters: name what this contact is missing instead of a provider error.
-    const blank = slots.filter((x) => !(testValues?.[x.key] ?? '').trim());
-    if (blank.length) return showAlert(t('camp.testMissing'), blank.map((x) => `{{${x.name}}}`).join(', '));
+    const typed = testPhone.trim();
+    if (!typed && !testLead) return showAlert(t('camp.testNeedTarget'));
+    if (typed && !normalizePhone(typed)) return showAlert(t('camp.testBadNumber'));
     setTesting(true);
+    watch.current += 1;
+    setReport(null);
     try {
+      const lead = typed ? (await contactForNumber(typed)).lead : testLead!;
+      const to = lead.name || formatPhone(lead.phone);
+      // WhatsApp refuses empty parameters: a picked contact must have its values; a typed number borrows the samples.
+      const vals = template ? valuesFor(template, mapping, lead, sampleRow, ctx) : {};
+      const blank = slots.filter((x) => !(vals[x.key] ?? '').trim() && !(typed && (samples[x.key] ?? '').trim()));
+      if (blank.length) {
+        setTesting(false);
+        return showAlert(t('camp.testMissing'), blank.map((x) => `{{${x.name}}}`).join(', '));
+      }
       const d = await draftOf(true);
-      if (d) await sendTest(d, testLead, ctx, sampleRow);
-      showAlert(t('camp.testSent'), t('camp.testSentBody', { name: testLead.name || formatPhone(testLead.phone) }));
+      if (!d) return;
+      const since = Math.floor(Date.now() / 1000);
+      setReport({ stage: 'sending', to });
+      const res = (await sendTest(d, lead, ctx, sampleRow, typed ? samples : undefined)) as { status?: string; result?: { reason?: string; error?: string } | null };
+      if (res?.status === 'skipped' || res?.status === 'failed' || res?.status === 'cancelled') {
+        setReport({ stage: 'failed', to, error: res.result?.error || (res.result?.reason ? t(`camp.skip.${res.result.reason}`, { defaultValue: res.result.reason }) : undefined) });
+      } else void follow(lead.id, since, to);
     } catch (err) {
+      setReport((r) => (r ? { ...r, stage: 'failed', error: describeCrmError(err) } : r));
       showAlert(t('camp.testFailed'), describeCrmError(err));
     } finally {
       setTesting(false);
@@ -898,6 +936,16 @@ function NewCampaign() {
             <Text variant="caption" tone="muted">
               {t('camp.testHint')}
             </Text>
+            <Input
+              label={t('camp.testNumber')}
+              value={testPhone}
+              onChangeText={(v) => {
+                setTestPhone(v);
+                if (v.trim()) setTestLead(null);
+              }}
+              placeholder={t('camp.testNumberPh')}
+              keyboardType="phone-pad"
+            />
             <Pressable
               onPress={() => setPickingTest(true)}
               style={[styles.drop, { borderColor: testLead ? colors.success : colors.border, borderRadius: radius.md, borderStyle: 'solid' }]}
@@ -905,7 +953,7 @@ function NewCampaign() {
               <UserRound size={18} color={testLead ? colors.success : colors.primary} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" numberOfLines={1}>
-                  {testLead ? testLead.name || formatPhone(testLead.phone) : t('camp.pickTestLead')}
+                  {testLead ? testLead.name || formatPhone(testLead.phone) : t('camp.orPickTestLead')}
                 </Text>
                 <Text variant="caption" tone="muted">
                   {testLead ? `${formatPhone(testLead.phone)} · ${t('camp.previewFor')}` : t('camp.pickTestLeadHint')}
@@ -917,7 +965,15 @@ function NewCampaign() {
                 </Pressable>
               ) : null}
             </Pressable>
-            <Button variant="secondary" size="sm" title={t('camp.sendTest')} disabled={!testLead} loading={testing} onPress={() => void test()} />
+            <Button
+              variant="secondary"
+              size="sm"
+              title={t('camp.sendTest')}
+              disabled={!testLead && !testPhone.trim()}
+              loading={testing}
+              onPress={() => void test()}
+            />
+            {report ? <TestStatus report={report} /> : null}
           </Card>
         </View>
       ) : null}
@@ -991,11 +1047,59 @@ function NewCampaign() {
           onClose={() => setPickingTest(false)}
           onPick={(l) => {
             setTestLead(l);
+            setTestPhone('');
             setPickingTest(false);
           }}
         />
       ) : null}
     </Screen>
+  );
+}
+
+/** Where the test message got to: sending → sent → delivered → read, or failed with WhatsApp's reason. */
+function TestStatus({ report }: { report: TestReport & { to: string } }) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const order = ['sending', 'sent', 'delivered', 'read'] as const;
+  const failed = report.stage === 'failed';
+  const reached = failed ? -1 : order.indexOf(report.stage as (typeof order)[number]);
+  const tone = failed ? colors.danger : report.stage === 'read' || report.stage === 'delivered' ? colors.success : colors.primary;
+  return (
+    <View style={{ gap: 8, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: tone }}>
+      <Row gap={8} style={{ alignItems: 'center' }}>
+        {failed ? <XCircle size={16} color={tone} /> : report.stage === 'sending' ? <ActivityIndicator size="small" color={tone} /> : <CheckCircle2 size={16} color={tone} />}
+        <Text variant="bodyStrong" style={{ flex: 1, color: tone }}>
+          {t(`camp.testStage.${report.stage}`)}
+        </Text>
+        {report.at ? (
+          <Text variant="micro" tone="faint">
+            {new Date(report.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          </Text>
+        ) : null}
+      </Row>
+      <Text variant="caption" tone="muted">
+        {t('camp.testTo', { name: report.to })}
+      </Text>
+      {failed ? (
+        <Text variant="caption" style={{ color: colors.danger }}>
+          {report.error || t('camp.testNoReason')}
+        </Text>
+      ) : (
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          {order.map((st, i) => (
+            <Text key={st} variant="micro" style={{ color: i <= reached ? tone : colors.textFaint }}>
+              {i ? '→ ' : ''}
+              {t(`camp.testStage.${st}`)}
+            </Text>
+          ))}
+        </Row>
+      )}
+      {!failed && report.stage !== 'read' && report.stage !== 'sending' ? (
+        <Text variant="micro" tone="faint">
+          {t('camp.testWaiting')}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

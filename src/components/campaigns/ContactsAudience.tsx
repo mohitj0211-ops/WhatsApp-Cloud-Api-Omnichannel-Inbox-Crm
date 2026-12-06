@@ -9,7 +9,7 @@
  * - All contacts: add conditions to narrow it, or leave it empty.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, Layers, RotateCcw, Save, Search } from 'lucide-react-native';
+import { Check, ChevronDown, Layers, Plus, RotateCcw, Save, Search, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -81,6 +81,20 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
   };
 
   const [saving, setSaving] = useState<'update' | 'new' | null>(null);
+  // Building a brand-new segment right here, without leaving the campaign.
+  const [creating, setCreating] = useState(false);
+  const startNew = () => {
+    setSegId(undefined);
+    setRows([blankCond()]);
+    setNewName('');
+    setCreating(true);
+    setNaming(true);
+  };
+  const cancelNew = () => {
+    setCreating(false);
+    setNaming(false);
+    setRows([]);
+  };
   const [newName, setNewName] = useState('');
   const [naming, setNaming] = useState(false);
   const updateSegment = async () => {
@@ -103,6 +117,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
       const s = await crm().segments.create({ name: newName.trim(), filter: { type: FILTER_TAG, conditions: complete } });
       await qc.invalidateQueries({ queryKey: keys.segments });
       setNaming(false);
+      setCreating(false);
       setNewName('');
       setSegId(s.id);
       setLoadedFor(s.id);
@@ -116,13 +131,14 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
 
 
   const [choosing, setChoosing] = useState(false);
-  if (mode === 'segment' && !seg) {
+  if (mode === 'segment' && !seg && !creating) {
     return (
       <View style={{ gap: 12 }}>
-        <SegmentSelect value={undefined} onPick={pick} open={choosing} setOpen={setChoosing} />
+        <SegmentSelect value={undefined} onPick={pick} open={choosing} setOpen={setChoosing} onNew={startNew} />
+        <Button variant="secondary" title={t('aud.newSegment')} icon={<Plus size={16} color={colors.primary} />} onPress={startNew} style={{ alignSelf: 'flex-start' }} />
         {!segments.isLoading && !segments.data?.length ? (
           <Text variant="caption" tone="muted">
-            {t('aud.noSegments')}
+            {t('aud.noSegmentsYet')}
           </Text>
         ) : null}
       </View>
@@ -131,7 +147,24 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
 
   return (
     <View style={{ gap: 14 }}>
-      {mode === 'segment' ? <SegmentSelect value={seg} onPick={pick} open={choosing} setOpen={setChoosing} /> : null}
+      {mode === 'segment' && creating ? (
+        <Row gap={8} style={{ alignItems: 'center' }}>
+          <View style={[styles.optIcon, { backgroundColor: colors.primarySoft }]}>
+            <Plus size={18} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">{t('aud.newSegment')}</Text>
+            <Text variant="caption" tone="muted">
+              {t('aud.newSegmentHint')}
+            </Text>
+          </View>
+          <Button size="sm" variant="ghost" title={t('common.cancel')} icon={<X size={14} color={colors.primary} />} onPress={cancelNew} />
+        </Row>
+      ) : null}
+      {mode === 'segment' && creating ? (
+        <Input label={t('segments.name')} value={newName} onChangeText={setNewName} placeholder={t('segments.namePlaceholder')} autoFocus />
+      ) : null}
+      {mode === 'segment' && !creating ? <SegmentSelect value={seg} onPick={pick} open={choosing} setOpen={setChoosing} onNew={startNew} /> : null}
 
       <View style={[styles.box, { borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surfaceAlt }]}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -171,7 +204,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
               />
             </>
           ) : null}
-          {!follows && complete.length && !naming ? (
+          {!follows && complete.length && !naming && !creating ? (
             <Button size="sm" variant="secondary" title={t('segments.saveAs')} icon={<Layers size={14} color={colors.primary} />} onPress={() => setNaming(true)} />
           ) : null}
         </Row>
@@ -181,7 +214,23 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
           {t('aud.editedNote', { name: seg.name })}
         </Text>
       ) : null}
-      {naming ? (
+      {creating ? (
+        <View style={{ gap: 6 }}>
+          <Button
+            title={t('aud.saveAndUse')}
+            icon={<Save size={16} color="#fff" />}
+            loading={saving === 'new'}
+            disabled={!newName.trim() || incomplete || !complete.length}
+            onPress={() => void saveNew()}
+          />
+          {!newName.trim() || incomplete || !complete.length ? (
+            <Text variant="caption" tone="muted" center>
+              {!complete.length || incomplete ? t('aud.newNeedsCondition') : t('aud.newNeedsName')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {naming && !creating ? (
         <Row gap={8} style={{ alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
             <Input label={t('segments.name')} value={newName} onChangeText={setNewName} placeholder={t('segments.namePlaceholder')} autoFocus />
@@ -235,7 +284,7 @@ function SegmentOption({ s, selected, onPress }: { s: Seg; selected: boolean; on
 }
 
 /** A dropdown-style field for the saved segment, opening a searchable list. */
-function SegmentSelect({ value, onPick, open, setOpen }: { value?: Seg; onPick: (id?: string) => void; open: boolean; setOpen: (v: boolean) => void }) {
+function SegmentSelect({ value, onPick, open, setOpen, onNew }: { value?: Seg; onPick: (id?: string) => void; open: boolean; setOpen: (v: boolean) => void; onNew?: () => void }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
@@ -281,6 +330,27 @@ function SegmentSelect({ value, onPick, open, setOpen }: { value?: Seg; onPick: 
               </Row>
             ) : null}
             <ScrollView contentContainerStyle={{ gap: 8 }}>
+              {onNew ? (
+                <Pressable
+                  onPress={() => {
+                    setOpen(false);
+                    onNew();
+                  }}
+                  style={({ pressed }) => [styles.opt, { borderRadius: radius.md, borderStyle: 'dashed', borderColor: colors.primary, backgroundColor: pressed ? colors.primarySoft : colors.surface }]}
+                >
+                  <View style={[styles.optIcon, { backgroundColor: colors.primarySoft }]}>
+                    <Plus size={16} color={colors.primary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="bodyStrong" tone="primary">
+                      {t('aud.newSegment')}
+                    </Text>
+                    <Text variant="caption" tone="muted">
+                      {t('aud.newSegmentHint')}
+                    </Text>
+                  </View>
+                </Pressable>
+              ) : null}
               {list.map((s) => (
                 <SegmentOption
                   key={s.id}

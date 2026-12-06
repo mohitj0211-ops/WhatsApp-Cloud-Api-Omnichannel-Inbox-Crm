@@ -21,7 +21,9 @@ import { normalizePhone, phoneKey } from '@/lib/phone';
 import { optedOutKeys, syncOptOuts } from '@/services/optout';
 import type { VariableSource } from '@/stores/whatsapp';
 import { crm } from './client';
-import { getLead, toLead, type Lead } from './leads';
+import { createLead, findLeadByPhone, getLead, toLead, type Lead } from './leads';
+import { inboxFor } from '@/services/inbox/manager';
+import { activeAccountId } from '@/stores/accounts';
 import { trackingCodes, relabelTracking } from '@/services/links';
 import { env } from '@/config/env';
 import { buildSendComponents, TRACK_AUTO, FIELD_TOKEN, fillTokensStrict, leadValue, parseTemplate, sendTemplate, slotsOf, type MediaFormat, type Slot } from './whatsapp';
@@ -320,8 +322,42 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
  * scheduled-message path, with that lead's own values (and the first file row
  * for column variables).
  */
-export const sendTest = (d: CampaignDraft, lead: Lead, ctx: Ctx, sampleRow?: Row | null) =>
-  sendTemplate({ channelId: d.channelId, contactId: lead.id, template: d.template, values: valuesFor(d.template, d.mapping, lead, sampleRow ?? null, ctx), headerMedia: d.headerMedia });
+export const sendTest = (d: CampaignDraft, lead: Lead, ctx: Ctx, sampleRow?: Row | null, fallback?: Record<string, string>) => {
+  const values = valuesFor(d.template, d.mapping, lead, sampleRow ?? null, ctx);
+  // A typed number has no details yet: blanks take the template's sample values so the test still goes.
+  if (fallback) for (const k of Object.keys(values)) if (!values[k]?.trim() && fallback[k]?.trim()) values[k] = fallback[k];
+  return sendTemplate({ channelId: d.channelId, contactId: lead.id, template: d.template, values, headerMedia: d.headerMedia });
+};
+
+/** The contact behind a typed test number: the existing one, or a new contact saved with that number. */
+export const contactForNumber = async (raw: string): Promise<{ lead: Lead; created: boolean }> => {
+  const phone = normalizePhone(raw);
+  if (!phone) throw new Error('badNumber');
+  const found = await findLeadByPhone(phone);
+  if (found) return { lead: found, created: false };
+  return { lead: await createLead({ phone, source: 'manual' }), created: true };
+};
+
+export type TestStage = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+export type TestReport = { stage: TestStage; error?: string; at?: number };
+
+/**
+ * Where a test message is now, from the contact's chat: the newest message we
+ * sent since `sinceSec`. `null` while WhatsApp hasn't answered yet.
+ */
+export const testReport = async (contactId: string, sinceSec: number): Promise<TestReport | null> => {
+  const inbox = inboxFor(activeAccountId());
+  if (!inbox) return null;
+  const page = await inbox.messages.list(contactId, { limit: 10 });
+  const mine = page
+    .filter((m) => m.direction === 'outbound' && (m.timestamp || 0) >= sinceSec - 10)
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0];
+  if (!mine) return null;
+  const stage: TestStage = mine.status === 'received' ? 'sent' : mine.status;
+  const r = mine.receipts;
+  const at = (stage === 'read' ? r?.read : stage === 'delivered' ? r?.delivered : stage === 'failed' ? r?.failed : r?.sent) || mine.timestamp;
+  return { stage, error: mine.error || undefined, at };
+};
 
 export const listCampaigns = (q: { status?: Campaign['status']; cursor?: string } = {}) => crm().campaigns.list({ limit: 30, hidden: false, ...q });
 export const getCampaign = (id: string) => crm().campaigns.get(id);

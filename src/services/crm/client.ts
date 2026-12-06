@@ -103,7 +103,12 @@ export const describeCrmError = (err: unknown): string => {
         };
         return `Plan limit reached for ${d.resource ?? 'this resource'} (${d.used ?? '?'}/${d.limit ?? '?'}).`;
       }
-      if (err.code === 'not_included') return 'This feature is not included in your plan.';
+      if (err.code === 'not_included') {
+        const r = (err.details as { resource?: string } | undefined)?.resource;
+        return r === 'campaign'
+          ? 'Campaigns are not switched on for this account yet. Ask your WA Starbuz admin to add a plan with campaigns.'
+          : `This feature${r ? ` (${r})` : ''} is not included in your plan.`;
+      }
     }
     if (err.status === 401) return 'Your session has expired. Please sign in again.';
     if (err.status === 403) return err.code === 'A403' ? 'Your role does not allow this.' : 'Not allowed on your plan.';

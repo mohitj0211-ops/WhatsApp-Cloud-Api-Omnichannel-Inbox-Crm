@@ -989,7 +989,29 @@
     "summaryOfLatest": "Counts from your latest {{count}} campaigns",
     "messageNote": "Values that differ per recipient are shown as {{v1}}, {{v2}}…",
     "testMissing": "This contact has no value for",
-    "fileNeedsColumns": "A file audience has no contacts behind it: map each variable to a column of the file or to fixed text."
+    "fileNeedsColumns": "A file audience has no contacts behind it: map each variable to a column of the file or to fixed text.",
+    "testNumber": "Send to a number",
+    "testNumberPh": "Type any WhatsApp number, e.g. 98765 43210",
+    "orPickTestLead": "Or pick a contact",
+    "testNeedTarget": "Type a number or pick a contact for the test.",
+    "testBadNumber": "That doesn't look like a valid phone number.",
+    "testTo": "To {{name}}",
+    "testNoReason": "WhatsApp gave no reason.",
+    "testWaiting": "Updating live. Read shows once the person opens it (if read receipts are on).",
+    "testStage": {
+      "sending": "Sending…",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Not delivered"
+    },
+    "skip": {
+      "outgoing_blocked": "Sending to this number is blocked.",
+      "no_channel_identity": "This number isn't on WhatsApp or isn't linked to the channel.",
+      "contact_missing": "The contact no longer exists.",
+      "contact_trashed": "The contact is in the trash.",
+      "cancelled_by_user": "Cancelled."
+    }
   },
   "trash": {
     "title": "Lixeira",
@@ -1613,7 +1635,13 @@
     "searchSegments": "Search segments",
     "contacts": "contacts",
     "noSegments": "No saved segments yet. Pick All contacts, add conditions, then Save as segment to reuse them.",
-    "needSegment": "Choose a segment"
+    "needSegment": "Choose a segment",
+    "newSegment": "Create new segment",
+    "newSegmentHint": "Pick who's in it with conditions, name it, and use it for this campaign.",
+    "saveAndUse": "Save segment and use it",
+    "newNeedsCondition": "Add at least one complete condition.",
+    "newNeedsName": "Give the segment a name.",
+    "noSegmentsYet": "No saved segments yet. Create one above."
   },
   "theme": {
     "toLight": "Switch to light theme",
