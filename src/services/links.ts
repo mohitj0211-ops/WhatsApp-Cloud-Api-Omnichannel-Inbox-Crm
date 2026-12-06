@@ -33,7 +33,7 @@ export const templateLinks = (channelId: string) =>
   call<{ templates: Record<string, Record<string, string>> }>(`/legacy/channels/${channelId}/links/templates`).then((r) => r.templates);
 
 /** One code per item, in order (null when the template's address isn't known). Batches of 5,000. */
-export const trackingCodes = async (channelId: string, template: string, items: { n: string; btn: number }[], campaign: string) => {
+export const trackingCodes = async (channelId: string, template: string, items: { n: string; btn: number; dest?: string }[], campaign: string) => {
   const out: (string | null)[] = [];
   for (let i = 0; i < items.length; i += 5000) {
     const r = await call<{ codes: (string | null)[] }>(`/legacy/channels/${channelId}/links/codes`, {

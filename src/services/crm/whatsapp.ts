@@ -650,11 +650,27 @@ const sendNowOrCancel = async (id: string) => {
 };
 
 export const sendTemplate = async (input: SendInput) => {
-  // Tracked link buttons get this person's own code (one call to the tracker).
-  const tracked = slotsOf(parseTemplateForSend(input.template)).filter((s) => s.tracked);
+  // Tracked link buttons, and links filled into blanks, get this person's own code (one call to the tracker).
+  const allSlots = slotsOf(parseTemplateForSend(input.template));
+  const tracked = allSlots.filter((s) => s.tracked);
+  const linkSlots = allSlots.filter((s) => !s.tracked && s.part !== 'button' && /^https?:\/\/\S+$/i.test((input.values[s.key] ?? '').trim()));
   let values = input.values;
+  const needLead = tracked.length || linkSlots.length;
+  const lead = needLead ? await getLead(input.contactId).catch(() => null) : null;
+  if (linkSlots.length) {
+    const codes = await trackingCodes(
+      input.channelId,
+      input.template.name,
+      linkSlots.map((s) => ({ n: lead?.phone ?? '', btn: -1, dest: input.values[s.key].trim() })),
+      input.campaignTag ?? 'chat',
+    ).catch(() => [] as (string | null)[]);
+    values = { ...values };
+    // If the tracker can't be reached the original link is sent: the message matters more than the count.
+    linkSlots.forEach((s, i) => {
+      if (codes[i]) values[s.key] = `${env.trackBase}${codes[i]}`;
+    });
+  }
   if (tracked.length) {
-    const lead = await getLead(input.contactId).catch(() => null);
     const codes = await trackingCodes(
       input.channelId,
       input.template.name,

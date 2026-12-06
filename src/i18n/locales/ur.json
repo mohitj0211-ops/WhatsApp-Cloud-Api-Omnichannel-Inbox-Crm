@@ -1706,6 +1706,7 @@
     "clicksTitle": "Link clicks",
     "noClicks": "Nobody has tapped the link yet.",
     "taps_one": "{{count}} tap",
-    "taps_other": "{{count}} taps"
+    "taps_other": "{{count}} taps",
+    "campaignOn": "Links in this message become go.starbuz.co links that open your page, so the report shows who tapped and when."
   }
 }

@@ -35,6 +35,7 @@ import {
   Users,
   X,
   Zap,
+  MousePointerClick,
 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -212,6 +213,7 @@ function NewCampaign() {
 
   const leadCount = useQuery({ queryKey: ['campaigns', 'count', filter], queryFn: () => countLeads(filter), enabled: picked && kind === 'leads' });
   const [includeOptedOut, setIncludeOptedOut] = useState(false);
+  const [trackLinks, setTrackLinks] = useState(true);
   const optedOut = useQuery({ queryKey: ['campaigns', 'optedOut', channel], queryFn: () => countOptedOut(channel!), enabled: !!channel, staleTime: 60_000 });
   const past = useQuery({ queryKey: ['campaigns', 'retargetable'], queryFn: () => listCampaigns({ status: 'completed' }), enabled: kind === 'retarget' });
 
@@ -325,6 +327,7 @@ function NewCampaign() {
       audience: audience ?? { kind: 'numbers', text: '' },
       repeat: when === 'later' && repeat !== 'off' ? { every: 1, unit: repeat } : undefined,
       includeOptedOut,
+      trackLinks,
     };
   };
 
@@ -607,6 +610,18 @@ function NewCampaign() {
                 {kind === 'file' ? t('camp.varsFile') : kind === 'leads' || kind === 'selected' ? t('camp.varsLeads') : t('camp.varsFixed')}
               </Text>
               <VariableMapper slots={slots} mapping={mapping} onChange={setMapping} extraFields={columns} samples={samples} contextOf={contextOf} />
+            </View>
+          ) : null}
+          {slots.length ? (
+            <View style={[styles.optOut, { borderColor: trackLinks ? colors.success : colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+              <MousePointerClick size={18} color={trackLinks ? colors.success : colors.textMuted} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="bodyStrong">{t('track.toggle')}</Text>
+                <Text variant="caption" tone="muted">
+                  {trackLinks ? t('track.campaignOn') : t('track.toggleOff')}
+                </Text>
+              </View>
+              <Switch value={trackLinks} onChange={setTrackLinks} />
             </View>
           ) : null}
           {!desktop ? (

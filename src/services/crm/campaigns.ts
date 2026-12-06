@@ -23,7 +23,11 @@ import type { VariableSource } from '@/stores/whatsapp';
 import { crm } from './client';
 import { getLead, toLead, type Lead } from './leads';
 import { trackingCodes, relabelTracking } from '@/services/links';
+import { env } from '@/config/env';
 import { buildSendComponents, TRACK_AUTO, FIELD_TOKEN, fillTokensStrict, leadValue, parseTemplate, sendTemplate, slotsOf, type MediaFormat, type Slot } from './whatsapp';
+
+/** A whole value that is one web address (what gets tracked). */
+const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
 
 export type RetargetGroup = 'failed' | 'unread' | 'noReply' | 'replied' | 'all';
 
@@ -44,6 +48,8 @@ export type CampaignDraft = {
   repeat?: CampaignRepeat;
   /** Send to people who replied STOP / are marked opted out too. Default false. */
   includeOptedOut?: boolean;
+  /** Turn links in blanks into per-person tracked links (default on). */
+  trackLinks?: boolean;
 };
 
 type Ctx = { myName: string; workspace: string };
@@ -207,9 +213,11 @@ export type CreateResult = { campaign: Campaign; receivers: number; skipped: num
  * out (WhatsApp refuses empty parameters) and counted in `incomplete`.
  */
 export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress?: (n: number) => void): Promise<CreateResult> => {
-  const plan = planVariables(slotsOf(parseTemplate(d.template.components)), d.mapping);
+  const plan: { slot: Slot; varId: string | null; link?: boolean }[] = planVariables(slotsOf(parseTemplate(d.template.components)), d.mapping);
   const values: Record<string, string> = {};
-  for (const { slot, varId } of plan) {
+  let nextVar = plan.filter((p) => p.varId).length;
+  for (const p of plan) {
+    const { slot, varId } = p;
     if (varId || slot.tracked) {
       values[slot.key] = `{{${varId}}}`;
       continue;
@@ -217,6 +225,13 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
     // Fixed for everyone (typed text, my name, workspace): WhatsApp refuses an empty parameter.
     const v = valueFor(d.mapping[slot.key], null, null, ctx).trim();
     if (!v) throw new Error('fixedEmpty');
+    // A link in a blank is tracked: everyone gets their own go.starbuz.co link, so it becomes per-person.
+    if (d.trackLinks !== false && slot.part !== 'button' && isLink(v)) {
+      p.varId = `v${(nextVar += 1)}`;
+      p.link = true;
+      values[slot.key] = `{{${p.varId}}}`;
+      continue;
+    }
     values[slot.key] = v;
   }
   const messages = [{ channel: { id: d.channelId }, message: templateMessage(d, values) }];
@@ -224,6 +239,7 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
   // Tracked links get their code once the recipients are known (below); until then a stand-in.
   const fields = (lead: Lead | null, row: Row | null) =>
     plan.filter((p) => p.varId).map((p) => ({ id: p.varId!, value: p.slot.tracked ? TRACK_AUTO : valueFor(d.mapping[p.slot.key], lead, row, ctx).trim() }));
+  const linkSlots = d.trackLinks === false ? [] : plan.filter((p) => p.varId && !p.slot.tracked && p.slot.part !== 'button');
 
   const receivers: { waba: string; custom_fields: { id: string; value: string }[] }[] = [];
   const seen = new Set<string>();
@@ -276,7 +292,25 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
       if (f) f.value = codes[i]!;
     });
   }
+  // Links typed or filled into blanks: each person's link becomes their own tracked short link.
+  const linkTag = tag || `pending:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+  let linkUsed = false;
+  for (const p of linkSlots) {
+    const hits = receivers.map((r, i) => ({ i, f: r.custom_fields.find((x) => x.id === p.varId) })).filter((x) => x.f && isLink(x.f.value));
+    if (!hits.length) continue;
+    linkUsed = true;
+    const codes = await trackingCodes(
+      d.channelId,
+      d.template.name,
+      hits.map((h) => ({ n: receivers[h.i].waba, btn: -1, dest: h.f!.value })),
+      linkTag,
+    );
+    hits.forEach((h, j) => {
+      if (codes[j]) h.f!.value = `${env.trackBase}${codes[j]}`;
+    });
+  }
   const res = await crm().campaigns.createBulk({ name: d.name, audience: { receivers }, messages, ...extra });
+  if (linkUsed && linkTag !== tag) await relabelTracking(d.channelId, linkTag, res.campaign.id).catch(() => undefined);
   if (tag) await relabelTracking(d.channelId, tag, res.campaign.id).catch(() => undefined);
   return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete, optedOut };
 };
