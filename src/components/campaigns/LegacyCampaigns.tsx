@@ -15,6 +15,7 @@ import { formatMoney } from '@/lib/money';
 import { costWindows, legacyCampaigns, legacyCharges, legacyReport, type LegacyCampaign, type LegacyCharges } from '@/services/legacy';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
+import { CampaignReplies } from '@/components/campaigns/CampaignReplies';
 
 /** One campaign's cost: its share of the charges in its sending window. */
 export type CampaignCost = { amount: number; currency: string; conversations: number; categories: LegacyCharges['categories']; sharedWith: number; loading: boolean; error?: string };
@@ -104,15 +105,18 @@ export function LegacyCampaigns({ search }: { search: string }) {
       {q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 24 }} /> : null}
       {q.error ? <EmptyState title={t('common.errorTitle')} body={(q.error as Error).message} action={t('common.retry')} onAction={() => void q.refetch()} /> : null}
       {!q.isLoading && !q.error && !rows.length ? <EmptyState title={term ? t('camp.noMatch') : t('legacy.empty')} /> : null}
-      {rows.map((c) => (
-        <LegacyCard key={c.id} channelId={channelId} c={c} cost={costs[c.id]} />
+      {rows.map((c, i) => (
+        <LegacyCard key={c.id} channelId={channelId} c={c} cost={costs[c.id]} nextAt={i > 0 ? sentAt(rows[i - 1]) : null} />
       ))}
       {q.hasNextPage ? <Button variant="secondary" title={t('camp.loadMore')} loading={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} /> : null}
     </View>
   );
 }
 
-function LegacyCard({ channelId, c, cost }: { channelId: string; c: LegacyCampaign; cost?: CampaignCost }) {
+/** When a campaign went out (ms). */
+const sentAt = (c: LegacyCampaign) => c.processedAt ?? c.scheduledAt ?? c.completedAt ?? c.createdAt ?? null;
+
+function LegacyCard({ channelId, c, cost, nextAt }: { channelId: string; c: LegacyCampaign; cost?: CampaignCost; nextAt?: number | null }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const [open, setOpen] = useState(false);
@@ -221,6 +225,7 @@ function LegacyCard({ channelId, c, cost }: { channelId: string; c: LegacyCampai
             ))}
           </View>
         ) : null}
+        {open && done && sentAt(c) ? <CampaignReplies channelId={channelId} from={sentAt(c)!} until={nextAt} /> : null}
         {open && cost && !cost.loading && !cost.error ? (
           <View style={{ gap: 6, paddingTop: 4 }}>
             <Text variant="micro" tone="faint">

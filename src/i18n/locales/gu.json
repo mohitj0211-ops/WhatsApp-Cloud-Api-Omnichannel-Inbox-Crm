@@ -1684,5 +1684,12 @@
     "addFile": "Add the header file to send",
     "other": "Pick another template",
     "defaultMedia": "Using the template's saved {{kind}} (tap to change)"
+  },
+  "replies": {
+    "title": "Who replied",
+    "none": "No replies yet after this campaign.",
+    "before": "Replies are recorded from {{when}} onwards; this campaign went out before that.",
+    "more_one": "…and {{count}} more person",
+    "more_other": "…and {{count}} more people"
   }
 }

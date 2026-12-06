@@ -88,3 +88,8 @@ export const costWindows = (rows: LegacyCampaign[]): CostWindow[] => {
   }
   return out;
 };
+
+export type CampaignReply = { n: string; x: string; k: string; t: number };
+/** Customer replies the connector saved between two times (ms); `since` is when saving began. */
+export const repliesBetween = (channelId: string, from: number, to: number) =>
+  get<{ replies: CampaignReply[]; since: number | null }>(`/legacy/channels/${channelId}/replies?from=${Math.floor(from)}&to=${Math.floor(to)}`);
