@@ -40,12 +40,15 @@ export function Composer({
   replyTo,
   onClearReply,
   disabled,
+  onTemplate,
 }: {
   acct: string;
   chat: Chat;
   channel: string;
   replyTo: ChatMessage | null;
   onClearReply: () => void;
+  /** Opens the in-chat template picker (falls back to the full page). */
+  onTemplate?: () => void;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -208,7 +211,7 @@ export function Composer({
         <View style={styles.row}>
           {/* Templates are always allowed, including outside the 24-hour window. */}
           <Pressable
-            onPress={() => router.push({ pathname: '/(app)/whatsapp/send', params: { leadId: chat.id } })}
+            onPress={() => (onTemplate ? onTemplate() : router.push({ pathname: '/(app)/whatsapp/send', params: { leadId: chat.id } }))}
             style={[styles.round, { backgroundColor: disabled ? colors.primary : colors.surfaceAlt }]}
             accessibilityLabel={t('inbox.sendTemplate')}
             {...(Platform.OS === 'web' ? ({ title: t('inbox.sendTemplate') } as object) : {})}

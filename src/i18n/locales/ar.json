@@ -1673,5 +1673,16 @@
     "exportWebOnly": "Export works on the web dashboard.",
     "exportEmpty": "No contacts to export.",
     "exportFailed": "Export failed"
+  },
+  "qt": {
+    "pickHint": "Pick an approved template to send in this chat.",
+    "search": "Search templates",
+    "none": "No approved templates match.",
+    "sent": "Template sent",
+    "fillN_one": "Fill {{count}} blank to send",
+    "fillN_other": "Fill {{count}} blanks to send",
+    "addFile": "Add the header file to send",
+    "other": "Pick another template",
+    "defaultMedia": "Using the template's saved {{kind}} (tap to change)"
   }
 }

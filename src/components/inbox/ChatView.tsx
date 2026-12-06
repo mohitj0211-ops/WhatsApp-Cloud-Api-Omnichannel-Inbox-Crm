@@ -10,7 +10,6 @@
  * it came over, since one contact can write on several.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import {
   ArrowLeft,
@@ -69,6 +68,8 @@ import { isWebPreview } from '@/lib/webPreview';
 import { P } from '@/lib/permissions';
 import { rtlFlip } from '@/lib/rtl';
 import { openContact, useContactPanel } from '@/stores/contactPanel';
+import { QuickTemplateSheet } from '@/components/inbox/QuickTemplateSheet';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 
 const DAY = 24 * 3600;
 /** Hover text on web buttons. */
@@ -212,6 +213,8 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   const expired = !!chat && (!lastInbound || now - lastInbound > DAY);
   // Desktop chat panes have room to name the header actions (unless the contact is docked beside it).
   const contactOpen = useContactPanel((s) => !!s.id);
+  const [quickTpl, setQuickTpl] = useState(false);
+  const defaultWaChannel = useWhatsAppConfig().channelId;
   const labelled = embedded && !contactOpen;
   const canSend = useCan(P.chats.send);
 
@@ -601,7 +604,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               title={t('inbox.sendTemplate')}
               size="sm"
               icon={<FileText size={14} color="#fff" />}
-              onPress={() => router.push({ pathname: '/(app)/whatsapp/send', params: { leadId: id } })}
+              onPress={() => setQuickTpl(true)}
             />
           ) : null}
         </View>
@@ -626,7 +629,15 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
       {chat && acct ? (
         <View style={{ paddingBottom: keyboardOpen ? 4 : bar ? bar + 4 : Math.max(insets.bottom, 8) }}>
           {canSend ? (
-            <Composer acct={acct} chat={chat} channel={channelId} replyTo={replyTo} onClearReply={() => setReplyTo(null)} disabled={expired} />
+            <Composer
+              acct={acct}
+              chat={chat}
+              channel={channelId}
+              replyTo={replyTo}
+              onClearReply={() => setReplyTo(null)}
+              disabled={expired}
+              onTemplate={() => setQuickTpl(true)}
+            />
           ) : (
             // Read-only for a role that can't send: say so rather than offer a box that fails.
             <Text variant="caption" tone="muted" center style={{ padding: 14 }}>
@@ -659,6 +670,9 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
       {infoFor ? <MessageInfo m={infoFor} channelName={channelMap.get(infoFor.channel)?.name} onClose={() => setInfoFor(null)} /> : null}
       {reactFor ? (
         <ReactionSheet current={myReaction(reactions.get(reactFor.message_id))} onReact={(e) => react(reactFor, e)} onClose={() => setReactFor(null)} />
+      ) : null}
+      {quickTpl && chat ? (
+        <QuickTemplateSheet contactId={chat.id} channelId={channelId || defaultWaChannel || ''} onClose={() => setQuickTpl(false)} />
       ) : null}
       {forwardFor && acct ? <ForwardSheet acct={acct} messages={forwardFor} onClose={() => setForwardFor(null)} /> : null}
       {chatMenu && chat && acct ? (
