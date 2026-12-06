@@ -60,7 +60,11 @@ export function CampaignReplies({ channelId, from, until }: { channelId: string;
       ) : null}
       {q.data && !q.data.people.length ? (
         <Text variant="caption" tone="muted">
-          {beforeTracking ? t('replies.before', { when: since ? new Date(since).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—' }) : t('replies.none')}
+          {!since
+            ? t('replies.startedNow')
+            : beforeTracking
+              ? t('replies.before', { when: new Date(since).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })
+              : t('replies.none')}
         </Text>
       ) : null}
       {q.data?.people.map((p) => {

@@ -1690,6 +1690,7 @@
     "none": "No replies yet after this campaign.",
     "before": "Replies are recorded from {{when}} onwards; this campaign went out before that.",
     "more_one": "…and {{count}} more person",
-    "more_other": "…and {{count}} more people"
+    "more_other": "…and {{count}} more people",
+    "startedNow": "Reply tracking has just started: replies from now on will be listed here with what each person said."
   }
 }
