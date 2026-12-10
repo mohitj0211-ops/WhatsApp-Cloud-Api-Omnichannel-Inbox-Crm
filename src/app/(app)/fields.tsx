@@ -7,9 +7,9 @@
 import type { CustomField } from '@ab-ecosystem/cpaas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, EmptyState, IconButton, Input, Loading, Row, Screen, Sheet, Switch, Text } from '@/components/ui';
 import { keys, useFields } from '@/hooks/queries';
@@ -20,6 +20,7 @@ import {
   createField,
   deleteField,
   fieldBreakdown,
+  type FieldBreakdown,
   dropdownOptions,
   fieldLabel,
   hasOptions,
@@ -41,6 +42,7 @@ export default function FieldsScreen() {
   // The field whose values are shown (one at a time).
   const [open, setOpen] = useState<string | null>(null);
   const all = fields.data ?? [];
+  useWarmFieldValues(all);
 
   return (
     <Screen
@@ -106,14 +108,28 @@ export default function FieldsScreen() {
   );
 }
 
+const fieldValuesKey = (slug: string) => ['fields', 'values', slug] as const;
+
+/** Counts are kept on the device: shown at once, refreshed in the background when older than this. */
+const FRESH = 10 * 60_000;
+
 /** A field's values and how many contacts have each, most common first. */
 function FieldValues({ field }: { field: CustomField }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const q = useQuery({ queryKey: ['field-values', field.slug], queryFn: () => fieldBreakdown(field), staleTime: 5 * 60_000 });
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: fieldValuesKey(field.slug),
+    queryFn: () =>
+      fieldBreakdown(
+        field,
+        qc.getQueryData<FieldBreakdown>(fieldValuesKey(field.slug))?.values.map((v) => v.value),
+      ),
+    staleTime: FRESH,
+  });
   const [all, setAll] = useState(false);
   if (q.isLoading) return <Loading />;
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <Text tone="danger" style={{ padding: 14 }}>
         {describeCrmError(q.error)}
@@ -137,6 +153,16 @@ function FieldValues({ field }: { field: CustomField }) {
           <Text variant="bodyStrong">{v.count.toLocaleString()}</Text>
         </Row>
       ))}
+      {all && d.other ? (
+        <Row style={styles.valueRow}>
+          <Text variant="body" tone="muted" style={{ flex: 1 }}>
+            {t('fieldVals.other')}
+          </Text>
+          <Text variant="bodyStrong" tone="muted">
+            {d.other.toLocaleString()}
+          </Text>
+        </Row>
+      ) : null}
       {d.values.length > 10 ? (
         <Pressable onPress={() => setAll(!all)} style={{ paddingVertical: 8 }}>
           <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
@@ -144,13 +170,50 @@ function FieldValues({ field }: { field: CustomField }) {
           </Text>
         </Pressable>
       ) : null}
-      {d.scanned < d.total ? (
-        <Text variant="micro" tone="faint">
-          {t('fieldVals.partial', { scanned: d.scanned.toLocaleString(), total: d.total.toLocaleString() })}
+      <Row gap={6} style={{ alignItems: 'center' }}>
+        <Text variant="micro" tone="faint" style={{ flex: 1 }}>
+          {t('fieldVals.total', { count: d.total })} ·{' '}
+          {t('fieldVals.updated', { when: new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
         </Text>
-      ) : null}
+        {q.isFetching ? <ActivityIndicator size="small" color={colors.textFaint} /> : null}
+      </Row>
     </View>
   );
+}
+
+/**
+ * Loads every field's counts in the background, one field at a time, for the
+ * ones not saved yet or older than FRESH, so opening a field is instant.
+ */
+function useWarmFieldValues(fields: CustomField[]) {
+  const qc = useQueryClient();
+  const slugs = fields.map((f) => f.slug).join(',');
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      for (const f of fields) {
+        if (!live) return;
+        const key = fieldValuesKey(f.slug);
+        const st = qc.getQueryState(key);
+        if (st?.dataUpdatedAt && Date.now() - st.dataUpdatedAt < FRESH) continue;
+        await qc
+          .prefetchQuery({
+            queryKey: key,
+            queryFn: () =>
+              fieldBreakdown(
+                f,
+                qc.getQueryData<FieldBreakdown>(key)?.values.map((v) => v.value),
+              ),
+            staleTime: FRESH,
+          })
+          .catch(() => undefined);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- slugs stands for the field list
+  }, [slugs, qc]);
 }
 
 function OptionsInput({ options, onChange }: { options: string[]; onChange: (o: string[]) => void }) {

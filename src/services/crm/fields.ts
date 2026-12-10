@@ -268,7 +268,7 @@ const hasValueEntry = (f: CustomField): ContactFilterEntry =>
   }) as ContactFilterEntry;
 
 
-export type FieldBreakdown = { total: number; scanned: number; values: { value: string; count: number }[] };
+export type FieldBreakdown = { total: number; values: { value: string; count: number }[]; other: number; at: number };
 
 const show = (v: unknown): string[] => {
   if (v == null) return [];
@@ -278,24 +278,38 @@ const show = (v: unknown): string[] => {
   return s ? [s] : [];
 };
 
+const countWhere = async (entry: ContactFilterEntry) => (await crm().contacts.list({ filter: { type: 'app', conditions: [entry] } as ContactFilter, rows: 1 })).pagination.total;
+
 /**
- * The values stored in one field and how many contacts have each, most common
- * first. Reads only contacts that have a value, 100 at a time, up to `cap`;
- * `scanned < total` means the counts cover the first `scanned` of them.
+ * The values stored in one field and exactly how many contacts have each, most
+ * common first. Values are found in the latest 500 contacts that have one, plus
+ * every value found before (`known`), so the list grows as new values appear;
+ * each value is then counted by the server, like a segment. Values beyond the
+ * top 40 add up under `other`.
  */
-export const fieldBreakdown = async (f: CustomField, cap = 3000): Promise<FieldBreakdown> => {
-  const filter = { type: 'app', conditions: [hasValueEntry(f)] } as ContactFilter;
-  const first = await crm().contacts.list({ filter, rows: 100, page: 1 });
+export const fieldBreakdown = async (f: CustomField, known: string[] = []): Promise<FieldBreakdown> => {
+  const has = { type: 'app', conditions: [hasValueEntry(f)] } as ContactFilter;
+  const first = await crm().contacts.list({ filter: has, rows: 100, page: 1 });
   const total = first.pagination.total;
-  const pages = Math.min(first.pagination.pages, Math.ceil(cap / 100));
-  const all = [...first.data];
-  for (let p = 2; p <= pages; p += 5) {
-    const batch = await Promise.all(
-      Array.from({ length: Math.min(5, pages - p + 1) }, (_, i) => crm().contacts.list({ filter, rows: 100, page: p + i }).then((r) => r.data)),
+  const sample = [...first.data];
+  const pages = Math.min(first.pagination.pages, 5);
+  if (pages > 1) for (const r of await Promise.all(Array.from({ length: pages - 1 }, (_, i) => crm().contacts.list({ filter: has, rows: 100, page: i + 2 })))) sample.push(...r.data);
+  const seen = new Map<string, number>();
+  for (const c of sample) for (const v of show((c.custom_field_hash as Record<string, unknown> | undefined)?.[f.slug])) seen.set(v, (seen.get(v) ?? 0) + 1);
+  for (const v of known) if (!seen.has(v)) seen.set(v, 0);
+  const candidates = [...seen].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([v]) => v);
+  const type = String(f.dataType ?? 'text');
+  const values: { value: string; count: number }[] = [];
+  for (let i = 0; i < candidates.length; i += 6) {
+    const part = candidates.slice(i, i + 6);
+    const counts = await Promise.all(
+      part.map((value) =>
+        countWhere({ operator: null, field_id: f.slug, field_type: type, condition: type === 'date' ? 'is' : 'equal to', value } as ContactFilterEntry).catch(() => seen.get(value) ?? 0),
+      ),
     );
-    for (const b of batch) all.push(...b);
+    part.forEach((value, j) => counts[j] && values.push({ value, count: counts[j] }));
   }
-  const counts = new Map<string, number>();
-  for (const c of all) for (const v of show((c.custom_field_hash as Record<string, unknown> | undefined)?.[f.slug])) counts.set(v, (counts.get(v) ?? 0) + 1);
-  return { total, scanned: all.length, values: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)) };
+  values.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  const counted = values.reduce((n, v) => n + v.count, 0);
+  return { total, values, other: Math.max(0, total - counted), at: Date.now() };
 };
