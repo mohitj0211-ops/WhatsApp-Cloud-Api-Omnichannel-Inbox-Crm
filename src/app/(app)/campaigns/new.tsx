@@ -54,7 +54,7 @@ import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
-import { legacyEnabled } from '@/services/legacy';
+import { broadcastsEnabled, sendBroadcast } from '@/services/broadcasts';
 import { addToLibrary, unwrapMultipart } from '@/services/mediaLibrary';
 import { HeaderMediaChooser } from '@/components/whatsapp/HeaderMediaChooser';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
@@ -78,7 +78,8 @@ import {
   mappingComplete,
   previewAudience,
   sendTest,
-  sendViaOldPanel,
+  prepareCampaign,
+  claimTracking,
   contactForNumber,
   testReport as fetchTestReport,
   type TestReport,
@@ -90,7 +91,7 @@ import {
   type CampaignDraft,
   type RetargetGroup,
 } from '@/services/crm/campaigns';
-import { crm, describeCrmError } from '@/services/crm/client';
+import { describeCrmError } from '@/services/crm/client';
 import { countOptedOut } from '@/services/optout';
 import type { Lead } from '@/services/crm/leads';
 import { parseSheetFile } from '@/services/crm/sheets';
@@ -464,24 +465,38 @@ function NewCampaign() {
     try {
       const d = await draftOf();
       if (!d) return;
-      const res = await createCampaignDraft(d, ctx, (n) => setBusy(t('camp.loadingLeads', { count: n })));
+      const progress = (n: number) => setBusy(t('camp.loadingLeads', { count: n }));
+      // Sending now or at a set time goes out as a broadcast (drafts and repeats stay campaigns until sent).
+      if (when !== 'draft' && !d.repeat && broadcastsEnabled()) {
+        const prep = await prepareCampaign(d, ctx, progress);
+        if (!prep.receivers.length) throw new Error('noRecipients');
+        setBusy(t('camp.arming'));
+        const previewValues: Record<string, string> = {};
+        for (const sl of slots) previewValues[sl.key] = shown(sl.key) ?? '';
+        const out = await sendBroadcast(
+          d.channelId,
+          { name: d.name, values: previewValues, header: d.headerMedia?.link ?? null, audience: [audienceLabel, countLabel].filter(Boolean).join(' · '), skipped: prep.optedOut },
+          prep.legacy,
+          when === 'later' ? at : undefined,
+        );
+        await claimTracking(d.channelId, prep.tags, out.id);
+        void qc.invalidateQueries({ queryKey: ['broadcasts'] });
+        const extra =
+          (prep.skipped || prep.duplicates ? `\n${t('camp.dropped', { skipped: prep.skipped, duplicates: prep.duplicates })}` : '') +
+          (prep.incomplete ? `\n${t('camp.incomplete', { count: prep.incomplete })}` : '') +
+          (prep.optedOut ? `\n${t('optout.skipped', { count: prep.optedOut })}` : '');
+        showAlert(when === 'later' ? t('camp.scheduled') : t('camp.sending'), t('camp.recipients', { count: out.receivers }) + extra, 'success');
+        router.replace({ pathname: '/(app)/campaigns/[id]', params: { id: out.id } });
+        return;
+      }
+      const res = await createCampaignDraft(d, ctx, progress);
       let warn: string | null = null;
-      let viaOld = 0;
       if (when !== 'draft') {
         setBusy(t('camp.arming'));
         try {
           await triggerCampaign(res.campaign.id, when === 'later' ? at : undefined);
         } catch (err) {
-          if (isWebhookUnset(err) && !d.repeat && legacyEnabled()) {
-            // CRM v2 can't reach Meta for this number: the same campaign goes out through the old panel instead.
-            setBusy(t('camp.viaOldBusy'));
-            try {
-              viaOld = await sendViaOldPanel(d.channelId, d.name, res.legacy, when === 'later' ? at : undefined);
-              await crm().campaigns.delete(res.campaign.id).catch(() => undefined);
-            } catch (e2) {
-              warn = `${t('camp.webhookUnset')}\n${t('camp.viaOldFailed', { reason: (e2 as Error).message })}`;
-            }
-          } else warn = isWebhookUnset(err) ? t('camp.webhookUnset') : describeCrmError(err);
+          warn = isWebhookUnset(err) ? t('camp.webhookUnset') : describeCrmError(err);
         }
       }
       void qc.invalidateQueries({ queryKey: campaignKeys.all });
@@ -489,11 +504,6 @@ function NewCampaign() {
         (res.skipped || res.duplicates ? `\n${t('camp.dropped', { skipped: res.skipped, duplicates: res.duplicates })}` : '') +
         (res.incomplete ? `\n${t('camp.incomplete', { count: res.incomplete })}` : '') +
         (res.optedOut ? `\n${t('optout.skipped', { count: res.optedOut })}` : '');
-      if (viaOld) {
-        showAlert(when === 'later' ? t('camp.viaOldScheduled') : t('camp.viaOldSent'), `${t('camp.recipients', { count: viaOld })}\n${t('camp.viaOldNote')}${extra}`, 'success');
-        router.replace({ pathname: '/(app)/campaigns', params: { tab: 'legacy' } });
-        return;
-      }
       if (warn) showAlert(t('camp.savedNotSent'), warn + extra);
       else
         showAlert(

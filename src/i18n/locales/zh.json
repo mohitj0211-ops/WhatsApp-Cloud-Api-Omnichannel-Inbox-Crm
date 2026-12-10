@@ -1012,12 +1012,7 @@
       "contact_trashed": "The contact is in the trash.",
       "cancelled_by_user": "Cancelled."
     },
-    "viaOldBusy": "Sending through the old panel…",
-    "viaOldSent": "Sent through the old panel",
-    "viaOldScheduled": "Scheduled in the old panel",
-    "viaOldNote": "This number's link to Meta in the new system needs reconnecting, so it went out through the old panel. Its report is under Campaigns → From old panel.",
-    "viaOldFailed": "Sending through the old panel also failed: {{reason}}",
-    "webhookUnsetDraft": "This number's link to Meta in the new system needs reconnecting, so a saved draft can't start here. Make it again with New campaign (same template and audience): when you send, it goes out through the old panel automatically."
+    "webhookUnsetDraft": "Saved drafts can't start from here yet. Make it again with New campaign (same template and audience) and send it from there."
   },
   "trash": {
     "title": "回收站",
@@ -1545,10 +1540,10 @@
     "featCampaignsHint": "Approved templates, sent to the right people at the right time"
   },
   "legacy": {
-    "tab": "From old panel",
-    "note": "Campaigns created in the old WA Starbuz panel for {{channel}}. View only: they keep running from the old panel. Tap one for its report.",
+    "tab": "Earlier campaigns",
+    "note": "Campaigns sent earlier for {{channel}}. View only. Tap one for its report.",
     "noChannel": "Pick a default WhatsApp channel first.",
-    "empty": "No campaigns in the old panel yet.",
+    "empty": "No earlier campaigns.",
     "sent": "Sent",
     "failed": "Failed",
     "buttons": "Button replies",
@@ -1805,5 +1800,15 @@
     "failed": "Couldn't do that",
     "unavailable": "Your files couldn't be loaded right now. Try again in a moment.",
     "templateFailed": "The template's media couldn't be loaded. Upload the file instead."
+  },
+  "bc": {
+    "queued": "{{count}} still in the queue",
+    "created": "Created",
+    "scheduledFor": "Scheduled for",
+    "completed": "Completed",
+    "recipients": "Recipients",
+    "buttonTaps": "Button taps",
+    "message": "Message",
+    "cancelledDone": "Campaign cancelled. Nothing was sent."
   }
 }

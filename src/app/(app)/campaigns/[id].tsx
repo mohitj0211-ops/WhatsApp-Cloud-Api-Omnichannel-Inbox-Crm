@@ -13,7 +13,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { BroadcastView } from '@/components/campaigns/Broadcast';
 import { campaignKeys, useStateColor } from '@/components/campaigns/shared';
+import { isBroadcastId } from '@/services/broadcasts';
 import { Button, Card, Chip, Input, Row, Screen, Sheet, StatTile, StatusPill, Text } from '@/components/ui';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useTemplates, useWaChannels } from '@/hooks/queries';
@@ -52,7 +54,13 @@ const ROW_FILTERS: RowFilter[] = [
   { key: 'failed', status: 'failed', exact: false },
 ];
 
-export default function CampaignScreen() {
+export default function CampaignRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // Broadcasts have their own record and page; everything else is a CRM campaign.
+  return isBroadcastId(id) ? <BroadcastView id={id} /> : <CampaignScreen />;
+}
+
+function CampaignScreen() {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
   const qc = useQueryClient();

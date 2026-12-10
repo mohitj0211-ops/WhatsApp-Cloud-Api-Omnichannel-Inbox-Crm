@@ -20,10 +20,10 @@ import { buildContactFilter, type LeadFilter } from '@/lib/filters';
 import { normalizePhone, phoneKey } from '@/lib/phone';
 import { optedOutKeys, syncOptOuts } from '@/services/optout';
 import type { VariableSource } from '@/stores/whatsapp';
-import { activeClientId, crm } from './client';
+import { crm } from './client';
 import { createLead, findLeadByPhone, getLead, toLead, type Lead } from './leads';
 import { inboxFor } from '@/services/inbox/manager';
-import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { activeAccountId } from '@/stores/accounts';
 import { trackingCodes, relabelTracking } from '@/services/links';
 import { env } from '@/config/env';
 import { buildSendComponents, TRACK_AUTO, FIELD_TOKEN, fillTokensStrict, leadValue, parseTemplate, sendTemplate, slotsOf, type MediaFormat, type Slot } from './whatsapp';
@@ -216,7 +216,18 @@ export type CreateResult = { campaign: Campaign; receivers: number; skipped: num
  * gets their own values. Someone whose value for a variable is empty is left
  * out (WhatsApp refuses empty parameters) and counted in `incomplete`.
  */
-export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress?: (n: number) => void): Promise<CreateResult> => {
+type Prepared = Omit<CreateResult, 'campaign' | 'receivers'> & {
+  receivers: { waba: string; custom_fields: { id: string; value: string }[] }[];
+  messages: { channel: { id: string }; message: ReturnType<typeof templateMessage> }[];
+  extra: Record<string, unknown>;
+  tags: string[];
+};
+
+/**
+ * Works out everyone who gets the campaign and their own values, without
+ * creating anything: the shared work behind a draft and a broadcast.
+ */
+export const prepareCampaign = async (d: CampaignDraft, ctx: Ctx, onProgress?: (n: number) => void): Promise<Prepared> => {
   const plan: { slot: Slot; varId: string | null; link?: boolean }[] = planVariables(slotsOf(parseTemplate(d.template.components)), d.mapping);
   const values: Record<string, string> = {};
   let nextVar = plan.filter((p) => p.varId).length;
@@ -313,41 +324,30 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
       if (codes[j]) h.f!.value = `${env.trackBase}${codes[j]}`;
     });
   }
-  const res = await crm().campaigns.createBulk({ name: d.name, audience: { receivers }, messages, ...extra });
-  if (linkUsed && linkTag !== tag) await relabelTracking(d.channelId, linkTag, res.campaign.id).catch(() => undefined);
-  if (tag) await relabelTracking(d.channelId, tag, res.campaign.id).catch(() => undefined);
   const legacy: LegacyPayload = {
     message: templateMessage(d, values),
     receivers: receivers.map((r) => ({ to: r.waba.replace(/\D/g, ''), variables: Object.fromEntries(r.custom_fields.map((f) => [f.id, f.value])) })),
   };
-  return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete, optedOut, legacy };
+  const tags = [...new Set([tag, linkUsed ? linkTag : ''].filter(Boolean))];
+  return { receivers, messages, extra, tags, skipped, duplicates, incomplete, optedOut, legacy };
+};
+
+/** Gives link clicks recorded under a prepared campaign's stand-in tags to its real id. */
+export const claimTracking = async (channelId: string, tags: string[], id: string) => {
+  for (const tg of tags) await relabelTracking(channelId, tg, id).catch(() => undefined);
 };
 
 /**
- * Sends a prepared campaign through the old panel (via the WA Starbuz
- * connector), for channels whose CRM v2 link to Meta is broken. Audiences over
- * 5,000 go as numbered parts. `at` schedules it; nothing means now.
+ * Builds the audience and creates the campaign as a draft (nothing is sent).
+ * Every audience, re-targets included, becomes a receiver file so each person
+ * gets their own values. Someone whose value for a variable is empty is left
+ * out (WhatsApp refuses empty parameters) and counted in `incomplete`.
  */
-export const sendViaOldPanel = async (channelId: string, title: string, legacy: LegacyPayload, at?: Date): Promise<number> => {
-  if (!env.legacyUrl) throw new Error('oldPanelUnavailable');
-  const parts = Math.ceil(legacy.receivers.length / 5000);
-  let sent = 0;
-  for (let i = 0; i < parts; i += 1) {
-    const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/campaigns/send`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), 'content-type': 'application/json' },
-      body: JSON.stringify({
-        title: parts > 1 ? `${title} (part ${i + 1}/${parts})` : title,
-        message: legacy.message,
-        receivers: legacy.receivers.slice(i * 5000, (i + 1) * 5000),
-        schedule: at ? at.getTime() : 0,
-      }),
-    });
-    const body = (await res.json().catch(() => ({}))) as { receivers?: number; error?: string; detail?: string };
-    if (!res.ok) throw new Error(`${body.error ?? 'old_panel_error'}${body.detail ? `: ${body.detail}` : ''}${sent ? ` (after ${sent} were sent)` : ''}`);
-    sent += body.receivers ?? 0;
-  }
-  return sent;
+export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress?: (n: number) => void): Promise<CreateResult> => {
+  const p = await prepareCampaign(d, ctx, onProgress);
+  const res = await crm().campaigns.createBulk({ name: d.name, audience: { receivers: p.receivers }, messages: p.messages, ...p.extra });
+  await claimTracking(d.channelId, p.tags, res.campaign.id);
+  return { campaign: res.campaign, receivers: res.receivers, skipped: p.skipped, duplicates: p.duplicates, incomplete: p.incomplete, optedOut: p.optedOut, legacy: p.legacy };
 };
 
 /**

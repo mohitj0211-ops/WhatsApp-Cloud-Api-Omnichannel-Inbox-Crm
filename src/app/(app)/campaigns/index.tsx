@@ -12,8 +12,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { BroadcastCard, broadcastKeys } from '@/components/campaigns/Broadcast';
 import { LegacyCampaigns } from '@/components/campaigns/LegacyCampaigns';
 import { campaignKeys, useStateColor } from '@/components/campaigns/shared';
+import { broadcastListState, broadcastsEnabled, listBroadcasts, type Broadcast } from '@/services/broadcasts';
 import { legacyCampaigns, legacyEnabled } from '@/services/legacy';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
@@ -35,6 +37,7 @@ type Tab = CampaignStatus | 'all' | 'legacy';
 
 const templateOf = (c: Campaign) => (c.messages?.[0]?.message as { template?: { name?: string } } | undefined)?.template?.name ?? '';
 const channelOf = (c: Campaign) => c.messages?.[0]?.channel?.id ?? '';
+type ListRow = { kind: 'crm'; id: string; at: number; c: Campaign } | { kind: 'bc'; id: string; at: number; b: Broadcast };
 const fmt = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function CampaignsScreen() {
@@ -72,7 +75,9 @@ function CampaignsScreen() {
     staleTime: 60_000,
   });
   const oldRows = useMemo(() => old.data?.pages.flatMap((p) => p.rows) ?? [], [old.data]);
-  const pull = usePullRefresh(() => Promise.all([q.refetch(), everything.refetch(), old.refetch()]));
+  // Broadcasts sent from this dashboard: listed with the other campaigns.
+  const bc = useQuery({ queryKey: broadcastKeys.list(channelId), queryFn: () => listBroadcasts(channelId!), enabled: broadcastsEnabled() && !!channelId, staleTime: 30_000 });
+  const pull = usePullRefresh(() => Promise.all([q.refetch(), everything.refetch(), old.refetch(), bc.refetch()]));
   const channels = useWaChannels();
   const channelName = (id: string) => channels.data?.find((c) => c.id === id)?.name ?? '';
 
@@ -80,19 +85,30 @@ function CampaignsScreen() {
     // The status is also checked here: the server has been seen to return every campaign whatever the filter.
     const all = (q.data?.pages.flatMap((p) => p.data) ?? []).filter((c) => status === 'all' || c.status === status);
     const term = search.trim().toLowerCase();
-    return term ? all.filter((c) => c.name.toLowerCase().includes(term) || templateOf(c).toLowerCase().includes(term)) : all;
-  }, [q.data, search, status]);
+    const crmRows: ListRow[] = (term ? all.filter((c) => c.name.toLowerCase().includes(term) || templateOf(c).toLowerCase().includes(term)) : all).map((c) => ({
+      kind: 'crm',
+      id: c.id,
+      at: Date.parse(c.createdAt) || 0,
+      c,
+    }));
+    const bcRows: ListRow[] = (bc.data ?? [])
+      .filter((b) => status === 'all' || broadcastListState(b) === status)
+      .filter((b) => !term || b.name.toLowerCase().includes(term) || b.template.toLowerCase().includes(term))
+      .map((b) => ({ kind: 'bc', id: b.id, at: b.createdAt, b }));
+    return [...bcRows, ...crmRows].sort((x, y) => y.at - x.at);
+  }, [q.data, bc.data, search, status]);
 
   const summary = useMemo(() => {
     const counts: Record<CampaignState, number> = { draft: 0, scheduled: 0, sending: 0, completed: 0, failed: 0, cancelled: 0 };
     for (const c of everything.data?.pages.flatMap((p) => p.data) ?? []) counts[campaignState(c)] += 1;
+    for (const b of bc.data ?? []) counts[broadcastListState(b)] += 1;
     for (const c of oldRows) {
       const st = c.status === 'completed' ? 'completed' : c.status === 'scheduled' || c.status === 'pending' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
       counts[st] += 1;
     }
     return counts;
-  }, [everything.data, oldRows]);
-  const loadedAll = everything.data?.pages.reduce((n, p) => n + p.data.length, 0) ?? 0;
+  }, [everything.data, oldRows, bc.data]);
+  const loadedAll = (everything.data?.pages.reduce((n, p) => n + p.data.length, 0) ?? 0) + (bc.data?.length ?? 0);
 
   // There is no server-side search (and the status filter may be ignored): while a search or tab
   // finds nothing, older pages are fetched (up to 10).
@@ -203,7 +219,11 @@ function CampaignsScreen() {
       // Only cards near the screen mount, so only they load their delivery numbers.
       renderItem={({ item }) => (
         <View style={[styles.item, desktop && styles.itemWide]}>
-          <CampaignCard campaign={item} channel={channelName(channelOf(item))} />
+          {item.kind === 'bc' ? (
+            <BroadcastCard b={item.b} channelId={channelId!} channel={channelName(channelId!)} />
+          ) : (
+            <CampaignCard campaign={item.c} channel={channelName(channelOf(item.c))} />
+          )}
         </View>
       )}
       ListHeaderComponent={header}
