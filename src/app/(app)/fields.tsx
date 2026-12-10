@@ -153,7 +153,7 @@ function FieldValues({ field }: { field: CustomField }) {
           <Text variant="bodyStrong">{v.count.toLocaleString()}</Text>
         </Row>
       ))}
-      {all && d.other ? (
+      {(all || d.values.length <= 10) && d.other ? (
         <Row style={styles.valueRow}>
           <Text variant="body" tone="muted" style={{ flex: 1 }}>
             {t('fieldVals.other')}

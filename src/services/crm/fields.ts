@@ -282,7 +282,7 @@ const countWhere = async (entry: ContactFilterEntry) => (await crm().contacts.li
 
 /**
  * The values stored in one field and exactly how many contacts have each, most
- * common first. Values are found in the latest 500 contacts that have one, plus
+ * common first. Values are found in 1,000 contacts spread over the whole list, plus
  * every value found before (`known`), so the list grows as new values appear;
  * each value is then counted by the server, like a segment. Values beyond the
  * top 40 add up under `other`.
@@ -292,8 +292,10 @@ export const fieldBreakdown = async (f: CustomField, known: string[] = []): Prom
   const first = await crm().contacts.list({ filter: has, rows: 100, page: 1 });
   const total = first.pagination.total;
   const sample = [...first.data];
-  const pages = Math.min(first.pagination.pages, 5);
-  if (pages > 1) for (const r of await Promise.all(Array.from({ length: pages - 1 }, (_, i) => crm().contacts.list({ filter: has, rows: 100, page: i + 2 })))) sample.push(...r.data);
+  // Pages spread over the whole list (newest to oldest), so old values are found too.
+  const n = first.pagination.pages;
+  const picks = [...new Set(Array.from({ length: Math.min(n, 10) - 1 }, (_, i) => Math.round(((i + 1) * (n - 1)) / Math.max(1, Math.min(n, 10) - 1)) + 1))].filter((p) => p > 1);
+  for (const r of await Promise.all(picks.map((page) => crm().contacts.list({ filter: has, rows: 100, page }).catch(() => null)))) if (r) sample.push(...r.data);
   const seen = new Map<string, number>();
   for (const c of sample) for (const v of show((c.custom_field_hash as Record<string, unknown> | undefined)?.[f.slug])) seen.set(v, (seen.get(v) ?? 0) + 1);
   for (const v of known) if (!seen.has(v)) seen.set(v, 0);
