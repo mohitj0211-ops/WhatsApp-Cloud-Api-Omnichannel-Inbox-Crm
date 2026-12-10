@@ -409,8 +409,9 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
       <View style={{ flex: 1, gap: 4 }}>
         {current ? (
           <>
-            <Row gap={8} style={{ alignItems: 'center' }}>
-              <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {/* Phones: the name gets its own line (it wraps rather than being cut). */}
+            <Row gap={8} style={{ alignItems: 'center', flexWrap: desktop ? 'nowrap' : 'wrap' }}>
+              <Text variant="bodyStrong" numberOfLines={desktop ? 1 : 2} style={{ flexShrink: 1 }}>
                 {current.name}
               </Text>
               <CategoryBadge category={current.category} />
@@ -427,9 +428,11 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
         )}
       </View>
       <View style={[styles.change, { backgroundColor: colors.primarySoft }]}>
-        <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
-          {current ? t('tplCard.change') : t('tplCard.browse')}
-        </Text>
+        {desktop || !current ? (
+          <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
+            {current ? t('tplCard.change') : t('tplCard.browse')}
+          </Text>
+        ) : null}
         <ChevronDown size={14} color={colors.primary} />
       </View>
     </Pressable>
