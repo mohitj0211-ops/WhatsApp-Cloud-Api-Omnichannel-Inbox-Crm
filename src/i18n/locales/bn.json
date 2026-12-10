@@ -1663,7 +1663,9 @@
     "fieldHint_other": "{{count}} approved templates to choose from",
     "change": "Change",
     "browse": "Browse",
-    "clickToPreview": "Click a template to preview it here."
+    "clickToPreview": "Click a template to preview it here.",
+    "useNext": "Use this template",
+    "selected": "Selected: {{name}} (click it again to use it)"
   },
   "optout": {
     "include": "Also send to people who opted out",
@@ -1752,5 +1754,28 @@
     "blocked": "Notifications are blocked",
     "blockedBody": "Allow notifications for WA Starbuz in your phone or browser settings, then reopen the app.",
     "noToken": "This browser couldn't get a push address. Try Chrome, or the Android app."
+  },
+  "media": {
+    "noneYet": "No {{kind}} chosen yet",
+    "needOne": "This template needs a {{kind}} at the top",
+    "newUpload": "New upload: saved to your files when sent",
+    "from": {
+      "library": "From your files",
+      "template": "The template's own media",
+      "default": "The template's saved default"
+    },
+    "upload": "Upload new",
+    "library": "Your files",
+    "libraryCount": "Your files ({{count}})",
+    "useTemplate": "Use template's {{kind}}",
+    "libraryTitle": "Your {{kind}} files",
+    "libraryHint": "Files you uploaded before. Pick one to use it again, no upload needed.",
+    "libraryEmpty": "No {{kind}} files yet. Anything you upload for a send is saved here.",
+    "remove": "Remove",
+    "removeTitle": "Remove from your files?",
+    "removeBody": "\"{{name}}\" will no longer be listed. Messages already sent keep it.",
+    "failed": "Couldn't do that",
+    "unavailable": "Your files couldn't be loaded right now. Try again in a moment.",
+    "templateFailed": "The template's media couldn't be loaded. Upload the file instead."
   }
 }

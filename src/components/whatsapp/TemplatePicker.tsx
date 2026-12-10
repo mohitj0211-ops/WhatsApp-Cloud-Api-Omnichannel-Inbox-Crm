@@ -27,10 +27,11 @@ import {
   MessageSquareText,
   MousePointerClick,
   Video,
+  ArrowRight,
 } from 'lucide-react-native';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Button, Row, SearchField, Sheet, Text } from '@/components/ui';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
@@ -157,7 +158,7 @@ function Pill({ label, on, onPress, color, icon }: { label: string; on: boolean;
 }
 
 /** The big preview of one template, with its facts and the choose button. */
-function TemplateFocus({ tpl, chosen, onUse, onBack }: { tpl: Template; chosen: boolean; onUse: () => void; onBack?: () => void }) {
+function TemplateFocus({ tpl, chosen, onUse, onBack }: { tpl: Template; chosen: boolean; onUse?: () => void; onBack?: () => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const parsed = parseTemplate(tpl.components);
@@ -192,7 +193,7 @@ function TemplateFocus({ tpl, chosen, onUse, onBack }: { tpl: Template; chosen: 
           {t('tplCard.sampleNote')}
         </Text>
       </ScrollView>
-      <Button title={chosen ? t('tplCard.chosen') : t('tplCard.use')} icon={chosen ? <Check size={18} color="#fff" /> : undefined} onPress={onUse} />
+      {onUse ? <Button title={chosen ? t('tplCard.chosen') : t('tplCard.use')} icon={chosen ? <Check size={18} color="#fff" /> : undefined} onPress={onUse} /> : null}
     </View>
   );
 }
@@ -283,7 +284,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
     const f = templateFolder(item);
     return (
       <Pressable
-        onPress={() => setFocusId(item.id)}
+        onPress={() => (focusId === item.id ? pick(item) : setFocusId(item.id))}
         // Double-click chooses straight away on wide screens.
         {...(desktop ? ({ onDoubleClick: () => pick(item) } as object) : {})}
         style={(state) => [
@@ -371,11 +372,15 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
     </View>
   );
 
+  // The picker fits the window, so its "Use this template" bar is always on screen.
+  const { height: winH } = useWindowDimensions();
+  const paneH = Math.max(360, Math.min(640, winH - 260));
+
   const listView = (
     <FlatList
       data={list}
       keyExtractor={(x) => x.id}
-      style={{ maxHeight: desktop ? 470 : undefined, flexGrow: desktop ? 0 : 1 }}
+      style={{ flex: 1 }}
       contentContainerStyle={{ paddingBottom: 8 }}
       ListEmptyComponent={templates.isLoading ? <ActivityIndicator color={colors.primary} style={{ margin: 16 }} /> : <Text tone="muted">{t('wa.noApproved')}</Text>}
       renderItem={card}
@@ -448,9 +453,27 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
           subtitle={t('followup.approvedOnly')}
           scroll={false}
           width={desktop ? 1180 : undefined}
+          footer={
+            focus ? (
+              <Row gap={12} style={{ alignItems: 'center' }}>
+                <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                  {t('tplCard.selected', { name: focus.name })}
+                </Text>
+                <Button
+                  title={focus.id === value ? t('tplCard.chosen') : t('tplCard.useNext')}
+                  icon={focus.id === value ? <Check size={18} color="#fff" /> : <ArrowRight size={18} color="#fff" />}
+                  onPress={() => pick(focus)}
+                />
+              </Row>
+            ) : (
+              <Text variant="caption" tone="muted" center>
+                {t('tplCard.clickToPreview')}
+              </Text>
+            )
+          }
         >
           {desktop ? (
-            <Row gap={18} style={{ alignItems: 'stretch', height: 640 }}>
+            <Row gap={18} style={{ alignItems: 'stretch', height: paneH }}>
               {sidebar}
               <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
                 {filters}
@@ -458,7 +481,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
               </View>
               <View style={[styles.focusPane, { borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.lg }]}>
                 {focus ? (
-                  <TemplateFocus tpl={focus} chosen={focus.id === value} onUse={() => pick(focus)} />
+                  <TemplateFocus tpl={focus} chosen={focus.id === value} />
                 ) : (
                   <Text tone="muted" center style={{ marginTop: 40 }}>
                     {t('tplCard.clickToPreview')}
@@ -467,11 +490,11 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
               </View>
             </Row>
           ) : focus ? (
-            <View style={{ height: 620 }}>
-              <TemplateFocus tpl={focus} chosen={focus.id === value} onUse={() => pick(focus)} onBack={() => setFocusId(null)} />
+            <View style={{ height: paneH }}>
+              <TemplateFocus tpl={focus} chosen={focus.id === value} onBack={() => setFocusId(null)} />
             </View>
           ) : (
-            <View style={{ gap: 12, height: 620 }}>
+            <View style={{ gap: 12, height: paneH }}>
               {filters}
               {listView}
             </View>

@@ -27,7 +27,6 @@ import {
   Hash,
   Layers,
   MessageSquareText,
-  Paperclip,
   Send,
   Target,
   UserCheck,
@@ -50,6 +49,8 @@ import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
+import { addToLibrary } from '@/services/mediaLibrary';
+import { HeaderMediaChooser } from '@/components/whatsapp/HeaderMediaChooser';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useVariableFields, VariableMapper } from '@/components/whatsapp/VariableMapper';
@@ -89,6 +90,7 @@ import { parseSheetFile } from '@/services/crm/sheets';
 import {
   FIELD_TOKEN,
   pickChannel,
+  parseTemplate,
   parseTemplateForSend,
   reusableHeaderUrl,
   senderContext,
@@ -163,6 +165,9 @@ function NewCampaign() {
   const [template, setTemplate] = useState<Template | null>(null);
   const [mapping, setMapping] = useState<Record<string, VariableSource>>({});
   const [media, setMedia] = useState<PickedFile | null>(null);
+  // An already-hosted file: one from the channel's library, or the template's own sample re-hosted.
+  const [linkPick, setLinkPick] = useState<{ link: string; name: string; source: 'library' | 'template' } | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
   // A template belongs to its channel: if the channel changes under us (the picked one went inactive), start over.
   const [templateOn, setTemplateOn] = useState(channel);
   if (channel !== templateOn) {
@@ -171,6 +176,7 @@ function NewCampaign() {
       setTemplate(null);
       setMapping({});
       setMedia(null);
+      setLinkPick(null);
     }
   }
 
@@ -257,6 +263,7 @@ function NewCampaign() {
     // Every variable starts empty: nothing guessed.
     setMapping({});
     setMedia(null);
+    setLinkPick(null);
     if (!name.trim()) setName(`${tpl.name} · ${new Date().toLocaleDateString()}`);
   };
 
@@ -293,7 +300,28 @@ function NewCampaign() {
     if (!f) return;
     if (f.size && f.size > MAX_BYTES[mediaFormat])
       return showAlert(t('wa.tooLarge'), t('wa.tooLargeBody', { mb: Math.round(MAX_BYTES[mediaFormat] / 1048576) }));
+    setLinkPick(null);
     setMedia(f);
+  };
+
+  /** The media the template was approved with: fetched once, hosted like an upload, then reusable. */
+  const templateSample = template && mediaFormat ? parseTemplate(template.components).header.mediaUrl : undefined;
+  const applyTemplateMedia = async () => {
+    if (!templateSample || !mediaFormat || !channel) return;
+    setMediaBusy(true);
+    try {
+      const blob = await (await fetch(templateSample)).blob();
+      const ext = mediaFormat === 'IMAGE' ? 'jpg' : mediaFormat === 'VIDEO' ? 'mp4' : 'pdf';
+      const fileName = `${template!.name}.${ext}`;
+      const link = await uploadSendMedia(mediaFormat, { uri: templateSample, name: fileName, mimeType: blob.type || 'application/octet-stream', size: blob.size, file: blob });
+      void addToLibrary(channel, { link, name: fileName, format: mediaFormat, size: blob.size, mime: blob.type });
+      setMedia(null);
+      setLinkPick({ link, name: fileName, source: 'template' });
+    } catch {
+      showAlert(t('media.failed'), t('media.templateFailed'));
+    } finally {
+      setMediaBusy(false);
+    }
   };
 
   const pickFile = async () => {
@@ -324,16 +352,20 @@ function NewCampaign() {
   const draftOf = async (forTest = false): Promise<CampaignDraft | null> => {
     if (!channel || !template || (!audience && !forTest)) return null;
     let link = mediaFormat && parsed ? reusableHeaderUrl(parsed) : undefined;
-    if (mediaFormat && media) {
-      link = uploaded.current?.uri === media.uri ? uploaded.current.link : await uploadSendMedia(mediaFormat, media);
+    if (mediaFormat && linkPick) link = linkPick.link;
+    else if (mediaFormat && media) {
+      const fresh = uploaded.current?.uri !== media.uri;
+      link = fresh ? await uploadSendMedia(mediaFormat, media) : uploaded.current!.link;
       uploaded.current = { uri: media.uri, link };
+      // Kept in the channel's library so it can be picked next time without uploading again.
+      if (fresh) void addToLibrary(channel, { link, name: media.name, format: mediaFormat, size: media.size, mime: media.mimeType });
     }
     return {
       name: name.trim() || template.name,
       channelId: channel,
       template,
       mapping,
-      headerMedia: mediaFormat && link ? { format: mediaFormat, link, filename: media?.name } : undefined,
+      headerMedia: mediaFormat && link ? { format: mediaFormat, link, filename: linkPick?.name ?? media?.name } : undefined,
       audience: audience ?? { kind: 'numbers', text: '' },
       repeat: when === 'later' && repeat !== 'off' ? { every: 1, unit: repeat } : undefined,
       includeOptedOut,
@@ -344,7 +376,7 @@ function NewCampaign() {
   const problem = (): string | null => {
     if (!template) return t('camp.needTemplate');
     if (!mappingComplete(template, mapping)) return t('wa.fillVariables');
-    if (mediaFormat && !media && !(parsed && reusableHeaderUrl(parsed))) return t('wa.needMedia');
+    if (mediaFormat && !media && !linkPick && !(parsed && reusableHeaderUrl(parsed))) return t('wa.needMedia');
     if (!audience) return t('camp.needAudience');
     if (kind !== 'retarget' && count === 0) return t('camp.noRecipients');
     if (audience && needsFixedValues({ template, mapping, audience })) return t('camp.numbersNeedFixed');
@@ -469,7 +501,7 @@ function NewCampaign() {
 
   // Each step is complete on its own; Next names what is still missing.
   const step1 = !!template && !!name.trim();
-  const step2 = !!template && mappingComplete(template, mapping) && !(mediaFormat && !media && !(parsed && reusableHeaderUrl(parsed)));
+  const step2 = !!template && mappingComplete(template, mapping) && !(mediaFormat && !media && !linkPick && !(parsed && reusableHeaderUrl(parsed)));
   const step3 = !!audience && (kind === 'retarget' || (count ?? 0) > 0);
   const step4 = !(when === 'later' && isOverdue(new Date(at.getTime() - 60_000)));
   const blocker = template ? problem() : null;
@@ -621,24 +653,27 @@ function NewCampaign() {
           {mediaFormat ? (
             <View style={{ gap: 8 }}>
               <Text variant="bodyStrong">{t('wa.headerMedia')}</Text>
-              <Pressable
-                onPress={() => void pickMedia()}
-                style={[styles.drop, { borderColor: media || defaultMedia ? colors.success : colors.borderStrong, borderRadius: radius.md }]}
-              >
-                <Paperclip size={20} color={media || defaultMedia ? colors.success : colors.primary} />
-                <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                  {media
-                    ? media.name
-                    : defaultMedia
-                      ? t('wa.usingDefault', { name: defaultMedia.filename || t(`wa.headerType.${mediaFormat}`).toLowerCase() })
-                      : t('wa.pickMedia', { kind: t(`wa.headerType.${mediaFormat}`).toLowerCase() })}
-                </Text>
-                {!media && defaultMedia ? (
-                  <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
-                    {t('wa.changeMedia')}
-                  </Text>
-                ) : null}
-              </Pressable>
+              <HeaderMediaChooser
+                channelId={channel}
+                format={mediaFormat}
+                busy={mediaBusy}
+                templateSample={templateSample}
+                choice={
+                  media
+                    ? { kind: 'file', name: media.name, uri: media.uri }
+                    : linkPick
+                      ? { kind: 'link', ...linkPick }
+                      : defaultMedia
+                        ? { kind: 'link', name: defaultMedia.filename || t(`wa.headerType.${mediaFormat}`), link: defaultMedia.link, source: 'default' }
+                        : null
+                }
+                onUpload={() => void pickMedia()}
+                onChoose={(f) => {
+                  setMedia(null);
+                  setLinkPick({ link: f.link, name: f.name, source: 'library' });
+                }}
+                onUseTemplate={() => void applyTemplateMedia()}
+              />
             </View>
           ) : null}
           {slots.length ? (
