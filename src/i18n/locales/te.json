@@ -1928,7 +1928,8 @@
       "duplicate": "Duplicate",
       "download": "Download report",
       "remove": "Delete",
-      "edit": "Edit"
+      "edit": "Edit",
+      "delete": "Delete"
     },
     "t": {
       "immediate": "Immediate",
@@ -1946,7 +1947,11 @@
     "d": {
       "compact": "Compact",
       "comfortable": "Comfortable"
-    }
+    },
+    "delQ": "Delete this campaign?",
+    "delBody": "It leaves this list. Messages already sent stay with the people who got them.",
+    "delScheduled": "It is scheduled: deleting it also cancels the send.",
+    "delOld": "It is deleted from the old panel too, with its report. Messages already sent stay with the people who got them."
   },
   "saveReply": {
     "title": "Save reply as",

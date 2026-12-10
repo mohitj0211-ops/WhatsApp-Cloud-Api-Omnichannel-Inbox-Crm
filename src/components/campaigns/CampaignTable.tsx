@@ -41,6 +41,8 @@ export type TableRow = {
   /** Ready broadcasts: opens it in the wizard to change before sending. */
   edit?: () => void;
   duplicate?: () => void;
+  /** Deletes the campaign (asks first). */
+  del?: () => void;
   remove?: () => void;
   download?: () => void;
 };
@@ -267,6 +269,7 @@ function Actions({ r, onOpen, labels, size = 16 }: { r: TableRow; onOpen: (r: Ta
   else items.push({ key: 'report', icon: <BarChart3 size={size} color={colors.primary} />, label: t('ctable.a.report'), on: () => onOpen(r), color: colors.primary });
   if (r.duplicate) items.push({ key: 'dup', icon: <Copy size={size} color={colors.warning} />, label: t('ctable.a.duplicate'), on: r.duplicate, color: colors.warning });
   if (r.download) items.push({ key: 'dl', icon: <Download size={size} color={colors.success} />, label: t('ctable.a.download'), on: r.download, color: colors.success });
+  if (r.del) items.push({ key: 'del', icon: <Trash2 size={size} color={colors.danger} />, label: t('ctable.a.delete'), on: r.del, color: colors.danger });
   if (r.remove) items.push({ key: 'rm', icon: r.kind === 'draft' ? <Trash2 size={size} color={colors.danger} /> : <X size={size} color={colors.danger} />, label: t('ctable.a.remove'), on: r.remove, color: colors.danger });
   return (
     <Row gap={labels ? 14 : 2} style={{ alignItems: 'center', flexWrap: labels ? 'wrap' : 'nowrap' }}>

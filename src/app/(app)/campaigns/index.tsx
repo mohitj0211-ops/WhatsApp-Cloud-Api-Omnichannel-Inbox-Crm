@@ -28,6 +28,8 @@ import {
   broadcastListState,
   broadcastsEnabled,
   cancelBroadcast,
+  deleteBroadcast,
+  deleteOldCampaign,
   copyIdOf,
   getBroadcast,
   listBroadcasts,
@@ -132,6 +134,18 @@ function CampaignsScreen() {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
   };
+  // Delete, for any campaign that isn't going out right now.
+  const deleteRow = (name: string, run: () => Promise<unknown>, note?: string) => async () => {
+    const ok = await confirmAction({ title: t('ctable.delQ'), message: `${name}\n${note ?? t('ctable.delBody')}`, confirmText: t('ctable.a.delete'), cancelText: t('common.back'), destructive: true });
+    if (!ok) return;
+    try {
+      await run();
+      void qc.invalidateQueries({ queryKey: ['broadcasts'] });
+      void qc.invalidateQueries({ queryKey: ['legacy-campaigns'] });
+    } catch (e) {
+      showAlert(t('camp.actionFailed'), (e as Error).message);
+    }
+  };
   const header = [t('ctable.csv.campaign'), t('camp.stat.sent'), t('camp.stat.delivered'), t('camp.stat.read'), t('camp.stat.replied'), t('camp.stat.failed')];
   const downloadBroadcast = (b: Broadcast) => async () => {
     try {
@@ -173,6 +187,7 @@ function CampaignsScreen() {
         edit: st === 'ready' ? () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), edit: b.id } }) : undefined,
         download: st === 'sending' || st === 'completed' ? downloadBroadcast(b) : undefined,
         remove: st === 'ready' ? discardRow(b) : undefined,
+        del: st !== 'ready' && st !== 'sending' ? deleteRow(b.name, () => deleteBroadcast(channelId!, b.id), st === 'scheduled' ? t('ctable.delScheduled') : undefined) : undefined,
       });
     }
     for (const c of crm.data?.pages.flatMap((p) => p.data) ?? []) {
@@ -185,7 +200,11 @@ function CampaignsScreen() {
     }
     for (const c of old.data?.pages.flatMap((p) => p.rows) ?? []) {
       const r = oldRow(c);
-      out.push({ ...r, download: r.status === 'completed' ? downloadOld(c.id, c.name) : undefined });
+      out.push({
+        ...r,
+        download: r.status === 'completed' ? downloadOld(c.id, c.name) : undefined,
+        del: r.status !== 'sending' ? deleteRow(c.name, () => deleteOldCampaign(channelId!, c.id), t('ctable.delOld')) : undefined,
+      });
     }
     return out.sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- row actions only read the channel

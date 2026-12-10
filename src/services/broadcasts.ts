@@ -58,6 +58,7 @@ const ERRORS: Record<string, string> = {
   nothing_to_send: 'There is no one left to send this to.',
   too_large: 'This draft is too big to save. Try fewer pasted numbers.',
   store_failed: "Couldn't save it. Try again.",
+  delete_refused: 'The old panel refused to delete it.',
   not_found: 'This campaign no longer exists.',
   slow_down: 'Too many requests. Wait a minute and try again.',
 };
@@ -116,6 +117,11 @@ export const triggerBroadcast = (channelId: string, id: string, at?: Date | null
 
 /** Cancels a scheduled one or discards a ready one; `remove` drops a ready one from the list (it was edited). */
 export const cancelBroadcast = (channelId: string, id: string, remove = false) => call(`/legacy/channels/${channelId}/relay/${id}/cancel`, remove ? { remove: true } : {});
+
+/** Deletes a broadcast record from the list (a scheduled one is cancelled first). */
+export const deleteBroadcast = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/relay/${id}/remove`, {});
+/** Deletes a campaign made in the old panel. */
+export const deleteOldCampaign = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/campaigns/${id}/remove`, {});
 
 /** What the list shows for a record without fetching its report. */
 export const broadcastListState = (b: Broadcast): BroadcastState['status'] =>
