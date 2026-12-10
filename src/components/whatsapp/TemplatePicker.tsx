@@ -374,7 +374,8 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
 
   // The picker fits the window, so its "Use this template" bar is always on screen.
   const { height: winH } = useWindowDimensions();
-  const paneH = Math.max(360, Math.min(640, winH - 260));
+  // The dialog is at most 88% of the window; its title and button bar take about 250px.
+  const paneH = Math.max(300, Math.min(640, Math.floor(winH * 0.88) - 250));
 
   const listView = (
     <FlatList
