@@ -102,7 +102,7 @@ export function CampaignRecipients({
   });
 
   // Names from contacts for rows that only have a number (what is on screen).
-  const missing = rows.filter((r) => !r.name).map((r) => r.n);
+  const missing = [...rows.filter((r) => !r.name).map((r) => r.n), ...(tab === 'replied' && replies.data ? [...replies.data.keys()].filter((k) => !rows.some((r) => phoneKey(r.n) === k)) : [])];
   const names = useQuery({
     queryKey: ['recipient-names', channelId, missing.join(',')],
     queryFn: async () => {
@@ -250,17 +250,23 @@ export function CampaignRecipients({
       {/* The people. */}
       <View>
         {q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 20 }} /> : null}
-        {q.error ? (
-          <Text variant="caption" tone="danger" style={{ padding: 14 }}>
-            {(q.error as Error).message}
-          </Text>
+        {q.error && !(tab === 'replied' && replyCount) ? (
+          <View style={[styles.note, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+            <Text variant="caption" style={{ fontWeight: '700' }}>
+              {t('rcpt.unavailableTitle')}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {t('rcpt.unavailableBody')}
+            </Text>
+            {replyCount ? <Button size="sm" variant="secondary" title={t('rcpt.seeReplies', { count: replyCount })} onPress={() => setTab('replied')} /> : null}
+          </View>
         ) : null}
         {!q.isLoading && !q.error && !shown.length && !(tab === 'replied' && replyCount) ? (
           <Text variant="caption" tone="muted" style={{ padding: 14 }}>
             {term ? t('rcpt.noMatch') : t('rcpt.none')}
           </Text>
         ) : null}
-        {(tab === 'replied' && !totals.replied ? repliedRows(replies.data, rows) : shown).map((r, i) => {
+        {(tab === 'replied' && (!totals.replied || q.error) ? repliedRows(replies.data, rows) : shown).map((r, i) => {
           const who = names.data?.get(r.n);
           const name = r.name || who?.name || '';
           const st = statusOf(r);
@@ -336,6 +342,7 @@ const styles = StyleSheet.create({
   tab: { flexGrow: 1, flexBasis: 110, paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderBottomWidth: 3 },
   search: { flex: 1, minWidth: 200, alignItems: 'center', paddingHorizontal: 12 },
   reasons: { padding: 12, gap: 8 },
+  note: { margin: 14, padding: 12, gap: 6, alignItems: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, minWidth: 74, alignItems: 'center' },
 });
