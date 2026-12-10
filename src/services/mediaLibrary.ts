@@ -36,3 +36,27 @@ export const addToLibrary = (channelId: string, file: Omit<LibraryFile, 'at'>) =
   call(`/legacy/channels/${channelId}/media`, file).catch(() => undefined);
 
 export const removeFromLibrary = (channelId: string, link: string) => call(`/legacy/channels/${channelId}/media/remove`, { link });
+
+/**
+ * Some template samples were stored on Meta still wrapped in the form they were
+ * uploaded in ("------formdata-… Content-Type: image/jpeg … <bytes> …--").
+ * Returns the file inside such a wrapper, or the blob unchanged.
+ */
+export const unwrapMultipart = async (blob: Blob): Promise<Blob> => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes.length < 4 || bytes[0] !== 0x2d || bytes[1] !== 0x2d) return blob;
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(2048, bytes.length)));
+  const firstLine = head.indexOf('\r\n');
+  const start = head.indexOf('\r\n\r\n');
+  if (firstLine < 0 || start < 0) return blob;
+  const boundary = head.slice(0, firstLine);
+  const type = /content-type:\s*([^\r\n;]+)/i.exec(head.slice(0, start))?.[1]?.trim();
+  const tail = new TextEncoder().encode(`\r\n${boundary}`);
+  let end = bytes.length;
+  for (let i = bytes.length - tail.length; i > start; i -= 1) {
+    let hit = true;
+    for (let j = 0; j < tail.length; j += 1) if (bytes[i + j] !== tail[j]) { hit = false; break; }
+    if (hit) { end = i; break; }
+  }
+  return new Blob([bytes.slice(start + 4, end)], { type: type || blob.type });
+};

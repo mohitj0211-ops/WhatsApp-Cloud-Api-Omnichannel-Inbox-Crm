@@ -49,7 +49,7 @@ import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
-import { addToLibrary } from '@/services/mediaLibrary';
+import { addToLibrary, unwrapMultipart } from '@/services/mediaLibrary';
 import { HeaderMediaChooser } from '@/components/whatsapp/HeaderMediaChooser';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
@@ -310,11 +310,12 @@ function NewCampaign() {
     if (!templateSample || !mediaFormat || !channel) return;
     setMediaBusy(true);
     try {
-      const blob = await (await fetch(templateSample)).blob();
+      const blob = await unwrapMultipart(await (await fetch(templateSample)).blob());
       const ext = mediaFormat === 'IMAGE' ? 'jpg' : mediaFormat === 'VIDEO' ? 'mp4' : 'pdf';
       const fileName = `${template!.name}.${ext}`;
       const link = await uploadSendMedia(mediaFormat, { uri: templateSample, name: fileName, mimeType: blob.type || 'application/octet-stream', size: blob.size, file: blob });
-      void addToLibrary(channel, { link, name: fileName, format: mediaFormat, size: blob.size, mime: blob.type });
+      await addToLibrary(channel, { link, name: fileName, format: mediaFormat, size: blob.size, mime: blob.type });
+      void qc.invalidateQueries({ queryKey: ['media-library', channel] });
       setMedia(null);
       setLinkPick({ link, name: fileName, source: 'template' });
     } catch {
@@ -358,7 +359,7 @@ function NewCampaign() {
       link = fresh ? await uploadSendMedia(mediaFormat, media) : uploaded.current!.link;
       uploaded.current = { uri: media.uri, link };
       // Kept in the channel's library so it can be picked next time without uploading again.
-      if (fresh) void addToLibrary(channel, { link, name: media.name, format: mediaFormat, size: media.size, mime: media.mimeType });
+      if (fresh) void addToLibrary(channel, { link, name: media.name, format: mediaFormat, size: media.size, mime: media.mimeType }).then(() => qc.invalidateQueries({ queryKey: ['media-library', channel] }));
     }
     return {
       name: name.trim() || template.name,
@@ -575,8 +576,8 @@ function NewCampaign() {
       template={parsed}
       values={(n) => shown(`body:${n}`)}
       headerValues={(n) => shown(`header:${n}`)}
-      mediaUri={media?.uri}
-      mediaName={media?.name}
+      mediaUri={media?.uri ?? linkPick?.link}
+      mediaName={media?.name ?? linkPick?.name}
     />
   ) : (
     <View style={[styles.previewEmpty, { borderColor: colors.border, borderRadius: radius.lg }]}>
