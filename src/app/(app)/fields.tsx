@@ -108,7 +108,7 @@ export default function FieldsScreen() {
   );
 }
 
-const fieldValuesKey = (slug: string) => ['fields', 'values', slug] as const;
+const fieldValuesKey = (slug: string) => ['fields', 'values2', slug] as const;
 
 /** Counts are kept on the device: shown at once, refreshed in the background when older than this. */
 const FRESH = 10 * 60_000;
