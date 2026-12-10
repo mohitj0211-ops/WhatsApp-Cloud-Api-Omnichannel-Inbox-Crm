@@ -23,6 +23,8 @@ export type Broadcast = {
   scheduledAt: number | null;
   status: 'ready' | 'triggering' | 'scheduled' | 'sending' | 'cancelled';
   triggeredAt?: number;
+  /** The old-panel campaign(s) that carried it. */
+  oldIds?: string[];
   /** Button replies kept on the contact: the field, and what each button stores. */
   saveReply?: SaveReply | null;
   /** Status and times from the old panel's list (the relay list adds it). */

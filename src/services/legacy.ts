@@ -36,6 +36,7 @@ const ERRORS: Record<string, string> = {
   old_panel_unreachable: "The old panel didn't answer. Try again in a moment.",
   gateway_unreachable: "Couldn't check your login just now. Try again in a moment.",
   slow_down: 'Too many requests. Wait a minute and try again.',
+  recipients_unavailable: "The old panel didn't give the list of recipients just now. Try again in a moment.",
 };
 
 async function get<T>(path: string): Promise<T> {
@@ -93,3 +94,12 @@ export type CampaignReply = { n: string; x: string; k: string; t: number };
 /** Customer replies the connector saved between two times (ms); `since` is when saving began. */
 export const repliesBetween = (channelId: string, from: number, to: number) =>
   get<{ replies: CampaignReply[]; since: number | null }>(`/legacy/channels/${channelId}/replies?from=${Math.floor(from)}&to=${Math.floor(to)}`);
+
+/** One person a campaign went to, with when it reached them (unix seconds) or why it failed. */
+export type Recipient = { n: string; name: string; sent: number | null; delivered: number | null; read: number | null; failed: number | null; error: string; reply: string; replied: number | null };
+export type RecipientStatus = 'all' | 'sent' | 'delivered' | 'read' | 'replied' | 'failed';
+/** A page (50) of a campaign's recipients, optionally only those at one status. */
+export const legacyRecipients = (channelId: string, campaignId: string, status: RecipientStatus, page: number) =>
+  get<{ rows: Recipient[]; page: number; more: boolean; keys?: string[] }>(
+    `/legacy/channels/${channelId}/campaigns/${campaignId}/recipients?status=${status}&page=${page}`,
+  );

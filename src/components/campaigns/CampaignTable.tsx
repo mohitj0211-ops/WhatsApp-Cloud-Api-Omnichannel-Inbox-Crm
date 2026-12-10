@@ -10,9 +10,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { LegacyCard } from '@/components/campaigns/LegacyCampaigns';
+import { router } from 'expo-router';
 import { useStateColor } from '@/components/campaigns/shared';
-import { Row, Sheet, Text } from '@/components/ui';
+import { Row, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import type { LegacyCampaign } from '@/services/legacy';
 import type { CampaignState } from '@/services/crm/campaigns';
@@ -54,18 +54,10 @@ const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 
 export function CampaignTable({ rows, channelId }: { rows: TableRow[]; channelId: string }) {
   const desktop = useDesktop();
-  const [oldOpen, setOldOpen] = useState<LegacyCampaign | null>(null);
-  const openRow = (r: TableRow) => (r.old ? setOldOpen(r.old) : r.open?.());
-  return (
-    <>
-      {desktop ? <Table rows={rows} onOpen={openRow} /> : <Cards rows={rows} onOpen={openRow} />}
-      {oldOpen ? (
-        <Sheet open onClose={() => setOldOpen(null)} title={oldOpen.name}>
-          <LegacyCard channelId={channelId} c={oldOpen} startOpen />
-        </Sheet>
-      ) : null}
-    </>
-  );
+  // Earlier campaigns open their full report page, like any other.
+  const openRow = (r: TableRow) => (r.old ? router.push({ pathname: '/(app)/campaigns/old/[cid]', params: { cid: r.old.id } }) : r.open?.());
+  void channelId;
+  return desktop ? <Table rows={rows} onOpen={openRow} /> : <Cards rows={rows} onOpen={openRow} />;
 }
 
 type Density = 'compact' | 'comfortable';

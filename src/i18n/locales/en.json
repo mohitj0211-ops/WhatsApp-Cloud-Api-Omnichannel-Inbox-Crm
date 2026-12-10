@@ -1961,5 +1961,39 @@
     "pickTitle": "Save replies in",
     "off": "Don't save replies",
     "valuesHint": "What each button saves (its own text if left empty). Saved within 3 days of sending, while the dashboard is open on any device."
+  },
+  "rcpt": {
+    "tab": {
+      "all": "Everyone",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "replied": "Replied",
+      "failed": "Failed"
+    },
+    "st": {
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Failed"
+    },
+    "search": "Search name or number",
+    "export": "Export {{tab}}",
+    "more": "Load more",
+    "none": "Nobody here yet.",
+    "noMatch": "Nobody matches.",
+    "noReason": "No reason given",
+    "repliedNote": "The old panel counts 0 replies; these {{count}} people replied (caught by WA Starbuz).",
+    "notFound": "This campaign isn't in the list any more.",
+    "fromOld": "Sent from the old panel",
+    "why": {
+      "rate": "Too many messages at once: WhatsApp asked to slow down. Sending again later usually works.",
+      "undeliverable": "WhatsApp couldn't deliver it: the number may not be on WhatsApp, or the person blocks business messages.",
+      "window": "Only a template can reach someone who hasn't written in 24 hours.",
+      "limit": "Meta limits how many marketing messages one person gets; try again in a day or two.",
+      "optout": "The person stopped marketing messages from businesses.",
+      "template": "A problem with the template or its values (a blank, an image or a button).",
+      "pair": "Too many messages to the same person in a short time."
+    }
   }
 }

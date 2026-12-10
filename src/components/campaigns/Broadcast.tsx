@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { CampaignClicks } from '@/components/campaigns/CampaignClicks';
+import { CampaignRecipients } from '@/components/campaigns/CampaignRecipients';
 import { CampaignReplies } from '@/components/campaigns/CampaignReplies';
 import { useStateColor } from '@/components/campaigns/shared';
 import { Button, Card, EmptyState, Row, Screen, StatusPill, Text } from '@/components/ui';
@@ -393,7 +394,17 @@ export function BroadcastView({ id }: { id: string }) {
   const engagement = ran ? (
     <>
       <CampaignClicks channelId={channelId} campaignId={id} delivered={s.delivered} />
-      <CampaignReplies channelId={channelId} from={from} until={s.completedAt ? Math.floor(toMs(s.completedAt) / 1000) + 3 * 86400 : null} />
+      {b.oldIds?.length ? (
+        <CampaignRecipients
+          channelId={channelId}
+          campaignIds={b.oldIds}
+          title={b.name}
+          from={(b.triggeredAt ?? b.scheduledAt ?? b.createdAt) || null}
+          totals={{ all: b.receivers, sent: s.sent, delivered: s.delivered, read: s.read, replied: s.replied, failed: s.failed }}
+        />
+      ) : (
+        <CampaignReplies channelId={channelId} from={from} until={s.completedAt ? Math.floor(toMs(s.completedAt) / 1000) + 3 * 86400 : null} />
+      )}
     </>
   ) : null;
 
