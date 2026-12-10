@@ -1952,7 +1952,8 @@
     "delQ": "Delete this campaign?",
     "delBody": "It leaves this list. Messages already sent stay with the people who got them.",
     "delScheduled": "It is scheduled: deleting it also cancels the send.",
-    "delOld": "It is deleted from the old panel too, with its report. Messages already sent stay with the people who got them."
+    "delOld": "It is deleted from the old panel too, with its report. Messages already sent stay with the people who got them.",
+    "people": "people"
   },
   "saveReply": {
     "title": "Save reply as",

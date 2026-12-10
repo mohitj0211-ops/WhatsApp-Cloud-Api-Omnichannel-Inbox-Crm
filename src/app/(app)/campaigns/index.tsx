@@ -249,20 +249,7 @@ function CampaignsScreen() {
         overlap={<SearchField value={search} onChangeText={setSearch} placeholder={t('camp.search')} elevated />}
       />
       <View style={[styles.body, desktop && styles.bodyWide]}>
-        {/* Desktop: the tabs below carry the counts. Phones: one line of counts. */}
-        {desktop ? null : (
-          <Row gap={6} style={[styles.summaryLine, { backgroundColor: colors.surface, borderRadius: radius.lg }, shadow.card]}>
-            {tiles.map((x) => (
-              <View key={x.k} style={{ flex: 1, alignItems: 'center' }}>
-                <Text style={{ fontSize: 18, fontWeight: '900', color: counts[x.k] ? x.tint : colors.textFaint }}>{counts[x.k]}</Text>
-                <Text variant="micro" tone="muted" numberOfLines={1}>
-                  {t(`camp.state.${x.k}`)}
-                </Text>
-              </View>
-            ))}
-          </Row>
-        )}
-
+        {/* The tabs carry the counts. */}
         <UnderlineTabs
           value={tab}
           options={TABS.map((x) => ({ value: x, label: x === 'all' ? t('camp.filter.all') : `${t(`camp.state.${x}`)}${counts[x as CampaignState] ? ` ${counts[x as CampaignState]}` : ''}` }))}

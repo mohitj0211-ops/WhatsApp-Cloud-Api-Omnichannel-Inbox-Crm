@@ -211,45 +211,59 @@ function When({ at, cellStyle, empty = '–', size = 12 }: { at: number | null; 
   );
 }
 
-/** Phones: one compact card per campaign, same facts, same actions. */
+/** Phones: one compact card per campaign, grouped like the table: waiting to send first. */
 function Cards({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => void }) {
   const { t } = useTranslation();
-  const { colors, radius, shadow } = useTheme();
+  const { colors, radius } = useTheme();
+  const groups = [
+    { key: 'waiting', label: t('ctable.g.waiting'), rows: rows.filter((r) => WAITING.includes(r.status)) },
+    { key: 'sent', label: t('ctable.g.sent'), rows: rows.filter((r) => !WAITING.includes(r.status)) },
+  ].filter((g) => g.rows.length);
   return (
-    <View style={{ gap: 10 }}>
-      {rows.map((r) => {
-        const when = r.completedAt ?? r.processedAt ?? r.scheduledAt ?? r.createdAt;
-        return (
-          <Pressable key={r.key} onPress={() => onOpen(r)} style={[styles.card, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border }, shadow.card]}>
-            <Row gap={8} style={{ alignItems: 'center' }}>
-              <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                {r.name}
-              </Text>
-              <StatusBadge status={r.status} />
-            </Row>
-            <Row gap={8} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <TypeBadge type={r.type} />
-              {r.receivers != null ? (
-                <Text variant="caption" tone="muted">
-                  {t('camp.recipients', { count: r.receivers })}
-                </Text>
-              ) : null}
-              {when ? (
-                <Text variant="caption" tone="muted">
-                  · {day(when)}, {time(when)}
-                </Text>
-              ) : null}
-            </Row>
-            <Actions r={r} onOpen={onOpen} labels />
-          </Pressable>
-        );
-      })}
+    <View style={{ gap: 8 }}>
+      {groups.map((g) => (
+        <View key={g.key} style={{ gap: 8 }}>
+          <Text variant="micro" style={{ color: g.key === 'waiting' ? colors.warning : colors.textMuted, fontWeight: '800', letterSpacing: 0.6, marginTop: 4 }}>
+            {g.label.toUpperCase()} · {g.rows.length}
+          </Text>
+          {g.rows.map((r) => {
+            const when = r.completedAt ?? r.processedAt ?? r.scheduledAt ?? r.createdAt;
+            const accent = r.status === 'ready' ? colors.warning : r.status === 'draft' ? colors.textFaint : colors.border;
+            return (
+              <Pressable
+                key={r.key}
+                onPress={() => onOpen(r)}
+                style={[styles.card, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border, borderLeftColor: accent, borderLeftWidth: 3 }]}
+              >
+                <Row gap={8} style={{ alignItems: 'center' }}>
+                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: '700', color: colors.text }}>
+                    {r.name}
+                  </Text>
+                  <StatusBadge status={r.status} small />
+                </Row>
+                <Row gap={10} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                  <TypeTag type={r.type} small />
+                  {r.receivers != null ? (
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
+                      {r.receivers.toLocaleString()} <Text style={{ fontSize: 12, fontWeight: '500', color: colors.textMuted }}>{t('ctable.people')}</Text>
+                    </Text>
+                  ) : null}
+                  {when ? (
+                    <Text style={{ fontSize: 12, color: colors.textMuted }}>{stamp(when)}</Text>
+                  ) : null}
+                </Row>
+                <Actions r={r} onOpen={onOpen} size={16} phone />
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
 /** The quick actions, as icons (with a tooltip on the web) or icons with words on phones. */
-function Actions({ r, onOpen, labels, size = 16 }: { r: TableRow; onOpen: (r: TableRow) => void; labels?: boolean; size?: number }) {
+function Actions({ r, onOpen, labels, size = 16, phone }: { r: TableRow; onOpen: (r: TableRow) => void; labels?: boolean; size?: number; phone?: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const items: { key: string; icon: React.ReactNode; label: string; on: () => void; color: string }[] = [];
@@ -263,6 +277,43 @@ function Actions({ r, onOpen, labels, size = 16 }: { r: TableRow; onOpen: (r: Ta
   if (r.download) items.push({ key: 'dl', icon: <Download size={size} color={colors.success} />, label: t('ctable.a.download'), on: r.download, color: colors.success });
   if (r.del) items.push({ key: 'del', icon: <Trash2 size={size} color={colors.danger} />, label: t('ctable.a.delete'), on: r.del, color: colors.danger });
   if (r.remove) items.push({ key: 'rm', icon: r.kind === 'draft' ? <Trash2 size={size} color={colors.danger} /> : <X size={size} color={colors.danger} />, label: t('ctable.a.remove'), on: r.remove, color: colors.danger });
+  if (phone) {
+    // The main action with its word, the rest as icons, on one line.
+    const [main, ...rest] = items;
+    return (
+      <Row gap={6} style={{ alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: 8 }}>
+        {main ? (
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation?.();
+              main.on();
+            }}
+            style={[styles.mainAct, { backgroundColor: `${main.color}14` }]}
+          >
+            {main.icon}
+            <Text variant="caption" style={{ color: main.color, fontWeight: '800' }}>
+              {main.label}
+            </Text>
+          </Pressable>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        {rest.map((a) => (
+          <Pressable
+            key={a.key}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              a.on();
+            }}
+            accessibilityLabel={a.label}
+            hitSlop={4}
+            style={[styles.act, { width: 34, height: 34 }]}
+          >
+            {a.icon}
+          </Pressable>
+        ))}
+      </Row>
+    );
+  }
   return (
     <Row gap={labels ? 14 : 2} style={{ alignItems: 'center', flexWrap: labels ? 'wrap' : 'nowrap' }}>
       {items.map((a) => (
@@ -286,17 +337,6 @@ function Actions({ r, onOpen, labels, size = 16 }: { r: TableRow; onOpen: (r: Ta
         </Pressable>
       ))}
     </Row>
-  );
-}
-
-function TypeBadge({ type }: { type: TableRow['type'] }) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const c = type === 'immediate' ? colors.danger : type === 'schedule' ? colors.primary : colors.textMuted;
-  return (
-    <View style={[styles.badge, { borderColor: c }]}>
-      <Text style={{ color: c, fontSize: 11, fontWeight: '800', letterSpacing: 0.4 }}>{t(`ctable.t.${type}`).toUpperCase()}</Text>
-    </View>
   );
 }
 
@@ -365,5 +405,6 @@ const styles = StyleSheet.create({
   actLabelled: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },
   count: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  card: { padding: 14, gap: 8, borderWidth: 1 },
+  card: { padding: 12, gap: 8, borderWidth: 1 },
+  mainAct: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });
