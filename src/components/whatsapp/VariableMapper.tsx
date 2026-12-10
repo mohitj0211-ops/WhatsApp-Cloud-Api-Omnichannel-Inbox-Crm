@@ -63,6 +63,7 @@ export function VariableMapper({
   contextOf?: (slot: Slot) => string | undefined;
 }) {
   const { t } = useTranslation();
+  const { colors, radius } = useTheme();
   const leadFields = useVariableFields();
   const fields = extraFields?.length ? [...extraFields, ...leadFields] : leadFields;
   // The box being edited shows the field chips.
@@ -92,9 +93,25 @@ export function VariableMapper({
     onChange(src ? { ...rest, [key]: src } : rest);
   };
 
+  // One tap fills every empty blank with its approved sample (as the old "Auto fill" did).
+  const fillable = slots.filter((x) => samples?.[x.key] && !mapping[x.key]);
+  const fillAll = () => {
+    const next = { ...mapping };
+    for (const x of fillable) next[x.key] = { kind: 'text', value: samples![x.key] };
+    onChange(next);
+  };
+
   return (
     <View style={{ gap: 10 }}>
       {trackedNote}
+      {fillable.length ? (
+        <Pressable onPress={fillAll} style={(st) => [styles.fillAll, { borderColor: colors.primary, backgroundColor: isHovered(st) ? colors.primarySoft : 'transparent', borderRadius: radius.md }]}>
+          <Sparkles size={15} color={colors.primary} />
+          <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
+            {t('wa.fillAll', { count: fillable.length })}
+          </Text>
+        </Pressable>
+      ) : null}
       {slots.map((s, i) => (
         <VariableRow
           key={s.key}
@@ -305,6 +322,7 @@ function FieldPicker({ fields, onPick, onClose }: { fields: FieldOption[]; onPic
 
 const styles = StyleSheet.create({
   search: { alignItems: 'center', paddingHorizontal: 12 },
+  fillAll: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1.5 },
   option: { paddingHorizontal: 12, paddingVertical: 11 },
   card: { padding: 14, gap: 10, borderWidth: 1, borderLeftWidth: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },

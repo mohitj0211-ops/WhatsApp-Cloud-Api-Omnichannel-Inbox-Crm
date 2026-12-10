@@ -440,7 +440,8 @@
     "insertFieldHint": "Filled in for each contact when it's sent.",
     "searchFields": "Search fields",
     "noFieldMatch": "No field matches.",
-    "typeOrPick": "Type, paste or insert a field"
+    "typeOrPick": "Type, paste or insert a field",
+    "fillAll": "Fill all {{count}} blanks with the approved samples"
   },
   "followup": {
     "pickTemplate": "Выберите шаблон",
@@ -1648,7 +1649,9 @@
         "retarget": "Re-target",
         "leads": "Contacts"
       }
-    }
+    },
+    "whenTitle": "When should it go?",
+    "reviewSend": "Review & send"
   },
   "aud": {
     "startFrom": "Start from",
@@ -1846,7 +1849,8 @@
     "setUp": "Set up broadcast",
     "readyAlert": "Broadcast ready",
     "readyAlertBody": "Nothing has been sent yet. Press Send when you're ready.",
-    "readyCardSub": "Not sent yet · open to press Send"
+    "readyCardSub": "Not sent yet · open to press Send",
+    "duplicate": "Duplicate"
   },
   "nav": {
     "conversations": "Conversations",
@@ -1889,6 +1893,7 @@
     "savedAt": "Saved {{time}}",
     "loading": "Opening draft…",
     "notFound": "This draft no longer exists.",
-    "mediaReupload": "Pick the header image again: the file in this draft was not uploaded."
+    "mediaReupload": "Pick the header image again: the file in this draft was not uploaded.",
+    "copyName": "{{name}} (copy)"
   }
 }

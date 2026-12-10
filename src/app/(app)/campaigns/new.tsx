@@ -159,7 +159,7 @@ function NewCampaign() {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string }>();
+  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string }>();
   const [selectedIds, setSelectedIds] = useState<string[]>(() => readIds(params.leadIds));
   const config = useWhatsAppConfig();
   const channels = useWaChannels();
@@ -484,8 +484,10 @@ function NewCampaign() {
           when === 'later' ? at : undefined,
         );
         await claimTracking(d.channelId, prep.tags, out.id);
-        // Its draft is done with once it is set up.
+        // Its draft is done with once it is set up; its setup is kept for Duplicate.
         if (draftId) void removeDraft(d.channelId, draftId).catch(() => undefined);
+        const lp = d.headerMedia?.link ? { link: d.headerMedia.link, name: d.headerMedia.filename ?? t(`wa.headerType.${d.headerMedia.format}`), source: 'library' as const } : null;
+        void saveDraft(d.channelId, { relay: out.id, name: d.name, template: template?.name ?? '', audience: audienceLabel, state: { ...snapshot(lp), step: 0 } as unknown as Record<string, unknown> }).catch(() => undefined);
         void qc.invalidateQueries({ queryKey: ['broadcasts'] });
         const extra =
           (prep.skipped || prep.duplicates ? `\n${t('camp.dropped', { skipped: prep.skipped, duplicates: prep.duplicates })}` : '') +
@@ -553,14 +555,16 @@ function NewCampaign() {
       why: !template ? t('camp.needTemplate') : !mappingComplete(template, mapping) ? t('wa.fillVariables') : step2 ? null : t('wa.needMedia'),
     },
     { key: 'audience', label: t('wiz.audience'), ok: step3, why: !audience ? (kind === 'leads' && segTile ? t('aud.needSegment') : t('camp.needAudience')) : step3 ? null : t('camp.noRecipients') },
-    { key: 'schedule', label: t('wiz.schedule'), ok: step4, why: step4 ? null : t('camp.pastTime') },
-    { key: 'review', label: t('wiz.review'), ok: !blocker, why: blocker },
+    // When it goes is picked on the last step, next to the overview.
+    { key: 'review', label: t('wiz.reviewSend'), ok: !blocker && step4, why: blocker ?? (step4 ? null : t('camp.pastTime')) },
   ];
   const [stepIdx, setStepIdx] = useState(0);
   const cur = STEPS[stepIdx];
 
   /* ---------- Drafts: the whole wizard saved, to carry on later where it was left ---------- */
-  const [draftId, setDraftId] = useState<string | undefined>(isDraftId(params.draft) ? params.draft : undefined);
+  // A copy (Duplicate) starts from a broadcast's setup but is saved as a new draft.
+  const copying = params.copy === '1';
+  const [draftId, setDraftId] = useState<string | undefined>(isDraftId(params.draft) && !copying ? params.draft : undefined);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const openDraft = useQuery({
@@ -581,7 +585,7 @@ function NewCampaign() {
   if (openDraft.data && !restore && openDraft.data.state) {
     const snap = openDraft.data.state as unknown as Snap;
     setRestore({ snap, phase: 1 });
-    setName(snap.name);
+    setName(copying ? t('draft.copyName', { name: snap.name }) : snap.name);
     if (snap.channel) setChannelId(snap.channel);
     setKind(snap.kind);
     setSegTile(snap.segTile);
@@ -608,10 +612,24 @@ function NewCampaign() {
       setTemplateOn(channel);
       setMapping(snap.mapping ?? {});
       setLinkPick(snap.linkPick ?? null);
-      setStepIdx(Math.min(snap.step ?? 0, STEPS.length - 1));
+      setStepIdx(copying ? 0 : Math.min(snap.step ?? 0, STEPS.length - 1));
     }
   }
   const restoring = isDraftId(params.draft) && (openDraft.isLoading || restore?.phase === 1);
+  const [warnedMissing, setWarnedMissing] = useState(false);
+  if (openDraft.isError && !warnedMissing) {
+    setWarnedMissing(true);
+    showAlert(t('draft.notFound'));
+  }
+
+  const snapshot = (lp: typeof linkPick): Snap => {
+    const small = sheet && JSON.stringify(sheet).length < 1_000_000 ? sheet : null;
+    return {
+      v: 1, step: stepIdx, name, channel, template: template ? { name: template.name, language: template.language } : null,
+      mapping, linkPick: lp, kind, segTile, picked, filter, selectedIds, numbers, sheet: small, column, retargetId, group,
+      when, at: at.getTime(), repeat, includeOptedOut, trackLinks,
+    };
+  };
 
   const saveAsDraft = async (leave = false) => {
     if (!channel) return;
@@ -628,12 +646,7 @@ function NewCampaign() {
         setLinkPick(lp);
         setMedia(null);
       }
-      const small = sheet && JSON.stringify(sheet).length < 1_000_000 ? sheet : null;
-      const snap: Snap = {
-        v: 1, step: stepIdx, name, channel, template: template ? { name: template.name, language: template.language } : null,
-        mapping, linkPick: lp, kind, segTile, picked, filter, selectedIds, numbers, sheet: small, column, retargetId, group,
-        when, at: at.getTime(), repeat, includeOptedOut, trackLinks,
-      };
+      const snap = snapshot(lp);
       const r = await saveDraft(channel, {
         id: draftId,
         name: name.trim() || template?.name || '',
@@ -810,6 +823,61 @@ function NewCampaign() {
         </Pressable>
       ))}
     </View>
+  );
+
+  const whenPicker = (
+        <View style={{ gap: 16 }}>
+          <Text variant="bodyStrong">{t('wiz.whenTitle')}</Text>
+          <View style={styles.audiences}>
+            {((broadcastsEnabled() ? ['now', 'later'] : ['now', 'later', 'draft']) as When[]).map((w) => {
+              const on = when === w;
+              const Icon = w === 'now' ? Zap : w === 'later' ? CalendarClock : FileText;
+              return (
+                <Pressable
+                  key={w}
+                  onPress={() => setWhen(w)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  style={[
+                    styles.audience,
+                    desktop && styles.whenWide,
+                    { borderRadius: radius.md, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface },
+                  ]}
+                >
+                  <Row gap={8} style={{ alignItems: 'center' }}>
+                    <Icon size={18} color={on ? colors.primary : colors.textMuted} />
+                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }}>
+                      {t(`camp.when.${w}`)}
+                    </Text>
+                    {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+                  </Row>
+                  <Text variant="caption" tone="muted" numberOfLines={2}>
+                    {t(w === 'now' ? 'camp.nowHint' : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {when === 'later' ? (
+            <View style={{ gap: 10 }}>
+              <DateTimeField
+                label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                value={at}
+                onChange={setAt}
+                minimumDate={new Date()}
+                selected
+              />
+              <Text variant="caption" tone="muted">
+                {t('camp.repeat')}
+              </Text>
+              <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                {REPEATS.map((r) => (
+                  <Chip key={r} small label={t(`camp.rep.${r}`)} selected={repeat === r} onPress={() => setRepeat(r)} />
+                ))}
+              </Row>
+            </View>
+          ) : null}
+        </View>
   );
 
   const content = (
@@ -1078,64 +1146,10 @@ function NewCampaign() {
         </View>
       ) : null}
 
-      {cur.key === 'schedule' ? (
-        <View style={{ gap: 16 }}>
-          <StepIntro title={t('wiz.scheduleTitle')} hint={t('wiz.scheduleHint')} />
-          <View style={styles.audiences}>
-            {(['now', 'later', 'draft'] as When[]).map((w) => {
-              const on = when === w;
-              const Icon = w === 'now' ? Zap : w === 'later' ? CalendarClock : FileText;
-              return (
-                <Pressable
-                  key={w}
-                  onPress={() => setWhen(w)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  style={[
-                    styles.audience,
-                    desktop && styles.whenWide,
-                    { borderRadius: radius.md, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface },
-                  ]}
-                >
-                  <Row gap={8} style={{ alignItems: 'center' }}>
-                    <Icon size={18} color={on ? colors.primary : colors.textMuted} />
-                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }}>
-                      {t(`camp.when.${w}`)}
-                    </Text>
-                    {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
-                  </Row>
-                  <Text variant="caption" tone="muted" numberOfLines={2}>
-                    {t(w === 'now' ? 'camp.nowHint' : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {when === 'later' ? (
-            <View style={{ gap: 10 }}>
-              <DateTimeField
-                label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                value={at}
-                onChange={setAt}
-                minimumDate={new Date()}
-                selected
-              />
-              <Text variant="caption" tone="muted">
-                {t('camp.repeat')}
-              </Text>
-              <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                {REPEATS.map((r) => (
-                  <Chip key={r} small label={t(`camp.rep.${r}`)} selected={repeat === r} onPress={() => setRepeat(r)} />
-                ))}
-              </Row>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
       {cur.key === 'review' ? (
         <View style={{ gap: 16 }}>
           <StepIntro title={t('wiz.reviewTitle')} hint={t('wiz.reviewHint')} />
+          {whenPicker}
           {overview}
           {blocker ? (
             <Row gap={8} style={[styles.warn, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
@@ -1268,7 +1282,7 @@ function NewCampaign() {
     );
 
   return (
-    <Screen title={t('camp.new')} back scroll footer={footer} maxWidth={desktop ? 1180 : undefined}>
+    <Screen title={t('camp.new')} back scroll footer={footer} footerWidth={broadcastsEnabled() ? 560 : undefined} maxWidth={desktop ? 1180 : undefined}>
       <View style={{ gap: 18, marginTop: 8, paddingBottom: 24 }}>
         <Stepper
           steps={STEPS}

@@ -5,7 +5,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { CalendarClock, CheckCheck, Eye, FilePen, FileText, Megaphone, MessageCircleReply, Radio, Send, Trash2, Users, XCircle } from 'lucide-react-native';
+import { CalendarClock, CheckCheck, Copy, Eye, FilePen, FileText, Megaphone, MessageCircleReply, Radio, Send, Trash2, Users, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -18,7 +18,7 @@ import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useTemplates, useWaChannels } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { confirmAction, showAlert } from '@/lib/dialog';
-import { broadcastListState, cancelBroadcast, getBroadcast, removeDraft, triggerBroadcast, type Broadcast, type CampaignDraft } from '@/services/broadcasts';
+import { broadcastListState, cancelBroadcast, copyIdOf, getBroadcast, removeDraft, triggerBroadcast, type Broadcast, type CampaignDraft } from '@/services/broadcasts';
 import { parseTemplateForSend } from '@/services/crm/whatsapp';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -135,6 +135,18 @@ export function BroadcastCard({ b, channelId, channel }: { b: Broadcast; channel
           <Meta icon={<FileText size={13} color={colors.textMuted} />} text={b.template} />
           {channel ? <Meta icon={<Radio size={13} color={colors.textMuted} />} text={channel} /> : null}
           <Meta icon={<Users size={13} color={colors.textMuted} />} text={t('camp.recipients', { count: b.receivers })} />
+          <View style={{ flex: 1 }} />
+          <Pressable
+            onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), copy: '1' } })}
+            hitSlop={8}
+            accessibilityLabel={t('bc.duplicate')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+          >
+            <Copy size={14} color={colors.primary} />
+            <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+              {t('bc.duplicate')}
+            </Text>
+          </Pressable>
         </Row>
         {st && (st.sent || st.failed) ? (
           <Row gap={14} style={{ flexWrap: 'wrap' }}>
@@ -330,7 +342,15 @@ export function BroadcastView({ id }: { id: string }) {
           </Text>
         ) : null}
       </View>
-      {canCancel ? <Button variant="secondary" title={t('camp.cancel')} icon={<CalendarClock size={16} color={colors.danger} />} onPress={() => void cancel()} /> : null}
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        <Button
+          variant="secondary"
+          title={t('bc.duplicate')}
+          icon={<Copy size={16} color={colors.primary} />}
+          onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(id), copy: '1' } })}
+        />
+        {canCancel ? <Button variant="secondary" title={t('camp.cancel')} icon={<CalendarClock size={16} color={colors.danger} />} onPress={() => void cancel()} /> : null}
+      </Row>
     </Card>
   );
 

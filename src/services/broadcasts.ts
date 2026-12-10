@@ -121,7 +121,9 @@ export type CampaignDraft = { id: string; name: string; template: string; audien
 
 export const listDrafts = (channelId: string) => call<{ rows: CampaignDraft[] }>(`/legacy/channels/${channelId}/drafts`).then((r) => r.rows);
 export const getDraft = (channelId: string, id: string) => call<{ draft: CampaignDraft }>(`/legacy/channels/${channelId}/drafts/${id}`).then((r) => r.draft);
-export const saveDraft = (channelId: string, d: { id?: string; name: string; template: string; audience: string; state: Record<string, unknown> }) =>
+export const saveDraft = (channelId: string, d: { id?: string; relay?: string; name: string; template: string; audience: string; state: Record<string, unknown> }) =>
   call<{ ok: true; id: string; updatedAt: number }>(`/legacy/channels/${channelId}/drafts`, d);
 export const removeDraft = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/drafts/${id}/remove`, {});
 export const isDraftId = (id: string | undefined) => !!id && /^d_[a-z0-9]{6,32}$/.test(id);
+/** The saved setup of a broadcast, opened as a new one by Duplicate. */
+export const copyIdOf = (broadcastId: string) => `d_${broadcastId.slice(2)}`;

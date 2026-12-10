@@ -29,6 +29,8 @@ type Props = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
   /** Content pinned to the bottom (CTA bar). */
   footer?: ReactNode;
+  /** Desktop web: how wide the footer's actions may be (default 380). */
+  footerWidth?: number;
   /** Pull-to-refresh on a scrolling screen. */
   onRefresh?: () => unknown;
   edges?: ('top' | 'bottom')[];
@@ -54,6 +56,7 @@ export function Screen({
   maxWidth,
   style,
   footer,
+  footerWidth,
   children,
   edges = ['top'],
   onRefresh,
@@ -153,7 +156,7 @@ export function Screen({
         >
           {/* Desktop: an action bar, its buttons at the end at a normal width, not across the page. */}
           <View style={[cap, desktop && styles.footerDesktop]}>
-            <View style={desktop ? styles.footerActions : undefined}>{footer}</View>
+            <View style={desktop ? [styles.footerActions, footerWidth ? { width: footerWidth } : null] : undefined}>{footer}</View>
           </View>
         </View>
       ) : null}
