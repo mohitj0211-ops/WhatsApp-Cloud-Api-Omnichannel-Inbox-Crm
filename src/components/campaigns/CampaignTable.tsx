@@ -46,15 +46,15 @@ const time = (x: number | null) => (x ? new Date(x).toLocaleTimeString([], { hou
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 
 const COLS = [
-  { key: 'actions', w: 128 },
-  { key: 'name', flex: 1, min: 200 },
-  { key: 'type', w: 104 },
-  { key: 'status', w: 116 },
-  { key: 'receivers', w: 92 },
-  { key: 'created', w: 120 },
-  { key: 'scheduled', w: 120 },
-  { key: 'processed', w: 120 },
-  { key: 'completed', w: 120 },
+  { key: 'actions', w: 104 },
+  { key: 'name', flex: 1, min: 190 },
+  { key: 'type', w: 100 },
+  { key: 'status', w: 110 },
+  { key: 'receivers', w: 84 },
+  { key: 'created', w: 106 },
+  { key: 'scheduled', w: 106 },
+  { key: 'processed', w: 106 },
+  { key: 'completed', w: 106 },
 ] as const;
 
 export function CampaignTable({ rows, channelId }: { rows: TableRow[]; channelId: string }) {
@@ -80,7 +80,7 @@ function Table({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
   return (
     <View style={[styles.table, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border }, shadow.card]}>
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ flex: 1, minWidth: 1180 }}>
+        <View style={{ flex: 1, minWidth: 1050 }}>
           <Row style={[styles.head, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
             {COLS.map((c) => (
               <Text key={c.key} variant="micro" tone="muted" style={[cell(c), styles.headText]} numberOfLines={1}>
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, alignItems: 'center' },
   headText: { fontWeight: '800', letterSpacing: 0.5 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  act: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  act: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   actLabelled: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },
   count: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },

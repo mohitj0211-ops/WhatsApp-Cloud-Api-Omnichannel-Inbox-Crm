@@ -260,6 +260,14 @@ function CampaignsScreen() {
           />
         ) : null}
         {rows.length && channelId ? <CampaignTable rows={rows} channelId={channelId} /> : null}
+        {loading && rows.length ? (
+          <Row gap={8} style={{ justifyContent: 'center' }}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text variant="caption" tone="muted">
+              {t('ctable.loadingMore')}
+            </Text>
+          </Row>
+        ) : null}
 
         {more ? (
           <Button

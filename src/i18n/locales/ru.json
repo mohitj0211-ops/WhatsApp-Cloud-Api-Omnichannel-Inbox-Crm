@@ -1925,6 +1925,7 @@
     },
     "csv": {
       "campaign": "Campaign"
-    }
+    },
+    "loadingMore": "Loading earlier campaigns…"
   }
 }
