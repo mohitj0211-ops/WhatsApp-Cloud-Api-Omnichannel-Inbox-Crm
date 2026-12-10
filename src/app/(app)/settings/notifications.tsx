@@ -49,7 +49,8 @@ export default function NotificationsScreen() {
         void devices.refetch();
         showAlert(t('notif.registered'), t('notif.registeredBody'));
       } else if (res.reason === 'permission') showAlert(t('notif.failed'), t('notif.needPermission'));
-      else if (res.reason === 'token') showAlert(t('notif.failed'), t('notif.noToken'));
+      else if (res.reason === 'token')
+        showAlert(t('notif.failed'), [t('notif.noToken'), res.error instanceof Error ? res.error.message : res.error ? String(res.error) : ''].filter(Boolean).join('\n\n'));
       else showAlert(t('notif.failed'), describeCrmError(res.error));
     } finally {
       setRegistering(false);
@@ -86,6 +87,10 @@ export default function NotificationsScreen() {
           {devices.isError ? (
             <Text variant="caption" tone="warning">
               {t('notif.notConfigured')}
+            </Text>
+          ) : devices.isSuccess && !(devices.data?.data ?? []).length ? (
+            <Text variant="caption" tone="warning">
+              {t('notif.noDevices', { defaultValue: 'No phone or browser is registered for your messages yet. Tap "Register this device" below.' })}
             </Text>
           ) : (
             (devices.data?.data ?? []).map((d) => (

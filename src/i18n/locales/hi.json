@@ -1249,7 +1249,8 @@
     "failed": "रजिस्टर नहीं हो सका",
     "needPermission": "पहले नोटिफ़िकेशन की अनुमति दें, फिर दोबारा कोशिश करें।",
     "noToken": "इस डिवाइस को पुश टोकन नहीं मिला। पुश के लिए Firebase के साथ इंस्टॉल किया गया ऐप चाहिए (Expo Go या सिम्युलेटर नहीं)।",
-    "registerAgain": "फिर से रजिस्टर करें"
+    "registerAgain": "फिर से रजिस्टर करें",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN लॉक",

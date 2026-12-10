@@ -437,6 +437,22 @@ export const reconnectInboxes = () => {
   }
 };
 
+/**
+ * Back from the background. A phone (and Chrome in the Android app) freezes a hidden page,
+ * and its socket can look connected while it is already dead, so after a real absence every
+ * socket is restarted and the chat list reloaded (which also brings in what arrived meanwhile).
+ */
+export const resumeInboxes = (awayMs: number) => {
+  syncInboxConnections();
+  for (const [acct, s] of sockets) {
+    if (awayMs > 10_000 || !s.inbox.connected) {
+      patch(acct, () => ({ state: 'connecting', error: undefined }));
+      s.inbox.raw.disconnect();
+      s.inbox.connect();
+    } else void loadChats(acct, true).catch(() => undefined);
+  }
+};
+
 export type ChatAction = 'archive' | 'unarchive' | 'markRead' | 'markUnread' | 'block' | 'unblock' | 'close' | 'delete';
 
 /**

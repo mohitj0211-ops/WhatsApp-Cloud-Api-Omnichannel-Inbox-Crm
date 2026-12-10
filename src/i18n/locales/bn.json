@@ -1249,7 +1249,8 @@
     "failed": "নিবন্ধন করা যায়নি",
     "needPermission": "আগে নোটিফিকেশনের অনুমতি দিন, তারপর আবার চেষ্টা করুন।",
     "noToken": "এই ডিভাইস পুশ টোকেন পায়নি। পুশের জন্য Firebase সহ ইনস্টল করা অ্যাপ দরকার (Expo Go বা সিমুলেটর নয়)।",
-    "registerAgain": "আবার নিবন্ধন করুন"
+    "registerAgain": "আবার নিবন্ধন করুন",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN লক",

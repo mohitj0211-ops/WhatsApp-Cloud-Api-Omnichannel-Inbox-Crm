@@ -1249,7 +1249,8 @@
     "failed": "నమోదు కాలేదు",
     "needPermission": "ముందు నోటిఫికేషన్‌లను అనుమతించి, మళ్లీ ప్రయత్నించండి.",
     "noToken": "ఈ పరికరానికి పుష్ టోకెన్ రాలేదు. పుష్‌కు Firebaseతో ఇన్‌స్టాల్ చేసిన యాప్ కావాలి (Expo Go లేదా సిమ్యులేటర్ కాదు).",
-    "registerAgain": "మళ్లీ నమోదు చేయి"
+    "registerAgain": "మళ్లీ నమోదు చేయి",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN లాక్",

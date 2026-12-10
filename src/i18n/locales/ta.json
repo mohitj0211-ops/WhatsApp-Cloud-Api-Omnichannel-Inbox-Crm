@@ -1249,7 +1249,8 @@
     "failed": "பதிவு செய்ய முடியவில்லை",
     "needPermission": "முதலில் அறிவிப்புகளை அனுமதித்து, மீண்டும் முயற்சிக்கவும்.",
     "noToken": "இந்தச் சாதனத்திற்கு புஷ் டோக்கன் கிடைக்கவில்லை. புஷ்ஷுக்கு Firebase உடன் நிறுவப்பட்ட ஆப் தேவை (Expo Go அல்லது சிமுலேட்டர் அல்ல).",
-    "registerAgain": "மீண்டும் பதிவு செய்"
+    "registerAgain": "மீண்டும் பதிவு செய்",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN பூட்டு",

@@ -1249,7 +1249,8 @@
     "failed": "无法注册",
     "needPermission": "请先允许通知，然后重试。",
     "noToken": "此设备未获得推送令牌。推送需要配置了 Firebase 的已安装应用（不是 Expo Go 或模拟器）。",
-    "registerAgain": "重新注册"
+    "registerAgain": "重新注册",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN 锁",

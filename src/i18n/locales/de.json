@@ -1249,7 +1249,8 @@
     "failed": "Registrierung fehlgeschlagen",
     "needPermission": "Erlaube zuerst Benachrichtigungen und versuche es erneut.",
     "noToken": "Dieses Gerät hat kein Push-Token erhalten. Push braucht die installierte App (nicht Expo Go oder einen Simulator) mit eingerichtetem Firebase.",
-    "registerAgain": "Erneut registrieren"
+    "registerAgain": "Erneut registrieren",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN-Sperre",

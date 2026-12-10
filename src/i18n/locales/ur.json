@@ -1249,7 +1249,8 @@
     "failed": "رجسٹر نہیں ہو سکا",
     "needPermission": "پہلے نوٹیفکیشن کی اجازت دیں، پھر دوبارہ کوشش کریں۔",
     "noToken": "اس ڈیوائس کو پش ٹوکن نہیں ملا۔ پش کے لیے Firebase کے ساتھ انسٹال شدہ ایپ چاہیے (Expo Go یا سمیولیٹر نہیں)۔",
-    "registerAgain": "دوبارہ رجسٹر کریں"
+    "registerAgain": "دوبارہ رجسٹر کریں",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN لاک",

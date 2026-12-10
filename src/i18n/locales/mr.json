@@ -1249,7 +1249,8 @@
     "failed": "नोंदणी झाली नाही",
     "needPermission": "आधी सूचनांना परवानगी द्या, मग पुन्हा प्रयत्न करा.",
     "noToken": "या डिव्हाइसला पुश टोकन मिळाले नाही. पुशसाठी Firebase सह इंस्टॉल केलेले ॲप हवे (Expo Go किंवा सिम्युलेटर नाही).",
-    "registerAgain": "पुन्हा नोंदणी करा"
+    "registerAgain": "पुन्हा नोंदणी करा",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN लॉक",

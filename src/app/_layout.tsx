@@ -22,7 +22,7 @@ import { setDefaultCountry } from '@/lib/phone';
 import { startInboxCache } from '@/services/inbox/cache';
 import { useInboxStore } from '@/services/inbox/store';
 import { crmFor } from '@/services/crm/client';
-import { reconnectInboxes, syncInboxConnections } from '@/services/inbox/manager';
+import { reconnectInboxes, resumeInboxes, syncInboxConnections } from '@/services/inbox/manager';
 import { configureNotifications, registerPushDevice } from '@/services/notifications';
 import { activeAccountId, onActiveAccountChange, useAccountsStore } from '@/stores/accounts';
 import { restoreQueries, startQueryCache } from '@/services/queryCache';
@@ -245,10 +245,41 @@ function Root() {
       void registerPushDevice();
       syncInboxConnections();
     })();
+    // Coming back to the app: restart the live inbox if it was away long enough to go stale.
+    let hiddenAt = 0;
+    const resume = () => {
+      const away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      resumeInboxes(away);
+      if (away > 60_000) void registerPushDevice();
+    };
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') reconnectInboxes();
+      if (s === 'active') resume();
+      else if (!hiddenAt) hiddenAt = Date.now();
     });
-    return () => sub.remove();
+    // The Android app (Chrome) can bring a frozen page back without a visibility change.
+    const onShow = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') resume();
+    };
+    const onHide = () => {
+      if (!hiddenAt) hiddenAt = Date.now();
+    };
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    if (web) {
+      window.addEventListener('pageshow', onShow);
+      window.addEventListener('pagehide', onHide);
+      document.addEventListener('resume', onShow);
+      document.addEventListener('freeze', onHide);
+    }
+    return () => {
+      sub.remove();
+      if (web) {
+        window.removeEventListener('pageshow', onShow);
+        window.removeEventListener('pagehide', onHide);
+        document.removeEventListener('resume', onShow);
+        document.removeEventListener('freeze', onHide);
+      }
+    };
   }, [status, activeId]);
 
   if (envProblem.length) {

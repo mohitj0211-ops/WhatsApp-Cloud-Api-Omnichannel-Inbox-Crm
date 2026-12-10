@@ -60,27 +60,39 @@ export const ensureNotificationPermission = async (): Promise<boolean> => {
 /** How a push registration went, so the Notifications screen can say so. */
 export type PushRegistration = { ok: true } | { ok: false; reason: 'permission' | 'token' | 'error'; error?: unknown };
 
+/** The last registration result, so the Notifications screen can show why push is not working. */
+export let lastPushRegistration: (PushRegistration & { at: number }) | null = null;
+
 /**
  * Registers this device for CPaaS push (inbox messages). Never throws: the app start
  * calls it fire-and-forget, the Notifications screen shows the outcome. On web the
  * browser prompt is only shown when `ask` is set (from a button press): Safari
  * ignores prompts that don't come from a user gesture.
  */
+const note = (r: PushRegistration): PushRegistration => {
+  lastPushRegistration = { ...r, at: Date.now() };
+  return r;
+};
+
 export const registerPushDevice = async ({ ask = Platform.OS !== 'web' } = {}): Promise<PushRegistration> => {
   try {
-    if (ask ? !(await ensureNotificationPermission()) : !(await hasNotificationPermission())) return { ok: false, reason: 'permission' };
+    if (ask ? !(await ensureNotificationPermission()) : !(await hasNotificationPermission())) return note({ ok: false, reason: 'permission' });
     // No Firebase config (or a simulator) gives no token.
-    const token = await getPushToken().catch(() => null);
-    if (!token || token.length < 20) return { ok: false, reason: 'token' };
+    let tokenError: unknown;
+    const token = await getPushToken().catch((e) => {
+      tokenError = e;
+      return null;
+    });
+    if (!token || token.length < 20) return note({ ok: false, reason: 'token', error: tokenError });
     await crm().notifications.subscribe({
       token,
       platform: Platform.OS === 'web' ? 'web' : Platform.OS === 'ios' ? 'ios' : 'android',
       device_label: `WA Starbuz on ${Platform.OS}`,
     });
-    return { ok: true };
+    return note({ ok: true });
   } catch (error) {
     // Push not enabled on the account, or offline.
-    return { ok: false, reason: 'error', error };
+    return note({ ok: false, reason: 'error', error });
   }
 };
 

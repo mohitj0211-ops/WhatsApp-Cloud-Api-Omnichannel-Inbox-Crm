@@ -1249,7 +1249,8 @@
     "failed": "નોંધણી થઈ શકી નહીં",
     "needPermission": "પહેલા સૂચનાઓની મંજૂરી આપો, પછી ફરી પ્રયાસ કરો.",
     "noToken": "આ ડિવાઇસને પુશ ટોકન મળ્યું નથી. પુશ માટે Firebase સાથે ઇન્સ્ટોલ કરેલી ઍપ જોઈએ (Expo Go કે સિમ્યુલેટર નહીં).",
-    "registerAgain": "ફરી નોંધણી કરો"
+    "registerAgain": "ફરી નોંધણી કરો",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN લૉક",

@@ -1249,7 +1249,8 @@
     "failed": "登録できませんでした",
     "needPermission": "先に通知を許可してから、もう一度お試しください。",
     "noToken": "このデバイスはプッシュトークンを取得できませんでした。プッシュには Firebase を設定したインストール済みアプリが必要です（Expo Go やシミュレーターは不可）。",
-    "registerAgain": "再登録"
+    "registerAgain": "再登録",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN ロック",

@@ -1249,7 +1249,8 @@
     "failed": "تعذّر التسجيل",
     "needPermission": "اسمح بالإشعارات أولاً ثم حاول مرة أخرى.",
     "noToken": "لم يحصل هذا الجهاز على رمز إشعارات. تحتاج الإشعارات إلى التطبيق المثبّت (وليس Expo Go أو محاكيًا) مع إعداد Firebase.",
-    "registerAgain": "إعادة التسجيل"
+    "registerAgain": "إعادة التسجيل",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "قفل PIN",

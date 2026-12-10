@@ -1249,7 +1249,8 @@
     "failed": "Impossible d'enregistrer",
     "needPermission": "Autorisez les notifications, puis réessayez.",
     "noToken": "Cet appareil n'a pas obtenu de jeton push. Le push nécessite l'app installée (pas Expo Go ni un simulateur) avec Firebase configuré.",
-    "registerAgain": "Réenregistrer"
+    "registerAgain": "Réenregistrer",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "Verrouillage par code",

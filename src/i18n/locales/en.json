@@ -1249,7 +1249,8 @@
     "failed": "Could not register",
     "needPermission": "Allow notifications first, then try again.",
     "noToken": "This device didn't get a push token. Push needs the installed app (not Expo Go or a simulator) with Firebase set up.",
-    "registerAgain": "Register again"
+    "registerAgain": "Register again",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "PIN lock",

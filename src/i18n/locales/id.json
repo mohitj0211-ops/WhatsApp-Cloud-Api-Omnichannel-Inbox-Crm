@@ -1249,7 +1249,8 @@
     "failed": "Tidak dapat mendaftar",
     "needPermission": "Izinkan notifikasi dulu, lalu coba lagi.",
     "noToken": "Perangkat ini tidak mendapat token push. Push memerlukan aplikasi terpasang (bukan Expo Go atau simulator) dengan Firebase.",
-    "registerAgain": "Daftarkan lagi"
+    "registerAgain": "Daftarkan lagi",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "Kunci PIN",

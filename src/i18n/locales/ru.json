@@ -1249,7 +1249,8 @@
     "failed": "Не удалось зарегистрировать",
     "needPermission": "Сначала разрешите уведомления, затем попробуйте снова.",
     "noToken": "Устройство не получило push-токен. Для push нужно установленное приложение (не Expo Go и не симулятор) с настроенным Firebase.",
-    "registerAgain": "Зарегистрировать снова"
+    "registerAgain": "Зарегистрировать снова",
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
   "lock": {
     "title": "Блокировка PIN-кодом",
