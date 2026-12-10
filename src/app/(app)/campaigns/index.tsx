@@ -33,6 +33,7 @@ import {
   listBroadcasts,
   listDrafts,
   removeDraft,
+  triggerBroadcast,
   type Broadcast,
   type CampaignDraft,
 } from '@/services/broadcasts';
@@ -112,6 +113,25 @@ function CampaignsScreen() {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
   };
+  // The row's Send button, as the old panel's trigger: one question, then it goes.
+  const sendRow = (b: Broadcast) => async () => {
+    const at = b.scheduledAt && b.scheduledAt > Date.now() + 60_000 ? new Date(b.scheduledAt) : null;
+    const when = at ? at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    const ok = await confirmAction({
+      title: at ? t('bc.sendLaterQ') : t('bc.sendNowQ'),
+      message: `${b.name}\n${at ? t('bc.sendLaterBody', { count: b.receivers, when }) : t('bc.sendNowBody', { count: b.receivers })}`,
+      confirmText: at ? t('bc.schedule') : t('bc.sendNow'),
+      cancelText: t('common.back'),
+    });
+    if (!ok) return;
+    try {
+      await triggerBroadcast(channelId!, b.id, at);
+      void qc.invalidateQueries({ queryKey: ['broadcasts'] });
+      showAlert(at ? t('bc.scheduledDone', { when }) : t('bc.sentDone'), t('bc.sentDoneBody', { count: b.receivers }), 'success');
+    } catch (e) {
+      showAlert(t('camp.actionFailed'), (e as Error).message);
+    }
+  };
   const header = [t('ctable.csv.campaign'), t('camp.stat.sent'), t('camp.stat.delivered'), t('camp.stat.read'), t('camp.stat.replied'), t('camp.stat.failed')];
   const downloadBroadcast = (b: Broadcast) => async () => {
     try {
@@ -149,6 +169,8 @@ function CampaignsScreen() {
         completedAt: b.live?.completedAt ?? null,
         open: () => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: b.id } }),
         duplicate: () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), copy: '1' } }),
+        send: st === 'ready' ? sendRow(b) : undefined,
+        edit: st === 'ready' ? () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), edit: b.id } }) : undefined,
         download: st === 'sending' || st === 'completed' ? downloadBroadcast(b) : undefined,
         remove: st === 'ready' ? discardRow(b) : undefined,
       });

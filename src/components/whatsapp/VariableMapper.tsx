@@ -4,7 +4,7 @@
  * pick from a searchable list inserts that field (filled per lead at send time). A value that is just
  * one field is stored as that field. Everything starts empty.
  */
-import { Check, ChevronDown, MousePointerClick, Plus, Search, Sparkles, X } from 'lucide-react-native';
+import { Check, ChevronDown, ClipboardPaste, MousePointerClick, Plus, Search, Sparkles, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
@@ -68,6 +68,8 @@ export function VariableMapper({
   const fields = extraFields?.length ? [...extraFields, ...leadFields] : leadFields;
   // The box being edited shows the field chips.
   const [active, setActive] = useState<string | null>(null);
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState('');
   // Tracked link codes are filled automatically for each person: nothing to ask.
   const slots = allSlots.filter((s) => !s.tracked);
   const trackedCount = allSlots.length - slots.length;
@@ -101,16 +103,62 @@ export function VariableMapper({
     onChange(next);
   };
 
+  // The old panel's "Auto fill": paste one value per line, in the order of the blanks.
+  const applyPasted = () => {
+    const lines = pasted.split(/\r?\n/).map((l) => l.trim());
+    const next = { ...mapping };
+    slots.forEach((x, i) => {
+      const v = lines[i];
+      if (v) next[x.key] = toSource(v) ?? { kind: 'text', value: v };
+    });
+    onChange(next);
+    setPasting(false);
+    setPasted('');
+  };
+
   return (
     <View style={{ gap: 10 }}>
       {trackedNote}
-      {fillable.length ? (
-        <Pressable onPress={fillAll} style={(st) => [styles.fillAll, { borderColor: colors.primary, backgroundColor: isHovered(st) ? colors.primarySoft : 'transparent', borderRadius: radius.md }]}>
-          <Sparkles size={15} color={colors.primary} />
-          <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
-            {t('wa.fillAll', { count: fillable.length })}
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        {fillable.length ? (
+          <Pressable onPress={fillAll} style={(st) => [styles.fillAll, { borderColor: colors.primary, backgroundColor: isHovered(st) ? colors.primarySoft : 'transparent', borderRadius: radius.md }]}>
+            <Sparkles size={15} color={colors.primary} />
+            <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
+              {t('wa.fillAll', { count: fillable.length })}
+            </Text>
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => setPasting(true)} style={(st) => [styles.fillAll, { borderColor: colors.borderStrong, backgroundColor: isHovered(st) ? colors.surfaceAlt : 'transparent', borderRadius: radius.md }]}>
+          <ClipboardPaste size={15} color={colors.text} />
+          <Text variant="caption" style={{ fontWeight: '800' }}>
+            {t('wa.pasteValues')}
           </Text>
         </Pressable>
+      </Row>
+      {pasting ? (
+        <Sheet
+          open
+          onClose={() => setPasting(false)}
+          title={t('wa.pasteValues')}
+          subtitle={t('wa.pasteValuesHint', { count: slots.length })}
+          footer={
+            <Pressable onPress={applyPasted} style={[styles.fillAll, { alignSelf: 'stretch', justifyContent: 'center', backgroundColor: colors.primary, borderColor: colors.primary, borderRadius: radius.md }]}>
+              <Text variant="bodyStrong" style={{ color: '#fff' }}>
+                {t('wa.pasteApply')}
+              </Text>
+            </Pressable>
+          }
+        >
+          <TextInput
+            value={pasted}
+            onChangeText={setPasted}
+            multiline
+            autoFocus
+            placeholder={slots.map((x, i) => `${i + 1}. ${samples?.[x.key] || t('wa.blankN', { n: x.name })}`).join('\n')}
+            placeholderTextColor={colors.textFaint}
+            style={[styles.paste, { borderColor: colors.border, borderRadius: radius.md, color: colors.text, fontFamily: fonts.regular }]}
+          />
+        </Sheet>
       ) : null}
       {slots.map((s, i) => (
         <VariableRow
@@ -322,6 +370,7 @@ function FieldPicker({ fields, onPick, onClose }: { fields: FieldOption[]; onPic
 
 const styles = StyleSheet.create({
   search: { alignItems: 'center', paddingHorizontal: 12 },
+  paste: { minHeight: 160, borderWidth: 1, padding: 12, fontSize: 15, textAlignVertical: 'top' },
   fillAll: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1.5 },
   option: { paddingHorizontal: 12, paddingVertical: 11 },
   card: { padding: 14, gap: 10, borderWidth: 1, borderLeftWidth: 4 },

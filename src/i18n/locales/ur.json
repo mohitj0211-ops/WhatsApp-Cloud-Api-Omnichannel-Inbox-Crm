@@ -441,7 +441,10 @@
     "searchFields": "Search fields",
     "noFieldMatch": "No field matches.",
     "typeOrPick": "Type, paste or insert a field",
-    "fillAll": "Fill all {{count}} blanks with the approved samples"
+    "fillAll": "Fill all {{count}} blanks with the approved samples",
+    "pasteValues": "Paste values",
+    "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
+    "pasteApply": "Fill the blanks"
   },
   "followup": {
     "pickTemplate": "ٹیمپلیٹ منتخب کریں",
@@ -1858,7 +1861,8 @@
     "readyCardSub": "Not sent yet · open to press Send",
     "duplicate": "Duplicate",
     "nowHint": "Goes out the moment you press Send on the next screen.",
-    "cancelledSub": "Cancelled · set up {{when}}"
+    "cancelledSub": "Cancelled · set up {{when}}",
+    "savedToList": "{{count}} recipients. It is in the list as Ready to send: press Send on its row when you are ready."
   },
   "nav": {
     "conversations": "Conversations",
@@ -1922,7 +1926,8 @@
       "report": "Report",
       "duplicate": "Duplicate",
       "download": "Download report",
-      "remove": "Delete"
+      "remove": "Delete",
+      "edit": "Edit"
     },
     "t": {
       "immediate": "Immediate",
@@ -1933,5 +1938,14 @@
       "campaign": "Campaign"
     },
     "loadingMore": "Loading earlier campaigns…"
+  },
+  "saveReply": {
+    "title": "Save reply as",
+    "hint": "Keep each person's button reply on their contact, in a custom field.",
+    "on": "Replies go into “{{field}}”.",
+    "pick": "Pick a custom field",
+    "pickTitle": "Save replies in",
+    "off": "Don't save replies",
+    "valuesHint": "What each button saves (its own text if left empty). Saved within 3 days of sending, while the dashboard is open on any device."
   }
 }

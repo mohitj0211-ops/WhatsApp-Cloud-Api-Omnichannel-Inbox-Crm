@@ -5,7 +5,7 @@
  * here and campaigns sent earlier from the old panel all sit in it, newest first.
  * On phones each row becomes a compact card with the same facts and actions.
  */
-import { BarChart3, Copy, Download, FilePen, Send, Trash2, X } from 'lucide-react-native';
+import { BarChart3, Copy, Download, FilePen, Pencil, Send, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -35,6 +35,10 @@ export type TableRow = {
   open?: () => void;
   /** Old-panel rows: shown in a sheet with their report. */
   old?: LegacyCampaign;
+  /** Ready broadcasts: sends it (asks first). */
+  send?: () => void;
+  /** Ready broadcasts: opens it in the wizard to change before sending. */
+  edit?: () => void;
   duplicate?: () => void;
   remove?: () => void;
   download?: () => void;
@@ -198,7 +202,10 @@ function Actions({ r, onOpen, labels }: { r: TableRow; onOpen: (r: TableRow) => 
   const { colors } = useTheme();
   const items: { key: string; icon: React.ReactNode; label: string; on: () => void; color: string }[] = [];
   if (r.kind === 'draft') items.push({ key: 'edit', icon: <FilePen size={16} color={colors.primary} />, label: t('ctable.a.continue'), on: () => onOpen(r), color: colors.primary });
-  else if (r.status === 'ready') items.push({ key: 'send', icon: <Send size={16} color={colors.success} />, label: t('ctable.a.send'), on: () => onOpen(r), color: colors.success });
+  else if (r.status === 'ready') {
+    items.push({ key: 'send', icon: <Send size={16} color={colors.success} />, label: t('ctable.a.send'), on: r.send ?? (() => onOpen(r)), color: colors.success });
+    if (r.edit) items.push({ key: 'edit', icon: <Pencil size={16} color={colors.primary} />, label: t('ctable.a.edit'), on: r.edit, color: colors.primary });
+  }
   else items.push({ key: 'report', icon: <BarChart3 size={16} color={colors.primary} />, label: t('ctable.a.report'), on: () => onOpen(r), color: colors.primary });
   if (r.duplicate) items.push({ key: 'dup', icon: <Copy size={16} color={colors.warning} />, label: t('ctable.a.duplicate'), on: r.duplicate, color: colors.warning });
   if (r.download) items.push({ key: 'dl', icon: <Download size={16} color={colors.success} />, label: t('ctable.a.download'), on: r.download, color: colors.success });

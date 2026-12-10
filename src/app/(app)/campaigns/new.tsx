@@ -49,13 +49,14 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { LeadPickerSheet } from '@/components/campaigns/LeadPickerSheet';
+import { SaveReplyCard } from '@/components/campaigns/SaveReplyCard';
 import { campaignKeys } from '@/components/campaigns/shared';
 import { ContactsAudience } from '@/components/campaigns/ContactsAudience';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
-import { broadcastsEnabled, getDraft, isDraftId, removeDraft, saveDraft, sendBroadcast } from '@/services/broadcasts';
+import { broadcastsEnabled, cancelBroadcast, getDraft, isBroadcastId, isDraftId, removeDraft, saveDraft, sendBroadcast } from '@/services/broadcasts';
 import { addToLibrary, unwrapMultipart } from '@/services/mediaLibrary';
 import { HeaderMediaChooser } from '@/components/whatsapp/HeaderMediaChooser';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
@@ -159,7 +160,7 @@ function NewCampaign() {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string }>();
+  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string; edit?: string }>();
   const [selectedIds, setSelectedIds] = useState<string[]>(() => readIds(params.leadIds));
   const config = useWhatsAppConfig();
   const channels = useWaChannels();
@@ -220,6 +221,7 @@ function NewCampaign() {
 
   const parsed = useMemo(() => (template ? parseTemplateForSend(template) : null), [template]);
   const slots = useMemo(() => (parsed ? slotsOf(parsed) : []), [parsed]);
+  const replyButtons = useMemo(() => (parsed?.buttons ?? []).filter((b) => b.type === 'QUICK_REPLY').map((b) => b.text), [parsed]);
   const samples = useMemo(() => (template ? slotSamples(template) : {}), [template]);
   const defaultMedia = template ? templateDefaultMedia(template) : null;
   /** The words around a blank in the message, e.g. "…Hi {{1}}, this is Pooja…". */
@@ -240,6 +242,9 @@ function NewCampaign() {
   const leadCount = useQuery({ queryKey: ['campaigns', 'count', filter], queryFn: () => countLeads(filter), enabled: picked && kind === 'leads' });
   const [includeOptedOut, setIncludeOptedOut] = useState(false);
   const [trackLinks, setTrackLinks] = useState(true);
+  // "Save reply as": the field a reply button's answer is kept in, and what each button stores.
+  const [saveField, setSaveField] = useState('');
+  const [replyMap, setReplyMap] = useState<Record<string, string>>({});
   const optedOut = useQuery({ queryKey: ['campaigns', 'optedOut', channel], queryFn: () => countOptedOut(channel!), enabled: !!channel, staleTime: 60_000 });
   const past = useQuery({ queryKey: ['campaigns', 'retargetable'], queryFn: () => listCampaigns({ status: 'completed' }), enabled: kind === 'retarget' });
 
@@ -480,7 +485,14 @@ function NewCampaign() {
         for (const sl of slots) previewValues[sl.key] = shown(sl.key) ?? '';
         const out = await sendBroadcast(
           d.channelId,
-          { name: d.name, values: previewValues, header: d.headerMedia?.link ?? null, audience: [audienceLabel, countLabel].filter(Boolean).join(' · '), skipped: prep.optedOut },
+          {
+            name: d.name,
+            values: previewValues,
+            header: d.headerMedia?.link ?? null,
+            audience: [audienceLabel, countLabel].filter(Boolean).join(' · '),
+            skipped: prep.optedOut,
+            saveReply: saveField && replyButtons.length ? { field: saveField, map: Object.fromEntries(replyButtons.map((b) => [b, (replyMap[b] ?? '').trim() || b])) } : null,
+          },
           prep.legacy,
           when === 'later' ? at : undefined,
         );
@@ -495,8 +507,12 @@ function NewCampaign() {
           (prep.incomplete ? `\n${t('camp.incomplete', { count: prep.incomplete })}` : '') +
           (prep.optedOut ? `\n${t('optout.skipped', { count: prep.optedOut })}` : '');
         // Only what was left out needs saying here: the next screen shows the rest.
-        if (extra) showAlert(t('bc.readyAlert'), t('camp.recipients', { count: out.receivers }) + extra);
-        router.replace({ pathname: '/(app)/campaigns/[id]', params: { id: out.id } });
+        // An edited broadcast replaces the one it was opened from.
+        if (editing) await cancelBroadcast(d.channelId, editing, true).catch(() => undefined);
+        void qc.invalidateQueries({ queryKey: ['broadcasts'] });
+        // As in the old panel: saved, then back to the list, where it is sent with its Send button.
+        showAlert(t('bc.readyAlert'), t('bc.savedToList', { count: out.receivers }) + extra, 'success');
+        router.replace('/(app)/campaigns');
         return;
       }
       const res = await createCampaignDraft(d, ctx, progress);
@@ -566,7 +582,9 @@ function NewCampaign() {
   /* ---------- Drafts: the whole wizard saved, to carry on later where it was left ---------- */
   // A copy (Duplicate) starts from a broadcast's setup but is saved as a new draft.
   const copying = params.copy === '1';
-  const [draftId, setDraftId] = useState<string | undefined>(isDraftId(params.draft) && !copying ? params.draft : undefined);
+  // Edit: a ready broadcast opened from its saved setup; saving replaces it.
+  const editing = isBroadcastId(params.edit) ? params.edit : undefined;
+  const [draftId, setDraftId] = useState<string | undefined>(isDraftId(params.draft) && !copying && !isBroadcastId(params.edit) ? params.draft : undefined);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const openDraft = useQuery({
@@ -580,7 +598,7 @@ function NewCampaign() {
     v: 1; step: number; name: string; channel: string | null; template: { name: string; language: string } | null;
     mapping: Record<string, VariableSource>; linkPick: typeof linkPick; kind: AudienceKind; segTile: boolean; picked: boolean;
     filter: LeadFilter; selectedIds: string[]; numbers: string; sheet: SheetData | null; column: string; retargetId: string;
-    group: RetargetGroup; when: When; at: number; repeat: RepeatKey; includeOptedOut: boolean; trackLinks: boolean;
+    group: RetargetGroup; when: When; at: number; repeat: RepeatKey; includeOptedOut: boolean; trackLinks: boolean; saveField?: string; replyMap?: Record<string, string>;
   };
   // Restoring happens in two goes: everything but the template, then the template once the channel's templates are in.
   const [restore, setRestore] = useState<{ snap: Snap; phase: 1 | 2 } | null>(null);
@@ -604,6 +622,8 @@ function NewCampaign() {
     setRepeat(snap.repeat ?? 'off');
     setIncludeOptedOut(!!snap.includeOptedOut);
     setTrackLinks(snap.trackLinks !== false);
+    setSaveField(snap.saveField ?? '');
+    setReplyMap(snap.replyMap ?? {});
   }
   if (restore?.phase === 1 && channel === (restore.snap.channel ?? channel) && (approved.data || approved.isError)) {
     const snap = restore.snap;
@@ -629,7 +649,7 @@ function NewCampaign() {
     return {
       v: 1, step: stepIdx, name, channel, template: template ? { name: template.name, language: template.language } : null,
       mapping, linkPick: lp, kind, segTile, picked, filter, selectedIds, numbers, sheet: small, column, retargetId, group,
-      when, at: at.getTime(), repeat, includeOptedOut, trackLinks,
+      when, at: at.getTime(), repeat, includeOptedOut, trackLinks, saveField, replyMap,
     };
   };
 
@@ -1074,7 +1094,7 @@ function NewCampaign() {
       {cur.key === 'message' ? (
         <View style={{ gap: 16 }}>
           <StepIntro title={t('wiz.messageTitle')} hint={t('wiz.messageHint')} />
-          {(channels.data?.length ?? 0) > 1 ? (
+          {channels.data?.length ? (
             <ChannelSelect
               label={t('wa.sendFrom')}
               channels={channels.data!}
@@ -1140,6 +1160,17 @@ function NewCampaign() {
               </View>
               <Switch value={trackLinks} onChange={setTrackLinks} />
             </View>
+          ) : null}
+          {replyButtons.length && broadcastsEnabled() ? (
+            <SaveReplyCard
+              buttons={replyButtons}
+              field={saveField}
+              map={replyMap}
+              onChange={(f, m) => {
+                setSaveField(f);
+                setReplyMap(m);
+              }}
+            />
           ) : null}
           {!desktop ? (
             <View style={{ gap: 8 }}>

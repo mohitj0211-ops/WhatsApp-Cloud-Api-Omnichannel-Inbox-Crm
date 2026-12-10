@@ -23,6 +23,8 @@ export type Broadcast = {
   scheduledAt: number | null;
   status: 'ready' | 'triggering' | 'scheduled' | 'sending' | 'cancelled';
   triggeredAt?: number;
+  /** Button replies kept on the contact: the field, and what each button stores. */
+  saveReply?: SaveReply | null;
   /** Status and times from the old panel's list (the relay list adds it). */
   live?: { status: 'ready' | 'scheduled' | 'sending' | 'completed' | 'cancelled'; startedAt: number | null; completedAt: number | null };
   values?: Record<string, string>;
@@ -76,7 +78,8 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
   return data as T;
 };
 
-export type BroadcastMeta = { name: string; values: Record<string, string>; header?: string | null; audience: string; skipped: number };
+export type SaveReply = { field: string; map: Record<string, string> };
+export type BroadcastMeta = { name: string; values: Record<string, string>; header?: string | null; audience: string; skipped: number; saveReply?: SaveReply | null };
 
 /**
  * Sets up a broadcast with its recipients, ready to send: nothing goes out
@@ -111,7 +114,8 @@ export const getBroadcast = (channelId: string, id: string) =>
 export const triggerBroadcast = (channelId: string, id: string, at?: Date | null) =>
   call<{ ok: true; receivers: number; scheduledAt: number | null }>(`/legacy/channels/${channelId}/relay/${id}/trigger`, at === undefined ? {} : { schedule: at ? at.getTime() : 0 });
 
-export const cancelBroadcast = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/relay/${id}/cancel`, {});
+/** Cancels a scheduled one or discards a ready one; `remove` drops a ready one from the list (it was edited). */
+export const cancelBroadcast = (channelId: string, id: string, remove = false) => call(`/legacy/channels/${channelId}/relay/${id}/cancel`, remove ? { remove: true } : {});
 
 /** What the list shows for a record without fetching its report. */
 export const broadcastListState = (b: Broadcast): BroadcastState['status'] =>
