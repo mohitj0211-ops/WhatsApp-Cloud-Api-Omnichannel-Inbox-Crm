@@ -1620,8 +1620,8 @@
     "scheduleTitle": "When should it go out?",
     "scheduleHint": "Send it now, pick a date and time, or keep it as a draft.",
     "laterHint": "Pick a date and time, and repeat it if you like.",
-    "reviewTitle": "Check and send",
-    "reviewHint": "Everything at a glance. Tap any line to change it, and send yourself a test first if you like.",
+    "reviewTitle": "Preview & save",
+    "reviewHint": "Everything at a glance. Tap a box to change it.",
     "template": "Template",
     "who": "Who",
     "when": "When",
@@ -1661,7 +1661,8 @@
     "detailsTitle": "Campaign details",
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
-    "totalReceivers": "Total receivers"
+    "totalReceivers": "Total receivers",
+    "nextShort": "Next"
   },
   "aud": {
     "startFrom": "Start from",

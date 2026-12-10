@@ -787,14 +787,14 @@ function NewCampaign() {
       : []),
   ];
   const overview = (
-    <View style={styles.tiles}>
+    <View style={[styles.tiles, !desktop && { gap: 8 }]}>
       {tiles.map((x) => (
         <Pressable
           key={x.label}
           onPress={() => go(x.i)}
           disabled={!reachable(x.i)}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.tile, { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md }]}
+          style={({ pressed }) => [styles.tile, !desktop && styles.tilePhone, { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md }]}
         >
           <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
             <Text variant="micro" tone="faint" style={{ letterSpacing: 0.5 }}>
@@ -809,7 +809,7 @@ function NewCampaign() {
               </Text>
             ) : null}
           </View>
-          <View style={[styles.tileIcon, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>{x.icon}</View>
+          {desktop ? <View style={[styles.tileIcon, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>{x.icon}</View> : null}
         </Pressable>
       ))}
     </View>
@@ -1272,26 +1272,38 @@ function NewCampaign() {
           {t('draft.savedAt', { time: new Date(draftSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
         </Text>
       ) : null}
-      <Row gap={10} style={{ flexWrap: desktop ? 'nowrap' : 'wrap' }}>
+      <Row gap={desktop ? 10 : 8} style={{ alignItems: 'center' }}>
+        {/* Phones: Back and Save draft as square icon buttons, so the main button keeps its words. */}
         {stepIdx > 0 ? (
-          <Button
-            variant="secondary"
-            title={t('wiz.back')}
-            icon={<ChevronLeft size={18} color={colors.text} />}
-            onPress={() => go(stepIdx - 1)}
-            style={{ minWidth: 110 }}
-          />
+          desktop ? (
+            <Button variant="secondary" title={t('wiz.back')} icon={<ChevronLeft size={18} color={colors.text} />} onPress={() => go(stepIdx - 1)} style={{ minWidth: 110 }} />
+          ) : (
+            <Pressable onPress={() => go(stepIdx - 1)} accessibilityLabel={t('wiz.back')} style={[styles.iconBtn, { borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }]}>
+              <ChevronLeft size={20} color={colors.text} />
+            </Pressable>
+          )
         ) : null}
         {broadcastsEnabled() && channel ? (
-          <Button
-            variant="secondary"
-            title={savingDraft ? t('common.saving', { defaultValue: 'Saving…' }) : t('draft.save')}
-            icon={<Save size={17} color={colors.text} />}
-            loading={savingDraft}
-            disabled={savingDraft || !!busy || restoring}
-            onPress={() => void saveAsDraft()}
-            style={desktop ? { minWidth: 140 } : undefined}
-          />
+          desktop ? (
+            <Button
+              variant="secondary"
+              title={savingDraft ? t('common.saving', { defaultValue: 'Saving…' }) : t('draft.save')}
+              icon={<Save size={17} color={colors.text} />}
+              loading={savingDraft}
+              disabled={savingDraft || !!busy || restoring}
+              onPress={() => void saveAsDraft()}
+              style={{ minWidth: 140 }}
+            />
+          ) : (
+            <Pressable
+              onPress={() => void saveAsDraft()}
+              disabled={savingDraft || !!busy || restoring}
+              accessibilityLabel={t('draft.save')}
+              style={[styles.iconBtn, { borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, opacity: savingDraft ? 0.5 : 1 }]}
+            >
+              {savingDraft ? <ActivityIndicator size="small" color={colors.primary} /> : <Save size={19} color={colors.text} />}
+            </Pressable>
+          )
         ) : null}
         {last ? (
           <Button
@@ -1303,7 +1315,7 @@ function NewCampaign() {
             style={{ flex: 1 }}
           />
         ) : (
-          <Button title={t('wiz.next', { step: STEPS[stepIdx + 1].label })} disabled={!cur.ok} onPress={() => go(stepIdx + 1)} style={{ flex: 1 }} />
+          <Button title={desktop ? t('wiz.next', { step: STEPS[stepIdx + 1].label }) : t('wiz.nextShort')} disabled={!cur.ok} onPress={() => go(stepIdx + 1)} style={{ flex: 1 }} />
         )}
       </Row>
     </View>
@@ -1620,8 +1632,10 @@ const styles = StyleSheet.create({
   whenWide: { flexBasis: '30%' },
   side: { width: 380, gap: 12 },
   previewEmpty: { padding: 28, alignItems: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed' },
+  iconBtn: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexGrow: 1, flexBasis: 220, minHeight: 96, flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderWidth: 1 },
+  tilePhone: { flexBasis: '46%', minHeight: 0, padding: 11, gap: 6 },
   tileIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 10 },
   sumIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

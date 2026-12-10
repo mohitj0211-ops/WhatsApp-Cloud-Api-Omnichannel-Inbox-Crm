@@ -1661,7 +1661,8 @@
     "detailsTitle": "Campaign details",
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
-    "totalReceivers": "Total receivers"
+    "totalReceivers": "Total receivers",
+    "nextShort": "Next"
   },
   "aud": {
     "startFrom": "Start from",
