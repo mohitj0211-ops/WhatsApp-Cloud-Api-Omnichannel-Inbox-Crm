@@ -4,12 +4,12 @@
  * template was approved with.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FileText, Film, FolderOpen, ImageIcon, Sparkles, Trash2, Upload } from 'lucide-react-native';
+import { Check, FileText, Film, FolderOpen, ImageIcon, Maximize2, Sparkles, Trash2, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Row, Sheet, Text } from '@/components/ui';
+import { Button, ImageViewer, Row, Sheet, Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { libraryEnabled, listLibrary, removeFromLibrary, type LibraryFile, type MediaFormat } from '@/services/mediaLibrary';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -23,12 +23,17 @@ export type MediaChoice =
 
 const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n ? `${Math.max(1, Math.round(n / 1024))} KB` : '');
 
-function Thumb({ format, link, size }: { format: MediaFormat; link?: string; size: number }) {
+function Thumb({ format, link, size, onExpand }: { format: MediaFormat; link?: string; size: number; onExpand?: () => void }) {
   const { colors, radius } = useTheme();
   const Icon = format === 'VIDEO' ? Film : format === 'DOCUMENT' ? FileText : ImageIcon;
   return (
     <View style={{ width: size, height: size, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-      {format === 'IMAGE' && link ? <Image source={{ uri: link }} style={{ width: size, height: size }} resizeMode="cover" /> : <Icon size={size / 2.6} color={colors.textMuted} />}
+      {format === 'IMAGE' && link ? <Image source={{ uri: link }} style={{ width: size, height: size }} resizeMode="contain" /> : <Icon size={size / 2.6} color={colors.textMuted} />}
+      {onExpand && format === 'IMAGE' && link ? (
+        <Pressable onPress={onExpand} hitSlop={6} accessibilityLabel="View full image" style={styles.expand}>
+          <Maximize2 size={size > 80 ? 15 : 12} color="#fff" />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -57,6 +62,7 @@ export function HeaderMediaChooser({
   const { colors, radius } = useTheme();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<{ uri: string; name: string; file?: LibraryFile } | null>(null);
   const kind = t(`wa.headerType.${format}`).toLowerCase();
   const lib = useQuery({
     queryKey: ['media-library', channelId, format],
@@ -82,7 +88,12 @@ export function HeaderMediaChooser({
       {/* What will be sent */}
       <View style={[styles.current, { borderColor: choice ? colors.success : colors.borderStrong, borderRadius: radius.md }]}>
         {choice ? (
-          <Thumb format={format} link={choice.kind === 'link' ? choice.link : choice.uri} size={52} />
+          <Thumb
+            format={format}
+            link={choice.kind === 'link' ? choice.link : choice.uri}
+            size={52}
+            onExpand={() => setView({ uri: choice.kind === 'link' ? choice.link : choice.uri, name: choice.name })}
+          />
         ) : (
           <View style={[styles.empty, { backgroundColor: colors.warningSoft, borderRadius: radius.sm }]}>
             <ImageIcon size={20} color={colors.warning} />
@@ -132,7 +143,7 @@ export function HeaderMediaChooser({
               accessibilityLabel={f.name}
               style={(s) => [styles.recent, { borderRadius: radius.sm, borderColor: chosenLink === f.link ? colors.success : isHovered(s) ? colors.primary : colors.border }]}
             >
-              <Thumb format={format} link={f.link} size={64} />
+              <Thumb format={format} link={f.link} size={64} onExpand={() => setView({ uri: f.link, name: f.name, file: f })} />
             </Pressable>
           ))}
         </ScrollView>
@@ -157,7 +168,7 @@ export function HeaderMediaChooser({
                   }}
                   style={(s) => [styles.tile, { borderRadius: radius.md, borderColor: chosenLink === f.link ? colors.success : isHovered(s) ? colors.primary : colors.border, backgroundColor: colors.surface }]}
                 >
-                  <Thumb format={format} link={f.link} size={120} />
+                  <Thumb format={format} link={f.link} size={120} onExpand={() => setView({ uri: f.link, name: f.name, file: f })} />
                   <Text variant="caption" numberOfLines={1} style={{ width: 120 }}>
                     {f.name}
                   </Text>
@@ -175,6 +186,25 @@ export function HeaderMediaChooser({
           )}
         </Sheet>
       ) : null}
+      {view ? (
+        <ImageViewer
+          uri={view.uri}
+          title={view.name}
+          onClose={() => setView(null)}
+          action={
+            view.file
+              ? {
+                  label: t('media.useThis'),
+                  onPress: () => {
+                    onChoose(view.file!);
+                    setView(null);
+                    setOpen(false);
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : null}
     </View>
   );
 }
@@ -185,4 +215,5 @@ const styles = StyleSheet.create({
   recent: { borderWidth: 2, padding: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { padding: 8, gap: 6, borderWidth: 1.5 },
+  expand: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,18,40,0.62)' },
 });

@@ -403,7 +403,7 @@ export const campaignReplies = (id: string): Promise<CampaignReplyBreakdown> => 
 export const campaignRows = (id: string, q: { status?: CampaignMessageRecord['status']; exact?: boolean; page?: number }) => crm().campaignMessages.list(id, { rows: 50, ...q });
 
 /** What a campaign is doing, for the UI. */
-export type CampaignState = 'draft' | 'scheduled' | 'sending' | 'completed' | 'failed' | 'cancelled';
+export type CampaignState = 'draft' | 'ready' | 'scheduled' | 'sending' | 'completed' | 'failed' | 'cancelled';
 export const campaignState = (c: Campaign): CampaignState =>
   c.status === 'pending' ? (c.scheduledAt ? 'scheduled' : 'draft') : c.status === 'processing' ? 'sending' : c.status;
 

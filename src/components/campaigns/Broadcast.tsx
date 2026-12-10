@@ -5,7 +5,8 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { CalendarClock, CheckCheck, Eye, FileText, Megaphone, MessageCircleReply, Radio, Send, Users, XCircle } from 'lucide-react-native';
+import { CalendarClock, CheckCheck, Eye, FilePen, FileText, Megaphone, MessageCircleReply, Radio, Send, Trash2, Users, XCircle } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -17,7 +18,7 @@ import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useTemplates, useWaChannels } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { confirmAction, showAlert } from '@/lib/dialog';
-import { broadcastListState, cancelBroadcast, getBroadcast, type Broadcast } from '@/services/broadcasts';
+import { broadcastListState, cancelBroadcast, getBroadcast, removeDraft, triggerBroadcast, type Broadcast, type CampaignDraft } from '@/services/broadcasts';
 import { parseTemplateForSend } from '@/services/crm/whatsapp';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -40,6 +41,55 @@ function Meta({ icon, text }: { icon: React.ReactNode; text: string }) {
   );
 }
 
+/** A saved draft in the list: opens the wizard where it was left. */
+export function DraftCard({ d, channelId }: { d: CampaignDraft; channelId: string }) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const qc = useQueryClient();
+  const stateColor = useStateColor();
+  const remove = async () => {
+    const ok = await confirmAction({ title: t('draft.removeQ'), message: t('draft.removeBody', { name: d.name || d.template }), confirmText: t('draft.remove'), cancelText: t('common.back'), destructive: true });
+    if (!ok) return;
+    try {
+      await removeDraft(channelId, d.id);
+      void qc.invalidateQueries({ queryKey: ['broadcasts', channelId, 'drafts'] });
+    } catch (e) {
+      showAlert(t('camp.actionFailed'), (e as Error).message);
+    }
+  };
+  return (
+    <Pressable onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { draft: d.id } })}>
+      <Card style={{ gap: 10 }}>
+        <Row style={{ justifyContent: 'space-between' }} gap={8}>
+          <View style={[styles.icon, { backgroundColor: `${stateColor('draft')}1F`, borderRadius: radius.md }]}>
+            <FilePen size={18} color={stateColor('draft')} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {d.name || d.template || t('draft.untitled')}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {t('draft.edited', { when: fmt(d.updatedAt) })}
+            </Text>
+          </View>
+          <StatusPill label={t('camp.state.draft')} color={stateColor('draft')} />
+        </Row>
+        <Row gap={12} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+          {d.template ? <Meta icon={<FileText size={13} color={colors.textMuted} />} text={d.template} /> : null}
+          {d.audience ? <Meta icon={<Users size={13} color={colors.textMuted} />} text={d.audience} /> : null}
+          <View style={{ flex: 1 }} />
+          <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+            {t('draft.continue')}
+          </Text>
+          <Pressable onPress={() => void remove()} hitSlop={8} accessibilityLabel={t('draft.remove')}>
+            <Trash2 size={16} color={colors.textMuted} />
+          </Pressable>
+        </Row>
+      </Card>
+    </Pressable>
+  );
+}
+
 /** The list card. Numbers load only for cards that have gone out. */
 export function BroadcastCard({ b, channelId, channel }: { b: Broadcast; channelId: string; channel: string }) {
   const { t } = useTranslation();
@@ -57,7 +107,9 @@ export function BroadcastCard({ b, channelId, channel }: { b: Broadcast; channel
   const total = b.receivers || 1;
   const rate = (n: number) => Math.round((n / total) * 100);
   const when =
-    state === 'scheduled' && b.scheduledAt
+    state === 'ready'
+      ? t('bc.readyCardSub')
+      : state === 'scheduled' && b.scheduledAt
       ? t('camp.whenScheduled', { when: fmt(b.scheduledAt) })
       : state === 'completed' && st?.completedAt
         ? t('camp.whenDone', { when: fmt(st.completedAt * 1000) })
@@ -126,6 +178,7 @@ export function BroadcastView({ id }: { id: string }) {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
   const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
   const stateColor = useStateColor();
   const { channelId } = useWhatsAppConfig();
   const channels = useWaChannels();
@@ -158,6 +211,68 @@ export function BroadcastView({ id }: { id: string }) {
   const channel = channels.data?.find((c) => c.id === channelId)?.name ?? '';
   // The server refuses once it is about to start.
   const canCancel = s.status === 'scheduled' && !!b.scheduledAt;
+
+  const ready = s.status === 'ready';
+  const plannedAt = b.scheduledAt && b.scheduledAt > q.dataUpdatedAt + 60_000 ? b.scheduledAt : null;
+  // The Send button: nothing has gone out until this is pressed.
+  const send = async (at: Date | null) => {
+    const ok = await confirmAction({
+      title: at ? t('bc.sendLaterQ') : t('bc.sendNowQ'),
+      message: at ? t('bc.sendLaterBody', { count: b.receivers, when: fmt(at.getTime()) }) : t('bc.sendNowBody', { count: b.receivers }),
+      confirmText: at ? t('bc.schedule') : t('bc.sendNow'),
+      cancelText: t('common.back'),
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await triggerBroadcast(channelId, id, at);
+      void qc.invalidateQueries({ queryKey: ['broadcasts'] });
+      showAlert(at ? t('bc.scheduledDone', { when: fmt(at.getTime()) }) : t('bc.sentDone'), t('bc.sentDoneBody', { count: b.receivers }));
+      router.replace('/(app)/campaigns');
+    } catch (e) {
+      showAlert(t('camp.actionFailed'), (e as Error).message);
+      void q.refetch();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const discard = async () => {
+    const ok = await confirmAction({ title: t('bc.discardQ'), message: t('bc.discardBody'), confirmText: t('bc.discard'), cancelText: t('common.back'), destructive: true });
+    if (!ok) return;
+    try {
+      await cancelBroadcast(channelId, id);
+      void qc.invalidateQueries({ queryKey: ['broadcasts'] });
+      router.replace('/(app)/campaigns');
+    } catch (e) {
+      showAlert(t('camp.actionFailed'), (e as Error).message);
+    }
+  };
+  const readyCard = ready ? (
+    <Card style={{ gap: 12, borderWidth: 1.5, borderColor: colors.warning }}>
+      <Row gap={10} style={{ alignItems: 'center' }}>
+        <View style={[styles.icon, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
+          <Send size={18} color={colors.warning} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="h3">{t('bc.readyTitle')}</Text>
+          <Text variant="caption" tone="muted">
+            {plannedAt ? t('bc.readyBodyAt', { count: b.receivers, when: fmt(plannedAt) }) : t('bc.readyBody', { count: b.receivers })}
+          </Text>
+        </View>
+      </Row>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        {plannedAt ? (
+          <>
+            <Button title={t('bc.sendAt', { when: fmt(plannedAt) })} icon={<CalendarClock size={16} color="#fff" />} onPress={() => void send(new Date(plannedAt))} loading={busy} disabled={busy} />
+            <Button variant="secondary" title={t('bc.sendNowInstead')} icon={<Send size={16} color={colors.primary} />} onPress={() => void send(null)} disabled={busy} />
+          </>
+        ) : (
+          <Button title={t('bc.sendNowCount', { count: b.receivers })} icon={<Send size={16} color="#fff" />} onPress={() => void send(null)} loading={busy} disabled={busy} />
+        )}
+        <Button variant="ghost" title={t('bc.discard')} onPress={() => void discard()} disabled={busy} />
+      </Row>
+    </Card>
+  ) : null;
 
   const cancel = async () => {
     const ok = await confirmAction({ title: t('camp.cancelQ'), message: t('camp.cancelBody'), confirmText: t('camp.cancel'), cancelText: t('common.back'), destructive: true });
@@ -264,8 +379,9 @@ export function BroadcastView({ id }: { id: string }) {
         {desktop ? (
           <Row gap={16} style={{ alignItems: 'flex-start' }}>
             <View style={{ flex: 1, gap: 14, minWidth: 0 }}>
+              {readyCard}
               {facts}
-              {stats}
+              {ready ? null : stats}
               {buttons}
               {engagement}
             </View>
@@ -273,8 +389,9 @@ export function BroadcastView({ id }: { id: string }) {
           </Row>
         ) : (
           <>
+            {readyCard}
             {facts}
-            {stats}
+            {ready ? null : stats}
             {buttons}
             {message}
             {engagement}

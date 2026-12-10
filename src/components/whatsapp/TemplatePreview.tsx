@@ -5,10 +5,10 @@
  */
 import { Image } from 'expo-image';
 import { ExternalLink, FileText, Image as ImageIcon, Phone, Reply, Video } from 'lucide-react-native';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { ImageViewer, Text } from '@/components/ui';
 import { linkify } from '@/components/inbox/LinkText';
 import type { ParsedTemplate, TemplateButton } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -95,6 +95,10 @@ export function TemplatePreview({
   const { header, body, footer, buttons } = template;
   const media = header.format === 'IMAGE' || header.format === 'VIDEO' || header.format === 'DOCUMENT';
   const uri = mediaUri ?? header.mediaUrl;
+  // The header image keeps its own proportions (as WhatsApp shows it), never cropped.
+  const [ratio, setRatio] = useState<{ uri: string; r: number } | null>(null);
+  const [full, setFull] = useState(false);
+  const r = ratio && ratio.uri === uri ? Math.min(2.5, Math.max(0.5, ratio.r)) : 1.91;
 
   return (
     <View style={bare ? undefined : [styles.canvas, { backgroundColor: dark ? WA_BG.dark : WA_BG.light }]}>
@@ -107,8 +111,16 @@ export function TemplatePreview({
       >
         {media ? (
           header.format === 'IMAGE' && uri && /^(https?|file|content|data|blob):/.test(uri) && !META_SAMPLE.test(uri) ? (
-            <Pressable onPress={onMediaPress} onLongPress={onLongPress} delayLongPress={250} disabled={!onMediaPress}>
-              <Image source={{ uri }} accessibilityLabel="Template header image" style={[styles.media, { backgroundColor: dark ? '#2A3942' : '#E9EDEF' }]} contentFit="cover" transition={150} />
+            <Pressable onPress={onMediaPress ?? (() => setFull(true))} onLongPress={onLongPress} delayLongPress={250}>
+              <Image
+                source={{ uri }}
+                accessibilityLabel="Template header image"
+                style={{ width: '100%', aspectRatio: r, backgroundColor: dark ? '#2A3942' : '#E9EDEF' }}
+                contentFit="contain"
+                transition={150}
+                onLoad={(e) => e.source.width && e.source.height && setRatio({ uri, r: e.source.width / e.source.height })}
+              />
+              {full ? <ImageViewer uri={uri} onClose={() => setFull(false)} /> : null}
             </Pressable>
           ) : (
             <Pressable

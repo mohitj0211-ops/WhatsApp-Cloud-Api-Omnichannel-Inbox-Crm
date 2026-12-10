@@ -25,3 +25,4 @@ export {
 } from './kit';
 export { Columns, Stack } from './Columns';
 export { ChipRow } from './ChipRow';
+export { ImageViewer } from './ImageViewer';

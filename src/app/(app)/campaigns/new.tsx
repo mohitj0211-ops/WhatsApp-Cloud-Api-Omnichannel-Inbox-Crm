@@ -41,6 +41,7 @@ import {
   Megaphone,
   MessagesSquare,
   Radio,
+  Save,
   UserX,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -54,7 +55,7 @@ import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ChannelSelect } from '@/components/whatsapp/ChannelSelect';
-import { broadcastsEnabled, sendBroadcast } from '@/services/broadcasts';
+import { broadcastsEnabled, getDraft, isDraftId, removeDraft, saveDraft, sendBroadcast } from '@/services/broadcasts';
 import { addToLibrary, unwrapMultipart } from '@/services/mediaLibrary';
 import { HeaderMediaChooser } from '@/components/whatsapp/HeaderMediaChooser';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
@@ -158,8 +159,8 @@ function NewCampaign() {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string }>();
-  const selectedIds = useMemo(() => readIds(params.leadIds), [params.leadIds]);
+  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string }>();
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => readIds(params.leadIds));
   const config = useWhatsAppConfig();
   const channels = useWaChannels();
   const segments = useSegments();
@@ -190,7 +191,8 @@ function NewCampaign() {
 
   const [kind, setKind] = useState<AudienceKind>(selectedIds.length ? 'selected' : params.retarget ? 'retarget' : 'leads');
   // "Saved segment" is its own tile, though it sends to contacts like "Contacts" does.
-  const [segTile, setSegTile] = useState(false);
+  // A hand-off from a saved segment opens on the "Saved segment" tile with it picked.
+  const [segTile, setSegTile] = useState(() => !!parseFilter(params.filter).segment);
   // Nobody gets a campaign by default: the audience must be picked (a hand-off from Contacts,
   // a selection or a re-target counts as picked).
   const [picked, setPicked] = useState(() => !!selectedIds.length || !!params.retarget || !!params.filter);
@@ -454,10 +456,12 @@ function NewCampaign() {
         : estimate
           ? `${t('camp.upTo', { count: count ?? 0 })}\n${t('camp.upToNote')}`
           : t('camp.recipients', { count: count ?? 0 });
+    if (when === 'draft' && broadcastsEnabled()) return void saveAsDraft(true);
+    const hold = broadcastsEnabled() && when !== 'draft' && repeat === 'off';
     const ok = await confirmAction({
-      title: when === 'draft' ? t('camp.confirmDraft') : when === 'later' ? t('camp.confirmSchedule') : t('camp.confirmSend'),
-      message: when === 'later' ? `${recipients} · ${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : recipients,
-      confirmText: when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'),
+      title: hold ? t('bc.setUpQ') : when === 'draft' ? t('camp.confirmDraft') : when === 'later' ? t('camp.confirmSchedule') : t('camp.confirmSend'),
+      message: `${when === 'later' ? `${recipients} · ${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : recipients}${hold ? `\n\n${t('bc.setUpNote')}` : ''}`,
+      confirmText: hold ? t('bc.setUp') : when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'),
       cancelText: t('common.cancel'),
     });
     if (!ok) return;
@@ -467,7 +471,7 @@ function NewCampaign() {
       if (!d) return;
       const progress = (n: number) => setBusy(t('camp.loadingLeads', { count: n }));
       // Sending now or at a set time goes out as a broadcast (drafts and repeats stay campaigns until sent).
-      if (when !== 'draft' && !d.repeat && broadcastsEnabled()) {
+      if (hold) {
         const prep = await prepareCampaign(d, ctx, progress);
         if (!prep.receivers.length) throw new Error('noRecipients');
         setBusy(t('camp.arming'));
@@ -480,12 +484,14 @@ function NewCampaign() {
           when === 'later' ? at : undefined,
         );
         await claimTracking(d.channelId, prep.tags, out.id);
+        // Its draft is done with once it is set up.
+        if (draftId) void removeDraft(d.channelId, draftId).catch(() => undefined);
         void qc.invalidateQueries({ queryKey: ['broadcasts'] });
         const extra =
           (prep.skipped || prep.duplicates ? `\n${t('camp.dropped', { skipped: prep.skipped, duplicates: prep.duplicates })}` : '') +
           (prep.incomplete ? `\n${t('camp.incomplete', { count: prep.incomplete })}` : '') +
           (prep.optedOut ? `\n${t('optout.skipped', { count: prep.optedOut })}` : '');
-        showAlert(when === 'later' ? t('camp.scheduled') : t('camp.sending'), t('camp.recipients', { count: out.receivers }) + extra, 'success');
+        showAlert(t('bc.readyAlert'), t('camp.recipients', { count: out.receivers }) + extra + `\n${t('bc.readyAlertBody')}`, 'success');
         router.replace({ pathname: '/(app)/campaigns/[id]', params: { id: out.id } });
         return;
       }
@@ -552,6 +558,102 @@ function NewCampaign() {
   ];
   const [stepIdx, setStepIdx] = useState(0);
   const cur = STEPS[stepIdx];
+
+  /* ---------- Drafts: the whole wizard saved, to carry on later where it was left ---------- */
+  const [draftId, setDraftId] = useState<string | undefined>(isDraftId(params.draft) ? params.draft : undefined);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const openDraft = useQuery({
+    queryKey: ['broadcasts', channel, 'draft', params.draft],
+    queryFn: () => getDraft(channel!, params.draft!),
+    enabled: !!channel && isDraftId(params.draft),
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  type Snap = {
+    v: 1; step: number; name: string; channel: string | null; template: { name: string; language: string } | null;
+    mapping: Record<string, VariableSource>; linkPick: typeof linkPick; kind: AudienceKind; segTile: boolean; picked: boolean;
+    filter: LeadFilter; selectedIds: string[]; numbers: string; sheet: SheetData | null; column: string; retargetId: string;
+    group: RetargetGroup; when: When; at: number; repeat: RepeatKey; includeOptedOut: boolean; trackLinks: boolean;
+  };
+  // Restoring happens in two goes: everything but the template, then the template once the channel's templates are in.
+  const [restore, setRestore] = useState<{ snap: Snap; phase: 1 | 2 } | null>(null);
+  if (openDraft.data && !restore && openDraft.data.state) {
+    const snap = openDraft.data.state as unknown as Snap;
+    setRestore({ snap, phase: 1 });
+    setName(snap.name);
+    if (snap.channel) setChannelId(snap.channel);
+    setKind(snap.kind);
+    setSegTile(snap.segTile);
+    setPicked(snap.picked);
+    setFilter(snap.filter ?? {});
+    setSelectedIds(snap.selectedIds ?? []);
+    setNumbers(snap.numbers ?? '');
+    setSheet(snap.sheet ?? null);
+    setColumn(snap.column ?? '');
+    setRetargetId(snap.retargetId ?? '');
+    setGroup(snap.group ?? 'failed');
+    setWhen(snap.when === 'draft' ? 'now' : snap.when);
+    setAt(new Date(Math.max(snap.at || 0, Date.now() + 3600_000)));
+    setRepeat(snap.repeat ?? 'off');
+    setIncludeOptedOut(!!snap.includeOptedOut);
+    setTrackLinks(snap.trackLinks !== false);
+  }
+  if (restore?.phase === 1 && channel === (restore.snap.channel ?? channel) && (approved.data || approved.isError)) {
+    const snap = restore.snap;
+    setRestore({ snap, phase: 2 });
+    const tpl = snap.template ? approved.data?.find((x) => x.name === snap.template!.name && x.language === snap.template!.language) ?? approved.data?.find((x) => x.name === snap.template!.name) : undefined;
+    if (tpl) {
+      setTemplate(tpl);
+      setTemplateOn(channel);
+      setMapping(snap.mapping ?? {});
+      setLinkPick(snap.linkPick ?? null);
+      setStepIdx(Math.min(snap.step ?? 0, STEPS.length - 1));
+    }
+  }
+  const restoring = isDraftId(params.draft) && (openDraft.isLoading || restore?.phase === 1);
+
+  const saveAsDraft = async (leave = false) => {
+    if (!channel) return;
+    setSavingDraft(true);
+    try {
+      // A file picked on this device is uploaded once, so the draft can show it again anywhere.
+      let lp = linkPick;
+      if (mediaFormat && media && !lp) {
+        const fresh = uploaded.current?.uri !== media.uri;
+        const link = fresh ? await uploadSendMedia(mediaFormat, media) : uploaded.current!.link;
+        uploaded.current = { uri: media.uri, link };
+        if (fresh) void addToLibrary(channel, { link, name: media.name, format: mediaFormat, size: media.size, mime: media.mimeType }).then(() => qc.invalidateQueries({ queryKey: ['media-library', channel] }));
+        lp = { link, name: media.name, source: 'library' };
+        setLinkPick(lp);
+        setMedia(null);
+      }
+      const small = sheet && JSON.stringify(sheet).length < 1_000_000 ? sheet : null;
+      const snap: Snap = {
+        v: 1, step: stepIdx, name, channel, template: template ? { name: template.name, language: template.language } : null,
+        mapping, linkPick: lp, kind, segTile, picked, filter, selectedIds, numbers, sheet: small, column, retargetId, group,
+        when, at: at.getTime(), repeat, includeOptedOut, trackLinks,
+      };
+      const r = await saveDraft(channel, {
+        id: draftId,
+        name: name.trim() || template?.name || '',
+        template: template?.name ?? '',
+        audience: picked ? [audienceLabel, countLabel].filter(Boolean).join(' · ') : '',
+        state: snap as unknown as Record<string, unknown>,
+      });
+      setDraftId(r.id);
+      setDraftSavedAt(r.updatedAt);
+      void qc.invalidateQueries({ queryKey: ['broadcasts', channel, 'drafts'] });
+      if (leave) {
+        showAlert(t('draft.saved'), t('draft.savedBody'), 'success');
+        router.replace('/(app)/campaigns');
+      }
+    } catch (err) {
+      showAlert(t('camp.actionFailed'), describeCrmError(err));
+    } finally {
+      setSavingDraft(false);
+    }
+  };
   // A step can be opened once every step before it is complete.
   const reachable = (i: number) => STEPS.slice(0, i).every((x) => x.ok);
   const go = (i: number) => {
@@ -1113,8 +1215,12 @@ function NewCampaign() {
         <Text variant="caption" tone="warning" center numberOfLines={2}>
           {cur.why}
         </Text>
+      ) : draftSavedAt ? (
+        <Text variant="caption" tone="muted" center>
+          {t('draft.savedAt', { time: new Date(draftSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
+        </Text>
       ) : null}
-      <Row gap={10}>
+      <Row gap={10} style={{ flexWrap: desktop ? 'nowrap' : 'wrap' }}>
         {stepIdx > 0 ? (
           <Button
             variant="secondary"
@@ -1124,9 +1230,20 @@ function NewCampaign() {
             style={{ minWidth: 110 }}
           />
         ) : null}
+        {broadcastsEnabled() && channel ? (
+          <Button
+            variant="secondary"
+            title={savingDraft ? t('common.saving', { defaultValue: 'Saving…' }) : t('draft.save')}
+            icon={<Save size={17} color={colors.text} />}
+            loading={savingDraft}
+            disabled={savingDraft || !!busy || restoring}
+            onPress={() => void saveAsDraft()}
+            style={desktop ? { minWidth: 140 } : undefined}
+          />
+        ) : null}
         {last ? (
           <Button
-            title={busy ?? (when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'))}
+            title={busy ?? (when === 'draft' ? t('camp.saveDraft') : broadcastsEnabled() && repeat === 'off' ? t('bc.setUp') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'))}
             icon={<Send size={18} color="#fff" />}
             loading={!!busy}
             disabled={!!busy || !!blocker}
@@ -1139,6 +1256,16 @@ function NewCampaign() {
       </Row>
     </View>
   );
+
+  if (restoring)
+    return (
+      <Screen title={t('camp.new')} back>
+        <Row gap={10} style={{ justifyContent: 'center', padding: 32 }}>
+          <ActivityIndicator color={colors.primary} />
+          <Text tone="muted">{t('draft.loading')}</Text>
+        </Row>
+      </Screen>
+    );
 
   return (
     <Screen title={t('camp.new')} back scroll footer={footer} maxWidth={desktop ? 1180 : undefined}>

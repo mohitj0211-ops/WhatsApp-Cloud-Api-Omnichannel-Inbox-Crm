@@ -385,6 +385,9 @@ export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; s
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
+  // Side by side only when this box itself is wide enough (it can sit in a narrow column on a big screen).
+  const [boxW, setBoxW] = useState(0);
+  const wide = boxW ? boxW >= 640 : desktop;
   const tags = useTags();
   const defs = useFieldDefs();
   const fields = useFields();
@@ -479,7 +482,7 @@ export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; s
   };
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 14 }} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
         {rows.map((r, i) => {
           const def = defOf(r.field);
           const done = !!entries[i];
@@ -497,27 +500,29 @@ export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; s
                   />
                 </View>
               ) : null}
-              <View style={[styles.row, { borderColor: done ? colors.border : colors.warning, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }, !desktop && { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <Select label={t('segBuilder.field.label')} width={desktop ? 200 : undefined} value={r.field} options={fieldOptions} onChange={(v) => setField(r.key, v)} searchable recent={{ ids: recent, group: t('segBuilder.groupRecent') }} />
+              <View style={[styles.row, { borderColor: done ? colors.border : colors.warning, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }, !wide && { flexDirection: 'column', alignItems: 'stretch' }]}>
+                <Select label={t('segBuilder.field.label')} width={wide ? 200 : undefined} value={r.field} options={fieldOptions} onChange={(v) => setField(r.key, v)} searchable recent={{ ids: recent, group: t('segBuilder.groupRecent') }} />
                 <Select
                   label={t('segBuilder.condition')}
-                  width={desktop ? 190 : undefined}
+                  width={wide ? 190 : undefined}
                   value={r.condition}
                   options={(def ? CONDITIONS[def.kind] : CONDITIONS.text).map((c) => ({ value: c, label: condLabel(c) }))}
                   onChange={(v) => update(r.key, { condition: v })}
                 />
-                {valueEditor(r, def)}
-                <Pressable onPress={() => duplicate(r.key)} hitSlop={8} accessibilityLabel={t('segBuilder.duplicateRow')} style={styles.trash}>
-                  <Copy size={16} color={colors.textMuted} />
-                </Pressable>
-                <Pressable
-                  onPress={() => setRows((rs) => (rs.length > 1 || emptyAllowed ? rs.filter((x) => x.key !== r.key) : [blankCond()]))}
-                  hitSlop={8}
-                  accessibilityLabel={t('segBuilder.removeRow')}
-                  style={styles.trash}
-                >
-                  <Trash2 size={16} color={colors.danger} />
-                </Pressable>
+                {wide ? valueEditor(r, def) : <View style={{ minHeight: 38 }}>{valueEditor(r, def)}</View>}
+                <Row gap={4} style={wide ? undefined : { justifyContent: 'flex-end' }}>
+                  <Pressable onPress={() => duplicate(r.key)} hitSlop={8} accessibilityLabel={t('segBuilder.duplicateRow')} style={styles.trash}>
+                    <Copy size={16} color={colors.textMuted} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setRows((rs) => (rs.length > 1 || emptyAllowed ? rs.filter((x) => x.key !== r.key) : [blankCond()]))}
+                    hitSlop={8}
+                    accessibilityLabel={t('segBuilder.removeRow')}
+                    style={styles.trash}
+                  >
+                    <Trash2 size={16} color={colors.danger} />
+                  </Pressable>
+                </Row>
               </View>
             </View>
           );

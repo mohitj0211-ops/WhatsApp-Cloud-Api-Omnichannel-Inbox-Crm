@@ -12,10 +12,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
-import { BroadcastCard, broadcastKeys } from '@/components/campaigns/Broadcast';
+import { BroadcastCard, broadcastKeys, DraftCard } from '@/components/campaigns/Broadcast';
 import { LegacyCampaigns } from '@/components/campaigns/LegacyCampaigns';
 import { campaignKeys, useStateColor } from '@/components/campaigns/shared';
-import { broadcastListState, broadcastsEnabled, listBroadcasts, type Broadcast } from '@/services/broadcasts';
+import { broadcastListState, broadcastsEnabled, listBroadcasts, listDrafts, type Broadcast, type CampaignDraft } from '@/services/broadcasts';
 import { legacyCampaigns, legacyEnabled } from '@/services/legacy';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
@@ -37,7 +37,7 @@ type Tab = CampaignStatus | 'all' | 'legacy';
 
 const templateOf = (c: Campaign) => (c.messages?.[0]?.message as { template?: { name?: string } } | undefined)?.template?.name ?? '';
 const channelOf = (c: Campaign) => c.messages?.[0]?.channel?.id ?? '';
-type ListRow = { kind: 'crm'; id: string; at: number; c: Campaign } | { kind: 'bc'; id: string; at: number; b: Broadcast };
+type ListRow = { kind: 'crm'; id: string; at: number; c: Campaign } | { kind: 'bc'; id: string; at: number; b: Broadcast } | { kind: 'dr'; id: string; at: number; d: CampaignDraft };
 const fmt = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function CampaignsScreen() {
@@ -77,7 +77,9 @@ function CampaignsScreen() {
   const oldRows = useMemo(() => old.data?.pages.flatMap((p) => p.rows) ?? [], [old.data]);
   // Broadcasts sent from this dashboard: listed with the other campaigns.
   const bc = useQuery({ queryKey: broadcastKeys.list(channelId), queryFn: () => listBroadcasts(channelId!), enabled: broadcastsEnabled() && !!channelId, staleTime: 30_000 });
-  const pull = usePullRefresh(() => Promise.all([q.refetch(), everything.refetch(), old.refetch(), bc.refetch()]));
+  // Saved drafts: carried on from where they were left.
+  const drafts = useQuery({ queryKey: ['broadcasts', channelId, 'drafts'], queryFn: () => listDrafts(channelId!), enabled: broadcastsEnabled() && !!channelId, staleTime: 30_000 });
+  const pull = usePullRefresh(() => Promise.all([q.refetch(), everything.refetch(), old.refetch(), bc.refetch(), drafts.refetch()]));
   const channels = useWaChannels();
   const channelName = (id: string) => channels.data?.find((c) => c.id === id)?.name ?? '';
 
@@ -92,22 +94,29 @@ function CampaignsScreen() {
       c,
     }));
     const bcRows: ListRow[] = (bc.data ?? [])
-      .filter((b) => status === 'all' || broadcastListState(b) === status)
+      .filter((b) => {
+        const st = broadcastListState(b);
+        return status === 'all' || st === status || (status === 'pending' && (st === 'ready' || st === 'scheduled')) || (status === 'processing' && st === 'sending');
+      })
       .filter((b) => !term || b.name.toLowerCase().includes(term) || b.template.toLowerCase().includes(term))
       .map((b) => ({ kind: 'bc', id: b.id, at: b.createdAt, b }));
-    return [...bcRows, ...crmRows].sort((x, y) => y.at - x.at);
-  }, [q.data, bc.data, search, status]);
+    const draftRows: ListRow[] = (status === 'all' || status === 'pending' ? (drafts.data ?? []) : [])
+      .filter((d) => !term || d.name.toLowerCase().includes(term) || d.template.toLowerCase().includes(term))
+      .map((d) => ({ kind: 'dr', id: d.id, at: d.updatedAt, d }));
+    return [...draftRows, ...bcRows, ...crmRows].sort((x, y) => y.at - x.at);
+  }, [q.data, bc.data, drafts.data, search, status]);
 
   const summary = useMemo(() => {
-    const counts: Record<CampaignState, number> = { draft: 0, scheduled: 0, sending: 0, completed: 0, failed: 0, cancelled: 0 };
+    const counts: Record<CampaignState, number> = { draft: 0, ready: 0, scheduled: 0, sending: 0, completed: 0, failed: 0, cancelled: 0 };
     for (const c of everything.data?.pages.flatMap((p) => p.data) ?? []) counts[campaignState(c)] += 1;
     for (const b of bc.data ?? []) counts[broadcastListState(b)] += 1;
+    counts.draft += drafts.data?.length ?? 0;
     for (const c of oldRows) {
       const st = c.status === 'completed' ? 'completed' : c.status === 'scheduled' || c.status === 'pending' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
       counts[st] += 1;
     }
     return counts;
-  }, [everything.data, oldRows, bc.data]);
+  }, [everything.data, oldRows, bc.data, drafts.data]);
   const loadedAll = (everything.data?.pages.reduce((n, p) => n + p.data.length, 0) ?? 0) + (bc.data?.length ?? 0);
 
   // There is no server-side search (and the status filter may be ignored): while a search or tab
@@ -219,7 +228,9 @@ function CampaignsScreen() {
       // Only cards near the screen mount, so only they load their delivery numbers.
       renderItem={({ item }) => (
         <View style={[styles.item, desktop && styles.itemWide]}>
-          {item.kind === 'bc' ? (
+          {item.kind === 'dr' ? (
+            <DraftCard d={item.d} channelId={channelId!} />
+          ) : item.kind === 'bc' ? (
             <BroadcastCard b={item.b} channelId={channelId!} channel={channelName(channelId!)} />
           ) : (
             <CampaignCard campaign={item.c} channel={channelName(channelOf(item.c))} />

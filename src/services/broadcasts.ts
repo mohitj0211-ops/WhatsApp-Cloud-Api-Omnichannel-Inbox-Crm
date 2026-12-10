@@ -21,11 +21,12 @@ export type Broadcast = {
   receivers: number;
   createdAt: number;
   scheduledAt: number | null;
-  status: 'scheduled' | 'sending' | 'cancelled';
+  status: 'ready' | 'triggering' | 'scheduled' | 'sending' | 'cancelled';
+  triggeredAt?: number;
   values?: Record<string, string>;
 };
 export type BroadcastState = {
-  status: 'scheduled' | 'sending' | 'completed' | 'cancelled';
+  status: 'ready' | 'scheduled' | 'sending' | 'completed' | 'cancelled';
   sent: number;
   delivered: number;
   read: number;
@@ -48,6 +49,11 @@ const ERRORS: Record<string, string> = {
   send_unreachable: "The broadcast service didn't answer. Try again in a moment.",
   send_rejected: 'WhatsApp refused this broadcast.',
   already_started: 'It has already started, so it can no longer be cancelled.',
+  already_sent: 'This broadcast has already been sent.',
+  in_progress: 'It is being sent right now.',
+  nothing_to_send: 'There is no one left to send this to.',
+  too_large: 'This draft is too big to save. Try fewer pasted numbers.',
+  store_failed: "Couldn't save it. Try again.",
   not_found: 'This campaign no longer exists.',
   slow_down: 'Too many requests. Wait a minute and try again.',
 };
@@ -71,8 +77,9 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
 export type BroadcastMeta = { name: string; values: Record<string, string>; header?: string | null; audience: string; skipped: number };
 
 /**
- * Sends a prepared campaign. Big audiences go in parts of 5,000 under one
- * record. Returns the record's id and how many it went to.
+ * Sets up a broadcast with its recipients, ready to send: nothing goes out
+ * until its Send button (`triggerBroadcast`). Big audiences are stored in parts
+ * of 5,000 under one record. Returns the record's id and how many it holds.
  */
 export const sendBroadcast = async (channelId: string, meta: BroadcastMeta, legacy: LegacyPayload, at?: Date): Promise<{ id: string; receivers: number }> => {
   const parts = Math.ceil(legacy.receivers.length / 5000);
@@ -85,6 +92,7 @@ export const sendBroadcast = async (channelId: string, meta: BroadcastMeta, lega
       receivers: legacy.receivers.slice(i * 5000, (i + 1) * 5000),
       schedule: at ? at.getTime() : 0,
       relay: id ? { id } : { meta },
+      hold: true,
     });
     id = r.id;
     receivers += r.receivers;
@@ -97,8 +105,23 @@ export const listBroadcasts = (channelId: string) => call<{ rows: Broadcast[] }>
 export const getBroadcast = (channelId: string, id: string) =>
   call<{ campaign: Broadcast; state: BroadcastState }>(`/legacy/channels/${channelId}/relay/${id}`);
 
+/** The Send button: sends a ready broadcast now, or at `at`. */
+export const triggerBroadcast = (channelId: string, id: string, at?: Date | null) =>
+  call<{ ok: true; receivers: number; scheduledAt: number | null }>(`/legacy/channels/${channelId}/relay/${id}/trigger`, at === undefined ? {} : { schedule: at ? at.getTime() : 0 });
+
 export const cancelBroadcast = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/relay/${id}/cancel`, {});
 
 /** What the list shows for a record without fetching its report. */
 export const broadcastListState = (b: Broadcast): BroadcastState['status'] =>
-  b.status === 'cancelled' ? 'cancelled' : b.scheduledAt && b.scheduledAt > Date.now() ? 'scheduled' : Date.now() - (b.scheduledAt ?? b.createdAt) > 6 * 3600_000 ? 'completed' : 'sending';
+  b.status === 'cancelled' ? 'cancelled' : b.status === 'ready' ? 'ready' : b.status === 'triggering' ? 'sending' : b.scheduledAt && b.scheduledAt > Date.now() ? 'scheduled' : Date.now() - (b.scheduledAt ?? b.createdAt) > 6 * 3600_000 ? 'completed' : 'sending';
+
+/* ------------------------------ Drafts ------------------------------ */
+
+export type CampaignDraft = { id: string; name: string; template: string; audience: string; createdAt: number; updatedAt: number; state?: Record<string, unknown> };
+
+export const listDrafts = (channelId: string) => call<{ rows: CampaignDraft[] }>(`/legacy/channels/${channelId}/drafts`).then((r) => r.rows);
+export const getDraft = (channelId: string, id: string) => call<{ draft: CampaignDraft }>(`/legacy/channels/${channelId}/drafts/${id}`).then((r) => r.draft);
+export const saveDraft = (channelId: string, d: { id?: string; name: string; template: string; audience: string; state: Record<string, unknown> }) =>
+  call<{ ok: true; id: string; updatedAt: number }>(`/legacy/channels/${channelId}/drafts`, d);
+export const removeDraft = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/drafts/${id}/remove`, {});
+export const isDraftId = (id: string | undefined) => !!id && /^d_[a-z0-9]{6,32}$/.test(id);

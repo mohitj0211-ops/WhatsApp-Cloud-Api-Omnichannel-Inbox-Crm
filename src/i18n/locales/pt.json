@@ -436,7 +436,11 @@
     "filled": "Filled",
     "needed": "Needed",
     "useSampleValue": "Use sample: {{value}}",
-    "thisBlank": "this blank"
+    "thisBlank": "this blank",
+    "insertFieldHint": "Filled in for each contact when it's sent.",
+    "searchFields": "Search fields",
+    "noFieldMatch": "No field matches.",
+    "typeOrPick": "Type, paste or insert a field"
   },
   "followup": {
     "pickTemplate": "Escolha um template",
@@ -825,7 +829,8 @@
       "sending": "Enviando",
       "completed": "Concluída",
       "failed": "Falhou",
-      "cancelled": "Cancelada"
+      "cancelled": "Cancelada",
+      "ready": "Ready to send"
     },
     "recipients_one": "{{count}} destinatário",
     "recipients_other": "{{count}} destinatários",
@@ -1806,7 +1811,8 @@
     "removeBody": "\"{{name}}\" will no longer be listed. Messages already sent keep it.",
     "failed": "Couldn't do that",
     "unavailable": "Your files couldn't be loaded right now. Try again in a moment.",
-    "templateFailed": "The template's media couldn't be loaded. Upload the file instead."
+    "templateFailed": "The template's media couldn't be loaded. Upload the file instead.",
+    "useThis": "Use this image"
   },
   "bc": {
     "queued": "{{count}} still in the queue",
@@ -1816,7 +1822,31 @@
     "recipients": "Recipients",
     "buttonTaps": "Button taps",
     "message": "Message",
-    "cancelledDone": "Campaign cancelled. Nothing was sent."
+    "cancelledDone": "Campaign cancelled. Nothing was sent.",
+    "readyTitle": "Ready to send",
+    "readyBody": "Nothing has gone out yet. Check the details below, then send it to {{count}} people.",
+    "readyBodyAt": "Nothing has gone out yet. Planned for {{when}} to {{count}} people. Press the button to confirm.",
+    "sendNowCount": "Send now to {{count}}",
+    "sendNow": "Send now",
+    "sendAt": "Send at {{when}}",
+    "sendNowInstead": "Send now instead",
+    "schedule": "Schedule",
+    "sendNowQ": "Send this broadcast now?",
+    "sendNowBody": "It goes to {{count}} people right away. This can't be undone.",
+    "sendLaterQ": "Schedule this broadcast?",
+    "sendLaterBody": "It goes to {{count}} people at {{when}}. You can cancel it until shortly before.",
+    "sentDone": "Broadcast sent",
+    "scheduledDone": "Scheduled for {{when}}",
+    "sentDoneBody": "{{count}} recipients. Follow it on the Campaigns page.",
+    "discard": "Discard",
+    "discardQ": "Discard this broadcast?",
+    "discardBody": "It hasn't been sent. It will be removed and nobody gets it.",
+    "setUpQ": "Set up this broadcast?",
+    "setUpNote": "Nothing is sent yet. On the next screen, check it and press Send.",
+    "setUp": "Set up broadcast",
+    "readyAlert": "Broadcast ready",
+    "readyAlertBody": "Nothing has been sent yet. Press Send when you're ready.",
+    "readyCardSub": "Not sent yet · open to press Send"
   },
   "nav": {
     "conversations": "Conversations",
@@ -1845,5 +1875,20 @@
     "other": "Other values",
     "total": "{{count}} contacts have a value",
     "updated": "updated {{when}}"
+  },
+  "draft": {
+    "removeQ": "Delete this draft?",
+    "removeBody": "“{{name}}” will be deleted. Nothing was sent.",
+    "remove": "Delete draft",
+    "untitled": "Untitled draft",
+    "edited": "Draft · edited {{when}}",
+    "continue": "Continue →",
+    "save": "Save draft",
+    "saved": "Draft saved",
+    "savedBody": "Find it under Campaigns to carry on later.",
+    "savedAt": "Saved {{time}}",
+    "loading": "Opening draft…",
+    "notFound": "This draft no longer exists.",
+    "mediaReupload": "Pick the header image again: the file in this draft was not uploaded."
   }
 }

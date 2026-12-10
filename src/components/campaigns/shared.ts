@@ -13,5 +13,5 @@ export const campaignKeys = {
 export const useStateColor = () => {
   const { colors } = useTheme();
   return (s: CampaignState) =>
-    ({ draft: colors.textMuted, scheduled: colors.warning, sending: colors.primary, completed: colors.success, failed: colors.danger, cancelled: colors.textFaint })[s];
+    ({ draft: colors.textMuted, ready: colors.warning, scheduled: colors.warning, sending: colors.primary, completed: colors.success, failed: colors.danger, cancelled: colors.textFaint })[s];
 };
