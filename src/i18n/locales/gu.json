@@ -1938,7 +1938,15 @@
     "csv": {
       "campaign": "Campaign"
     },
-    "loadingMore": "Loading earlier campaigns…"
+    "loadingMore": "Loading earlier campaigns…",
+    "g": {
+      "waiting": "Waiting to send",
+      "sent": "Sent & scheduled"
+    },
+    "d": {
+      "compact": "Compact",
+      "comfortable": "Comfortable"
+    }
   },
   "saveReply": {
     "title": "Save reply as",

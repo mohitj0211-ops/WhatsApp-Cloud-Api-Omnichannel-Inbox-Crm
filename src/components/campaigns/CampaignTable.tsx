@@ -5,7 +5,7 @@
  * here and campaigns sent earlier from the old panel all sit in it, newest first.
  * On phones each row becomes a compact card with the same facts and actions.
  */
-import { BarChart3, Copy, Download, FilePen, Pencil, Send, Trash2, X } from 'lucide-react-native';
+import { BarChart3, CalendarClock, Copy, Download, FilePen, Pencil, Rows3, Rows4, Send, Trash2, X, Zap } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -16,6 +16,7 @@ import { Row, Sheet, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import type { LegacyCampaign } from '@/services/legacy';
 import type { CampaignState } from '@/services/crm/campaigns';
+import { readJson, writeJson } from '@/services/storage';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type TableRow = {
@@ -49,18 +50,6 @@ const day = (x: number | null) => (x ? new Date(x).toLocaleDateString([], { day:
 const time = (x: number | null) => (x ? new Date(x).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 
-const COLS = [
-  { key: 'actions', w: 104 },
-  { key: 'name', flex: 1, min: 190 },
-  { key: 'type', w: 100 },
-  { key: 'status', w: 110 },
-  { key: 'receivers', w: 84 },
-  { key: 'created', w: 106 },
-  { key: 'scheduled', w: 106 },
-  { key: 'processed', w: 106 },
-  { key: 'completed', w: 106 },
-] as const;
-
 export function CampaignTable({ rows, channelId }: { rows: TableRow[]; channelId: string }) {
   const desktop = useDesktop();
   const [oldOpen, setOldOpen] = useState<LegacyCampaign | null>(null);
@@ -77,84 +66,153 @@ export function CampaignTable({ rows, channelId }: { rows: TableRow[]; channelId
   );
 }
 
+type Density = 'compact' | 'comfortable';
+const DENSITY_KEY = 'ctable.density';
+
+/** Column widths per density; the name column takes what is left. */
+const colsFor = (d: Density) =>
+  [
+    { key: 'actions', w: d === 'compact' ? 120 : 140 },
+    { key: 'name', flex: 1, min: 200 },
+    { key: 'type', w: d === 'compact' ? 96 : 110 },
+    { key: 'status', w: d === 'compact' ? 118 : 130 },
+    { key: 'receivers', w: d === 'compact' ? 76 : 90, right: true },
+    { key: 'created', w: d === 'compact' ? 104 : 118 },
+    { key: 'scheduled', w: d === 'compact' ? 104 : 118 },
+    { key: 'processed', w: d === 'compact' ? 104 : 118 },
+    { key: 'completed', w: d === 'compact' ? 104 : 118 },
+  ] as { key: string; w?: number; flex?: number; min?: number; right?: boolean }[];
+
+/** "10 Dec, 19:34" (the year only when it isn't this year). */
+const stamp = (x: number | null) => {
+  if (!x) return '';
+  const d = new Date(x);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return `${d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: '2-digit' }) })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+const WAITING: CampaignState[] = ['draft', 'ready'];
+
 function Table({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => void }) {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
-  const cell = (c: (typeof COLS)[number]) => ('w' in c ? { width: c.w } : { flex: c.flex, minWidth: c.min });
+  const [density, setDensity] = useState<Density>(() => (readJson<Density>(DENSITY_KEY) === 'comfortable' ? 'comfortable' : 'compact'));
+  const compact = density === 'compact';
+  const cols = colsFor(density);
+  const cell = (k: string) => {
+    const c = cols.find((x) => x.key === k)!;
+    return c.w ? { width: c.w } : { flex: c.flex, minWidth: c.min };
+  };
+  const fs = compact ? 13 : 14;
+  // Waiting to send first (drafts, ready), then everything that went or is going out.
+  const waiting = rows.filter((r) => WAITING.includes(r.status));
+  const rest = rows.filter((r) => !WAITING.includes(r.status));
+  const groups = [
+    { key: 'waiting', label: t('ctable.g.waiting'), rows: waiting },
+    { key: 'sent', label: t('ctable.g.sent'), rows: rest },
+  ].filter((g) => g.rows.length);
+  const minWidth = cols.reduce((n, c) => n + (c.w ?? c.min ?? 0), 0) + 32;
+
   return (
-    <View style={[styles.table, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border }, shadow.card]}>
-      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ flex: 1, minWidth: 1050 }}>
-          <Row style={[styles.head, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-            {COLS.map((c) => (
-              <Text key={c.key} variant="micro" tone="muted" style={[cell(c), styles.headText]} numberOfLines={1}>
-                {t(`ctable.${c.key}`).toUpperCase()}
-              </Text>
-            ))}
-          </Row>
-          {rows.map((r) => (
-            <Pressable
-              key={r.key}
-              onPress={() => onOpen(r)}
-              style={(st) => [styles.row, { borderColor: colors.border, backgroundColor: isHovered(st) ? colors.surfaceAlt : 'transparent' }]}
-            >
-              <View style={cell(COLS[0])}>
-                <Actions r={r} onOpen={onOpen} />
-              </View>
-              <View style={[cell(COLS[1]), { gap: 2, paddingRight: 12 }]}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {r.name}
+    <View style={{ gap: 8 }}>
+      <Row style={{ justifyContent: 'flex-end' }} gap={6}>
+        {(['compact', 'comfortable'] as Density[]).map((d) => (
+          <Pressable
+            key={d}
+            onPress={() => {
+              setDensity(d);
+              writeJson(DENSITY_KEY, d);
+            }}
+            style={(st) => [
+              styles.densityBtn,
+              { borderRadius: radius.sm, borderColor: density === d ? colors.primary : colors.border, backgroundColor: density === d ? colors.primarySoft : isHovered(st) ? colors.surfaceAlt : 'transparent' },
+            ]}
+          >
+            {d === 'compact' ? <Rows4 size={13} color={density === d ? colors.primary : colors.textMuted} /> : <Rows3 size={13} color={density === d ? colors.primary : colors.textMuted} />}
+            <Text variant="micro" style={{ color: density === d ? colors.primary : colors.textMuted, fontWeight: '700' }}>
+              {t(`ctable.d.${d}`)}
+            </Text>
+          </Pressable>
+        ))}
+      </Row>
+      <View style={[styles.table, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border }, shadow.card]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
+          <View style={{ flex: 1, minWidth }}>
+            <Row style={[styles.head, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, paddingVertical: compact ? 9 : 12 }]}>
+              {cols.map((c) => (
+                <Text key={c.key} variant="micro" tone="muted" style={[cell(c.key), styles.headText, c.right && { textAlign: 'right', paddingRight: 14 }]} numberOfLines={1}>
+                  {t(`ctable.${c.key}`).toUpperCase()}
                 </Text>
-                {r.template ? (
-                  <Text variant="micro" tone="faint" numberOfLines={1}>
-                    {r.template}
+              ))}
+            </Row>
+            {groups.map((g) => (
+              <View key={g.key}>
+                <Row gap={8} style={[styles.group, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <Text variant="micro" style={{ color: g.key === 'waiting' ? colors.warning : colors.textMuted, fontWeight: '800', letterSpacing: 0.6 }}>
+                    {g.label.toUpperCase()}
                   </Text>
-                ) : null}
+                  <Text variant="micro" tone="faint">
+                    {g.rows.length}
+                  </Text>
+                </Row>
+                {g.rows.map((r) => {
+                  const accent = r.status === 'ready' ? colors.warning : r.status === 'draft' ? colors.textFaint : 'transparent';
+                  return (
+                    <Pressable
+                      key={r.key}
+                      onPress={() => onOpen(r)}
+                      style={(st) => [
+                        styles.row,
+                        { borderColor: colors.border, borderLeftColor: accent, paddingVertical: compact ? 7 : 12, backgroundColor: isHovered(st) ? colors.surfaceAlt : 'transparent' },
+                      ]}
+                    >
+                      <View style={cell('actions')}>
+                        <Actions r={r} onOpen={onOpen} size={compact ? 15 : 17} />
+                      </View>
+                      <View style={[cell('name'), { paddingRight: 12 }]}>
+                        <Text numberOfLines={1} style={{ fontSize: fs, fontWeight: '700', color: colors.text }}>
+                          {r.name}
+                        </Text>
+                        {r.template ? (
+                          <Text numberOfLines={1} style={{ fontSize: compact ? 11 : 12, color: colors.textFaint }}>
+                            {r.template}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={cell('type')}>
+                        <TypeTag type={r.type} small={compact} />
+                      </View>
+                      <View style={cell('status')}>
+                        <StatusBadge status={r.status} small={compact} />
+                      </View>
+                      <View style={[cell('receivers'), { paddingRight: 14 }]}>
+                        <Text style={{ fontSize: fs, fontWeight: '800', textAlign: 'right', color: r.receivers != null ? colors.text : colors.textFaint }}>
+                          {r.receivers != null ? r.receivers.toLocaleString() : '–'}
+                        </Text>
+                      </View>
+                      <When cellStyle={cell('created')} at={r.createdAt} size={compact ? 12 : 13} />
+                      <When cellStyle={cell('scheduled')} at={r.scheduledAt} size={compact ? 12 : 13} empty={r.type === 'immediate' ? t('ctable.immediate') : '–'} />
+                      <When cellStyle={cell('processed')} at={r.processedAt} size={compact ? 12 : 13} />
+                      <When cellStyle={cell('completed')} at={r.completedAt} size={compact ? 12 : 13} />
+                    </Pressable>
+                  );
+                })}
               </View>
-              <View style={cell(COLS[2])}>
-                <TypeBadge type={r.type} />
-              </View>
-              <View style={cell(COLS[3])}>
-                <StatusBadge status={r.status} />
-              </View>
-              <View style={cell(COLS[4])}>
-                {r.receivers != null ? (
-                  <View style={[styles.count, { backgroundColor: colors.primarySoft }]}>
-                    <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
-                      {r.receivers.toLocaleString()}
-                    </Text>
-                  </View>
-                ) : (
-                  <Text tone="faint">–</Text>
-                )}
-              </View>
-              <When cellStyle={cell(COLS[5])} at={r.createdAt} />
-              <When cellStyle={cell(COLS[6])} at={r.scheduledAt} empty={r.type === 'immediate' ? t('ctable.immediate') : '–'} />
-              <When cellStyle={cell(COLS[7])} at={r.processedAt} />
-              <When cellStyle={cell(COLS[8])} at={r.completedAt} />
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
     </View>
   );
 }
 
-function When({ at, cellStyle, empty = '–' }: { at: number | null; cellStyle: object; empty?: string }) {
+function When({ at, cellStyle, empty = '–', size = 12 }: { at: number | null; cellStyle: object; empty?: string; size?: number }) {
+  const { colors } = useTheme();
   return (
     <View style={cellStyle}>
-      {at ? (
-        <>
-          <Text variant="caption">{day(at)}</Text>
-          <Text variant="micro" tone="muted">
-            {time(at)}
-          </Text>
-        </>
-      ) : (
-        <Text variant="caption" tone="faint">
-          {empty}
-        </Text>
-      )}
+      <Text numberOfLines={1} style={{ fontSize: size, color: at ? colors.text : colors.textFaint }}>
+        {at ? stamp(at) : empty}
+      </Text>
     </View>
   );
 }
@@ -197,21 +255,21 @@ function Cards({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
 }
 
 /** The quick actions, as icons (with a tooltip on the web) or icons with words on phones. */
-function Actions({ r, onOpen, labels }: { r: TableRow; onOpen: (r: TableRow) => void; labels?: boolean }) {
+function Actions({ r, onOpen, labels, size = 16 }: { r: TableRow; onOpen: (r: TableRow) => void; labels?: boolean; size?: number }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const items: { key: string; icon: React.ReactNode; label: string; on: () => void; color: string }[] = [];
-  if (r.kind === 'draft') items.push({ key: 'edit', icon: <FilePen size={16} color={colors.primary} />, label: t('ctable.a.continue'), on: () => onOpen(r), color: colors.primary });
+  if (r.kind === 'draft') items.push({ key: 'edit', icon: <FilePen size={size} color={colors.primary} />, label: t('ctable.a.continue'), on: () => onOpen(r), color: colors.primary });
   else if (r.status === 'ready' && r.kind !== 'old') {
-    items.push({ key: 'send', icon: <Send size={16} color={colors.success} />, label: t('ctable.a.send'), on: r.send ?? (() => onOpen(r)), color: colors.success });
-    if (r.edit) items.push({ key: 'edit', icon: <Pencil size={16} color={colors.primary} />, label: t('ctable.a.edit'), on: r.edit, color: colors.primary });
+    items.push({ key: 'send', icon: <Send size={size} color={colors.success} />, label: t('ctable.a.send'), on: r.send ?? (() => onOpen(r)), color: colors.success });
+    if (r.edit) items.push({ key: 'edit', icon: <Pencil size={size} color={colors.primary} />, label: t('ctable.a.edit'), on: r.edit, color: colors.primary });
   }
-  else items.push({ key: 'report', icon: <BarChart3 size={16} color={colors.primary} />, label: t('ctable.a.report'), on: () => onOpen(r), color: colors.primary });
-  if (r.duplicate) items.push({ key: 'dup', icon: <Copy size={16} color={colors.warning} />, label: t('ctable.a.duplicate'), on: r.duplicate, color: colors.warning });
-  if (r.download) items.push({ key: 'dl', icon: <Download size={16} color={colors.success} />, label: t('ctable.a.download'), on: r.download, color: colors.success });
-  if (r.remove) items.push({ key: 'rm', icon: r.kind === 'draft' ? <Trash2 size={16} color={colors.danger} /> : <X size={16} color={colors.danger} />, label: t('ctable.a.remove'), on: r.remove, color: colors.danger });
+  else items.push({ key: 'report', icon: <BarChart3 size={size} color={colors.primary} />, label: t('ctable.a.report'), on: () => onOpen(r), color: colors.primary });
+  if (r.duplicate) items.push({ key: 'dup', icon: <Copy size={size} color={colors.warning} />, label: t('ctable.a.duplicate'), on: r.duplicate, color: colors.warning });
+  if (r.download) items.push({ key: 'dl', icon: <Download size={size} color={colors.success} />, label: t('ctable.a.download'), on: r.download, color: colors.success });
+  if (r.remove) items.push({ key: 'rm', icon: r.kind === 'draft' ? <Trash2 size={size} color={colors.danger} /> : <X size={size} color={colors.danger} />, label: t('ctable.a.remove'), on: r.remove, color: colors.danger });
   return (
-    <Row gap={labels ? 14 : 4} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+    <Row gap={labels ? 14 : 2} style={{ alignItems: 'center', flexWrap: labels ? 'wrap' : 'nowrap' }}>
       {items.map((a) => (
         <Pressable
           key={a.key}
@@ -222,7 +280,7 @@ function Actions({ r, onOpen, labels }: { r: TableRow; onOpen: (r: TableRow) => 
           accessibilityLabel={a.label}
           hitSlop={4}
           {...(Platform.OS === 'web' ? ({ title: a.label } as object) : {})}
-          style={(st) => [labels ? styles.actLabelled : styles.act, { backgroundColor: isHovered(st) ? `${a.color}1F` : 'transparent' }]}
+          style={(st) => [labels ? styles.actLabelled : [styles.act, { width: size + 12, height: size + 12 }], { backgroundColor: isHovered(st) ? `${a.color}1F` : 'transparent' }]}
         >
           {a.icon}
           {labels ? (
@@ -247,16 +305,31 @@ function TypeBadge({ type }: { type: TableRow['type'] }) {
   );
 }
 
-function StatusBadge({ status }: { status: CampaignState }) {
+function StatusBadge({ status, small }: { status: CampaignState; small?: boolean }) {
   const { t } = useTranslation();
   const stateColor = useStateColor();
   const c = stateColor(status);
   return (
-    <View style={[styles.badge, { backgroundColor: `${c}1F`, borderColor: 'transparent' }]}>
-      <Text style={{ color: c, fontSize: 11, fontWeight: '800', letterSpacing: 0.4 }} numberOfLines={1}>
-        {t(`camp.state.${status}`).toUpperCase()}
+    <View style={[styles.pill, { backgroundColor: `${c}1A` }]}>
+      <View style={[styles.dot, { backgroundColor: c }]} />
+      <Text style={{ color: c, fontSize: small ? 11 : 12, fontWeight: '700' }} numberOfLines={1}>
+        {t(`camp.state.${status}`)}
       </Text>
     </View>
+  );
+}
+
+/** Immediate / Schedule / Draft, quietly: an icon and a word. */
+function TypeTag({ type, small }: { type: TableRow['type']; small?: boolean }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const c = type === 'schedule' ? colors.primary : colors.textMuted;
+  const Icon = type === 'immediate' ? Zap : type === 'schedule' ? CalendarClock : FilePen;
+  return (
+    <Row gap={5} style={{ alignItems: 'center' }}>
+      <Icon size={small ? 13 : 14} color={c} />
+      <Text style={{ color: c, fontSize: small ? 12 : 13, fontWeight: '600' }}>{t(`ctable.t.${type}`)}</Text>
+    </Row>
   );
 }
 
@@ -286,9 +359,13 @@ export const oldRow = (c: LegacyCampaign): TableRow => {
 
 const styles = StyleSheet.create({
   table: { borderWidth: 1, overflow: 'hidden' },
-  head: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, alignItems: 'center' },
+  head: { paddingHorizontal: 16, borderBottomWidth: 1, alignItems: 'center' },
   headText: { fontWeight: '800', letterSpacing: 0.5 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderLeftWidth: 3 },
+  group: { paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
+  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  densityBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1 },
   act: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   actLabelled: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },

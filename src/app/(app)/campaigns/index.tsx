@@ -19,7 +19,7 @@ import { CampaignTable, oldRow, type TableRow } from '@/components/campaigns/Cam
 import { campaignKeys } from '@/components/campaigns/shared';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { RequireCan } from '@/components/RequireCan';
-import { Button, EmptyState, Hero, HeroButton, Row, SearchField, StatTile, Text, UnderlineTabs } from '@/components/ui';
+import { Button, EmptyState, Hero, HeroButton, Row, SearchField, Text, UnderlineTabs } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -230,20 +230,8 @@ function CampaignsScreen() {
         overlap={<SearchField value={search} onChangeText={setSearch} placeholder={t('camp.search')} elevated />}
       />
       <View style={[styles.body, desktop && styles.bodyWide]}>
-        {desktop ? (
-          <View style={styles.tiles}>
-            {tiles.map((x) => (
-              <StatTile
-                key={x.k}
-                icon={x.icon}
-                tint={x.tint}
-                value={String(counts[x.k])}
-                label={t(`camp.state.${x.k}`)}
-                style={[styles.tile, { backgroundColor: colors.surface, borderRadius: radius.lg }, shadow.card]}
-              />
-            ))}
-          </View>
-        ) : (
+        {/* Desktop: the tabs below carry the counts. Phones: one line of counts. */}
+        {desktop ? null : (
           <Row gap={6} style={[styles.summaryLine, { backgroundColor: colors.surface, borderRadius: radius.lg }, shadow.card]}>
             {tiles.map((x) => (
               <View key={x.k} style={{ flex: 1, alignItems: 'center' }}>
