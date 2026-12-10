@@ -4,7 +4,7 @@
  * refresh quietly in the background when older than FRESH.
  */
 import type { CustomField } from '@ab-ecosystem/cpaas';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { fieldBreakdown, type FieldBreakdown } from '@/services/crm/fields';
@@ -13,6 +13,30 @@ export const fieldValuesKey = (slug: string) => ['fields', 'values2', slug] as c
 
 /** Saved counts are shown at once and refreshed in the background when older than this. */
 export const FRESH = 10 * 60_000;
+
+/** Opening a value list re-counts when the saved copy is older than this. */
+export const ON_OPEN = 60_000;
+
+const asValues = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : [v]).filter((x) => x !== '' && x != null).map((x) => String(x).trim()).filter(Boolean);
+
+/**
+ * After contacts were saved: the values they now have join the saved lists at
+ * once, and those lists are marked old so the next look re-counts them exactly.
+ */
+export function noteFieldValues(qc: QueryClient, fields: Record<string, unknown> | undefined) {
+  for (const [slug, raw] of Object.entries(fields ?? {})) {
+    const key = fieldValuesKey(slug);
+    const add = asValues(raw);
+    qc.setQueryData<FieldBreakdown>(key, (d) => {
+      if (!d) return d;
+      const values = [...d.values];
+      for (const v of add) if (!values.some((x) => x.value === v)) values.push({ value: v, count: 1 });
+      return { ...d, values };
+    });
+    void qc.invalidateQueries({ queryKey: key, refetchType: 'none' });
+  }
+}
 
 export function useFieldValues(field: CustomField | undefined) {
   const qc = useQueryClient();

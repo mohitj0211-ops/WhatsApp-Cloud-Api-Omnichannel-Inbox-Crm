@@ -7,13 +7,13 @@
 import type { CustomField } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, EmptyState, IconButton, Input, Loading, Row, Screen, Sheet, Switch, Text } from '@/components/ui';
 import { keys, useFields } from '@/hooks/queries';
-import { useFieldValues, useWarmFieldValues } from '@/hooks/useFieldValues';
+import { ON_OPEN, useFieldValues, useWarmFieldValues } from '@/hooks/useFieldValues';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { P } from '@/lib/permissions';
 import { describeCrmError } from '@/services/crm/client';
@@ -113,6 +113,12 @@ function FieldValues({ field }: { field: CustomField }) {
   const { colors } = useTheme();
   const q = useFieldValues(field);
   const [all, setAll] = useState(false);
+  // Opening a field shows the saved copy at once and re-counts it when it is more than a minute old.
+  const { data, dataUpdatedAt, refetch } = q;
+  useEffect(() => {
+    if (data && Date.now() - dataUpdatedAt > ON_OPEN) void refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the field opens
+  }, []);
   if (q.isLoading) return <Loading />;
   if (q.isError && !q.data)
     return (

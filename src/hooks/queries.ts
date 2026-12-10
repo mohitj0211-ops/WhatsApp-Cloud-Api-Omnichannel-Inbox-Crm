@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 
 import { buildContactFilter, type LeadFilter } from '@/lib/filters';
 import { crm } from '@/services/crm/client';
+import { noteFieldValues } from '@/hooks/useFieldValues';
 import { createLead, getLead, toLead, updateLead, type Lead, type LeadInput } from '@/services/crm/leads';
 import { listAllCustomFields } from '@/services/crm/fields';
 import { listTeammates, type Teammate } from '@/services/sso/client';
@@ -153,7 +154,8 @@ export const useCreateLead = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: LeadInput) => createLead(input),
-    onSuccess: (lead) => {
+    onSuccess: (lead, input) => {
+      noteFieldValues(qc, input.fields);
       qc.setQueryData(keys.lead(lead.id), lead);
       // Lists and board columns both show this contact.
       void qc.invalidateQueries({ queryKey: ['leads'] });
@@ -166,7 +168,8 @@ export const useUpdateLead = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ lead, input }: { lead: Lead; input: LeadInput }) => updateLead(lead, input),
-    onSuccess: (lead) => {
+    onSuccess: (lead, { input }) => {
+      noteFieldValues(qc, input.fields);
       qc.setQueryData(keys.lead(lead.id), lead);
       // Lists and board columns both show this contact.
       void qc.invalidateQueries({ queryKey: ['leads'] });

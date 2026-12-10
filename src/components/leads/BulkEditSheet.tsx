@@ -16,6 +16,7 @@ import { useFields, useTags } from '@/hooks/queries';
 import { showAlert } from '@/lib/dialog';
 import { rtlFlip } from '@/lib/rtl';
 import { dropdownOptions, fieldLabel } from '@/services/crm/fields';
+import { noteFieldValues } from '@/hooks/useFieldValues';
 import { getLead, updateLead, type Lead, type LeadInput } from '@/services/crm/leads';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -84,7 +85,10 @@ export function BulkEditSheet({ ids, leads: given, onClose }: { ids: string[]; l
       leads,
       async (lead) => {
         const input = inputFor(lead);
-        if (input) await updateLead(lead, input);
+        if (input) {
+          await updateLead(lead, input);
+          noteFieldValues(qc, input.fields);
+        }
       },
       setProgress,
     );

@@ -17,7 +17,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { Button, Chip, Input, Row, SegmentedControl, Sheet, Text } from '@/components/ui';
 import { keys, useFields, useTags } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
-import { useFieldValues } from '@/hooks/useFieldValues';
+import { ON_OPEN, useFieldValues } from '@/hooks/useFieldValues';
 import { showAlert } from '@/lib/dialog';
 import { FILTER_TAG, MAX_CONDITIONS } from '@/lib/filters';
 import { crm, describeCrmError } from '@/services/crm/client';
@@ -224,7 +224,12 @@ function ValueCombo({ field, value, onChange, numeric }: { field: CustomField; v
           keyboardType={numeric ? 'numeric' : 'default'}
           style={{ flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 14, paddingHorizontal: 10, paddingVertical: 8 }}
         />
-        <Pressable onPress={() => setOpen(true)} accessibilityLabel={t('segBuilder.pickValue')} hitSlop={6} style={[styles.comboBtn, { borderLeftColor: colors.border }]}>
+        <Pressable
+          onPress={() => {
+            setOpen(true);
+            if (vals.data && Date.now() - vals.dataUpdatedAt > ON_OPEN) void vals.refetch();
+          }}
+          accessibilityLabel={t('segBuilder.pickValue')} hitSlop={6} style={[styles.comboBtn, { borderLeftColor: colors.border }]}>
           <ChevronDown size={16} color={colors.textMuted} />
         </Pressable>
       </View>
