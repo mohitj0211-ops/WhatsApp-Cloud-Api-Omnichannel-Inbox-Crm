@@ -37,6 +37,11 @@ import {
   MousePointerClick,
   CheckCircle2,
   XCircle,
+  Filter,
+  Megaphone,
+  MessagesSquare,
+  Radio,
+  UserX,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -588,6 +593,64 @@ function NewCampaign() {
     </View>
   );
 
+
+  /** The last step's overview: one tile per fact, each opening the step that sets it. */
+  const channelName = channels.data?.find((c) => c.id === channel)?.name ?? '—';
+  const audienceType = !picked
+    ? t('wiz.notChosen')
+    : kind === 'leads'
+      ? filter.segment
+        ? t('wiz.tile.segmented')
+        : filter.conditions?.length
+          ? t('wiz.tile.filtered')
+          : t('wiz.tile.allContacts')
+      : t(`wiz.tile.kind.${kind}`);
+  const tiles: { i: number; label: string; value: string; sub?: string; icon: React.ReactNode; tone?: string }[] = [
+    { i: 0, label: t('wiz.tile.name'), value: name.trim() || template?.name || '—', icon: <Megaphone size={20} color={colors.primary} /> },
+    { i: 3, label: t('wiz.tile.when'), value: whenLabel, icon: <CalendarClock size={20} color={colors.danger} /> },
+    { i: 2, label: t('wiz.tile.type'), value: audienceType, sub: picked ? audienceLabel : undefined, icon: <Filter size={20} color={colors.primary} /> },
+    {
+      i: 2,
+      label: t('wiz.tile.size'),
+      value: count != null ? count.toLocaleString() : kind === 'retarget' && picked ? t('wiz.tile.atSend') : '—',
+      sub: kind === 'leads' || kind === 'selected' ? t('wiz.tile.beforeChecks') : undefined,
+      icon: <Users size={20} color={colors.primary} />,
+    },
+    { i: 0, label: t('wiz.tile.messages'), value: '1', sub: template?.name, icon: <MessagesSquare size={20} color={colors.success} /> },
+    { i: 0, label: t('wiz.tile.channel'), value: channelName, icon: <Radio size={20} color={colors.primary} /> },
+    ...(optedOut.data && !includeOptedOut
+      ? [{ i: 2, label: t('wiz.tile.skipped'), value: optedOut.data.toLocaleString(), sub: t('wiz.tile.skippedSub'), icon: <UserX size={20} color={colors.warning} /> }]
+      : []),
+  ];
+  const overview = (
+    <View style={styles.tiles}>
+      {tiles.map((x) => (
+        <Pressable
+          key={x.label}
+          onPress={() => go(x.i)}
+          disabled={!reachable(x.i)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.tile, { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md }]}
+        >
+          <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+            <Text variant="micro" tone="faint" style={{ letterSpacing: 0.5 }}>
+              {x.label.toUpperCase()}
+            </Text>
+            <Text variant="h3" numberOfLines={2}>
+              {x.value}
+            </Text>
+            {x.sub ? (
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {x.sub}
+              </Text>
+            ) : null}
+          </View>
+          <View style={[styles.tileIcon, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>{x.icon}</View>
+        </Pressable>
+      ))}
+    </View>
+  );
+
   const summary = (
     <View style={{ gap: 2 }}>
       {[
@@ -944,7 +1007,7 @@ function NewCampaign() {
       {cur.key === 'review' ? (
         <View style={{ gap: 16 }}>
           <StepIntro title={t('wiz.reviewTitle')} hint={t('wiz.reviewHint')} />
-          <Card style={{ gap: 4, paddingVertical: 8 }}>{summary}</Card>
+          {overview}
           {blocker ? (
             <Row gap={8} style={[styles.warn, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
               <AlertTriangle size={16} color={colors.warning} />
@@ -1282,6 +1345,9 @@ const styles = StyleSheet.create({
   whenWide: { flexBasis: '30%' },
   side: { width: 380, gap: 12 },
   previewEmpty: { padding: 28, alignItems: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { flexGrow: 1, flexBasis: 220, minHeight: 96, flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderWidth: 1 },
+  tileIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 10 },
   sumIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   warn: { padding: 12, alignItems: 'center' },

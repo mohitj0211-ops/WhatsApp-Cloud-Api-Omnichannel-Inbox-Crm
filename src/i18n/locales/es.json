@@ -1613,7 +1613,29 @@
     "previewEmpty": "Pick a template to see the message here.",
     "notChosen": "Not chosen yet",
     "allWarnTitle": "This sends to all {{count}} contacts",
-    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people."
+    "allWarnHint": "No filter is set. Add a condition or pick a saved segment to send to fewer people.",
+    "tile": {
+      "name": "Campaign name",
+      "when": "Send",
+      "type": "Audience type",
+      "size": "Audience size",
+      "messages": "Messages",
+      "channel": "Sending from",
+      "skipped": "Opted out (skipped)",
+      "skippedSub": "Replied STOP, won't get it",
+      "segmented": "Segmented",
+      "filtered": "Filtered contacts",
+      "allContacts": "All contacts",
+      "atSend": "Counted at send",
+      "beforeChecks": "Before opt-out and duplicate checks",
+      "kind": {
+        "selected": "Selected contacts",
+        "numbers": "Pasted numbers",
+        "file": "CSV / Excel file",
+        "retarget": "Re-target",
+        "leads": "Contacts"
+      }
+    }
   },
   "aud": {
     "startFrom": "Start from",
