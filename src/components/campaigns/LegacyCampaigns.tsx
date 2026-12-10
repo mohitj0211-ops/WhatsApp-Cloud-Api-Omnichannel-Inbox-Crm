@@ -116,10 +116,10 @@ export function LegacyCampaigns({ search }: { search: string }) {
 /** When a campaign went out (ms). */
 const sentAt = (c: LegacyCampaign) => c.processedAt ?? c.scheduledAt ?? c.completedAt ?? c.createdAt ?? null;
 
-function LegacyCard({ channelId, c, cost, nextAt }: { channelId: string; c: LegacyCampaign; cost?: CampaignCost; nextAt?: number | null }) {
+export function LegacyCard({ channelId, c, cost, nextAt, startOpen }: { channelId: string; c: LegacyCampaign; cost?: CampaignCost; nextAt?: number | null; startOpen?: boolean }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
   const done = c.status === 'completed';
   const report = useQuery({ queryKey: ['legacy-report', c.id], queryFn: () => legacyReport(channelId, c.id), enabled: done || open, staleTime: 5 * 60_000 });
   const tone =

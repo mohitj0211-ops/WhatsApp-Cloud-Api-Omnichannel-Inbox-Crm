@@ -1897,5 +1897,34 @@
     "notFound": "This draft no longer exists.",
     "mediaReupload": "Pick the header image again: the file in this draft was not uploaded.",
     "copyName": "{{name}} (copy)"
+  },
+  "ctable": {
+    "actions": "Action",
+    "name": "Name",
+    "type": "Type",
+    "status": "Status",
+    "receivers": "Receivers",
+    "created": "Created on",
+    "scheduled": "Scheduled for",
+    "processed": "Processed on",
+    "completed": "Completed on",
+    "immediate": "Immediate",
+    "oldFailed": "Campaigns sent earlier from the old panel couldn't load just now. Everything else is up to date.",
+    "a": {
+      "continue": "Continue",
+      "send": "Send",
+      "report": "Report",
+      "duplicate": "Duplicate",
+      "download": "Download report",
+      "remove": "Delete"
+    },
+    "t": {
+      "immediate": "Immediate",
+      "schedule": "Schedule",
+      "draft": "Draft"
+    },
+    "csv": {
+      "campaign": "Campaign"
+    }
   }
 }

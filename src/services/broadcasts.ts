@@ -23,6 +23,8 @@ export type Broadcast = {
   scheduledAt: number | null;
   status: 'ready' | 'triggering' | 'scheduled' | 'sending' | 'cancelled';
   triggeredAt?: number;
+  /** Status and times from the old panel's list (the relay list adds it). */
+  live?: { status: 'ready' | 'scheduled' | 'sending' | 'completed' | 'cancelled'; startedAt: number | null; completedAt: number | null };
   values?: Record<string, string>;
 };
 export type BroadcastState = {
@@ -113,7 +115,8 @@ export const cancelBroadcast = (channelId: string, id: string) => call(`/legacy/
 
 /** What the list shows for a record without fetching its report. */
 export const broadcastListState = (b: Broadcast): BroadcastState['status'] =>
-  b.status === 'cancelled' ? 'cancelled' : b.status === 'ready' ? 'ready' : b.status === 'triggering' ? 'sending' : b.scheduledAt && b.scheduledAt > Date.now() ? 'scheduled' : Date.now() - (b.scheduledAt ?? b.createdAt) > 6 * 3600_000 ? 'completed' : 'sending';
+  b.live?.status ??
+  (b.status === 'cancelled' ? 'cancelled' : b.status === 'ready' ? 'ready' : b.status === 'triggering' ? 'sending' : b.scheduledAt && b.scheduledAt > Date.now() ? 'scheduled' : Date.now() - (b.scheduledAt ?? b.createdAt) > 6 * 3600_000 ? 'completed' : 'sending');
 
 /* ------------------------------ Drafts ------------------------------ */
 
