@@ -4,7 +4,6 @@
  * and EXPO_PUBLIC_FIREBASE_VAPID_KEY. Background messages are shown by
  * public/firebase-messaging-sw.js; while the tab is open we show them here.
  */
-import { router } from 'expo-router';
 import { getApps, initializeApp } from 'firebase/app';
 import { getMessaging, getToken, isSupported, onMessage, type Messaging } from 'firebase/messaging';
 
@@ -17,15 +16,26 @@ const showForeground = (messaging: Messaging) => {
   if (listening) return;
   listening = true;
   onMessage(messaging, (payload) => {
-    const title = payload.notification?.title;
-    if (!title) return;
-    const chat = payload.data?.chat;
-    const n = new Notification(title, { body: payload.notification?.body, icon: '/icon-192.png', tag: chat });
-    n.onclick = () => {
-      window.focus();
-      if (chat) router.push(`/chat/${chat}`);
-      n.close();
-    };
+    const n = payload.notification ?? {};
+    const d = payload.data ?? {};
+    const title = n.title || d.title || d.name || 'New WhatsApp message';
+    const body = n.body || d.body || d.message || '';
+    const chat = d.chat || d.chat_id || d.contact || '';
+    // Looking at that chat right now: it is already on screen.
+    if (chat && document.visibilityState === 'visible' && window.location.pathname === `/chat/${chat}`) return;
+    // Android Chrome (and the Android app) refuses `new Notification()` in a page: show it
+    // through the service worker, which also handles the tap (see firebase-messaging-sw.js).
+    void navigator.serviceWorker.ready
+      .then((reg) =>
+        reg.showNotification(title, {
+          body,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: chat || undefined,
+          data: { wasb: true, url: chat ? `/chat/${chat}` : '/' },
+        }),
+      )
+      .catch(() => undefined);
   });
 };
 
