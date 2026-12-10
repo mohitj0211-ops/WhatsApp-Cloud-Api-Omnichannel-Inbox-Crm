@@ -20,10 +20,10 @@ import { buildContactFilter, type LeadFilter } from '@/lib/filters';
 import { normalizePhone, phoneKey } from '@/lib/phone';
 import { optedOutKeys, syncOptOuts } from '@/services/optout';
 import type { VariableSource } from '@/stores/whatsapp';
-import { crm } from './client';
+import { activeClientId, crm } from './client';
 import { createLead, findLeadByPhone, getLead, toLead, type Lead } from './leads';
 import { inboxFor } from '@/services/inbox/manager';
-import { activeAccountId } from '@/stores/accounts';
+import { activeAccountId, tokenFor } from '@/stores/accounts';
 import { trackingCodes, relabelTracking } from '@/services/links';
 import { env } from '@/config/env';
 import { buildSendComponents, TRACK_AUTO, FIELD_TOKEN, fillTokensStrict, leadValue, parseTemplate, sendTemplate, slotsOf, type MediaFormat, type Slot } from './whatsapp';
@@ -206,7 +206,9 @@ const retargetRecipients = async (campaignId: string, group: RetargetGroup, onPr
 export const needsFixedValues = (d: Pick<CampaignDraft, 'template' | 'mapping' | 'audience'>) =>
   d.audience.kind === 'numbers' && slotsOf(parseTemplate(d.template.components)).some((s) => isPerRecipient(d.mapping[s.key]));
 
-export type CreateResult = { campaign: Campaign; receivers: number; skipped: number; duplicates: number; incomplete: number; optedOut: number };
+/** The same campaign in the old panel's shape: one shared message with {{v1}}… blanks, and each person's values. */
+export type LegacyPayload = { message: ReturnType<typeof templateMessage>; receivers: { to: string; variables: Record<string, string> }[] };
+export type CreateResult = { campaign: Campaign; receivers: number; skipped: number; duplicates: number; incomplete: number; optedOut: number; legacy: LegacyPayload };
 
 /**
  * Builds the audience and creates the campaign as a draft (nothing is sent).
@@ -314,7 +316,38 @@ export const createCampaignDraft = async (d: CampaignDraft, ctx: Ctx, onProgress
   const res = await crm().campaigns.createBulk({ name: d.name, audience: { receivers }, messages, ...extra });
   if (linkUsed && linkTag !== tag) await relabelTracking(d.channelId, linkTag, res.campaign.id).catch(() => undefined);
   if (tag) await relabelTracking(d.channelId, tag, res.campaign.id).catch(() => undefined);
-  return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete, optedOut };
+  const legacy: LegacyPayload = {
+    message: templateMessage(d, values),
+    receivers: receivers.map((r) => ({ to: r.waba.replace(/\D/g, ''), variables: Object.fromEntries(r.custom_fields.map((f) => [f.id, f.value])) })),
+  };
+  return { campaign: res.campaign, receivers: res.receivers, skipped, duplicates, incomplete, optedOut, legacy };
+};
+
+/**
+ * Sends a prepared campaign through the old panel (via the WA Starbuz
+ * connector), for channels whose CRM v2 link to Meta is broken. Audiences over
+ * 5,000 go as numbered parts. `at` schedules it; nothing means now.
+ */
+export const sendViaOldPanel = async (channelId: string, title: string, legacy: LegacyPayload, at?: Date): Promise<number> => {
+  if (!env.legacyUrl) throw new Error('oldPanelUnavailable');
+  const parts = Math.ceil(legacy.receivers.length / 5000);
+  let sent = 0;
+  for (let i = 0; i < parts; i += 1) {
+    const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/campaigns/send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), 'content-type': 'application/json' },
+      body: JSON.stringify({
+        title: parts > 1 ? `${title} (part ${i + 1}/${parts})` : title,
+        message: legacy.message,
+        receivers: legacy.receivers.slice(i * 5000, (i + 1) * 5000),
+        schedule: at ? at.getTime() : 0,
+      }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { receivers?: number; error?: string; detail?: string };
+    if (!res.ok) throw new Error(`${body.error ?? 'old_panel_error'}${body.detail ? `: ${body.detail}` : ''}${sent ? ` (after ${sent} were sent)` : ''}`);
+    sent += body.receivers ?? 0;
+  }
+  return sent;
 };
 
 /**

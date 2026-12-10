@@ -1011,7 +1011,13 @@
       "contact_missing": "The contact no longer exists.",
       "contact_trashed": "The contact is in the trash.",
       "cancelled_by_user": "Cancelled."
-    }
+    },
+    "viaOldBusy": "Sending through the old panel…",
+    "viaOldSent": "Sent through the old panel",
+    "viaOldScheduled": "Scheduled in the old panel",
+    "viaOldNote": "This number's link to Meta in the new system needs reconnecting, so it went out through the old panel. Its report is under Campaigns → From old panel.",
+    "viaOldFailed": "Sending through the old panel also failed: {{reason}}",
+    "webhookUnsetDraft": "This number's link to Meta in the new system needs reconnecting, so a saved draft can't start here. Make it again with New campaign (same template and audience): when you send, it goes out through the old panel automatically."
   },
   "trash": {
     "title": "Sampah",

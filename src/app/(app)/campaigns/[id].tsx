@@ -116,7 +116,7 @@ export default function CampaignScreen() {
       void refresh();
       if (done) showAlert(done);
     } catch (err) {
-      showAlert(t('camp.actionFailed'), isWebhookUnset(err) ? t('camp.webhookUnset') : describeCrmError(err));
+      showAlert(t('camp.actionFailed'), isWebhookUnset(err) ? t('camp.webhookUnsetDraft') : describeCrmError(err));
     } finally {
       setBusy(null);
     }

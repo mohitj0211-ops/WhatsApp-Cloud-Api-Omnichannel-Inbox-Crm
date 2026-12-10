@@ -6,7 +6,7 @@
  */
 import type { Campaign, CampaignStatus } from '@ab-ecosystem/cpaas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { CalendarClock, CheckCheck, FileText, Megaphone, MessageCircleReply, Plus, Radio, Repeat, Send, Users } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +42,8 @@ function CampaignsScreen() {
   const { colors, radius, shadow } = useTheme();
   const canCreate = useCan(P.campaigns.create);
   const desktop = useDesktop();
-  const [tab, setTab] = useState<Tab>('all');
+  const { tab: startTab } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(startTab === 'legacy' && legacyEnabled() ? 'legacy' : 'all');
   const legacy = tab === 'legacy';
   const status: CampaignStatus | 'all' = legacy ? 'all' : tab;
   const [search, setSearch] = useState('');
