@@ -1320,7 +1320,7 @@ function NewCampaign() {
     );
 
   return (
-    <Screen title={t('camp.new')} back scroll footer={footer} footerWidth={broadcastsEnabled() ? 560 : undefined} maxWidth={desktop ? 1340 : undefined}>
+    <Screen title={editing ? t('camp.edit') : t('camp.new')} back scroll scrollKey={stepIdx} footer={footer} footerWidth={broadcastsEnabled() ? 560 : undefined} maxWidth={desktop ? 1340 : undefined}>
       <View style={{ gap: 18, marginTop: 8, paddingBottom: 24 }}>
         {desktop ? null : (
           <Stepper

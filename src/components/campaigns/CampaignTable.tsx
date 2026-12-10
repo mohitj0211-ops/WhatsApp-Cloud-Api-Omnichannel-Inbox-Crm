@@ -262,9 +262,10 @@ function StatusBadge({ status }: { status: CampaignState }) {
 
 /** Builds a row for a campaign sent earlier from the old panel. */
 export const oldRow = (c: LegacyCampaign): TableRow => {
+  // The old panel's "pending" is saved but not triggered yet.
   const st: CampaignState =
-    c.status === 'completed' ? 'completed' : c.status === 'scheduled' || c.status === 'pending' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
-  const sched = String(c.mode || c.type || '').toLowerCase().includes('sched') || (!!c.scheduledAt && st !== 'sending' && !!c.createdAt && ms(c.scheduledAt)! - ms(c.createdAt)! > 120_000);
+    c.status === 'completed' ? 'completed' : c.status === 'pending' ? 'ready' : c.status === 'scheduled' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
+  const sched = /sched/i.test(`${c.mode ?? ''} ${c.type ?? ''}`);
   return {
     key: `old:${c.id}`,
     kind: 'old',

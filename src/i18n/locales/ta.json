@@ -1021,7 +1021,8 @@
       "contact_trashed": "The contact is in the trash.",
       "cancelled_by_user": "Cancelled."
     },
-    "webhookUnsetDraft": "Saved drafts can't start from here yet. Make it again with New campaign (same template and audience) and send it from there."
+    "webhookUnsetDraft": "Saved drafts can't start from here yet. Make it again with New campaign (same template and audience) and send it from there.",
+    "edit": "Edit campaign"
   },
   "trash": {
     "title": "குப்பை",

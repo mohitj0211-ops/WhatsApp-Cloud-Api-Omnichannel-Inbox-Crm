@@ -1,4 +1,4 @@
-import { createContext, useContext, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
@@ -31,6 +31,8 @@ type Props = PropsWithChildren<{
   footer?: ReactNode;
   /** Desktop web: how wide the footer's actions may be (default 380). */
   footerWidth?: number;
+  /** When this changes, a scrolling screen goes back to the top (e.g. the next step of a wizard). */
+  scrollKey?: string | number;
   /** Pull-to-refresh on a scrolling screen. */
   onRefresh?: () => unknown;
   edges?: ('top' | 'bottom')[];
@@ -57,6 +59,7 @@ export function Screen({
   style,
   footer,
   footerWidth,
+  scrollKey,
   children,
   edges = ['top'],
   onRefresh,
@@ -71,6 +74,10 @@ export function Screen({
   const desktop = useDesktop();
   const showBack = back && !hideBack && !(desktop && roots.includes(pathname));
   const pull = usePullRefresh(onRefresh ?? (() => undefined));
+  const scroller = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null);
+  useEffect(() => {
+    if (scrollKey !== undefined) scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollKey]);
   // The app-wide bottom bar sits over every screen; keep a little air above it.
   const bar = useTabBarInset();
   const clear = bar ? bar + 8 : 0;
@@ -129,6 +136,7 @@ export function Screen({
       ) : null}
       {scroll ? (
         <ScrollView
+          ref={scroller as never}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: footer ? 32 : clear + 32 }}
           showsVerticalScrollIndicator={false}
