@@ -23,7 +23,7 @@ jobs:
       - name: Build unsigned release APK
         working-directory: android-twa
         env:
-          VERSION_NAME: ${{ github.event.inputs.version_name || '1.0' }}
+          VERSION_NAME: ${{ github.event.inputs.version_name || '1.2' }}
           VERSION_CODE: ${{ github.event.inputs.version_code || github.run_number }}
         run: gradle --no-daemon assembleRelease
       - name: Publish to the android-build branch
