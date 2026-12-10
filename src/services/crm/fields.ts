@@ -5,7 +5,7 @@
  * used as a board is one the workspace already has (or one the user adds from
  * Settings → Fields). Values live in `contact.custom_field_hash`, keyed by slug.
  */
-import type { CustomField, CustomFieldType, JsonObject, UpdateCustomFieldInput } from '@ab-ecosystem/cpaas';
+import type { ContactFilter, ContactFilterEntry, CustomField, CustomFieldType, JsonObject, UpdateCustomFieldInput } from '@ab-ecosystem/cpaas';
 
 import { crm, crmFor } from './client';
 
@@ -254,4 +254,48 @@ export const coerceFieldValue = (field: CustomField, raw: unknown): unknown => {
     return d ? d.toISOString() : undefined;
   }
   return typeof raw === 'string' ? raw.trim() : raw;
+};
+
+const NUMERIC_OR_DATE = new Set(['number', 'integer', 'decimal', 'float', 'currency', 'percent', 'date', 'datetime', 'timestamp', 'time']);
+
+/** The "has a value" condition for a field, as the contact filter wants it. */
+const hasValueEntry = (f: CustomField): ContactFilterEntry =>
+  ({
+    operator: null,
+    field_id: f.slug,
+    field_type: String(f.dataType ?? 'text'),
+    condition: NUMERIC_OR_DATE.has(String(f.dataType)) ? 'is not null' : 'is not empty',
+  }) as ContactFilterEntry;
+
+
+export type FieldBreakdown = { total: number; scanned: number; values: { value: string; count: number }[] };
+
+const show = (v: unknown): string[] => {
+  if (v == null) return [];
+  if (Array.isArray(v)) return v.flatMap(show);
+  if (typeof v === 'object') return [JSON.stringify(v)];
+  const s = String(v).trim();
+  return s ? [s] : [];
+};
+
+/**
+ * The values stored in one field and how many contacts have each, most common
+ * first. Reads only contacts that have a value, 100 at a time, up to `cap`;
+ * `scanned < total` means the counts cover the first `scanned` of them.
+ */
+export const fieldBreakdown = async (f: CustomField, cap = 3000): Promise<FieldBreakdown> => {
+  const filter = { type: 'app', conditions: [hasValueEntry(f)] } as ContactFilter;
+  const first = await crm().contacts.list({ filter, rows: 100, page: 1 });
+  const total = first.pagination.total;
+  const pages = Math.min(first.pagination.pages, Math.ceil(cap / 100));
+  const all = [...first.data];
+  for (let p = 2; p <= pages; p += 5) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(5, pages - p + 1) }, (_, i) => crm().contacts.list({ filter, rows: 100, page: p + i }).then((r) => r.data)),
+    );
+    for (const b of batch) all.push(...b);
+  }
+  const counts = new Map<string, number>();
+  for (const c of all) for (const v of show((c.custom_field_hash as Record<string, unknown> | undefined)?.[f.slug])) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return { total, scanned: all.length, values: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)) };
 };

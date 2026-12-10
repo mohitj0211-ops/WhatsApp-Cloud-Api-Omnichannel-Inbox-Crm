@@ -1830,5 +1830,11 @@
   },
   "tagsPage": {
     "sub": "Labels you put on contacts. Tap a tag to see its contacts."
+  },
+  "fieldVals": {
+    "none": "No contact has a value in this field yet.",
+    "more": "Show all {{count}} values",
+    "less": "Show fewer",
+    "partial": "Counted from {{scanned}} of the {{total}} contacts with a value."
   }
 }

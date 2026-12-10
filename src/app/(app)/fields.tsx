@@ -5,8 +5,8 @@
  * creates no fields of its own.
  */
 import type { CustomField } from '@ab-ecosystem/cpaas';
-import { useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -16,7 +16,18 @@ import { keys, useFields } from '@/hooks/queries';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { P } from '@/lib/permissions';
 import { describeCrmError } from '@/services/crm/client';
-import { createField, deleteField, dropdownOptions, fieldLabel, hasOptions, propsWithOptions, updateField, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
+import {
+  createField,
+  deleteField,
+  fieldBreakdown,
+  dropdownOptions,
+  fieldLabel,
+  hasOptions,
+  propsWithOptions,
+  updateField,
+  USER_FIELD_TYPES,
+  type UserFieldType,
+} from '@/services/crm/fields';
 import { useCan } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -27,6 +38,8 @@ export default function FieldsScreen() {
   const canCreate = useCan(P.fields.create);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CustomField | null>(null);
+  // The field whose values are shown (one at a time).
+  const [open, setOpen] = useState<string | null>(null);
   const all = fields.data ?? [];
 
   return (
@@ -61,22 +74,28 @@ export default function FieldsScreen() {
         {all.length ? (
           <Card padded={false}>
             {all.map((f, i) => (
-              <Pressable key={f.slug} onPress={() => setEditing(f)} style={[styles.fieldRow, i > 0 && styles.divider]}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong">{fieldLabel(f)}</Text>
-                  <Text variant="caption" tone="muted">
-                    {[
-                      t(`fields.type.${f.dataType}`, { defaultValue: f.dataType }),
-                      hasOptions(f.dataType) ? `${dropdownOptions(f).length} ${t('fields.options')}` : '',
-                      f.showAsLabel ? t('fields.label') : '',
-                      f.type === 'system' ? t('fields.builtIn') : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                </View>
-                <Pencil size={16} color={colors.textMuted} />
-              </Pressable>
+              <View key={f.slug} style={i > 0 ? styles.divider : undefined}>
+                <Pressable onPress={() => setOpen(open === f.slug ? null : f.slug)} style={styles.fieldRow}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="bodyStrong">{fieldLabel(f)}</Text>
+                    <Text variant="caption" tone="muted">
+                      {[
+                        t(`fields.type.${f.dataType}`, { defaultValue: f.dataType }),
+                        hasOptions(f.dataType) ? `${dropdownOptions(f).length} ${t('fields.options')}` : '',
+                        f.showAsLabel ? t('fields.label') : '',
+                        f.type === 'system' ? t('fields.builtIn') : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                  {open === f.slug ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+                  <Pressable onPress={() => setEditing(f)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.edit')} style={{ padding: 4 }}>
+                    <Pencil size={16} color={colors.textMuted} />
+                  </Pressable>
+                </Pressable>
+                {open === f.slug ? <FieldValues field={f} /> : null}
+              </View>
             ))}
           </Card>
         ) : null}
@@ -84,6 +103,53 @@ export default function FieldsScreen() {
       {adding ? <AddFieldSheet taken={all.map((f) => f.slug)} onClose={() => setAdding(false)} /> : null}
       {editing ? <EditFieldSheet field={editing} onClose={() => setEditing(null)} /> : null}
     </Screen>
+  );
+}
+
+/** A field's values and how many contacts have each, most common first. */
+function FieldValues({ field }: { field: CustomField }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const q = useQuery({ queryKey: ['field-values', field.slug], queryFn: () => fieldBreakdown(field), staleTime: 5 * 60_000 });
+  const [all, setAll] = useState(false);
+  if (q.isLoading) return <Loading />;
+  if (q.isError)
+    return (
+      <Text tone="danger" style={{ padding: 14 }}>
+        {describeCrmError(q.error)}
+      </Text>
+    );
+  const d = q.data!;
+  if (!d.values.length)
+    return (
+      <Text variant="caption" tone="muted" style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+        {t('fieldVals.none')}
+      </Text>
+    );
+  const shown = all ? d.values : d.values.slice(0, 10);
+  return (
+    <View style={[styles.values, { backgroundColor: colors.surfaceAlt }]}>
+      {shown.map((v) => (
+        <Row key={v.value} style={styles.valueRow}>
+          <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+            {v.value}
+          </Text>
+          <Text variant="bodyStrong">{v.count.toLocaleString()}</Text>
+        </Row>
+      ))}
+      {d.values.length > 10 ? (
+        <Pressable onPress={() => setAll(!all)} style={{ paddingVertical: 8 }}>
+          <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+            {all ? t('fieldVals.less') : t('fieldVals.more', { count: d.values.length })}
+          </Text>
+        </Pressable>
+      ) : null}
+      {d.scanned < d.total ? (
+        <Text variant="micro" tone="faint">
+          {t('fieldVals.partial', { scanned: d.scanned.toLocaleString(), total: d.total.toLocaleString() })}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -248,7 +314,9 @@ function EditFieldSheet({ field, onClose }: { field: CustomField; onClose: () =>
       footer={
         canUpdate || canDelete ? (
           <Row gap={10}>
-            {canDelete ? <Button title={t('common.delete')} variant="ghost" icon={<Trash2 size={16} color={colors.danger} />} onPress={() => void remove()} /> : null}
+            {canDelete ? (
+              <Button title={t('common.delete')} variant="ghost" icon={<Trash2 size={16} color={colors.danger} />} onPress={() => void remove()} />
+            ) : null}
             {canUpdate ? <Button title={t('common.save')} loading={busy} onPress={() => void save()} style={{ flex: 1 }} /> : null}
           </Row>
         ) : undefined
@@ -264,6 +332,8 @@ function EditFieldSheet({ field, onClose }: { field: CustomField; onClose: () =>
 }
 
 const styles = StyleSheet.create({
+  values: { paddingHorizontal: 14, paddingVertical: 8, gap: 2 },
+  valueRow: { paddingVertical: 7, gap: 12, alignItems: 'center' },
   addBtn: { width: 48, paddingHorizontal: 0 },
   fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(128,128,128,0.25)' },
