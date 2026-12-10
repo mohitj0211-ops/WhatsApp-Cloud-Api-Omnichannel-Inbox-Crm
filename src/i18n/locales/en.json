@@ -874,7 +874,7 @@
     },
     "retargetCount": "Recipients: {{group}}",
     "when": {
-      "now": "Send now",
+      "now": "Immediate",
       "later": "Schedule",
       "draft": "Save as draft"
     },
