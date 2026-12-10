@@ -5,22 +5,21 @@
  * creates no fields of its own.
  */
 import type { CustomField } from '@ab-ecosystem/cpaas';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, EmptyState, IconButton, Input, Loading, Row, Screen, Sheet, Switch, Text } from '@/components/ui';
 import { keys, useFields } from '@/hooks/queries';
+import { useFieldValues, useWarmFieldValues } from '@/hooks/useFieldValues';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { P } from '@/lib/permissions';
 import { describeCrmError } from '@/services/crm/client';
 import {
   createField,
   deleteField,
-  fieldBreakdown,
-  type FieldBreakdown,
   dropdownOptions,
   fieldLabel,
   hasOptions,
@@ -108,25 +107,11 @@ export default function FieldsScreen() {
   );
 }
 
-const fieldValuesKey = (slug: string) => ['fields', 'values2', slug] as const;
-
-/** Counts are kept on the device: shown at once, refreshed in the background when older than this. */
-const FRESH = 10 * 60_000;
-
 /** A field's values and how many contacts have each, most common first. */
 function FieldValues({ field }: { field: CustomField }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: fieldValuesKey(field.slug),
-    queryFn: () =>
-      fieldBreakdown(
-        field,
-        qc.getQueryData<FieldBreakdown>(fieldValuesKey(field.slug))?.values.map((v) => v.value),
-      ),
-    staleTime: FRESH,
-  });
+  const q = useFieldValues(field);
   const [all, setAll] = useState(false);
   if (q.isLoading) return <Loading />;
   if (q.isError && !q.data)
@@ -185,36 +170,6 @@ function FieldValues({ field }: { field: CustomField }) {
  * Loads every field's counts in the background, one field at a time, for the
  * ones not saved yet or older than FRESH, so opening a field is instant.
  */
-function useWarmFieldValues(fields: CustomField[]) {
-  const qc = useQueryClient();
-  const slugs = fields.map((f) => f.slug).join(',');
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      for (const f of fields) {
-        if (!live) return;
-        const key = fieldValuesKey(f.slug);
-        const st = qc.getQueryState(key);
-        if (st?.dataUpdatedAt && Date.now() - st.dataUpdatedAt < FRESH) continue;
-        await qc
-          .prefetchQuery({
-            queryKey: key,
-            queryFn: () =>
-              fieldBreakdown(
-                f,
-                qc.getQueryData<FieldBreakdown>(key)?.values.map((v) => v.value),
-              ),
-            staleTime: FRESH,
-          })
-          .catch(() => undefined);
-      }
-    })();
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- slugs stands for the field list
-  }, [slugs, qc]);
-}
 
 function OptionsInput({ options, onChange }: { options: string[]; onChange: (o: string[]) => void }) {
   const { t } = useTranslation();

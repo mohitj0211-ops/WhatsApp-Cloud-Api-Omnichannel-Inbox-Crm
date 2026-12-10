@@ -17,6 +17,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { Button, Chip, Input, Row, SegmentedControl, Sheet, Text } from '@/components/ui';
 import { keys, useFields, useTags } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
+import { useFieldValues } from '@/hooks/useFieldValues';
 import { showAlert } from '@/lib/dialog';
 import { FILTER_TAG, MAX_CONDITIONS } from '@/lib/filters';
 import { crm, describeCrmError } from '@/services/crm/client';
@@ -188,6 +189,109 @@ function Select({ label, value, options, onChange, width, searchable, recent }: 
   );
 }
 
+const PAGE = 20;
+
+/**
+ * A value box for a custom field: type a new value, or open the list of values
+ * contacts already have (searchable, with counts, 20 at a time) and pick one.
+ */
+function ValueCombo({ field, value, onChange, numeric }: { field: CustomField; value: string; onChange: (v: string) => void; numeric?: boolean }) {
+  const { colors, radius } = useTheme();
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const vals = useFieldValues(field);
+  const list = vals.data?.values ?? [];
+  const term = q.trim().toLowerCase();
+  const matching = term ? list.filter((v) => v.value.toLowerCase().includes(term)) : list;
+  const shown = matching.slice(0, limit);
+  const exact = list.some((v) => v.value.toLowerCase() === term);
+  const pick = (v: string) => {
+    onChange(v);
+    setOpen(false);
+    setQ('');
+    setLimit(PAGE);
+  };
+  return (
+    <>
+      <View style={[styles.combo, { borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface }]}>
+        <TextInput
+          value={value}
+          onChangeText={onChange}
+          placeholder={t('segBuilder.valuePlaceholder')}
+          placeholderTextColor={colors.textFaint}
+          keyboardType={numeric ? 'numeric' : 'default'}
+          style={{ flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 14, paddingHorizontal: 10, paddingVertical: 8 }}
+        />
+        <Pressable onPress={() => setOpen(true)} accessibilityLabel={t('segBuilder.pickValue')} hitSlop={6} style={[styles.comboBtn, { borderLeftColor: colors.border }]}>
+          <ChevronDown size={16} color={colors.textMuted} />
+        </Pressable>
+      </View>
+      {open ? (
+        <Sheet open onClose={() => setOpen(false)} title={t('segBuilder.valuesOf', { field: fieldLabel(field) })} scroll={false}>
+          <Row gap={8} style={[styles.search, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+            <Search size={16} color={colors.textMuted} />
+            <TextInput
+              value={q}
+              onChangeText={(x) => {
+                setQ(x);
+                setLimit(PAGE);
+              }}
+              placeholder={t('segBuilder.searchValues')}
+              placeholderTextColor={colors.textFaint}
+              autoFocus
+              onSubmitEditing={() => (q.trim() ? pick(shown[0]?.value.toLowerCase() === term ? shown[0].value : q.trim()) : undefined)}
+              style={{ flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 8 }}
+            />
+            {vals.isFetching ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
+          </Row>
+          <ScrollView style={{ maxHeight: 420, marginTop: 8 }} keyboardShouldPersistTaps="handled">
+            {q.trim() && !exact ? (
+              <Pressable onPress={() => pick(q.trim())} style={({ pressed }) => [styles.option, { backgroundColor: pressed ? colors.surfaceAlt : 'transparent', borderRadius: radius.sm }]}>
+                <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('segBuilder.useTyped', { value: q.trim() })}</Text>
+              </Pressable>
+            ) : null}
+            {shown.map((v) => (
+              <Pressable
+                key={v.value}
+                onPress={() => pick(v.value)}
+                style={({ pressed }) => [styles.option, styles.valueOption, { backgroundColor: v.value === value ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent', borderRadius: radius.sm }]}
+              >
+                <Text numberOfLines={1} style={{ flex: 1, color: v.value === value ? colors.primary : colors.text, fontWeight: v.value === value ? '700' : '500' }}>
+                  {v.value}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {v.count.toLocaleString()}
+                </Text>
+              </Pressable>
+            ))}
+            {vals.isLoading ? (
+              <Row gap={8} style={{ padding: 12 }}>
+                <ActivityIndicator size="small" color={colors.textMuted} />
+                <Text variant="caption" tone="muted">
+                  {t('segBuilder.loadingValues')}
+                </Text>
+              </Row>
+            ) : !matching.length ? (
+              <Text variant="caption" tone="muted" style={{ padding: 12 }}>
+                {term ? t('segBuilder.noValueMatch') : t('fieldVals.none')}
+              </Text>
+            ) : null}
+            {matching.length > limit ? (
+              <Pressable onPress={() => setLimit(limit + PAGE)} style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
+                <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+                  {t('segBuilder.loadMore', { count: matching.length - limit })}
+                </Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
 function SmallInput({ value, onChange, placeholder, numeric, width }: { value: string; onChange: (v: string) => void; placeholder: string; numeric?: boolean; width?: number }) {
   const { colors, radius } = useTheme();
   return (
@@ -278,6 +382,7 @@ export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; s
   const desktop = useDesktop();
   const tags = useTags();
   const defs = useFieldDefs();
+  const fields = useFields();
   const defOf = (id: string) => defs.find((d) => d.id === id);
   const [recent, setRecent] = useState<string[]>(recentFields);
   const entries = rowsToEntries(rows, defs);
@@ -362,6 +467,9 @@ export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; s
         </Row>
       );
     }
+    const custom = def.group === 'custom' ? fields.data?.find((f) => f.slug === def.id) : undefined;
+    if (custom && (def.kind === 'text' || def.kind === 'number'))
+      return <ValueCombo field={custom} numeric={def.kind === 'number'} value={r.value} onChange={(v) => update(r.key, { value: v })} />;
     return <SmallInput numeric={def.kind === 'number'} value={r.value} onChange={(v) => update(r.key, { value: v })} placeholder={t('segBuilder.valuePlaceholder')} />;
   };
 
@@ -507,6 +615,9 @@ const styles = StyleSheet.create({
   select: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: 38, borderWidth: 1 },
   input: { minHeight: 38, paddingHorizontal: 10, borderWidth: 1, fontSize: 14 },
   option: { paddingHorizontal: 10, paddingVertical: 10 },
+  valueOption: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  combo: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, borderWidth: 1, overflow: 'hidden' },
+  comboBtn: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: 10, borderLeftWidth: 1 },
   search: { alignItems: 'center', paddingHorizontal: 12 },
   trash: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

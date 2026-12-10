@@ -1497,7 +1497,14 @@
     "tooMany": "A segment can have at most {{max}} conditions",
     "saveFailed": "Couldn't save the segment",
     "groupRecent": "Recently used",
-    "duplicateRow": "Duplicate condition"
+    "duplicateRow": "Duplicate condition",
+    "pickValue": "Pick a value used before",
+    "valuesOf": "Values in {{field}}",
+    "searchValues": "Search or type a new value",
+    "useTyped": "Use “{{value}}”",
+    "loadingValues": "Loading values…",
+    "noValueMatch": "No saved value matches. Use what you typed above.",
+    "loadMore": "Load more ({{count}} more)"
   },
   "columns": {
     "title": "Columns",
