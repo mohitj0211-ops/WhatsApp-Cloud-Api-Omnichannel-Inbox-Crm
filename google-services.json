@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "430463162780",
+    "project_id": "wastarbuz-app",
+    "storage_bucket": "wastarbuz-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:430463162780:android:447b7a98d47e0ba4b65059",
+        "android_client_info": {
+          "package_name": "co.starbuz.wapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAezbiVua0UISJKfsXIEGDw1hKqpc7anBM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

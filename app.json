@@ -2,7 +2,7 @@
   "expo": {
     "name": "WA Starbuz",
     "slug": "inbox-and-campaigns",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "inboxcampaign",
@@ -23,7 +23,7 @@
       }
     },
     "android": {
-      "package": "com.team.inbox",
+      "package": "co.starbuz.wapp",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0050C8",
@@ -45,7 +45,8 @@
         "android.permission.READ_CALL_LOG",
         "android.permission.READ_PHONE_STATE",
         "android.permission.WRITE_CONTACTS"
-      ]
+      ],
+      "versionCode": 10
     },
     "web": {
       "output": "static",

@@ -1,0 +1,55 @@
+# Builds the native WA Starbuz Android app (the Expo app in this repo, package co.starbuz.wapp)
+# as an UNSIGNED release APK and puts it on the `android-native-build` branch. It is signed
+# afterwards with the WA Starbuz key (kept off GitHub), so it installs over the earlier app.
+# Push notifications come through Firebase project wastarbuz-app (google-services.json).
+name: Android native APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, preview]
+    paths: ['app.json', 'google-services.json', '.github/workflows/android-native.yml', 'native-build.txt']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: App settings (all public values, bundled into the app)
+        run: |
+          cat > .env <<'EOF'
+          EXPO_PUBLIC_SSO_URL=https://sso.1automations.com
+          EXPO_PUBLIC_CPASS_BASE_URL=https://cpaasgateway.1automations.com
+          EXPO_PUBLIC_INBOX_URL=https://cpaasgateway.1automations.com
+          EXPO_PUBLIC_APP_ORIGIN=https://wapp.starbuz.co
+          EXPO_PUBLIC_ACCESS_ID=tpc_OqLgFMu4oPlhSVNtEXYDw5YNHwXvUuOE
+          EXPO_PUBLIC_SDK_CLIENT_ID=tpc_OqLgFMu4oPlhSVNtEXYDw5YNHwXvUuOE
+          EXPO_PUBLIC_RECAPTCHA_VERSION=v3
+          EXPO_PUBLIC_LEGACY_URL=https://starbuz-channel-mcp-production.up.railway.app
+          EOF
+          sed -i 's/^ *//' .env
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build unsigned release APK
+        working-directory: android
+        run: |
+          # Release builds are signed later with the WA Starbuz key, not the debug key.
+          sed -i '/release {/,/}/{s/^\(\s*\)signingConfig signingConfigs.debug/\1\/\/ signed after the build/}' app/build.gradle
+          # One CPU type that every current phone has keeps the APK small.
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Publish to the android-native-build branch
+        run: |
+          mkdir -p /tmp/out
+          cp android/app/build/outputs/apk/release/*.apk /tmp/out/
+          cd /tmp/out
+          git init -q && git checkout -q -b android-native-build
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          echo "Built from ${GITHUB_SHA} (run ${GITHUB_RUN_NUMBER})" > BUILD.txt
+          git add . && git commit -qm "Unsigned native APK from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-native-build

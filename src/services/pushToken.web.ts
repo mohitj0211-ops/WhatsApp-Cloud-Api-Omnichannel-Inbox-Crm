@@ -8,7 +8,7 @@ import { getApps, initializeApp } from 'firebase/app';
 import { getMessaging, getToken, isSupported, onMessage, type Messaging } from 'firebase/messaging';
 
 import { env } from '@/config/env';
-import { firebaseWebConfig } from '@/config/firebase';
+import { firebaseVapidKey, firebaseWebConfig } from '@/config/firebase';
 
 let listening = false;
 
@@ -46,6 +46,5 @@ export const getPushToken = async (): Promise<string | null> => {
   const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
   const messaging = getMessaging(app);
   showForeground(messaging);
-  // Without our own key, Firebase's default web-push key is used (it works for the platform's project).
-  return getToken(messaging, { ...(env.firebaseVapidKey ? { vapidKey: env.firebaseVapidKey } : {}), serviceWorkerRegistration: registration });
+  return getToken(messaging, { vapidKey: env.firebaseVapidKey || firebaseVapidKey, serviceWorkerRegistration: registration });
 };

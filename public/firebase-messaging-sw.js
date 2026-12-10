@@ -6,12 +6,12 @@ importScripts('https://www.gstatic.com/firebasejs/13.1.0/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/13.1.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-  apiKey: 'AIzaSyCRmM3JoEoPZrxhSDQgvkb-l_behuN5BTc',
-  authDomain: 'team-inbox-cf6af.firebaseapp.com',
-  projectId: 'team-inbox-cf6af',
-  storageBucket: 'team-inbox-cf6af.firebasestorage.app',
-  messagingSenderId: '282238246056',
-  appId: '1:282238246056:web:83e69a3c956268cca3369d',
+  apiKey: 'AIzaSyA4ZzgA47WHUFytr87nXWnT8yLctmIj1D0',
+  authDomain: 'wastarbuz-app.firebaseapp.com',
+  projectId: 'wastarbuz-app',
+  storageBucket: 'wastarbuz-app.firebasestorage.app',
+  messagingSenderId: '430463162780',
+  appId: '1:430463162780:web:83e69a3c956268cca3369d',
 });
 
 // Our own notifications (data-only pushes, and pushes that arrive while the app is open)
