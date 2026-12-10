@@ -4,14 +4,13 @@
  * Phones keep the More page for this.
  */
 import { router, usePathname, type Href } from 'expo-router';
-import { Bell, Building2, Info, Languages, LogOut, Moon, Sliders, Tags, User, Zap, type LucideIcon } from 'lucide-react-native';
+import { Bell, Building2, Info, Languages, LogOut, Moon, User, Zap, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { confirmAction } from '@/lib/dialog';
-import { P } from '@/lib/permissions';
-import { useAuthStore, useCanAny } from '@/stores/auth';
+import { useAuthStore } from '@/stores/auth';
 import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -20,7 +19,6 @@ type NavItem = { path: string; label: string; Icon: LucideIcon; show?: boolean }
 /** The settings pages the menu lists, by group. A page listed here needs no back button on desktop. */
 export const useSettingsNav = () => {
   const { t } = useTranslation();
-  const canFields = useCanAny([P.fields.create, P.fields.update, P.fields.delete]);
   const groups: { title: string; items: NavItem[] }[] = [
     {
       title: t('settings.navAccount'),
@@ -34,8 +32,6 @@ export const useSettingsNav = () => {
     {
       title: t('more.contactsData'),
       items: [
-        { path: '/settings/fields', label: t('more.fields'), Icon: Sliders, show: canFields },
-        { path: '/settings/tags', label: t('more.tags'), Icon: Tags },
         { path: '/settings/quick-replies', label: t('quick.title'), Icon: Zap },
       ],
     },

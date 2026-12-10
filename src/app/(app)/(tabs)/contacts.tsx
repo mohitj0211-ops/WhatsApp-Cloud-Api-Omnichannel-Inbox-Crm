@@ -5,7 +5,7 @@
  */
 import { FlashList } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Layers, ListFilter, Megaphone, PencilLine, Trash2, Upload, UserPlus, Users, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,7 +41,17 @@ const URL_IDS = 200;
 function LeadsScreen() {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
-  const [filter, setFilter] = useState<LeadFilter>({});
+  // Opened from Segments or Tags: start filtered to that segment or tag.
+  const from = useLocalSearchParams<{ segment?: string; tag?: string }>();
+  const [filter, setFilter] = useState<LeadFilter>(() => (from.segment ? { segment: from.segment } : from.tag ? { tags: [from.tag] } : {}));
+  // Coming back from another segment or tag: switch to it.
+  const fromKey = `${from.segment ?? ''}|${from.tag ?? ''}`;
+  const [seenFrom, setSeenFrom] = useState(fromKey);
+  if (fromKey !== seenFrom) {
+    setSeenFrom(fromKey);
+    if (from.segment) setFilter({ segment: from.segment });
+    else if (from.tag) setFilter({ tags: [from.tag] });
+  }
   const [search, setSearch] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const [saveSegOpen, setSaveSegOpen] = useState(false);

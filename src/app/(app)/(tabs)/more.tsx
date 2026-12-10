@@ -3,7 +3,7 @@
  */
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -114,13 +114,21 @@ export default function MoreScreen() {
         {/* The contact data: its fields, labels, replies, and where contacts come from. */}
         <Group style={half} title={t('more.contactsData')}>
           {rows([
+            {
+              key: 'segments',
+              icon: <Layers size={18} color={colors.primary} />,
+              tint: colors.primary,
+              title: t('segments.title'),
+              subtitle: t('segPage.moreSub'),
+              href: '/(app)/segments',
+            },
             can.fields && {
               key: 'fields',
               icon: <Sliders size={18} color={colors.sms} />,
               tint: colors.sms,
               title: t('more.fields'),
               subtitle: t('more.fieldsSub'),
-              href: '/(app)/settings/fields',
+              href: '/(app)/fields',
             },
             {
               key: 'tags',
@@ -128,7 +136,7 @@ export default function MoreScreen() {
               tint: colors.accent,
               title: t('more.tags'),
               subtitle: t('more.tagsSub'),
-              href: '/(app)/settings/tags',
+              href: '/(app)/tags',
             },
             {
               key: 'quick',

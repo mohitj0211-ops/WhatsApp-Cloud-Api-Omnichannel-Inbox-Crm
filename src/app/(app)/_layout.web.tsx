@@ -8,7 +8,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { Columns3, Ellipsis, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Users, type LucideIcon } from 'lucide-react-native';
+import { Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -49,6 +49,7 @@ export default function AppLayoutWeb() {
     chats: useCan(P.chats.list),
     campaigns: useCan(P.campaigns.list),
     channels: useCanAny([...P.channelsAny]),
+    fields: useCan(P.fields.create),
   };
   const name = useMyName();
   const profile = useAuthStore((s) => s.profile);
@@ -60,22 +61,23 @@ export default function AppLayoutWeb() {
   const waiting = unreadCount(useAccountInbox(useAccountsStore((s) => s.activeId)));
   useAccountFromLink();
 
-  const work: Item[] = [
-    { href: '/(app)/(tabs)/inbox', match: ['/inbox', '/chat', '/'], label: t('tabs.inbox'), Icon: MessageCircle, show: can.chats },
-    {
-      href: '/(app)/(tabs)/contacts',
-      match: ['/contacts', '/lead', '/trash'],
-      label: t('tabs.leads'),
-      Icon: Users,
-      show: can.contacts,
-    },
+  // The menu, grouped by what you are doing: talking, who you talk to, reaching out, setup.
+  const chat: Item[] = [{ href: '/(app)/(tabs)/inbox', match: ['/inbox', '/chat', '/'], label: t('tabs.inbox'), Icon: MessageCircle, show: can.chats }];
+  const audience: Item[] = [
+    { href: '/(app)/(tabs)/contacts', match: ['/contacts', '/lead', '/trash'], label: t('tabs.leads'), Icon: Users, show: can.contacts },
+    { href: '/(app)/segments', match: ['/segments'], label: t('segments.title'), Icon: Layers, show: can.contacts },
+    { href: '/(app)/tags', match: ['/tags', '/settings/tags'], label: t('more.tags'), Icon: Tags, show: can.contacts },
+    { href: '/(app)/fields', match: ['/fields', '/settings/fields'], label: t('more.fields'), Icon: Sliders, show: can.fields },
     { href: '/(app)/(tabs)/board', match: ['/board'], label: t('tabs.board'), Icon: Columns3, show: can.contacts },
+  ];
+  const marketing: Item[] = [
     { href: '/(app)/campaigns', match: ['/campaigns'], label: t('tabs.campaigns'), Icon: Megaphone, show: can.campaigns },
-  ];
-  const whatsapp: Item[] = [
     { href: '/(app)/templates', match: ['/templates'], label: t('whatsapp.templates'), Icon: LayoutTemplate, show: can.channels },
-    { href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels },
   ];
+  const setup: Item[] = [{ href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels }];
+  // The phone strip's five: the everyday sections.
+  const work: Item[] = [chat[0], audience[0], audience[4], marketing[0]];
+  const whatsapp: Item[] = [...audience.slice(1, 4), marketing[1], ...setup];
   const settings: Item = {
     // Wide windows open the settings layout directly; the bottom strip's More page stays the phone way in.
     href: wide ? '/(app)/settings/profile' : '/(app)/(tabs)/more',
@@ -136,7 +138,7 @@ export default function AppLayoutWeb() {
     // Phone-sized window: the main sections as a bottom strip, the rest under More.
     // The same tabs as the phone app: Inbox, Contacts, Campaigns, Templates, More (Board is under More).
     const main = [...work.filter((i) => i.show && i.match[0] !== '/board'), ...whatsapp.filter((i) => i.show && i.match[0] === '/templates')];
-    const bottom = [...main, { ...settings, label: t('tabs.more'), Icon: Ellipsis, match: [...settings.match, '/board', '/channels', '/whatsapp'] }];
+    const bottom = [...main, { ...settings, label: t('tabs.more'), Icon: Ellipsis, match: [...settings.match, '/board', '/channels', '/whatsapp', '/segments', '/tags', '/fields'] }];
     return (
       <AppLockGate>
         <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -196,8 +198,10 @@ export default function AppLayoutWeb() {
             ) : null}
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 14, gap: 18 }} showsVerticalScrollIndicator={false}>
-            {group(t('more.work'), work)}
-            {group(t('more.whatsapp'), whatsapp)}
+            {group(t('nav.conversations'), chat)}
+            {group(t('nav.audience'), audience)}
+            {group(t('nav.marketing'), marketing)}
+            {group(t('nav.setup'), setup)}
           </ScrollView>
           <View style={styles.footer}>
             {can.channels ? <SidebarWallet /> : null}

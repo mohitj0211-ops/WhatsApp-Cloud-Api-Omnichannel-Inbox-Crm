@@ -1810,5 +1810,22 @@
     "buttonTaps": "Button taps",
     "message": "Message",
     "cancelledDone": "Campaign cancelled. Nothing was sent."
+  },
+  "nav": {
+    "conversations": "Conversations",
+    "audience": "Audience",
+    "marketing": "Marketing",
+    "setup": "Setup"
+  },
+  "segPage": {
+    "sub": "Saved groups of contacts, kept up to date by their conditions",
+    "viewContacts": "View contacts",
+    "sendCampaign": "Send campaign",
+    "search": "Search segments",
+    "emptyBody": "A segment is a saved filter, like \"Tag is Webinar AND City is Pune\". Use it in Contacts and in campaigns.",
+    "moreSub": "Saved groups of contacts"
+  },
+  "tagsPage": {
+    "sub": "Labels you put on contacts. Tap a tag to see its contacts."
   }
 }
