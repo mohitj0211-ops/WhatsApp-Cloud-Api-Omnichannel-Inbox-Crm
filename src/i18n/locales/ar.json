@@ -1651,7 +1651,13 @@
       }
     },
     "whenTitle": "When should it go?",
-    "reviewSend": "Review & send"
+    "reviewSend": "Review & send",
+    "details": "Campaign details",
+    "previewSave": "Preview & save",
+    "detailsTitle": "Campaign details",
+    "detailsHint": "Name it and choose when it goes.",
+    "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
+    "totalReceivers": "Total receivers"
   },
   "aud": {
     "startFrom": "Start from",
