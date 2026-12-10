@@ -118,7 +118,7 @@ export default function MoreScreen() {
               key: 'segments',
               icon: <Layers size={18} color={colors.primary} />,
               tint: colors.primary,
-              title: t('segments.title'),
+              title: t('nav.segments'),
               subtitle: t('segPage.moreSub'),
               href: '/(app)/segments',
             },

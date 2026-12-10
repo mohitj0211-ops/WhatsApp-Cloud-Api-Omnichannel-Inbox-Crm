@@ -105,7 +105,7 @@ export default function SegmentsScreen() {
 
   return (
     <Screen
-      title={t('segments.title')}
+      title={t('nav.segments')}
       subtitle={t('segPage.sub')}
       hero
       back={false}

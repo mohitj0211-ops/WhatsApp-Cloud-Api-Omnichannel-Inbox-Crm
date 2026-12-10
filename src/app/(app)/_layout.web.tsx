@@ -65,9 +65,9 @@ export default function AppLayoutWeb() {
   const chat: Item[] = [{ href: '/(app)/(tabs)/inbox', match: ['/inbox', '/chat', '/'], label: t('tabs.inbox'), Icon: MessageCircle, show: can.chats }];
   const audience: Item[] = [
     { href: '/(app)/(tabs)/contacts', match: ['/contacts', '/lead', '/trash'], label: t('tabs.leads'), Icon: Users, show: can.contacts },
-    { href: '/(app)/segments', match: ['/segments'], label: t('segments.title'), Icon: Layers, show: can.contacts },
-    { href: '/(app)/tags', match: ['/tags', '/settings/tags'], label: t('more.tags'), Icon: Tags, show: can.contacts },
-    { href: '/(app)/fields', match: ['/fields', '/settings/fields'], label: t('more.fields'), Icon: Sliders, show: can.fields },
+    { href: '/(app)/segments', match: ['/segments'], label: t('nav.segments'), Icon: Layers, show: can.contacts },
+    { href: '/(app)/tags', match: ['/tags', '/settings/tags'], label: t('nav.tags'), Icon: Tags, show: can.contacts },
+    { href: '/(app)/fields', match: ['/fields', '/settings/fields'], label: t('nav.fields'), Icon: Sliders, show: can.fields },
     { href: '/(app)/(tabs)/board', match: ['/board'], label: t('tabs.board'), Icon: Columns3, show: can.contacts },
   ];
   const marketing: Item[] = [

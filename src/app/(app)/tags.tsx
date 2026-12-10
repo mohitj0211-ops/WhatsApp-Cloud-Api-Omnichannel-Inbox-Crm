@@ -60,7 +60,7 @@ export default function TagsScreen() {
   };
 
   return (
-    <Screen title={t('settings.tags')} subtitle={t('tagsPage.sub')} hero back={false} scroll maxWidth={900} onRefresh={() => tags.refetch()}>
+    <Screen title={t('nav.tags')} subtitle={t('tagsPage.sub')} hero back={false} scroll maxWidth={900} onRefresh={() => tags.refetch()}>
       <View style={{ gap: 14, marginTop: 8 }}>
         {can.tagCreate ? (
           <Card style={{ gap: 10 }}>

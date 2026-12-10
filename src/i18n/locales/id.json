@@ -1815,7 +1815,10 @@
     "conversations": "Conversations",
     "audience": "Audience",
     "marketing": "Marketing",
-    "setup": "Setup"
+    "setup": "Setup",
+    "segments": "Segments",
+    "tags": "Tags",
+    "fields": "Custom fields"
   },
   "segPage": {
     "sub": "Saved groups of contacts, kept up to date by their conditions",

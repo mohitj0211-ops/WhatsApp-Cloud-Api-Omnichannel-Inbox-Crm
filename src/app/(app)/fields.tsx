@@ -31,7 +31,7 @@ export default function FieldsScreen() {
 
   return (
     <Screen
-      title={t('settings.fields')}
+      title={t('nav.fields')}
       subtitle={t('settings.fieldsSub')}
       hero
       back={false}
