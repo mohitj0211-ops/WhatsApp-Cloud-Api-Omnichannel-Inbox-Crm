@@ -202,7 +202,7 @@ function Actions({ r, onOpen, labels }: { r: TableRow; onOpen: (r: TableRow) => 
   const { colors } = useTheme();
   const items: { key: string; icon: React.ReactNode; label: string; on: () => void; color: string }[] = [];
   if (r.kind === 'draft') items.push({ key: 'edit', icon: <FilePen size={16} color={colors.primary} />, label: t('ctable.a.continue'), on: () => onOpen(r), color: colors.primary });
-  else if (r.status === 'ready') {
+  else if (r.status === 'ready' && r.kind !== 'old') {
     items.push({ key: 'send', icon: <Send size={16} color={colors.success} />, label: t('ctable.a.send'), on: r.send ?? (() => onOpen(r)), color: colors.success });
     if (r.edit) items.push({ key: 'edit', icon: <Pencil size={16} color={colors.primary} />, label: t('ctable.a.edit'), on: r.edit, color: colors.primary });
   }
@@ -265,7 +265,9 @@ export const oldRow = (c: LegacyCampaign): TableRow => {
   // The old panel's "pending" is saved but not triggered yet.
   const st: CampaignState =
     c.status === 'completed' ? 'completed' : c.status === 'pending' ? 'ready' : c.status === 'scheduled' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
-  const sched = /sched/i.test(`${c.mode ?? ''} ${c.type ?? ''}`);
+  // The old panel's own Type column reads `type` (immediate / schedule); `mode` is a fallback.
+  const kind = /^(immediate|schedule)/i.test(String(c.type ?? '')) ? String(c.type) : String(c.mode ?? '');
+  const sched = /sched/i.test(kind);
   return {
     key: `old:${c.id}`,
     kind: 'old',
