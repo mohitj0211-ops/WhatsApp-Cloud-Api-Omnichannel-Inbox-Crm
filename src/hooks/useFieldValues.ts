@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 
 import { fieldBreakdown, type FieldBreakdown } from '@/services/crm/fields';
 
-export const fieldValuesKey = (slug: string) => ['fields', 'values2', slug] as const;
+export const fieldValuesKey = (slug: string) => ['fields', 'values3', slug] as const;
 
 /** Saved counts are shown at once and refreshed in the background when older than this. */
 export const FRESH = 10 * 60_000;

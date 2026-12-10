@@ -288,18 +288,33 @@ const countWhere = async (entry: ContactFilterEntry) => (await crm().contacts.li
  * top 60 are left out (the total counts only values listed).
  */
 export const fieldBreakdown = async (f: CustomField, known: string[] = []): Promise<FieldBreakdown> => {
-  const has = { type: 'app', conditions: [hasValueEntry(f)] } as ContactFilter;
-  const first = await crm().contacts.list({ filter: has, rows: 100, page: 1 });
+  const type = String(f.dataType ?? 'text');
+  // "is not empty" also matches contacts without the field on some fields, so
+  // try the stricter conditions too and keep the one that narrows it most.
+  const tries = [...new Set(['exist', 'is not null', hasValueEntry(f).condition])].map(
+    (condition) => ({ type: 'app', conditions: [{ ...hasValueEntry(f), condition }] }) as ContactFilter,
+  );
+  const firsts = await Promise.all(tries.map((filter) => crm().contacts.list({ filter, rows: 100, page: 1 }).catch(() => null)));
+  let best = -1;
+  firsts.forEach((r, i) => {
+    if (!r || !r.pagination.total) return;
+    if (best < 0 || r.pagination.total < firsts[best]!.pagination.total) best = i;
+  });
+  if (best < 0) return { total: 0, values: [], other: 0, at: Date.now() };
+  const has = tries[best];
+  const first = firsts[best]!;
   const sample = [...first.data];
-  // Pages spread over the whole list (newest to oldest), so old values are found too.
   const n = first.pagination.pages;
-  const picks = [...new Set(Array.from({ length: Math.min(n, 10) - 1 }, (_, i) => Math.round(((i + 1) * (n - 1)) / Math.max(1, Math.min(n, 10) - 1)) + 1))].filter((p) => p > 1);
+  // Up to 1,000 contacts: read them all. More: pages spread over the whole list.
+  const picks =
+    n <= 10
+      ? Array.from({ length: n - 1 }, (_, i) => i + 2)
+      : [...new Set(Array.from({ length: 9 }, (_, i) => Math.round(((i + 1) * (n - 1)) / 9) + 1))].filter((p) => p > 1);
   for (const r of await Promise.all(picks.map((page) => crm().contacts.list({ filter: has, rows: 100, page }).catch(() => null)))) if (r) sample.push(...r.data);
   const seen = new Map<string, number>();
   for (const c of sample) for (const v of show((c.custom_field_hash as Record<string, unknown> | undefined)?.[f.slug])) seen.set(v, (seen.get(v) ?? 0) + 1);
   for (const v of known) if (!seen.has(v)) seen.set(v, 0);
   const candidates = [...seen].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([v]) => v);
-  const type = String(f.dataType ?? 'text');
   const values: { value: string; count: number }[] = [];
   for (let i = 0; i < candidates.length; i += 6) {
     const part = candidates.slice(i, i + 6);
