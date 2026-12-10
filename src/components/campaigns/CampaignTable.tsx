@@ -76,7 +76,7 @@ const colsFor = (d: Density) =>
     { key: 'name', flex: 1, min: 200 },
     { key: 'type', w: d === 'compact' ? 96 : 110 },
     { key: 'status', w: d === 'compact' ? 118 : 130 },
-    { key: 'receivers', w: d === 'compact' ? 76 : 90, right: true },
+    { key: 'receivers', w: d === 'compact' ? 92 : 104, right: true },
     { key: 'created', w: d === 'compact' ? 104 : 118 },
     { key: 'scheduled', w: d === 'compact' ? 104 : 118 },
     { key: 'processed', w: d === 'compact' ? 104 : 118 },
