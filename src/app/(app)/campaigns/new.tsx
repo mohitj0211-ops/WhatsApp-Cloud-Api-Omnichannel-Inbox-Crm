@@ -458,12 +458,13 @@ function NewCampaign() {
           : t('camp.recipients', { count: count ?? 0 });
     if (when === 'draft' && broadcastsEnabled()) return void saveAsDraft(true);
     const hold = broadcastsEnabled() && when !== 'draft' && repeat === 'off';
-    const ok = await confirmAction({
+    // Setting up sends nothing, so it needs no "are you sure": the Send button asks that.
+    const ok = hold || (await confirmAction({
       title: hold ? t('bc.setUpQ') : when === 'draft' ? t('camp.confirmDraft') : when === 'later' ? t('camp.confirmSchedule') : t('camp.confirmSend'),
       message: `${when === 'later' ? `${recipients} · ${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : recipients}${hold ? `\n\n${t('bc.setUpNote')}` : ''}`,
       confirmText: hold ? t('bc.setUp') : when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'),
       cancelText: t('common.cancel'),
-    });
+    }));
     if (!ok) return;
     setBusy(t('camp.preparing'));
     try {
@@ -493,7 +494,8 @@ function NewCampaign() {
           (prep.skipped || prep.duplicates ? `\n${t('camp.dropped', { skipped: prep.skipped, duplicates: prep.duplicates })}` : '') +
           (prep.incomplete ? `\n${t('camp.incomplete', { count: prep.incomplete })}` : '') +
           (prep.optedOut ? `\n${t('optout.skipped', { count: prep.optedOut })}` : '');
-        showAlert(t('bc.readyAlert'), t('camp.recipients', { count: out.receivers }) + extra + `\n${t('bc.readyAlertBody')}`, 'success');
+        // Only what was left out needs saying here: the next screen shows the rest.
+        if (extra) showAlert(t('bc.readyAlert'), t('camp.recipients', { count: out.receivers }) + extra);
         router.replace({ pathname: '/(app)/campaigns/[id]', params: { id: out.id } });
         return;
       }
@@ -852,7 +854,7 @@ function NewCampaign() {
                     {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
                   </Row>
                   <Text variant="caption" tone="muted" numberOfLines={2}>
-                    {t(w === 'now' ? 'camp.nowHint' : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
+                    {t(w === 'now' ? (broadcastsEnabled() ? 'bc.nowHint' : 'camp.nowHint') : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
                   </Text>
                 </Pressable>
               );

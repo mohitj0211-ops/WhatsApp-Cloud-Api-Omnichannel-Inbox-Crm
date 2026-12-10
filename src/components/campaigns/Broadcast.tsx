@@ -23,6 +23,8 @@ import { parseTemplateForSend } from '@/services/crm/whatsapp';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
+/** The old panel gives times in seconds or milliseconds: either becomes milliseconds. */
+const toMs = (x: number) => (x > 1e12 ? x : x * 1000);
 const fmt = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 export const broadcastKeys = {
@@ -109,10 +111,12 @@ export function BroadcastCard({ b, channelId, channel }: { b: Broadcast; channel
   const when =
     state === 'ready'
       ? t('bc.readyCardSub')
+      : state === 'cancelled'
+        ? t('bc.cancelledSub', { when: fmt(b.createdAt) })
       : state === 'scheduled' && b.scheduledAt
       ? t('camp.whenScheduled', { when: fmt(b.scheduledAt) })
       : state === 'completed' && st?.completedAt
-        ? t('camp.whenDone', { when: fmt(st.completedAt * 1000) })
+        ? t('camp.whenDone', { when: fmt(toMs(st.completedAt)) })
         : t('camp.whenStarted', { when: fmt(b.scheduledAt ?? b.createdAt) });
   return (
     <Pressable onPress={() => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: b.id } })}>
@@ -333,7 +337,7 @@ export function BroadcastView({ id }: { id: string }) {
             <Text variant="caption" tone="muted">
               {t('bc.completed')}
             </Text>
-            <Text variant="caption">{fmt(s.completedAt * 1000)}</Text>
+            <Text variant="caption">{fmt(toMs(s.completedAt))}</Text>
           </Row>
         ) : null}
         {b.skipped ? (
@@ -389,7 +393,7 @@ export function BroadcastView({ id }: { id: string }) {
   const engagement = ran ? (
     <>
       <CampaignClicks channelId={channelId} campaignId={id} delivered={s.delivered} />
-      <CampaignReplies channelId={channelId} from={from} until={s.completedAt ? s.completedAt + 3 * 86400 : null} />
+      <CampaignReplies channelId={channelId} from={from} until={s.completedAt ? Math.floor(toMs(s.completedAt) / 1000) + 3 * 86400 : null} />
     </>
   ) : null;
 

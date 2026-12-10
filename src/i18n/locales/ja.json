@@ -1850,7 +1850,9 @@
     "readyAlert": "Broadcast ready",
     "readyAlertBody": "Nothing has been sent yet. Press Send when you're ready.",
     "readyCardSub": "Not sent yet · open to press Send",
-    "duplicate": "Duplicate"
+    "duplicate": "Duplicate",
+    "nowHint": "Goes out the moment you press Send on the next screen.",
+    "cancelledSub": "Cancelled · set up {{when}}"
   },
   "nav": {
     "conversations": "Conversations",
