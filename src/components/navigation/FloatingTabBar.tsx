@@ -23,8 +23,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 type TabName = 'inbox' | 'contacts' | 'campaigns' | 'templates' | 'more';
 
-/** Full-screen pages (a chat with its composer): no bottom bar (phones, and narrow web windows). */
-export const HIDDEN = ['/chat/'];
+/** Full-screen pages (a chat with its composer, the campaign wizard): no bottom bar (phones, and narrow web windows). */
+export const HIDDEN = ['/chat/', '/campaigns/new'];
 
 /** Height the bar covers at the bottom; screens pad by this so nothing hides behind it. */
 export const useTabBarInset = () => {

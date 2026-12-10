@@ -935,20 +935,22 @@ function NewCampaign() {
                   accessibilityState={{ checked: on }}
                   style={[
                     styles.audience,
-                    desktop && styles.audienceWide,
+                    desktop ? styles.audienceWide : styles.audiencePhone,
                     { borderRadius: radius.md, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface },
                   ]}
                 >
                   <Row gap={8} style={{ alignItems: 'center' }}>
                     <Icon size={18} color={on ? colors.primary : colors.textMuted} />
-                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }} numberOfLines={2}>
+                    <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1, fontSize: desktop ? undefined : 14 }} numberOfLines={desktop ? 2 : 1}>
                       {t(`camp.aud.${a}`)}
                     </Text>
                     {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
                   </Row>
-                  <Text variant="caption" tone="muted" numberOfLines={2}>
-                    {t(`camp.audHint.${a}`)}
-                  </Text>
+                  {desktop ? (
+                    <Text variant="caption" tone="muted" numberOfLines={2}>
+                      {t(`camp.audHint.${a}`)}
+                    </Text>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -1434,12 +1436,16 @@ function TestStatus({ report }: { report: TestReport & { to: string } }) {
 
 /** A step's heading and one line saying what to do. */
 function StepIntro({ title, hint }: { title: string; hint: string }) {
+  const desktop = useDesktop();
+  // Phones: the title alone; the step bar above already says where you are.
   return (
     <View style={{ gap: 4 }}>
-      <Text variant="h2">{title}</Text>
-      <Text tone="muted" style={{ fontSize: 15, lineHeight: 21 }}>
-        {hint}
-      </Text>
+      <Text variant={desktop ? 'h2' : 'h3'}>{title}</Text>
+      {desktop ? (
+        <Text tone="muted" style={{ fontSize: 15, lineHeight: 21 }}>
+          {hint}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1629,6 +1635,7 @@ const styles = StyleSheet.create({
   audiences: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   audience: { flexBasis: '47%', flexGrow: 1, gap: 6, padding: 14, borderWidth: 1.5 },
   audienceWide: { flexBasis: '47%' },
+  audiencePhone: { paddingVertical: 11, paddingHorizontal: 12, gap: 0 },
   whenWide: { flexBasis: '30%' },
   side: { width: 380, gap: 12 },
   previewEmpty: { padding: 28, alignItems: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed' },
