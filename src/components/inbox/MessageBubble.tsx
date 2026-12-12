@@ -382,13 +382,13 @@ function MessageBubbleInner({
       style={[styles.row, { alignItems: mine ? 'flex-end' : 'flex-start' }]}
       {...(hoverActions ? ({ onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) } as object) : {})}
     >
-      <View style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+      <View style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 6, maxWidth: wide ? '86%' : '84%' }}>
       <Pressable
         onLongPress={() => !m.pending && onMenu(m)}
         delayLongPress={250}
         style={[
           styles.bubble,
-          { backgroundColor: bg, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, maxWidth: wide ? '82%' : '80%', flexShrink: 1 },
+          { backgroundColor: bg, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, flexShrink: 1 },
           bare && { backgroundColor: 'transparent', paddingHorizontal: 0 },
         ]}
       >
