@@ -202,7 +202,8 @@
     "tags": "ট্যাগ ও সেগমেন্ট",
     "profile": "প্রোফাইল",
     "about": "সম্পর্কে",
-    "navAccount": "অ্যাকাউন্ট"
+    "navAccount": "অ্যাকাউন্ট",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "আপনার Access ID দিন",

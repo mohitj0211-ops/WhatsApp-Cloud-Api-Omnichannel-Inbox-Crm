@@ -202,7 +202,8 @@
     "tags": "Теги и сегменты",
     "profile": "Профиль",
     "about": "О приложении",
-    "navAccount": "Аккаунт"
+    "navAccount": "Аккаунт",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "Введите Access ID",

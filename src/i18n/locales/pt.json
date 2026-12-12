@@ -202,7 +202,8 @@
     "tags": "Tags e segmentos",
     "profile": "Perfil",
     "about": "Sobre",
-    "navAccount": "Conta"
+    "navAccount": "Conta",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "Informe seu Access ID",

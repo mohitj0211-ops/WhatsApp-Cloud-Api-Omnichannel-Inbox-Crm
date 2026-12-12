@@ -44,6 +44,7 @@ export function ChatActionsSheet({
   onClose,
   only,
   menu,
+  menuEnd,
 }: {
   acct: string;
   chat: Chat;
@@ -52,6 +53,7 @@ export function ChatActionsSheet({
   only?: 'status' | 'assign';
   /** Opened from a desktop chat header: drop down from the corner. */
   menu?: boolean;
+  menuEnd?: number;
 }) {
   const { t } = useTranslation();
   const desktop = useDesktop();
@@ -215,7 +217,7 @@ export function ChatActionsSheet({
   // Desktop, from a chat's ⋮: a small drop-down menu rather than a dialog over the page.
   if (menu && desktop)
     return (
-      <Sheet open onClose={onClose} title={title} menu>
+      <Sheet open onClose={onClose} title={title} menu menuEnd={menuEnd}>
         {items.map(({ key, label, Icon, danger, onPress }) => (
           <Pressable
             key={key}

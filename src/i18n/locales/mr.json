@@ -202,7 +202,8 @@
     "tags": "टॅग आणि सेगमेंट",
     "profile": "प्रोफाइल",
     "about": "ॲपबद्दल",
-    "navAccount": "खाते"
+    "navAccount": "खाते",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "तुमचा Access ID टाका",

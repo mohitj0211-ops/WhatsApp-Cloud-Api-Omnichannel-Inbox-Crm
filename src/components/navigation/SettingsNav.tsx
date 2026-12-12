@@ -4,9 +4,10 @@
  * Phones keep the More page for this.
  */
 import { router, usePathname, type Href } from 'expo-router';
-import { Bell, Building2, Info, Languages, LogOut, Moon, User, Zap, type LucideIcon } from 'lucide-react-native';
+import { Bell, Building2, Info, LayoutTemplate, Languages, LogOut, Moon, Radio, Search, Sliders, Tags, User, Zap, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { confirmAction } from '@/lib/dialog';
@@ -33,11 +34,17 @@ export const useSettingsNav = () => {
       title: t('more.contactsData'),
       items: [
         { path: '/settings/quick-replies', label: t('quick.title'), Icon: Zap },
+        { path: '/settings/tags', label: t('nav.tags'), Icon: Tags },
+        { path: '/settings/fields', label: t('nav.fields'), Icon: Sliders },
       ],
     },
     {
       title: t('more.workspace'),
-      items: [{ path: '/settings/about', label: t('more.about'), Icon: Info }],
+      items: [
+        { path: '/channels', label: t('channels.title'), Icon: Radio },
+        { path: '/templates', label: t('whatsapp.templates'), Icon: LayoutTemplate },
+        { path: '/settings/about', label: t('more.about'), Icon: Info },
+      ],
     },
   ];
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => i.show !== false) })).filter((g) => g.items.length);
@@ -51,6 +58,11 @@ export function SettingsNav() {
   const theme = useSettingsStore((s) => s.theme);
   const setTheme = useSettingsStore((s) => s.setTheme);
   const signOut = useAuthStore((s) => s.signOut);
+  // A long list reads faster with a filter box, as in DoubleTick's settings.
+  const [q, setQ] = useState('');
+  const shown = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => !q.trim() || i.label.toLowerCase().includes(q.trim().toLowerCase())) }))
+    .filter((g) => g.items.length);
 
   const item = (i: NavItem) => {
     const active = pathname === i.path || pathname.startsWith(`${i.path}/`);
@@ -78,8 +90,18 @@ export function SettingsNav() {
       <Text variant="h2" style={styles.title} accessibilityRole="header">
         {t('more.settings')}
       </Text>
+      <View style={[styles.search, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+        <Search size={15} color={colors.textFaint} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={t('settings.searchSettings')}
+          placeholderTextColor={colors.textFaint}
+          style={[styles.searchInput, { color: colors.text }]}
+        />
+      </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 16, gap: 16 }} showsVerticalScrollIndicator={false}>
-        {groups.map((g) => (
+        {shown.map((g) => (
           <View key={g.title} style={{ gap: 2 }}>
             <Text variant="micro" tone="faint" style={styles.group}>
               {g.title.toUpperCase()}
@@ -134,8 +156,10 @@ export function SettingsNav() {
 }
 
 const styles = StyleSheet.create({
-  nav: { width: 260, borderEndWidth: StyleSheet.hairlineWidth },
-  title: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 12 },
+  nav: { width: 240, borderEndWidth: StyleSheet.hairlineWidth },
+  title: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 12, marginBottom: 12, paddingHorizontal: 10, height: 36 },
+  searchInput: { flex: 1, height: 34, fontSize: 13.5, outlineStyle: 'none' } as never,
   group: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10 },
   footer: { padding: 10, gap: 2, borderTopWidth: StyleSheet.hairlineWidth },

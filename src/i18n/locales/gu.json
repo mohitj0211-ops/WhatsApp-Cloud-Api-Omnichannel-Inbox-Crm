@@ -202,7 +202,8 @@
     "tags": "ટૅગ અને સેગમેન્ટ",
     "profile": "પ્રોફાઇલ",
     "about": "ઍપ વિશે",
-    "navAccount": "ખાતું"
+    "navAccount": "ખાતું",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "તમારું Access ID દાખલ કરો",

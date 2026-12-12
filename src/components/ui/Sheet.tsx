@@ -24,6 +24,8 @@ type Props = PropsWithChildren<{
    * with a clear backdrop, instead of a centred dialog over a darkened page.
    */
   menu?: boolean;
+  /** How far from the window's right edge the menu's button is (px). */
+  menuEnd?: number;
 }>;
 
 /**
@@ -87,13 +89,13 @@ function BottomSheet({ open, onClose, title, subtitle, footer, locked, scroll = 
   );
 }
 
-function MenuSheet({ open, onClose, title, children }: Props) {
+function MenuSheet({ open, onClose, title, menuEnd = 14, children }: Props) {
   const { colors, radius, shadow } = useTheme();
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose}>
       <View style={{ flex: 1 }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.md, borderColor: colors.border }]}>
+        <View style={[styles.menu, { end: menuEnd }, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.md, borderColor: colors.border }]}>
           {title ? (
             <Text variant="micro" tone="faint" numberOfLines={1} style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4, letterSpacing: 0.4 }}>
               {title.toUpperCase()}

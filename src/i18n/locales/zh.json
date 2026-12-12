@@ -202,7 +202,8 @@
     "tags": "标签和分组",
     "profile": "个人资料",
     "about": "关于",
-    "navAccount": "账户"
+    "navAccount": "账户",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "输入你的 Access ID",

@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Layers, ListFilter, Megaphone, PencilLine, Trash2, Upload, UserPlus, Users, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { tagLabel } from '@/components/leads/ContactChips';
@@ -283,7 +283,7 @@ function LeadsScreen() {
       {quickCount || activeCount || (desktop && can.campaign && items.length) ? (
         <Row gap={8} style={{ marginTop: 12, paddingEnd: desktop ? 16 : 0, alignItems: 'center' }}>
           <View style={{ flex: 1, minWidth: 0, marginStart: 16 }}>
-            {quickCount ? (
+            {quickCount && !desktop ? (
               <ChipRow>
                 {segments.data?.length ? (
                   <Text variant="micro" tone="faint" style={{ alignSelf: 'center', letterSpacing: 0.4 }}>
@@ -411,8 +411,56 @@ function LeadsScreen() {
       </View>
     ) : null;
 
+  // Desktop: saved segments and tags as a column on the left (one click to switch), as in DoubleTick.
+  const segCol = desktop ? (
+    <View style={[styles.segCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
+      <ScrollView contentContainerStyle={{ padding: 8, gap: 1 }}>
+        <Text variant="micro" tone="faint" style={styles.segHead}>
+          {t('leads.segmentsLabel').toUpperCase()}
+        </Text>
+        {[{ id: '', name: t('leads.allContacts') }, ...(segments.data ?? [])].map((sg) => {
+          const on = sg.id ? filter.segment === sg.id : !filter.segment && !filter.tags?.length;
+          return (
+            <Pressable
+              key={sg.id || 'all'}
+              onPress={() => (sg.id ? pickSegment(sg.id) : setFilter((f) => ({ ...f, segment: undefined, tags: undefined })))}
+              style={(st) => [styles.segRow, { backgroundColor: on ? colors.primarySoft : (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
+            >
+              {sg.id ? <Layers size={15} color={on ? colors.primary : colors.accent} /> : <Users size={15} color={on ? colors.primary : colors.textMuted} />}
+              <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+                {sg.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {tags.data?.length ? (
+          <Text variant="micro" tone="faint" style={[styles.segHead, { marginTop: 12 }]}>
+            {t('nav.tags').toUpperCase()}
+          </Text>
+        ) : null}
+        {tags.data?.map((tg) => {
+          const on = !!filter.tags?.includes(tg.id);
+          return (
+            <Pressable
+              key={tg.id}
+              onPress={() => toggleTag(tg.id)}
+              style={(st) => [styles.segRow, { backgroundColor: on ? colors.primarySoft : (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
+            >
+              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: hex(tg.color) ? tg.color : colors.textFaint, marginHorizontal: 3 }} />
+              <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+                {tagLabel(tg)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  ) : null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, flexDirection: desktop ? 'row' : 'column' }}>
+      {segCol}
+      <View style={{ flex: 1 }}>
       <FlashList<Lead>
         ref={listRef}
         data={items}
@@ -462,6 +510,7 @@ function LeadsScreen() {
         onRefresh={() => void leads.refetch()}
         showsVerticalScrollIndicator={false}
       />
+      </View>
 
       {selecting ? (
         <View
@@ -577,6 +626,9 @@ function LeadsScreen() {
 }
 
 const styles = StyleSheet.create({
+  segCol: { width: 210, borderEndWidth: StyleSheet.hairlineWidth },
+  segHead: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 4, letterSpacing: 0.4 },
+  segRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 8 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 8 },
   filterBtn: {
     width: 50,

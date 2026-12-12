@@ -202,7 +202,8 @@
     "tags": "Etiquetas y segmentos",
     "profile": "Perfil",
     "about": "Acerca de",
-    "navAccount": "Cuenta"
+    "navAccount": "Cuenta",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "Ingresa tu ID de acceso",

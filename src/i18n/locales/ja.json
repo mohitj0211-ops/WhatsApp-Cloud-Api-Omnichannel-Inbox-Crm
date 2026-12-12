@@ -202,7 +202,8 @@
     "tags": "タグとセグメント",
     "profile": "プロフィール",
     "about": "このアプリについて",
-    "navAccount": "アカウント"
+    "navAccount": "アカウント",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "Access ID を入力",

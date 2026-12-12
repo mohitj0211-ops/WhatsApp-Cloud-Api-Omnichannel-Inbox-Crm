@@ -202,7 +202,8 @@
     "tags": "Tag & segmen",
     "profile": "Profil",
     "about": "Tentang",
-    "navAccount": "Akun"
+    "navAccount": "Akun",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "Masukkan Access ID Anda",

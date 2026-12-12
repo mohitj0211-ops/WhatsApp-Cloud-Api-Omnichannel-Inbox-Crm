@@ -202,7 +202,8 @@
     "tags": "الوسوم والشرائح",
     "profile": "الملف الشخصي",
     "about": "حول",
-    "navAccount": "الحساب"
+    "navAccount": "الحساب",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "أدخل معرّف الوصول (Access ID)",

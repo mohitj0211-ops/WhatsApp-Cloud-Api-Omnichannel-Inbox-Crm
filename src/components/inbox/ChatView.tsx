@@ -706,6 +706,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
           title={chatMenu === 'status' ? t('inbox.quickStatus') : name}
           only={chatMenu === 'all' ? undefined : chatMenu}
           menu={embedded && chatMenu !== 'assign'}
+          menuEnd={contactOpen ? 354 : 14}
           onClose={() => setChatMenu(false)}
         />
       ) : null}

@@ -202,7 +202,8 @@
     "tags": "Étiquettes & segments",
     "profile": "Profil",
     "about": "À propos",
-    "navAccount": "Compte"
+    "navAccount": "Compte",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "Saisissez votre Access ID",

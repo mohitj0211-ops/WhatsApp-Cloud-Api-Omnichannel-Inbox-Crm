@@ -202,7 +202,8 @@
     "tags": "टैग और सेगमेंट",
     "profile": "प्रोफ़ाइल",
     "about": "ऐप के बारे में",
-    "navAccount": "खाता"
+    "navAccount": "खाता",
+    "searchSettings": "Search settings"
   },
   "access": {
     "title": "अपना Access ID डालें",

@@ -36,6 +36,37 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
   // Desktop web: a flat band under the sidebar, not a rounded phone header.
   const desktop = useDesktop();
   const round = desktop ? 0 : radius.xl;
+  // Desktop: a calm, flat page header (title, actions, then the search/filters under it), so the
+  // page's own content is what stands out, as in DoubleTick. Phones keep the branded header.
+  if (desktop)
+    return (
+      <View style={style}>
+        <View style={[styles.flat, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          {top}
+          {title || left || right ? (
+            <View style={styles.row}>
+              {left}
+              <View style={{ flex: 1 }}>
+                {title ? (
+                  <Text variant="h2" style={{ color: colors.text, fontSize: 20 }} numberOfLines={1}>
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle ? (
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              {right}
+              {title ? <ThemeToggle /> : null}
+            </View>
+          ) : null}
+          {children ? <View style={{ marginTop: 12 }}>{children}</View> : null}
+          {overlap ? <View style={{ marginTop: 12 }}>{overlap}</View> : null}
+        </View>
+      </View>
+    );
   return (
     <View style={style}>
       <LinearGradient
@@ -121,7 +152,10 @@ export function HeroButton({
       style={({ pressed }) => [
         styles.heroBtn,
         showText && styles.heroBtnText,
-        { backgroundColor: primary ? '#FFFFFF' : colors.heroGlass, opacity: pressed ? 0.7 : 1 },
+        // Desktop's flat header: dark buttons (their icons are white), the main one white with a border.
+        desktop
+          ? { backgroundColor: primary ? colors.surface : '#24324F', borderWidth: primary ? 1 : 0, borderColor: colors.primary, height: 34, opacity: pressed ? 0.7 : 1 }
+          : { backgroundColor: primary ? '#FFFFFF' : colors.heroGlass, opacity: pressed ? 0.7 : 1 },
       ]}
     >
       {children}
@@ -136,6 +170,7 @@ export function HeroButton({
 
 const styles = StyleSheet.create({
   gradient: { paddingHorizontal: 20, overflow: 'hidden' },
+  flat: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   brandRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 8 },
   phoneTitle: { fontSize: 24, lineHeight: 30 },
