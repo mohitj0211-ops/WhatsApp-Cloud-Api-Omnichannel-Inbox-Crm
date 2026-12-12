@@ -567,6 +567,9 @@ function InboxBody() {
       {deskHeader}
       <FlatList
         data={list}
+        // Desktop web: draw every loaded row. The web list's lazy drawing could stop after the first
+        // 10 rows and leave blank space; rows arrive 15 at a time anyway, so drawing them all is cheap.
+        disableVirtualization={desktop}
         refreshing={pulling}
         onRefresh={async () => {
           if (!acct) return;
