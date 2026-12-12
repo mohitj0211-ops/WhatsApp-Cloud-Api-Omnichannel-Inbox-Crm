@@ -345,12 +345,28 @@ function InboxBody() {
       const conditions = (await resolveCondition(adv.lead))?.conditions;
       if (seq !== rangeSeq.current) return;
       setRanged((cur) => ({ chats: more ? (cur?.chats ?? []) : [], next: cur?.next ?? null, loading: true }));
-      const page = await listFilteredChats(acct, viewFor(filter, adv), conditions, cursor, adv.member, 15);
-      if (seq !== rangeSeq.current) return;
-      const inside = page.contacts.filter((c) => asMs(c.last_seen) >= rangeStart);
-      // Past the start of the period: nothing older can match, so stop paging.
-      const done = !page.nextPage || inside.length < page.contacts.length;
-      setRanged((cur) => ({ chats: more ? [...(cur?.chats ?? []), ...inside] : inside, next: done ? null : page.nextPage, loading: false }));
+      // Bring 15 chats from the period per load. Pages aren't strictly in date order, so an older
+      // chat in a page doesn't end the period; only a page with nothing in it does.
+      const end = rangeEnd ? rangeEnd * 1000 : Infinity;
+      const found: Chat[] = [];
+      let next: number | null | undefined = cursor;
+      let done = false;
+      for (let i = 0; i < 12 && found.length < 15; i += 1) {
+        const page = await listFilteredChats(acct, viewFor(filter, adv), conditions, next ?? undefined, adv.member, 30);
+        if (seq !== rangeSeq.current) return;
+        const inside = page.contacts.filter((c) => asMs(c.last_seen) >= rangeStart && asMs(c.last_seen) < end);
+        found.push(...inside);
+        next = page.nextPage;
+        if (!next || (page.contacts.length && !inside.length && page.contacts.every((c) => asMs(c.last_seen) < rangeStart))) {
+          done = true;
+          break;
+        }
+      }
+      setRanged((cur) => {
+        const have = more ? (cur?.chats ?? []) : [];
+        const add = found.filter((c) => !have.some((x) => x.id === c.id));
+        return { chats: [...have, ...add].sort((x, y) => asMs(y.last_seen) - asMs(x.last_seen)), next: done ? null : (next ?? null), loading: false };
+      });
     } catch (e) {
       if (seq !== rangeSeq.current) return;
       setRanged({ chats: [], next: null, loading: false });
