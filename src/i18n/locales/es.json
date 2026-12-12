@@ -802,7 +802,9 @@
     "byBot": "Bot",
     "byPhone": "WhatsApp app",
     "noTagsYet": "No tags yet",
-    "emoji": "Emoji"
+    "emoji": "Emoji",
+    "startChat": "Start chat",
+    "customerPhone": "Customer's phone number"
   },
   "quick": {
     "title": "Respuestas rápidas",

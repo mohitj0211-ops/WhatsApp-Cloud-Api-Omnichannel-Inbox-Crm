@@ -802,7 +802,9 @@
     "byBot": "Bot",
     "byPhone": "WhatsApp app",
     "noTagsYet": "No tags yet",
-    "emoji": "Emoji"
+    "emoji": "Emoji",
+    "startChat": "चॅट सुरू करा",
+    "customerPhone": "ग्राहकाचा फोन नंबर"
   },
   "quick": {
     "title": "क्विक रिप्लाय",

@@ -44,7 +44,8 @@ import { PushPrompt } from '@/components/inbox/PushPrompt';
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { Avatar, Button, Chip, EmptyState, Hero, HeroButton, Input, Row, SearchField, Sheet, Text } from '@/components/ui';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone, phoneKey } from '@/lib/phone';
+import { PhoneInput } from '@/components/ui/PhoneInput';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { ContactChips } from '@/components/leads/ContactChips';
 import { useTags, useTeam } from '@/hooks/queries';
@@ -661,7 +662,6 @@ function InboxBody() {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
         </Pressable>
       ) : null}
-      {askNumber ? <AskNumberSheet onClose={() => setAskNumber(false)} onPick={(phone) => { setAskNumber(false); setNewChat({ phone }); }} /> : null}
       {viewsOpen ? (
         <Sheet open onClose={() => setViewsOpen(false)} title={t('inbox.filters')}>
           <View style={{ gap: 4 }}>
@@ -1006,7 +1006,75 @@ function InboxBody() {
   ) : null;
 
   if (!desktop) return listPane;
-  return <DesktopInbox filterRail={filterRail} listPane={listPane} openId={openId} pane={pane} />;
+  const startPanel = askNumber ? (
+    <NewChatPanel
+      onClose={() => setAskNumber(false)}
+      onStart={(chatId) => {
+        setAskNumber(false);
+        setOpenId(chatId);
+      }}
+      findChat={(intl) => inbox.chats.find((c) => phoneKey(identifierOf(c) ?? '') === phoneKey(intl))?.id}
+    />
+  ) : null;
+  return <DesktopInbox filterRail={filterRail} listPane={startPanel ?? listPane} openId={openId} pane={pane} />;
+}
+
+/**
+ * Desktop "New chat", as in DoubleTick: the chat list makes way for a number box (country code +
+ * number, optional name). Start chat opens the conversation beside it — the existing one when the
+ * number already has a chat, otherwise a new contact — where the closed reply window offers
+ * "Send template". Nothing is sent from here.
+ */
+function NewChatPanel({ onClose, onStart, findChat }: { onClose: () => void; onStart: (chatId: string) => void; findChat: (intl: string) => string | undefined }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ok = phone.replace(/\D/g, '').length >= 8;
+  const start = async () => {
+    if (!ok || busy) return;
+    const existing = findChat(phone);
+    if (existing) return onStart(existing);
+    setBusy(true);
+    try {
+      const lead = await quickContact(phone, name);
+      onStart(lead.id);
+    } catch (e) {
+      showAlert(t('inbox.actionFailed'), describeCrmError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const startRef = useRef(start);
+  startRef.current = start;
+  // Enter starts, Escape cancels.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const doc = (globalThis as unknown as { document: Document }).document;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') void startRef.current();
+      if (e.key === 'Escape') onClose();
+    };
+    doc.addEventListener('keydown', onKey);
+    return () => doc.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surface }}>
+      <View style={{ padding: 16, gap: 14, flex: 1 }}>
+        <Text variant="h3">{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
+        <PhoneInput label={t('inbox.customerPhone')} value={phone} onChange={setPhone} autoFocus />
+        <Input label={t('inbox.newChatName')} value={name} onChangeText={setName} placeholder={t('services.optional')} autoCapitalize="words" />
+        <Text variant="caption" tone="muted">
+          {t('inbox.newChatHint')}
+        </Text>
+      </View>
+      <Row gap={10} style={{ padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+        <Button title={t('common.cancel')} variant="secondary" onPress={onClose} style={{ flex: 1 }} />
+        <Button title={t('inbox.startChat')} disabled={!ok} loading={busy} onPress={() => void start()} style={{ flex: 1 }} />
+      </Row>
+    </View>
+  );
 }
 
 /** Desktop: the list, the open chat, and the contact docked beside it (not over it). */
@@ -1067,24 +1135,6 @@ const styles = StyleSheet.create({
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 8 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', marginStart: 8 },
 });
-
-/** Desktop "New chat": asks for the number, then the usual new-chat sheet (contact + template). */
-function AskNumberSheet({ onClose, onPick }: { onClose: () => void; onPick: (intl: string) => void }) {
-  const { t } = useTranslation();
-  const [num, setNum] = useState('');
-  const q = phoneQuery(num);
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={t('inbox.newChat', { defaultValue: 'New chat' })}
-      subtitle={t('inbox.newChatHint')}
-      footer={<Button title={t('common.next', { defaultValue: 'Next' })} disabled={!q} onPress={() => q && onPick(q.intl)} />}
-    >
-      <Input label={t('inbox.phone')} value={num} onChangeText={setNum} placeholder="+91 98765 43210" keyboardType="phone-pad" autoFocus />
-    </Sheet>
-  );
-}
 
 /** Starts a chat with a number that has none yet: saves the contact, then opens the template sender. */
 function NewChatSheet({ phone, onClose }: { phone: string; onClose: () => void }) {
