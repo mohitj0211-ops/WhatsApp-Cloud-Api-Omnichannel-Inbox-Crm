@@ -600,10 +600,10 @@ export const transferChat = async (acct: string, chat: Chat, memberId: string) =
 };
 
 /** A page of chats matching inbox views (assignment, read state…) and contact conditions, from the server. */
-export const listFilteredChats = async (acct: string, view: ChatListFilter, conditions?: ContactFilterEntry[], nextPage?: number) => {
+export const listFilteredChats = async (acct: string, view: ChatListFilter, conditions?: ContactFilterEntry[], nextPage?: number, member?: string) => {
   const inbox = inboxFor(acct);
   if (!inbox) return { contacts: [] as Chat[], nextPage: null as number | null };
-  return inbox.chats.list({ filter: view, conditions: conditions?.length ? conditions : undefined, limit: 50, nextPage });
+  return inbox.chats.list({ filter: view, conditions: conditions?.length ? conditions : undefined, limit: 50, nextPage, team_member: member || undefined });
 };
 
 /* ---------- automation, done, tags, chatbots ---------- */

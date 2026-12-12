@@ -541,7 +541,8 @@
       "archived": "காப்பகம்",
       "mine": "Mine",
       "unassigned": "ஒதுக்கப்படாதவை",
-      "needs": "Needs reply"
+      "needs": "Needs reply",
+      "closed": "Closed"
     },
     "empty": "இன்னும் உரையாடல்கள் இல்லை",
     "emptyBody": "புதிய WhatsApp உரையாடல்கள் வந்தவுடன் இங்கே தோன்றும்.",
@@ -804,7 +805,20 @@
     "noTagsYet": "No tags yet",
     "emoji": "Emoji",
     "startChat": "Start chat",
-    "customerPhone": "Customer's phone number"
+    "customerPhone": "Customer's phone number",
+    "awaitingReply": "Awaiting reply",
+    "allChats": "All chats",
+    "myChats": "My chats",
+    "teamMember": "Team member",
+    "filterByMember": "Filter by member",
+    "filterByTags": "Filter by tags",
+    "dateRange": "Date range",
+    "range": {
+      "all": "All",
+      "today": "Today",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    }
   },
   "quick": {
     "title": "விரைவு பதில்கள்",

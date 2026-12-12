@@ -541,7 +541,8 @@
       "archived": "आर्काइव्ह",
       "mine": "Mine",
       "unassigned": "कोणालाही न दिलेले",
-      "needs": "Needs reply"
+      "needs": "Needs reply",
+      "closed": "बंद"
     },
     "empty": "अजून चॅट नाहीत",
     "emptyBody": "नवीन WhatsApp संभाषणे येताच येथे दिसतील.",
@@ -804,7 +805,20 @@
     "noTagsYet": "No tags yet",
     "emoji": "Emoji",
     "startChat": "चॅट सुरू करा",
-    "customerPhone": "ग्राहकाचा फोन नंबर"
+    "customerPhone": "ग्राहकाचा फोन नंबर",
+    "awaitingReply": "जवाब बाकी",
+    "allChats": "सभी चैट",
+    "myChats": "मेरी चैट",
+    "teamMember": "टीम सदस्य",
+    "filterByMember": "सदस्य से फ़िल्टर करें",
+    "filterByTags": "टैग से फ़िल्टर करें",
+    "dateRange": "तारीख़ सीमा",
+    "range": {
+      "all": "सभी",
+      "today": "आज",
+      "7d": "पिछले 7 दिन",
+      "30d": "पिछले 30 दिन"
+    }
   },
   "quick": {
     "title": "क्विक रिप्लाय",

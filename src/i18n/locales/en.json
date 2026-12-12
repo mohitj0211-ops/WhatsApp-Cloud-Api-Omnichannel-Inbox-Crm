@@ -541,7 +541,8 @@
       "archived": "Archived",
       "mine": "Mine",
       "unassigned": "Unassigned",
-      "needs": "Needs reply"
+      "needs": "Needs reply",
+      "closed": "Closed"
     },
     "empty": "No chats yet",
     "emptyBody": "New WhatsApp conversations appear here as they arrive.",
@@ -804,7 +805,20 @@
     "noTagsYet": "No tags yet",
     "emoji": "Emoji",
     "startChat": "Start chat",
-    "customerPhone": "Customer's phone number"
+    "customerPhone": "Customer's phone number",
+    "awaitingReply": "Awaiting reply",
+    "allChats": "All chats",
+    "myChats": "My chats",
+    "teamMember": "Team member",
+    "filterByMember": "Filter by member",
+    "filterByTags": "Filter by tags",
+    "dateRange": "Date range",
+    "range": {
+      "all": "All",
+      "today": "Today",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    }
   },
   "quick": {
     "title": "Quick replies",

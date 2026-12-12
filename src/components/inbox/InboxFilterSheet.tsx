@@ -12,10 +12,11 @@ import { View } from 'react-native';
 import { Button, Chip, Row, Sheet, Text } from '@/components/ui';
 import { countActiveFilters, type LeadFilter } from '@/lib/filters';
 
-export type InboxFilter = { view: ChatListFilter; lead: LeadFilter };
+/** `member`: chats handled by this team member (user id). */
+export type InboxFilter = { view: ChatListFilter; lead: LeadFilter; member?: string };
 export const EMPTY_INBOX_FILTER: InboxFilter = { view: {}, lead: {} };
 
-export const countInboxFilters = (f: InboxFilter) => Object.values(f.view).filter(Boolean).length + countActiveFilters(f.lead);
+export const countInboxFilters = (f: InboxFilter) => Object.values(f.view).filter(Boolean).length + countActiveFilters(f.lead) + (f.member ? 1 : 0);
 
 type Group = { key: keyof ChatListFilter; options: string[] };
 const GROUPS: Group[] = [

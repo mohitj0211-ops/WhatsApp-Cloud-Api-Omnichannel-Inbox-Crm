@@ -541,7 +541,8 @@
       "archived": "آرکائیو",
       "mine": "Mine",
       "unassigned": "غیر تفویض شدہ",
-      "needs": "Needs reply"
+      "needs": "Needs reply",
+      "closed": "Closed"
     },
     "empty": "ابھی کوئی چیٹ نہیں",
     "emptyBody": "نئی WhatsApp گفتگو آتے ہی یہاں دکھائی دے گی۔",
@@ -804,7 +805,20 @@
     "noTagsYet": "No tags yet",
     "emoji": "Emoji",
     "startChat": "Start chat",
-    "customerPhone": "Customer's phone number"
+    "customerPhone": "Customer's phone number",
+    "awaitingReply": "Awaiting reply",
+    "allChats": "All chats",
+    "myChats": "My chats",
+    "teamMember": "Team member",
+    "filterByMember": "Filter by member",
+    "filterByTags": "Filter by tags",
+    "dateRange": "Date range",
+    "range": {
+      "all": "All",
+      "today": "Today",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    }
   },
   "quick": {
     "title": "فوری جوابات",

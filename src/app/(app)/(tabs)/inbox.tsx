@@ -19,6 +19,8 @@ import {
   UserRound,
   UserX,
   Check,
+  ChevronDown,
+  ChevronUp,
   CheckCheck,
   EllipsisVertical,
   ListFilter,
@@ -73,9 +75,21 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
 import { useCan, usePermissionsSettled } from '@/stores/auth';
 
-type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'archived';
+type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'closed' | 'archived';
 /** Views the live list can't answer (who a chat is assigned to, archived ones): asked of the server. */
-const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'archived'];
+type DateRange = 'all' | 'today' | '7d' | '30d';
+const RANGES: DateRange[] = ['all', 'today', '7d', '30d'];
+/** Whether a chat's last activity (`last_seen`, seconds or ms) falls in the range. */
+const inRange = (lastSeen: number | undefined, range: DateRange) => {
+  if (range === 'all') return true;
+  if (!lastSeen) return false;
+  const ms = lastSeen < 1e12 ? lastSeen * 1000 : lastSeen;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const from = range === 'today' ? start.getTime() : Date.now() - (range === '7d' ? 7 : 30) * 86400_000;
+  return ms >= from;
+};
+const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'closed', 'archived'];
 /** The tabs; the rarer views sit in the Filters sheet. */
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
 const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'archived'];
@@ -170,6 +184,8 @@ function InboxBody() {
     [acct],
   );
   const [filter, setFilter] = useState<Filter>('needs');
+  // Desktop filter column: last activity within a period (DoubleTick's "Date range").
+  const [range, setRange] = useState<DateRange>('all');
   // Desktop: newest first, or the chats waiting longest for a reply first.
   const [sort, setSort] = useState<'newest' | 'waiting'>('newest');
   const [sortOpen, setSortOpen] = useState(false);
@@ -254,7 +270,7 @@ function InboxBody() {
 
   const viewFor = (f: Filter, a: InboxFilter): ChatListFilter => ({
     ...a.view,
-    ...(f === 'unread' ? { unread: 'unread' } : f === 'open' ? { closed: 'open' } : {}),
+    ...(f === 'unread' ? { unread: 'unread' } : f === 'open' ? { closed: 'open' } : f === 'closed' ? { closed: 'closed' } : {}),
     ...(f === 'mine' ? { assignment: 'me' } : f === 'unassigned' ? { assignment: 'none' } : {}),
     archived: f === 'archived' ? 'archived' : 'unarchived',
   });
@@ -264,7 +280,7 @@ function InboxBody() {
     setServer((cur) => ({ chats: more ? (cur?.chats ?? []) : [], next: cur?.next ?? null, loading: true }));
     try {
       const conditions = (await resolveCondition(a.lead))?.conditions;
-      const page = await listFilteredChats(acct, viewFor(f, a), conditions, more ? (server?.next ?? undefined) : undefined);
+      const page = await listFilteredChats(acct, viewFor(f, a), conditions, more ? (server?.next ?? undefined) : undefined, a.member);
       setServer((cur) => ({ chats: more ? [...(cur?.chats ?? []), ...page.contacts] : page.contacts, next: page.nextPage, loading: false }));
     } catch (e) {
       setServer({ chats: [], next: null, loading: false });
@@ -285,8 +301,10 @@ function InboxBody() {
         ? (c.chat_metadata?.unread ?? 0) > 0 || c.chat_metadata?.marked_as_unread
         : filter === 'open'
           ? !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done
-          : true,
-    );
+          : filter === 'closed'
+            ? !!(c.chat_metadata?.closed || c.chat_metadata?.marked_as_done)
+            : true,
+    ).filter((c) => inRange(c.last_seen, range));
     // Pinned first, in pin order; then, if asked, the ones waiting longest for us.
     const rank = (c: Chat) => (pins.includes(c.id) ? pins.indexOf(c.id) : Number.MAX_SAFE_INTEGER);
     const waitedSince = (c: Chat) =>
@@ -913,94 +931,163 @@ function InboxBody() {
     { f: 'open', icon: <CheckCheck size={16} color={filter === 'open' ? colors.primary : colors.textMuted} /> },
     { f: 'archived', icon: <Archive size={16} color={filter === 'archived' ? colors.primary : colors.textMuted} /> },
   ];
+  // Desktop filter column, laid out like DoubleTick: three groups (all chats, mine, unassigned), each
+  // with the same states, then drop-down filters for team member, tags and date range.
+  const scope = adv.view.assignment ?? 'all';
+  const setView = (sc: 'all' | 'me' | 'none', f: Filter) => {
+    const next = { ...adv, view: { ...adv.view, assignment: sc === 'all' ? undefined : sc } };
+    setAdv(next);
+    setFilter(f);
+    void runServer(f, next);
+  };
+  const setMember = (id: string | undefined) => {
+    const next = { ...adv, member: id };
+    setAdv(next);
+    void runServer(filter, next);
+  };
+  const liveOpen = inbox.chats.filter((c) => !c.chat_metadata?.archived && !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done).length;
+  const STATES: { f: Filter; label: string; n?: number; icon?: React.ReactNode }[] = [
+    { f: 'open', label: t('inbox.filter.open'), n: liveOpen },
+    { f: 'closed', label: t('inbox.filter.closed') },
+    { f: 'needs', label: t('inbox.awaitingReply'), n: counts.needs, icon: <MessageSquareDot size={14} color={colors.textFaint} /> },
+    { f: 'unread', label: t('inbox.filter.unread'), n: counts.unread },
+    { f: 'all', label: t('inbox.filter.all') },
+  ];
+  const groups: { sc: 'all' | 'me' | 'none'; label: string; icon: (c: string) => React.ReactNode }[] = [
+    { sc: 'all', label: t('inbox.allChats'), icon: (c) => <MessageCircle size={17} color={c} /> },
+    { sc: 'me', label: t('inbox.myChats'), icon: (c) => <UserRound size={17} color={c} /> },
+    { sc: 'none', label: t('inbox.filter.unassigned'), icon: (c) => <UserX size={17} color={c} /> },
+  ];
+  const memberName = team.data?.find((m) => m.userId === adv.member)?.name;
+  const tagNames = pickedTags.map((id) => allTags.data?.find((x) => x.id === id)?.name ?? '…');
+  const rangeLabel = (r: DateRange) => t(`inbox.range.${r}`);
   const filterRail = desktop && railOpen ? (
     <View style={[styles.filterCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
-      <Text variant="bodyStrong" style={{ fontSize: 16, paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6 }}>
-        {t('inbox.title')}
-      </Text>
-      <Text variant="micro" tone={inbox.state === 'connected' ? 'faint' : 'warning'} style={{ paddingHorizontal: 14, marginBottom: 8, letterSpacing: 0 }}>
-        {inbox.state === 'connected' ? `● ${status}` : status}
-      </Text>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 8, gap: 1 }}>
-        {views.map((v) => {
-          const on = filter === v.f;
+      <Row style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10, alignItems: 'center' }}>
+        <Text variant="bodyStrong" style={{ fontSize: 17, flex: 1 }}>
+          {t('inbox.title')}
+        </Text>
+        <Text variant="micro" tone={inbox.state === 'connected' ? 'faint' : 'warning'} style={{ letterSpacing: 0 }}>
+          {inbox.state === 'connected' ? '● Live' : status}
+        </Text>
+      </Row>
+      <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
+        {groups.map((g) => {
+          const openG = scope === g.sc && filter !== 'archived';
           return (
+            <View key={g.sc} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+              <Pressable
+                onPress={() => setView(g.sc, filter === 'archived' || filter === 'mine' || filter === 'unassigned' ? 'open' : filter)}
+                style={(st) => [styles.groupRow, hov(st) && { backgroundColor: colors.surfaceAlt }]}
+              >
+                {g.icon(openG ? colors.primary : colors.textMuted)}
+                <Text variant="bodyStrong" style={{ flex: 1, fontSize: 14, color: openG ? colors.primary : colors.text }}>
+                  {g.label}
+                </Text>
+                {openG ? <ChevronUp size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />}
+              </Pressable>
+              {openG ? (
+                <View style={{ paddingBottom: 6 }}>
+                  {STATES.map((v) => {
+                    const on = filter === v.f;
+                    return (
+                      <Pressable
+                        key={v.f}
+                        onPress={() => setView(g.sc, v.f)}
+                        style={(st) => [styles.stateRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
+                      >
+                        <Text variant="caption" style={{ flex: 1, fontSize: 13.5, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+                          {v.label}
+                        </Text>
+                        {g.sc === 'all' && v.n ? (
+                          <View style={[styles.stateCount, { backgroundColor: on ? colors.primary : colors.surfaceAlt }]}>
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: on ? '#fff' : colors.textMuted }}>{v.n > 99 ? '99+' : v.n}</Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: 12, paddingTop: 12, gap: 12 }}>
+          <FilterDrop
+            label={t('inbox.teamMember')}
+            value={memberName}
+            placeholder={t('inbox.filterByMember')}
+            options={(team.data ?? []).map((m) => ({ id: m.userId, label: m.name }))}
+            picked={adv.member ? [adv.member] : []}
+            onToggle={(id) => setMember(adv.member === id ? undefined : id)}
+            onClear={adv.member ? () => setMember(undefined) : undefined}
+          />
+          <FilterDrop
+            label={t('nav.tags')}
+            value={tagNames.length ? tagNames.join(', ') : undefined}
+            placeholder={t('inbox.filterByTags')}
+            options={(allTags.data ?? []).map((tg) => ({ id: tg.id, label: tg.name, color: tg.color }))}
+            picked={pickedTags}
+            multi
+            search
+            onToggle={toggleTagFilter}
+            onClear={
+              pickedTags.length
+                ? () => {
+                    const next = { ...adv, lead: { ...adv.lead, tags: undefined } };
+                    setAdv(next);
+                    void runServer(filter, next);
+                  }
+                : undefined
+            }
+          />
+          <FilterDrop
+            label={t('inbox.dateRange')}
+            value={rangeLabel(range)}
+            options={RANGES.map((r) => ({ id: r, label: rangeLabel(r) }))}
+            picked={[range]}
+            onToggle={(id) => setRange(id as DateRange)}
+          />
+        </View>
+        <View style={{ paddingHorizontal: 6, paddingTop: 12, gap: 1 }}>
+          {[
+            { key: 'archived', icon: <Archive size={16} color={colors.textMuted} />, label: t('inbox.filter.archived'), n: 0, on: () => setView('all', 'archived'), active: filter === 'archived' },
+            { key: 'chat', icon: <ListFilter size={16} color={colors.textMuted} />, label: t('inbox.chatFilters'), n: viewCount - (adv.view.assignment ? 1 : 0), on: () => setAdvOpen(true), active: false },
+            { key: 'lead', icon: <UsersRound size={16} color={colors.textMuted} />, label: t('inbox.contactFilters'), n: leadCount - (pickedTags.length ? 1 : 0), on: () => setLeadOpen(true), active: false },
+          ].map((x) => (
             <Pressable
-              key={v.f}
-              onPress={() => pickFilter(v.f)}
-              style={(st) => [styles.viewRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
+              key={x.key}
+              onPress={x.on}
+              style={(st) => [styles.viewRow, { backgroundColor: x.active ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
             >
-              {v.icon}
-              <Text variant="caption" style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
-                {t(viewLabel(v.f))}
+              {x.icon}
+              <Text variant="caption" style={{ flex: 1, color: x.active ? colors.primary : colors.text, fontWeight: x.active ? '700' : '500' }}>
+                {x.label}
               </Text>
-              {v.n ? (
-                <Text variant="micro" style={{ color: on ? colors.primary : colors.textFaint, fontWeight: '700', letterSpacing: 0 }}>
-                  {v.n}
+              {x.n > 0 ? (
+                <Text variant="micro" tone="primary" style={{ fontWeight: '700', letterSpacing: 0 }}>
+                  {x.n}
                 </Text>
               ) : null}
             </Pressable>
-          );
-        })}
-        {allTags.data?.length ? (
-          <>
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10, marginHorizontal: 6 }} />
-            <Text variant="micro" tone="faint" style={{ paddingHorizontal: 8, marginBottom: 4 }}>
-              {t('nav.tags').toUpperCase()}
-            </Text>
-            {allTags.data.map((tg) => {
-              const on = pickedTags.includes(tg.id);
-              return (
-                <Pressable
-                  key={tg.id}
-                  onPress={() => toggleTagFilter(tg.id)}
-                  style={(st) => [styles.viewRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
-                >
-                  <View style={{ width: 9, height: 9, borderRadius: 5, marginHorizontal: 3, backgroundColor: tg.color || colors.textFaint }} />
-                  <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
-                    {tg.name}
-                  </Text>
-                  {on ? <Check size={14} color={colors.primary} /> : null}
-                </Pressable>
-              );
-            })}
-          </>
-        ) : null}
-        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10, marginHorizontal: 6 }} />
-        <Text variant="micro" tone="faint" style={{ paddingHorizontal: 8, marginBottom: 4 }}>
-          {t('inbox.filters').toUpperCase()}
-        </Text>
-        {[
-          { key: 'chat', icon: <ListFilter size={16} color={colors.textMuted} />, label: t('inbox.chatFilters'), n: viewCount, on: () => setAdvOpen(true) },
-          { key: 'lead', icon: <UsersRound size={16} color={colors.textMuted} />, label: t('inbox.contactFilters'), n: leadCount, on: () => setLeadOpen(true) },
-        ].map((x) => (
-          <Pressable key={x.key} onPress={x.on} style={(st) => [styles.viewRow, hov(st) && { backgroundColor: colors.surfaceAlt }]}>
-            {x.icon}
-            <Text variant="caption" style={{ flex: 1 }}>
-              {x.label}
-            </Text>
-            {x.n ? (
-              <Text variant="micro" tone="primary" style={{ fontWeight: '700', letterSpacing: 0 }}>
-                {x.n}
+          ))}
+          {advCount || range !== 'all' ? (
+            <Pressable
+              onPress={() => {
+                setAdv(EMPTY_INBOX_FILTER);
+                setRange('all');
+                setServer(null);
+                void runServer(filter, EMPTY_INBOX_FILTER);
+              }}
+              style={styles.viewRow}
+            >
+              <X size={16} color={colors.danger} />
+              <Text variant="caption" style={{ color: colors.danger }}>
+                {t('inbox.clearFilters')}
               </Text>
-            ) : null}
-          </Pressable>
-        ))}
-        {advCount ? (
-          <Pressable
-            onPress={() => {
-              setAdv(EMPTY_INBOX_FILTER);
-              setServer(null);
-              void runServer(filter, EMPTY_INBOX_FILTER);
-            }}
-            style={styles.viewRow}
-          >
-            <X size={16} color={colors.danger} />
-            <Text variant="caption" style={{ color: colors.danger }}>
-              {t('inbox.clearFilters')}
-            </Text>
-          </Pressable>
-        ) : null}
+            </Pressable>
+          ) : null}
+        </View>
       </ScrollView>
     </View>
   ) : null;
@@ -1017,6 +1104,99 @@ function InboxBody() {
     />
   ) : null;
   return <DesktopInbox filterRail={filterRail} listPane={startPanel ?? listPane} openId={openId} pane={pane} />;
+}
+
+/**
+ * A filter box in the desktop filter column (DoubleTick style): shows the choice, opens a list
+ * under it (with search for long lists); multi-pick lists tick several.
+ */
+function FilterDrop({
+  label,
+  value,
+  placeholder,
+  options,
+  picked,
+  multi,
+  search,
+  onToggle,
+  onClear,
+}: {
+  label: string;
+  value?: string;
+  placeholder?: string;
+  options: { id: string; label: string; color?: string }[];
+  picked: string[];
+  multi?: boolean;
+  search?: boolean;
+  onToggle: (id: string) => void;
+  onClear?: () => void;
+}) {
+  const { colors, radius } = useTheme();
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const shown = q ? options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase())) : options;
+  return (
+    <View style={{ gap: 6 }}>
+      <Text variant="caption" tone="muted" style={{ fontSize: 13 }}>
+        {label}
+      </Text>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        style={[styles.dropBox, { borderColor: open ? colors.primary : colors.border, borderRadius: radius.md, backgroundColor: colors.surface }]}
+      >
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: 13.5, color: value ? colors.text : colors.textMuted }}>
+          {value ?? placeholder}
+        </Text>
+        {onClear ? (
+          <Pressable onPress={onClear} hitSlop={8} accessibilityLabel={t('inbox.clearFilters')}>
+            <X size={15} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+        {open ? <ChevronUp size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />}
+      </Pressable>
+      {open ? (
+        <View style={[styles.dropList, { borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }]}>
+          {search && options.length > 6 ? (
+            <TextInput
+              value={q}
+              onChangeText={setQ}
+              placeholder={t('common.search')}
+              placeholderTextColor={colors.textFaint}
+              style={[styles.dropSearch, { borderColor: colors.border, color: colors.text }]}
+            />
+          ) : null}
+          <ScrollView style={{ maxHeight: 220 }}>
+            {shown.length ? (
+              shown.map((o) => {
+                const on = picked.includes(o.id);
+                return (
+                  <Pressable
+                    key={o.id}
+                    onPress={() => {
+                      onToggle(o.id);
+                      if (!multi) setOpen(false);
+                    }}
+                    style={(st) => [styles.dropRow, hov(st) && { backgroundColor: colors.surfaceAlt }]}
+                  >
+                    {o.color ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: o.color }} /> : null}
+                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 13.5, color: on ? colors.primary : colors.text, fontWeight: on ? '700' : '400' }}>
+                      {o.label}
+                    </Text>
+                    {on ? <Check size={14} color={colors.primary} /> : null}
+                  </Pressable>
+                );
+              })
+            ) : (
+              <Text variant="caption" tone="faint" style={{ padding: 10 }}>
+                {t('inbox.noResults')}
+              </Text>
+            )}
+          </ScrollView>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /**
@@ -1111,7 +1291,14 @@ function DesktopInbox({ filterRail, listPane, openId, pane }: { filterRail: Reac
 
 const styles = StyleSheet.create({
   listPane: { width: 360, borderEndWidth: StyleSheet.hairlineWidth },
-  filterCol: { width: 210, borderEndWidth: StyleSheet.hairlineWidth },
+  filterCol: { width: 236, borderEndWidth: StyleSheet.hairlineWidth },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 13 },
+  stateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 41, paddingEnd: 14, paddingVertical: 9 },
+  stateCount: { minWidth: 20, height: 20, borderRadius: 6, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  dropBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, paddingHorizontal: 12, height: 40 },
+  dropList: { borderWidth: 1, paddingVertical: 4, overflow: 'hidden' },
+  dropSearch: { margin: 6, marginBottom: 2, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, height: 34, fontSize: 13 },
+  dropRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9 },
   viewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
   deskHead: { paddingHorizontal: 10, paddingTop: 10, paddingBottom: 10, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 10 },
   deskInput: { flex: 1, height: 34, fontSize: 13.5, outlineStyle: 'none' } as never,
