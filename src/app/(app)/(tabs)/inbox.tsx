@@ -32,12 +32,13 @@ import {
   UsersRound,
   X,
   UserPlus,
+  Tag as TagIcon,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, type ListViewToken } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ListViewToken } from 'react-native';
 
 import { PushPrompt } from '@/components/inbox/PushPrompt';
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
@@ -206,7 +207,7 @@ function InboxBody() {
   const [menuFor, setMenuFor] = useState<Chat | null>(null);
   // Multi-select (long-press): read, archive, transfer, edit contact fields / tags.
   const [selected, setSelected] = useState<Map<string, Chat>>(new Map());
-  const [bulkEdit, setBulkEdit] = useState(false);
+  const [bulkEdit, setBulkEdit] = useState<false | true | 'addTags'>(false);
   const [bulkTransfer, setBulkTransfer] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const selecting = selected.size > 0;
@@ -771,6 +772,16 @@ function InboxBody() {
           <Pressable onPress={() => setBulkTransfer(true)} hitSlop={6} style={styles.bulkBtn} accessibilityLabel={t('inbox.transfer')} disabled={bulkBusy}>
             <UserRoundCog size={20} color={colors.text} />
           </Pressable>
+          <Pressable
+            onPress={() => setBulkEdit('addTags')}
+            hitSlop={6}
+            style={styles.bulkBtn}
+            accessibilityLabel={t('bulk.addTags')}
+            disabled={bulkBusy}
+            {...(Platform.OS === 'web' ? ({ title: t('bulk.addTags') } as object) : {})}
+          >
+            <TagIcon size={20} color={colors.primary} />
+          </Pressable>
           <Pressable onPress={() => setBulkEdit(true)} hitSlop={6} style={styles.bulkBtn} accessibilityLabel={t('bulk.edit')} disabled={bulkBusy}>
             <PencilLine size={20} color={colors.primary} />
           </Pressable>
@@ -800,6 +811,7 @@ function InboxBody() {
       {bulkEdit ? (
         <BulkEditSheet
           ids={[...selected.keys()]}
+          start={bulkEdit === 'addTags' ? 'addTags' : undefined}
           onClose={(changed) => {
             setBulkEdit(false);
             if (changed) {

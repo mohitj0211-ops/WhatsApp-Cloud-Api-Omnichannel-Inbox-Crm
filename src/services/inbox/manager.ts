@@ -662,3 +662,9 @@ export const retryMediaDownload = async (acct: string, messageId: string) => {
   const m = await inbox.messages.retryDownload(messageId);
   patch(acct, (a) => ({ threads: { ...a.threads, [m.contact]: (a.threads[m.contact] ?? []).map((x) => (x.id === m.id ? keepKeys(x, m) : x)) } }));
 };
+
+/** Puts a contact's new tags on its chat row in every signed-in account's list (after a change made from the contact panel). */
+export const patchChatTags = (id: string, tags: Chat['tags']) => {
+  for (const acct of Object.keys(useInboxStore.getState().byAccount))
+    patch(acct, (a) => (a.chats.some((c) => c.id === id) ? { chats: a.chats.map((c) => (c.id === id ? { ...c, tags } : c)) } : {}));
+};

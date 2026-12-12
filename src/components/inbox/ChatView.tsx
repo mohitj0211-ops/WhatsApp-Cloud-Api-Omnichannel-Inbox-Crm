@@ -47,7 +47,8 @@ import { copyableText, ForwardSheet, MessageInfo, MessageMenu, saveMessagesMedia
 import { MediaAlbum } from '@/components/inbox/MediaAlbum';
 import { ReactionBar, ReactionSheet } from '@/components/inbox/Reactions';
 import { collectReactions, myReaction, reactionOf, type Reaction } from '@/services/inbox/reactions';
-import { groupAlbums, rowMessages, rowTime, type ThreadRow } from '@/services/inbox/albums';
+import { groupAlbums, rowMessages as msgsOfRow, rowTime as timeOfRow, type ThreadRow } from '@/services/inbox/albums';
+import { useActivity } from '@/services/crm/activity';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { describeCrmError } from '@/services/crm/client';
 import { useTabBarInset } from '@/components/navigation/FloatingTabBar';
@@ -75,6 +76,12 @@ import { chatDetailsWanted, openContact, setChatDetailsWanted, useContactPanel }
 import { QuickTemplateSheet } from '@/components/inbox/QuickTemplateSheet';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
+/** A team activity line inside the chat ("Tags added: Hot lead by Mohit"). */
+type EventRow = { kind: 'event'; key: string; ts: number; text: string };
+type Row = ThreadRow | EventRow;
+const rowTime = (r: Row) => (r.kind === 'event' ? r.ts : timeOfRow(r));
+const rowMessages = (r: Row) => (r.kind === 'event' ? [] : msgsOfRow(r));
+
 const DAY = 24 * 3600;
 /** Hover text on web buttons. */
 const webTitle = (label: string) => (Platform.OS === 'web' ? ({ title: label } as object) : {});
@@ -86,6 +93,17 @@ function DayChip({ label }: { label: string }) {
     <View style={[styles.dayChip, { backgroundColor: scheme === 'dark' ? '#182229' : '#FFFFFF', shadowColor: colors.text }]}>
       <Text variant="caption" style={{ color: scheme === 'dark' ? '#8696A0' : '#54656F', fontWeight: '600' }}>
         {label}
+      </Text>
+    </View>
+  );
+}
+
+function EventChip({ text }: { text: string }) {
+  const { colors, scheme } = useTheme();
+  return (
+    <View style={[styles.eventChip, { backgroundColor: scheme === 'dark' ? '#182229' : '#FFFFFF', shadowColor: colors.text }]}>
+      <Text variant="caption" style={{ color: scheme === 'dark' ? '#8696A0' : '#54656F', textAlign: 'center' }}>
+        {text}
       </Text>
     </View>
   );
@@ -225,7 +243,16 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
     return all.length ? all : undefined;
   };
   // Newest first for the inverted list; runs of photos become albums.
-  const data = useMemo(() => groupAlbums(rest).reverse(), [rest]);
+  const activity = useActivity(id);
+  const data = useMemo(() => {
+    const rows: Row[] = groupAlbums(rest);
+    const events = (activity.data ?? []).map(
+      (e): EventRow => ({ kind: 'event', key: e.id, ts: Math.floor(e.at / 1000), text: e.by ? `${e.text} by ${e.by}` : e.text }),
+    );
+    if (!events.length) return rows.reverse();
+    // Messages stay in their order; each line goes in after the last message that's not newer than it.
+    return [...rows, ...events].map((r, i) => ({ r, i })).sort((a, b) => rowTime(a.r) - rowTime(b.r) || a.i - b.i).map((x) => x.r).reverse();
+  }, [rest, activity.data]);
   const dayLabel = (ts: number) => chatDayLabel(ts * 1000, { today: t('inbox.today'), yesterday: t('inbox.yesterday') }, i18n.language);
   // While scrolling, the day of the oldest message on screen floats at the top (as on WhatsApp).
   const [floatingDay, setFloatingDay] = useState<number | null>(null);
@@ -235,7 +262,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     // Inverted: the highest index on screen is the topmost message.
     const top = viewableItems.reduce<ListViewToken | null>((a, v) => (!a || (v.index ?? 0) > (a.index ?? 0) ? v : a), null);
-    if (top?.item) setFloatingDay(rowTime(top.item as ThreadRow));
+    if (top?.item) setFloatingDay(rowTime(top.item as Row));
   }, []);
   const scrollActive = () => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -577,6 +604,13 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               const olderRow = data[index + 1];
               const ts = rowTime(item);
               const newDay = !olderRow || dayKey(rowTime(olderRow)) !== dayKey(ts);
+              if (item.kind === 'event')
+                return (
+                  <View>
+                    {newDay ? <DayChip label={dayLabel(ts)} /> : null}
+                    <EventChip text={item.text} />
+                  </View>
+                );
               const ms = rowMessages(item);
               const isSelected = ms.every((m) => selected.has(m.id));
               const first = ms[0];
@@ -779,6 +813,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
 const VIEWABILITY = { itemVisiblePercentThreshold: 10 };
 
 const styles = StyleSheet.create({
+  eventChip: { alignSelf: 'center', maxWidth: '80%', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8, marginVertical: 6, shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   dayChip: {
     alignSelf: 'center',
     paddingHorizontal: 12,

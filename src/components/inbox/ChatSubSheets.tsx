@@ -19,6 +19,7 @@ import { useBotStore, useSavedBots } from '@/services/inbox/bots';
 import { automationState, chatReferrals, inboxFor, setAutomation, setChatTags, startChatbot } from '@/services/inbox/manager';
 import { channelFor, identifierOf } from '@/services/inbox/send';
 import { useTheme } from '@/theme/ThemeProvider';
+import { logTagChange } from '@/services/crm/activity';
 
 const fail = (t: (k: string) => string) => (e: unknown) => showAlert(t('inbox.actionFailed'), describeCrmError(e));
 
@@ -122,12 +123,22 @@ const TAG_COLORS = ['#2A2283', '#16A34A', '#F59E0B', '#EF4444', '#7C3AED', '#0D9
  */
 export function TagsSheet({ acct, chat, onClose }: { acct: string; chat: Chat; onClose: () => void }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
+  const all = useTags();
+  const before = (chat.tags ?? []).map((x) => x.id);
   return (
     <TagPickerSheet
-      initial={(chat.tags ?? []).map((x) => x.id)}
+      initial={before}
       known={chat.tags ?? []}
       onClose={onClose}
-      onSave={(ids) => void setChatTags(acct, chat, ids).catch(fail(t))}
+      onSave={(ids) =>
+        void setChatTags(acct, chat, ids)
+          .then(() => {
+            void logTagChange(chat.id, before, ids, [...(all.data ?? []), ...(chat.tags ?? [])], qc);
+            void qc.invalidateQueries({ queryKey: ['lead', chat.id] });
+          })
+          .catch(fail(t))
+      }
     />
   );
 }

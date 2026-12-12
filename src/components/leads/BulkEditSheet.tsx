@@ -19,6 +19,8 @@ import { dropdownOptions, fieldLabel } from '@/services/crm/fields';
 import { noteFieldValues } from '@/hooks/useFieldValues';
 import { getLead, updateLead, type Lead, type LeadInput } from '@/services/crm/leads';
 import { useTheme } from '@/theme/ThemeProvider';
+import { logTagChange } from '@/services/crm/activity';
+import { patchChatTags } from '@/services/inbox/manager';
 
 type Target = { kind: 'dropdown'; slug: string; label: string; options: string[] } | { kind: 'addTags' | 'removeTags' };
 
@@ -40,13 +42,13 @@ const eachLimited = async <T,>(items: T[], fn: (x: T) => Promise<unknown>, onDon
   return failed;
 };
 
-export function BulkEditSheet({ ids, leads: given, onClose }: { ids: string[]; leads?: Lead[]; onClose: (changed: boolean) => void }) {
+export function BulkEditSheet({ ids, leads: given, onClose, start }: { ids: string[]; leads?: Lead[]; onClose: (changed: boolean) => void; start?: 'addTags' | 'removeTags' }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const qc = useQueryClient();
   const fields = useFields();
   const tags = useTags();
-  const [target, setTarget] = useState<Target | null>(null);
+  const [target, setTarget] = useState<Target | null>(start ? { kind: start } : null);
   const [value, setValue] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<number | null>(null);
@@ -86,8 +88,12 @@ export function BulkEditSheet({ ids, leads: given, onClose }: { ids: string[]; l
       async (lead) => {
         const input = inputFor(lead);
         if (input) {
-          await updateLead(lead, input);
+          const saved = await updateLead(lead, input);
           noteFieldValues(qc, input.fields);
+          if (input.tags) {
+            patchChatTags(lead.id, saved.tags);
+            void logTagChange(lead.id, lead.tags.map((x) => x.id), input.tags, [...(tags.data ?? []), ...lead.tags]);
+          }
         }
       },
       setProgress,

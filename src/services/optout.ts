@@ -57,6 +57,12 @@ const hasField = async () => {
   }
 };
 
+/** Makes sure the account has the opt_out field (creates it when missing). */
+export const ensureOptOutField = async () => {
+  if (await hasField()) return;
+  await crm().customFields.create({ name: 'Opt out', slug: OPT_OUT_FIELD, dataType: 'text' });
+};
+
 /**
  * Every opted-out number on this channel, as last-10-digit keys: contacts with
  * opt_out = yes, plus STOP replies not yet undone by START.

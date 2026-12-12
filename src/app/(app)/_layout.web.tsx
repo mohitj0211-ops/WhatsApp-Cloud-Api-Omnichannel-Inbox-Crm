@@ -9,7 +9,7 @@
  */
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
 import { Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AccountRailButton } from '@/components/accounts/AccountSwitcher';
 import { BrandMark } from '@/components/Brand';
 import { RailWallet } from '@/components/channels/SidebarWallet';
-import { RailButton } from '@/components/navigation/RailTip';
+import { RailButton, RailExpanded } from '@/components/navigation/RailTip';
 import { ContactPanel } from '@/components/leads/ContactPanel';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { HIDDEN } from '@/components/navigation/FloatingTabBar';
@@ -61,6 +61,13 @@ export default function AppLayoutWeb() {
   // Unread chats, as a badge on the phone strip's Inbox tab.
   const waiting = unreadCount(useAccountInbox(useAccountsStore((s) => s.activeId)));
   useAccountFromLink();
+  // The rail widens with names while the pointer rests on it (a short delay so passing over it doesn't flicker).
+  const [railOpen, setRailOpen] = useState(false);
+  const railTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const railHover = (on: boolean) => {
+    if (railTimer.current) clearTimeout(railTimer.current);
+    railTimer.current = setTimeout(() => setRailOpen(on), on ? 180 : 120);
+  };
 
   // The menu, grouped by what you are doing: talking, who you talk to, reaching out, setup.
   const chat: Item[] = [{ href: '/(app)/(tabs)/inbox', match: ['/inbox', '/chat', '/'], label: t('tabs.inbox'), Icon: MessageCircle, show: can.chats }];
@@ -109,8 +116,8 @@ export default function AppLayoutWeb() {
     const shown = items.filter((i) => i.show);
     if (!shown.length) return null;
     return (
-      <View style={{ gap: 4, alignItems: 'center' }}>
-        {first ? null : <View style={styles.railRule} />}
+      <View style={{ gap: 4, alignItems: railOpen ? 'stretch' : 'center' }}>
+        {first ? null : <View style={[styles.railRule, railOpen ? { width: 'auto' as never, marginHorizontal: 6 } : null]} />}
         {shown.map(railItem)}
       </View>
     );
@@ -171,9 +178,21 @@ export default function AppLayoutWeb() {
     <AppLockGate>
       <View style={[styles.root, { backgroundColor: colors.background, flexDirection: 'row' }]}>
         {/* A narrow menu (names on hover) so the pages, the inbox above all, get the width. */}
-        <View style={styles.rail}>
-          <View style={{ alignItems: 'center', gap: 8, paddingTop: 12 }}>
-            <BrandMark size={34} />
+        <View style={styles.railSlot}>
+        <RailExpanded.Provider value={railOpen}>
+        <View
+          style={[styles.rail, railOpen ? styles.railOpen : null]}
+          {...({ onPointerEnter: () => railHover(true), onPointerLeave: () => railHover(false) } as object)}
+        >
+          <View style={{ alignItems: railOpen ? 'stretch' : 'center', gap: 8, paddingTop: 12, paddingHorizontal: railOpen ? 10 : 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingStart: railOpen ? 5 : 0 }}>
+              <BrandMark size={34} />
+              {railOpen ? (
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15, whiteSpace: 'nowrap' } as never} numberOfLines={1}>
+                  WA Starbuz
+                </Text>
+              ) : null}
+            </View>
             <AccountRailButton />
             {can.contacts ? (
               <RailButton label={t('common.search')} onPress={() => router.navigate('/(app)/search')}>
@@ -181,19 +200,21 @@ export default function AppLayoutWeb() {
               </RailButton>
             ) : null}
           </View>
-          <ScrollView style={{ flex: 1, overflow: 'visible' as never }} contentContainerStyle={{ paddingVertical: 10, gap: 6, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flex: 1, overflow: 'visible' as never }} contentContainerStyle={{ paddingVertical: 10, gap: 6, alignItems: railOpen ? 'stretch' : 'center', paddingHorizontal: railOpen ? 10 : 0 }} showsVerticalScrollIndicator={false}>
             {railGroup(chat, true)}
             {railGroup(audience)}
             {railGroup(marketing)}
             {railGroup(setup)}
           </ScrollView>
-          <View style={styles.railFooter}>
+          <View style={[styles.railFooter, railOpen ? { alignItems: 'stretch', paddingHorizontal: 10 } : null]}>
             {can.channels ? <RailWallet /> : null}
             {railItem(settings)}
             <RailButton label={name || t('more.settings')} hint={profile?.email} onPress={() => router.navigate('/(app)/settings/profile')}>
               <Avatar name={name} uri={profile?.avatarUrl} size={32} />
             </RailButton>
           </View>
+        </View>
+        </RailExpanded.Provider>
         </View>
         {/* Pages use the full width; each one caps its own reading width where it helps. */}
         <View style={styles.content}>
@@ -210,7 +231,20 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -5, end: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   root: { flex: 1 },
   content: { flex: 1, position: 'relative', overflow: 'hidden' },
-  rail: { width: 64, backgroundColor: '#03164A', zIndex: 20, overflow: 'visible' as never },
+  // The slot keeps the page where it is; the rail itself widens over the page.
+  railSlot: { width: 64, zIndex: 30 },
+  rail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    start: 0,
+    width: 64,
+    backgroundColor: '#03164A',
+    overflow: 'visible' as never,
+    transitionProperty: 'width, box-shadow',
+    transitionDuration: '160ms',
+  } as never,
+  railOpen: { width: 232, boxShadow: '6px 0 24px rgba(3,22,74,0.35)' } as never,
   railRule: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 6 },
   railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   brand: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },

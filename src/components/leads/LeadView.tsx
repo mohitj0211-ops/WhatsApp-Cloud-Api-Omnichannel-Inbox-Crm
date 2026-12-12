@@ -7,20 +7,22 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/nav';
-import { ArrowLeft, ChevronDown, Copy, FileText, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronDown, Copy, FileText, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Button, Card, Chip, EmptyState, GroupRow, Input, Loading, Row, Screen, Sheet, Text, UnderlineTabs, useOptionColor } from '@/components/ui';
-import { useFields, useLead, useUpdateLead } from '@/hooks/queries';
+import { useFields, useLead, useTags, useUpdateLead } from '@/hooks/queries';
 import { useBoards, type Board } from '@/hooks/boards';
 import { callPhone, copyPhone, messageOnWhatsApp } from '@/lib/actions';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { describeCrmError, isNotFound } from '@/services/crm/client';
 import { fieldLabel, formatFieldValue } from '@/services/crm/fields';
-import { isOptedOutValue, OPT_OUT_FIELD } from '@/services/optout';
+import { ensureOptOutField, isOptedOutValue, OPT_OUT_FIELD } from '@/services/optout';
+import { logActivity, logTagChange } from '@/services/crm/activity';
+import { patchChatTags } from '@/services/inbox/manager';
 import { humanizeKind } from '@/services/crm/channels';
 import { useKindLabel } from '@/components/channels/ChannelBits';
 import { tagLabel } from '@/components/leads/ContactChips';
@@ -68,6 +70,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
   const kindLabel = useKindLabel();
   const [tagging, setTagging] = useState(false);
   const updateTags = useUpdateLead();
+  const allTags = useTags();
 
   if (lead.isLoading)
     return inPanel ? (
@@ -88,8 +91,23 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
     );
   const l = lead.data;
   const saveTags = async (ids: string[]) => {
+    const before = l.tags.map((x) => x.id);
     try {
-      await updateTags.mutateAsync({ lead: l, input: { tags: ids } });
+      const next = await updateTags.mutateAsync({ lead: l, input: { tags: ids } });
+      const known = [...(allTags.data ?? []), ...l.tags];
+      // The chat row in the inbox shows the new chips straight away.
+      patchChatTags(l.id, (next as { tags?: typeof l.tags } | undefined)?.tags ?? ids.flatMap((id) => known.filter((x) => x.id === id).slice(0, 1)));
+      void logTagChange(l.id, before, ids, known, qc);
+    } catch (err) {
+      showAlert(t('common.couldNotSave'), describeCrmError(err));
+    }
+  };
+  const optedIn = !isOptedOutValue(l.fields[OPT_OUT_FIELD]);
+  const toggleOptIn = async () => {
+    try {
+      await ensureOptOutField();
+      await updateTags.mutateAsync({ lead: l, input: { fields: { [OPT_OUT_FIELD]: optedIn ? '1' : '0' } } });
+      void logActivity(l.id, optedIn ? 'Opted out of broadcasts' : 'Opted in to broadcasts', qc);
     } catch (err) {
       showAlert(t('common.couldNotSave'), describeCrmError(err));
     }
@@ -282,6 +300,21 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
                 </Text>
               )}
             </Row>
+            {/* Opt-in: ticked means broadcasts reach this contact; unticked = opted out (same field STOP replies set). */}
+            <Pressable
+              onPress={can.update ? () => void toggleOptIn() : undefined}
+              disabled={!can.update}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: optedIn }}
+              style={[styles.optRow, { borderTopColor: colors.border }]}
+            >
+              <Text variant="caption" tone="muted" style={{ fontWeight: '700', letterSpacing: 0.4, flex: 1 }}>
+                {t('leads.optIn').toUpperCase()}
+              </Text>
+              <View style={[styles.checkBox, optedIn ? { backgroundColor: colors.success, borderColor: colors.success } : { borderColor: colors.border }]}>
+                {optedIn ? <Check size={14} color="#fff" strokeWidth={3} /> : null}
+              </View>
+            </Pressable>
           </Card>
           {tagging ? <TagPickerSheet initial={l.tags.map((x) => x.id)} known={l.tags} onClose={() => setTagging(false)} onSave={(ids) => void saveTags(ids)} /> : null}
           <Card padded={false}>
@@ -573,6 +606,8 @@ function ContactButton({ label, icon, bg, onPress, disabled }: { label: string; 
 }
 
 const styles = StyleSheet.create({
+  optRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  checkBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   optBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   hero: { paddingHorizontal: 16, paddingBottom: 18 },
   glass: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
