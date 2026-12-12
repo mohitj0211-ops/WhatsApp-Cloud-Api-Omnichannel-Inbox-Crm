@@ -10,6 +10,10 @@ on:
     paths: ['app.json', 'google-services.json', '.github/workflows/android-native.yml', 'native-build.txt']
 permissions:
   contents: write
+# One build per commit: a push to preview and main at once builds only once.
+concurrency:
+  group: android-native-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -42,7 +46,8 @@ jobs:
           # Release builds are signed later with the WA Starbuz key, not the debug key.
           sed -i '/release {/,/}/{s/^\(\s*\)signingConfig signingConfigs.debug/\1\/\/ signed after the build/}' app/build.gradle
           # One CPU type that every current phone has keeps the APK small.
-          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a 2>&1 | tee /tmp/build.log
       - name: Publish to the android-native-build branch
         run: |
           mkdir -p /tmp/out
@@ -53,3 +58,14 @@ jobs:
           echo "Built from ${GITHUB_SHA} (run ${GITHUB_RUN_NUMBER})" > BUILD.txt
           git add . && git commit -qm "Unsigned native APK from ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-native-build
+      - name: Save the error log where it can be read without signing in
+        if: failure()
+        run: |
+          mkdir -p /tmp/log && cp /tmp/build.log /tmp/log/build.log 2>/dev/null || echo "no build log" > /tmp/log/build.log
+          tail -n 400 /tmp/log/build.log > /tmp/log/tail.log
+          cd /tmp/log
+          git init -q && git checkout -q -b android-native-log
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          echo "Failed build of ${GITHUB_SHA} (run ${GITHUB_RUN_NUMBER})" > BUILD.txt
+          git add . && git commit -qm "Failed build log ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-native-log
