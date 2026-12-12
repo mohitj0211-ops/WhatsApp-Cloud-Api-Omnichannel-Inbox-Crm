@@ -293,7 +293,9 @@ function InboxBody() {
     // Archived chats live in their own view; the live list is kept current by the socket.
     const live = inbox.chats.filter((c) => !c.chat_metadata?.archived);
     // Server rows take live updates (read state, archive…) from the socket's copy.
-    const base = results ?? (serverMode ? (server?.chats ?? []).map((c) => inbox.chats.find((x) => x.id === c.id) ?? c) : live);
+    // Search and server rows take live updates (tags, read state, archive…) from the store's copy.
+    const fresh = (c: Chat) => inbox.chats.find((x) => x.id === c.id) ?? c;
+    const base = results ? results.map(fresh) : serverMode ? (server?.chats ?? []).map(fresh) : live;
     const shown = base.filter((c) =>
       filter === 'needs' && !results
         ? needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id])
@@ -357,7 +359,8 @@ function InboxBody() {
   const viewN = filter === 'needs' ? counts.needs : filter === 'unread' ? counts.unread : filter === 'unassigned' ? counts.unassigned : 0;
   const deskHeader = desktop ? (
     <View style={[styles.deskHead, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
-      <Row gap={6} style={{ alignItems: 'center' }}>
+      {/* Above the search box, so the ⋮ menu that drops over it is fully visible. */}
+      <Row gap={6} style={{ alignItems: 'center', position: 'relative', zIndex: 5 }}>
         <Pressable onPress={toggleRail} hitSlop={6} style={styles.iconBtn} accessibilityLabel={railOpen ? 'Hide filters' : 'Show filters'}>
           {railOpen ? <PanelLeftClose size={18} color={colors.textMuted} /> : <PanelLeftOpen size={18} color={colors.textMuted} />}
         </Pressable>
