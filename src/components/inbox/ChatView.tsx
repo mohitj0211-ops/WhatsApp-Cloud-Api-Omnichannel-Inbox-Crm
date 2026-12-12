@@ -20,6 +20,8 @@ import {
   Download,
   EllipsisVertical,
   FileText,
+  PanelRightClose,
+  PanelRightOpen,
   Forward,
   Phone,
   Reply,
@@ -67,7 +69,7 @@ import { useCan } from '@/stores/auth';
 import { isWebPreview } from '@/lib/webPreview';
 import { P } from '@/lib/permissions';
 import { rtlFlip } from '@/lib/rtl';
-import { openContact, useContactPanel } from '@/stores/contactPanel';
+import { chatDetailsWanted, openContact, setChatDetailsWanted, useContactPanel } from '@/stores/contactPanel';
 import { QuickTemplateSheet } from '@/components/inbox/QuickTemplateSheet';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
@@ -116,6 +118,10 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
       .finally(() => setLoading(false));
     return () => closeChat(acct, id);
   }, [acct, id]);
+  // Desktop: the contact (details, tags, fields, notes) opens beside the chat, as it was left last time.
+  useEffect(() => {
+    if (embedded && chatDetailsWanted()) openContact(id);
+  }, [embedded, id]);
 
   // This chat's channel templates (from the phone, downloaded once if missing), so sent
   // templates show their full text with the values filled in.
@@ -176,6 +182,8 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
     void refetchTemplates();
   }
 
+  // The channel mark on each bubble only helps when this contact writes on more than one channel.
+  const multiChannel = useMemo(() => new Set(thread.map((m) => m.channel).filter(Boolean)).size > 1, [thread]);
   const byProviderId = useMemo(() => new Map(thread.filter((m) => m.message_id).map((m) => [m.message_id, m])), [thread]);
   // Reactions sit under the message they react to, not in the list.
   const { reactions, rest } = useMemo(() => collectReactions(thread), [thread]);
@@ -474,6 +482,22 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               {labelled ? <Text variant="caption" tone="muted" style={styles.hlabel}>{t('inbox.assign')}</Text> : null}
             </Pressable>
           ) : null}
+          {embedded ? (
+            <Pressable
+              onPress={() => {
+                setChatDetailsWanted(!contactOpen);
+                if (contactOpen) useContactPanel.getState().close();
+                else openContact(id);
+              }}
+              hitSlop={8}
+              style={styles.hbtn}
+              accessibilityRole="button"
+              accessibilityLabel={contactOpen ? t('inbox.hideDetails') : t('inbox.showDetails')}
+              {...webTitle(contactOpen ? t('inbox.hideDetails') : t('inbox.showDetails'))}
+            >
+              {contactOpen ? <PanelRightClose size={20} color={colors.primary} /> : <PanelRightOpen size={20} color={colors.textMuted} />}
+            </Pressable>
+          ) : null}
           {chat ? (
             <Pressable
               onPress={() => setChatMenu('all')}
@@ -532,7 +556,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
                     {item.kind === 'album' ? (
                       <MediaAlbum
                         items={item.items}
-                        channel={first.channel ? channelMap.get(first.channel) : undefined}
+                        channel={multiChannel && first.channel ? channelMap.get(first.channel) : undefined}
                         onOpen={openMedia}
                         onLongPress={() => toggle(item.items)}
                         onInfo={setInfoFor}
@@ -549,7 +573,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
                         onInfo={setInfoFor}
                         lookup={lookup}
                         onOpen={openMedia}
-                        channel={item.m.channel ? channelMap.get(item.m.channel) : undefined}
+                        channel={multiChannel && item.m.channel ? channelMap.get(item.m.channel) : undefined}
                         reactions={reactionsOf([item.m])}
                       />
                     )}
@@ -628,7 +652,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
 
       {chat && acct ? (
         <View style={{ paddingBottom: keyboardOpen ? 4 : bar ? bar + 4 : Math.max(insets.bottom, 8) }}>
-          {canSend ? (
+          {expired ? null : canSend ? (
             <Composer
               acct={acct}
               chat={chat}
@@ -681,6 +705,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
           chat={chat}
           title={chatMenu === 'status' ? t('inbox.quickStatus') : name}
           only={chatMenu === 'all' ? undefined : chatMenu}
+          menu={embedded && chatMenu !== 'assign'}
           onClose={() => setChatMenu(false)}
         />
       ) : null}

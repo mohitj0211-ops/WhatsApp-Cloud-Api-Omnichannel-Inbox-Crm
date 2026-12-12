@@ -792,7 +792,9 @@
     "sortNewest": "Newest message first",
     "sortWaiting": "Waiting longest for reply",
     "newChat": "New chat",
-    "selectChats": "Select chats"
+    "selectChats": "Select chats",
+    "hideDetails": "Hide details",
+    "showDetails": "Show details"
   },
   "quick": {
     "title": "Réponses rapides",

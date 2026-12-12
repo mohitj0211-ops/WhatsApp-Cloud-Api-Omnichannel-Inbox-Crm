@@ -23,3 +23,19 @@ export const openContact = (id: string) => {
   if (isDesktop()) useContactPanel.setState({ id });
   else router.push({ pathname: '/lead/[id]', params: { id } });
 };
+
+/** Desktop inbox: whether an open chat shows its contact beside it (remembered on this browser). */
+export const chatDetailsWanted = () => {
+  try {
+    return typeof window === 'undefined' || window.localStorage.getItem('chat.details') !== '0';
+  } catch {
+    return true;
+  }
+};
+export const setChatDetailsWanted = (on: boolean) => {
+  try {
+    window.localStorage.setItem('chat.details', on ? '1' : '0');
+  } catch {
+    // private mode
+  }
+};

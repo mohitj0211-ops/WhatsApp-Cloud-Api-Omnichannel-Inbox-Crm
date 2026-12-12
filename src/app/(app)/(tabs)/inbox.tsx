@@ -65,7 +65,7 @@ import { previewText, renderContent } from '@/services/inbox/render';
 import { useTemplateLookup, type TemplateLookup } from '@/hooks/useTemplateLookup';
 import { StatusTicks } from '@/components/inbox/MessageBubble';
 import { useAccountsStore } from '@/stores/accounts';
-import { useContactPanel } from '@/stores/contactPanel';
+import { setChatDetailsWanted, useContactPanel } from '@/stores/contactPanel';
 import { LeadView } from '@/components/leads/LeadView';
 import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
@@ -972,7 +972,14 @@ function DesktopInbox({ filterRail, listPane, openId, pane }: { filterRail: Reac
       <View style={{ flex: 1 }}>{pane}</View>
       {contactId ? (
         <View style={[styles.contactPane, { borderStartColor: colors.border, backgroundColor: colors.background }]}>
-          <LeadView key={contactId} id={contactId} onClose={closeContact} />
+          <LeadView
+            key={contactId}
+            id={contactId}
+            onClose={() => {
+              setChatDetailsWanted(false);
+              closeContact();
+            }}
+          />
         </View>
       ) : null}
     </View>
@@ -992,7 +999,7 @@ const styles = StyleSheet.create({
   rowDesk: { paddingVertical: 9, paddingHorizontal: 12, gap: 10 },
   pillDesk: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 1, marginEnd: 6 },
   newBtn: { position: 'absolute', end: 16, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 20 },
-  contactPane: { width: 380, borderStartWidth: StyleSheet.hairlineWidth },
+  contactPane: { width: 340, borderStartWidth: StyleSheet.hairlineWidth },
   noChat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   paneTile: { flex: 1, padding: 14, gap: 2, borderWidth: 1 },
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 8, padding: 12 },

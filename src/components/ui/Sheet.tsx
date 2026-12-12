@@ -19,6 +19,11 @@ type Props = PropsWithChildren<{
   scroll?: boolean;
   /** Desktop dialog width in px (default 560); phones always use the full-width sheet. */
   width?: number;
+  /**
+   * Desktop: a small menu dropped from the top-right corner (under a ⋮ button there),
+   * with a clear backdrop, instead of a centred dialog over a darkened page.
+   */
+  menu?: boolean;
 }>;
 
 /**
@@ -32,6 +37,7 @@ type Props = PropsWithChildren<{
  */
 export function Sheet(props: Props) {
   const desktop = useDesktop();
+  if (desktop && props.menu) return <MenuSheet {...props} />;
   return desktop ? <DialogSheet {...props} /> : <BottomSheet {...props} />;
 }
 
@@ -76,6 +82,25 @@ function BottomSheet({ open, onClose, title, subtitle, footer, locked, scroll = 
             {footer ? <View style={styles.footer}>{footer}</View> : null}
           </View>
         </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+function MenuSheet({ open, onClose, title, children }: Props) {
+  const { colors, radius, shadow } = useTheme();
+  return (
+    <Modal visible={open} transparent animationType="none" onRequestClose={onClose}>
+      <View style={{ flex: 1 }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderRadius: radius.md, borderColor: colors.border }]}>
+          {title ? (
+            <Text variant="micro" tone="faint" numberOfLines={1} style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4, letterSpacing: 0.4 }}>
+              {title.toUpperCase()}
+            </Text>
+          ) : null}
+          <ScrollView style={{ maxHeight: 520 }}>{children}</ScrollView>
+        </View>
       </View>
     </Modal>
   );
@@ -136,6 +161,7 @@ function DialogSheet({ open, onClose, title, subtitle, footer, locked, scroll = 
 }
 
 const styles = StyleSheet.create({
+  menu: { position: 'absolute', top: 56, end: 14, width: 250, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: { width: 560, maxWidth: '100%', maxHeight: '88%', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   dialogHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 12 },

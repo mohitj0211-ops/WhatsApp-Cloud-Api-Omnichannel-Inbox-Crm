@@ -34,6 +34,7 @@ import { automationState, chatAction, markDone, transferChat, type ChatAction } 
 import { AutomationSheet, ChatbotSheet, ChatInfoSheet, TagsSheet } from './ChatSubSheets';
 import { MAX_PINS, usePinStore, usePins } from '@/services/inbox/pins';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useDesktop } from '@/hooks/useDesktop';
 
 /** The chat's actions. `only`: just the status shortcuts (done, close, archive, read) or straight to assigning. */
 export function ChatActionsSheet({
@@ -42,14 +43,18 @@ export function ChatActionsSheet({
   title,
   onClose,
   only,
+  menu,
 }: {
   acct: string;
   chat: Chat;
   title: string;
   onClose: () => void;
   only?: 'status' | 'assign';
+  /** Opened from a desktop chat header: drop down from the corner. */
+  menu?: boolean;
 }) {
   const { t } = useTranslation();
+  const desktop = useDesktop();
   const { colors, radius } = useTheme();
   const pins = usePins(acct);
   const togglePin = usePinStore((s) => s.toggle);
@@ -207,6 +212,24 @@ export function ChatActionsSheet({
     );
   }
 
+  // Desktop, from a chat's ⋮: a small drop-down menu rather than a dialog over the page.
+  if (menu && desktop)
+    return (
+      <Sheet open onClose={onClose} title={title} menu>
+        {items.map(({ key, label, Icon, danger, onPress }) => (
+          <Pressable
+            key={key}
+            onPress={onPress}
+            style={(st) => [styles.menuRow, { backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
+          >
+            <Icon size={16} color={danger ? colors.danger : colors.textMuted} />
+            <Text variant="caption" style={{ color: danger ? colors.danger : colors.text, fontWeight: '500' }}>
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </Sheet>
+    );
   return (
     <Sheet open onClose={onClose} title={title}>
       <View style={{ gap: 2 }}>
@@ -228,5 +251,6 @@ export function ChatActionsSheet({
 }
 
 const styles = StyleSheet.create({
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 8 },
 });
