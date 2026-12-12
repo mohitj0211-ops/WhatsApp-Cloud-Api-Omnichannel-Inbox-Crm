@@ -84,6 +84,16 @@ const RANGES: DateRange[] = ['all', 'today', '7d', '30d', 'custom'];
 /** A picked custom period, as YYYY-MM-DD (either end may be open). */
 type Custom = { from: string; to: string };
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).getTime();
+/** Where the range starts (ms), to know how far back the list must be loaded; 0 = no start (custom "until"). */
+const rangeFrom = (range: DateRange, custom: Custom): number | null => {
+  if (range === 'all') return null;
+  if (range === 'custom') return custom.from ? dayStart(custom.from) : custom.to ? 0 : null;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  return range === 'today' ? start.getTime() : Date.now() - (range === '7d' ? 7 : 30) * 86400_000;
+};
+const asMs = (t: number | undefined) => (!t ? 0 : t < 1e12 ? t * 1000 : t);
+
 /** Whether a chat's last activity (`last_seen`, seconds or ms) falls in the range. */
 const inRange = (lastSeen: number | undefined, range: DateRange, custom?: Custom) => {
   if (range === 'all') return true;
@@ -318,6 +328,45 @@ function InboxBody() {
     }
   };
 
+  // Date range: the server lists chats newest first and pages by `last_seen`, so the list can start
+  // right at the end of the period and bring 15 at a time (more as you scroll) — no paging through
+  // newer chats first, however far back the period is.
+  const rangeStart = rangeFrom(range, custom);
+  const rangeEnd = range === 'custom' && custom.to ? Math.floor((dayStart(custom.to) + 86400_000) / 1000) : undefined;
+  const [ranged, setRanged] = useState<{ chats: Chat[]; next: number | null; loading: boolean } | null>(null);
+  const rangeKey = rangeStart === null ? '' : `${rangeStart}|${rangeEnd}|${filter}|${JSON.stringify(adv)}`;
+  const rangeSeq = useRef(0);
+  const loadRange = async (more: boolean) => {
+    if (!acct || rangeStart === null) return;
+    const seq = more ? rangeSeq.current : ++rangeSeq.current;
+    const cursor = more ? (ranged?.next ?? undefined) : rangeEnd;
+    if (more && (cursor === undefined || ranged?.loading)) return;
+    try {
+      const conditions = (await resolveCondition(adv.lead))?.conditions;
+      if (seq !== rangeSeq.current) return;
+      setRanged((cur) => ({ chats: more ? (cur?.chats ?? []) : [], next: cur?.next ?? null, loading: true }));
+      const page = await listFilteredChats(acct, viewFor(filter, adv), conditions, cursor, adv.member, 15);
+      if (seq !== rangeSeq.current) return;
+      const inside = page.contacts.filter((c) => asMs(c.last_seen) >= rangeStart);
+      // Past the start of the period: nothing older can match, so stop paging.
+      const done = !page.nextPage || inside.length < page.contacts.length;
+      setRanged((cur) => ({ chats: more ? [...(cur?.chats ?? []), ...inside] : inside, next: done ? null : page.nextPage, loading: false }));
+    } catch (e) {
+      if (seq !== rangeSeq.current) return;
+      setRanged({ chats: [], next: null, loading: false });
+      showAlert(t('inbox.actionFailed'), describeCrmError(e));
+    }
+  };
+  useEffect(() => {
+    if (!rangeKey) return;
+    // A fetch: its state is set after the server answers (the linter can't see past the call).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadRange(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangeKey, acct]);
+  const rangeMode = rangeStart !== null && !!ranged;
+  const rangeLoading = rangeMode && !!ranged?.loading;
+
   // (The React Compiler memoizes this.)
   const list = (() => {
     // Archived chats live in their own view; the live list is kept current by the socket.
@@ -325,7 +374,7 @@ function InboxBody() {
     // Server rows take live updates (read state, archive…) from the socket's copy.
     // Search and server rows take live updates (tags, read state, archive…) from the store's copy.
     const fresh = (c: Chat) => inbox.chats.find((x) => x.id === c.id) ?? c;
-    const base = results ? results.map(fresh) : serverMode ? (server?.chats ?? []).map(fresh) : live;
+    const base = results ? results.map(fresh) : rangeMode ? (ranged?.chats ?? []).map(fresh) : serverMode ? (server?.chats ?? []).map(fresh) : live;
     const shown = base.filter((c) =>
       filter === 'needs' && !results
         ? needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id])
@@ -517,6 +566,10 @@ function InboxBody() {
         viewabilityConfig={VIEWABILITY}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
         onEndReached={async () => {
+          if (rangeMode) {
+            if (!results) void loadRange(true);
+            return;
+          }
           if (serverMode) {
             if (server?.next && !server.loading) void runServer(filter, adv, true);
             return;
@@ -709,7 +762,18 @@ function InboxBody() {
             </View>
           )
         }
-        ListFooterComponent={more ? <ActivityIndicator style={{ padding: 16 }} color={colors.primary} /> : undefined}
+        ListFooterComponent={
+          rangeLoading ? (
+            <Row gap={8} style={{ padding: 16, justifyContent: 'center', alignItems: 'center' }}>
+              <ActivityIndicator color={colors.primary} />
+              <Text variant="caption" tone="muted">
+                {t('inbox.loadingPeriod')}
+              </Text>
+            </Row>
+          ) : more ? (
+            <ActivityIndicator style={{ padding: 16 }} color={colors.primary} />
+          ) : undefined
+        }
       />
       {desktop && !selecting ? (
         <Pressable onPress={() => setAskNumber(true)} style={[styles.newBtn, shadow.floating, { backgroundColor: colors.primary }]}>

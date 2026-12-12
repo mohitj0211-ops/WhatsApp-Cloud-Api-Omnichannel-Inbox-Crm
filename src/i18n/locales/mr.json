@@ -823,7 +823,8 @@
       "to": "तक"
     },
     "channels": "चैनल",
-    "filterByChannels": "चैनल से फ़िल्टर करें"
+    "filterByChannels": "चैनल से फ़िल्टर करें",
+    "loadingPeriod": "या कालावधीतील चॅट लोड होत आहेत…"
   },
   "quick": {
     "title": "क्विक रिप्लाय",

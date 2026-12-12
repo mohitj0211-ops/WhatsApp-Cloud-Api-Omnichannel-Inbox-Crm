@@ -823,7 +823,8 @@
       "to": "To"
     },
     "channels": "Channels",
-    "filterByChannels": "Filter by channels"
+    "filterByChannels": "Filter by channels",
+    "loadingPeriod": "Loading chats from this period…"
   },
   "quick": {
     "title": "Balasan cepat",
