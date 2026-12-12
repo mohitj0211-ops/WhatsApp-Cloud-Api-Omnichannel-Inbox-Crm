@@ -101,8 +101,17 @@ const notifyIncoming = async (acct: string, m: Message) => {
   }).catch(() => undefined);
 };
 
+/** When the socket last delivered something for each chat (`acct|chat`), and for the account. */
+const lastEvent = new Map<string, number>();
+const heard = (acct: string, chat?: string) => {
+  const now = Date.now();
+  lastEvent.set(acct, now);
+  if (chat) lastEvent.set(`${acct}|${chat}`, now);
+};
+
 const wire = (acct: string, inbox: Inbox) => [
   inbox.on('message.received', (m) => {
+    heard(acct, m.contact);
     addMessage(acct, m);
     void notifyIncoming(acct, m);
     // Read on screen: tell the server too, or the chat comes back unread for everyone.
@@ -140,7 +149,8 @@ const wire = (acct: string, inbox: Inbox) => [
       return { chats: [next, ...a.chats.filter((c) => c.id !== chat.id)] };
     });
   }),
-  inbox.on('message.status', (u) =>
+  inbox.on('message.status', (u) => {
+    heard(acct);
     patch(acct, (a) => {
       const threads = { ...a.threads };
       for (const [cid, list] of Object.entries(threads)) {
@@ -155,8 +165,8 @@ const wire = (acct: string, inbox: Inbox) => [
         ? a.chats.map((c) => (c.last_interaction_props?.message_id === u.message_id ? { ...c, last_interaction_props: { ...c.last_interaction_props, status: u.status } } : c))
         : a.chats;
       return { threads, chats, lasts };
-    }),
-  ),
+    });
+  }),
   inbox.on('chat.action', (r) => (r.chat ? upsertChat(acct, r.chat) : removeChat(acct, r.id))),
   // A brand-new contact: the push is the stored document (`_id`), not a Chat — fetch the Chat.
   inbox.on('contact.received', (c) => {
@@ -206,6 +216,7 @@ export const connectInbox = (acct: string): Inbox | null => {
     uploadMedia: (file, options) => api.inboxMedia.upload(file as never, options as never),
   });
   patch(acct, () => ({ state: 'connecting', error: undefined }));
+  ensureLiveSync();
   const offs = wire(acct, inbox);
   inbox.raw.on('connect', () => {
     patch(acct, () => ({ state: 'connected', error: undefined }));
@@ -239,6 +250,21 @@ export const syncInboxConnections = () => {
   const want = new Set(sessions.filter((s) => tokenFor(s.id)).map((s) => s.id));
   for (const acct of [...sockets.keys()]) if (!want.has(acct)) disconnectInbox(acct);
   for (const acct of want) connectInbox(acct);
+};
+
+/** Re-reads the newest chats and puts them on top, keeping the older pages already loaded. */
+const refreshChatList = async (acct: string) => {
+  const inbox = sockets.get(acct)?.inbox;
+  if (!inbox) return;
+  try {
+    const page = await inbox.chats.list({ limit: 30 });
+    patch(acct, (cur) => {
+      const ids = new Set(page.contacts.map((c) => c.id));
+      return { chats: [...page.contacts, ...cur.chats.filter((c) => !ids.has(c.id))] };
+    });
+  } catch {
+    // Offline for a moment: the next tick tries again.
+  }
 };
 
 export const loadChats = async (acct: string, reset = false, attempt = 0) => {
@@ -355,8 +381,32 @@ export const ensureLastMessage = (acct: string, chat: Chat) => {
     .catch(() => lastAsked.delete(key));
 };
 
+/**
+ * Safety net for the live socket, so an open chat never lags: if the socket has said nothing
+ * about this chat for a few seconds, the newest page is read again (merged without flicker).
+ * The chat list is refreshed the same way, less often. Only while the app is on screen.
+ */
+let liveTimer: ReturnType<typeof setInterval> | null = null;
+let listTick = 0;
+const liveSync = () => {
+  if (AppState.currentState !== 'active') return;
+  if (Platform.OS === 'web' && typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+  listTick += 1;
+  const now = Date.now();
+  for (const acct of sockets.keys()) {
+    const a = inboxOf(acct);
+    const chat = a.openChat;
+    if (chat && now - (lastEvent.get(`${acct}|${chat}`) ?? 0) > 3500) void loadThread(acct, chat).catch(() => undefined);
+    if (listTick % 4 === 0 && now - (lastEvent.get(acct) ?? 0) > 12_000) void refreshChatList(acct);
+  }
+};
+const ensureLiveSync = () => {
+  if (!liveTimer) liveTimer = setInterval(liveSync, 4000);
+};
+
 export const openChat = async (acct: string, chatId: string) => {
   patch(acct, () => ({ openChat: chatId }));
+  ensureLiveSync();
   const inbox = inboxFor(acct);
   if (!inbox) return null;
   const chat = await inbox.chats.get(chatId).catch(() => null);
@@ -407,7 +457,7 @@ export const settlePending = (acct: string, chatId: string) => {
   const stillPending = () => (inboxOf(acct).threads[chatId] ?? []).some((x) => x.pending);
   settleTimers.set(
     key,
-    [3000, 8000, 20000].map((ms) =>
+    [1500, 3500, 7000, 15000, 30000].map((ms) =>
       setTimeout(() => {
         if (stillPending()) void loadThread(acct, chatId).catch(() => undefined);
       }, ms),

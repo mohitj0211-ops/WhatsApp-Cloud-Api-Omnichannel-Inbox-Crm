@@ -10,7 +10,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, Megaphone, MessageCircle, Users, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandLogo, BrandMark, Reveal, StarField } from '@/components/Brand';
@@ -30,6 +31,9 @@ type Props = {
   footer?: ReactNode;
   showLogo?: boolean;
 };
+
+/** Native: keeps the focused field above the keyboard. Web: a plain scroll view (the browser does it). */
+const Scroller = (Platform.OS === 'web' ? ScrollView : KeyboardAwareScrollView) as typeof KeyboardAwareScrollView;
 
 const SKY = ['#020B24', '#05205A', '#0A47B8'] as const;
 
@@ -134,12 +138,15 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+    // Phones: the focused field (email, password, code) is scrolled up above the keyboard.
+    // The Android app draws edge to edge, so the window itself no longer shrinks for the keyboard.
+    <Scroller
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      bottomOffset={32}
+    >
         <LinearGradient colors={SKY} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.top, { paddingTop: insets.top + 14 }]}>
           <StarField dense />
           <View style={styles.topRow}>{backBtn}</View>
@@ -164,8 +171,7 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
         </LinearGradient>
         {card}
         {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </Scroller>
   );
 }
 
