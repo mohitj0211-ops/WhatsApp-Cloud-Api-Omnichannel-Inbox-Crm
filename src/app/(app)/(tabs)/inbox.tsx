@@ -36,7 +36,7 @@ import {
   UserPlus,
   Tag as TagIcon,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
@@ -77,13 +77,22 @@ import { useCan, usePermissionsSettled } from '@/stores/auth';
 
 type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'closed' | 'archived';
 /** Views the live list can't answer (who a chat is assigned to, archived ones): asked of the server. */
-type DateRange = 'all' | 'today' | '7d' | '30d';
-const RANGES: DateRange[] = ['all', 'today', '7d', '30d'];
+type DateRange = 'all' | 'today' | '7d' | '30d' | 'custom';
+const RANGES: DateRange[] = ['all', 'today', '7d', '30d', 'custom'];
+/** A picked custom period, as YYYY-MM-DD (either end may be open). */
+type Custom = { from: string; to: string };
+const dayStart = (d: string) => new Date(`${d}T00:00:00`).getTime();
 /** Whether a chat's last activity (`last_seen`, seconds or ms) falls in the range. */
-const inRange = (lastSeen: number | undefined, range: DateRange) => {
+const inRange = (lastSeen: number | undefined, range: DateRange, custom?: Custom) => {
   if (range === 'all') return true;
+  if (range === 'custom' && !custom?.from && !custom?.to) return true;
   if (!lastSeen) return false;
   const ms = lastSeen < 1e12 ? lastSeen * 1000 : lastSeen;
+  if (range === 'custom') {
+    if (custom?.from && ms < dayStart(custom.from)) return false;
+    if (custom?.to && ms >= dayStart(custom.to) + 86400_000) return false;
+    return true;
+  }
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const from = range === 'today' ? start.getTime() : Date.now() - (range === '7d' ? 7 : 30) * 86400_000;
@@ -186,6 +195,7 @@ function InboxBody() {
   const [filter, setFilter] = useState<Filter>('needs');
   // Desktop filter column: last activity within a period (DoubleTick's "Date range").
   const [range, setRange] = useState<DateRange>('all');
+  const [custom, setCustom] = useState<Custom>({ from: '', to: '' });
   // Desktop: newest first, or the chats waiting longest for a reply first.
   const [sort, setSort] = useState<'newest' | 'waiting'>('newest');
   const [sortOpen, setSortOpen] = useState(false);
@@ -306,7 +316,7 @@ function InboxBody() {
           : filter === 'closed'
             ? !!(c.chat_metadata?.closed || c.chat_metadata?.marked_as_done)
             : true,
-    ).filter((c) => inRange(c.last_seen, range));
+    ).filter((c) => inRange(c.last_seen, range, custom));
     // Pinned first, in pin order; then, if asked, the ones waiting longest for us.
     const rank = (c: Chat) => (pins.includes(c.id) ? pins.indexOf(c.id) : Number.MAX_SAFE_INTEGER);
     const waitedSince = (c: Chat) =>
@@ -967,7 +977,9 @@ function InboxBody() {
   ];
   const memberName = team.data?.find((m) => m.userId === adv.member)?.name;
   const tagNames = pickedTags.map((id) => allTags.data?.find((x) => x.id === id)?.name ?? '…');
-  const rangeLabel = (r: DateRange) => t(`inbox.range.${r}`);
+  const shortDay = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '…');
+  const rangeLabel = (r: DateRange) =>
+    r === 'custom' && (custom.from || custom.to) ? `${shortDay(custom.from)} – ${shortDay(custom.to)}` : t(`inbox.range.${r}`);
   const filterRail = desktop && railOpen ? (
     <View style={[styles.filterCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
       <Row style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10, alignItems: 'center' }}>
@@ -1055,6 +1067,37 @@ function InboxBody() {
             picked={[range]}
             onToggle={(id) => setRange(id as DateRange)}
           />
+          {range === 'custom' && Platform.OS === 'web' ? (
+            <Row gap={8}>
+              {(['from', 'to'] as const).map((k) => (
+                <View key={k} style={{ flex: 1, gap: 4 }}>
+                  <Text variant="micro" tone="faint">
+                    {t(`inbox.range.${k}`)}
+                  </Text>
+                  {/* The browser's own date picker. */}
+                  {createElement('input', {
+                    type: 'date',
+                    value: custom[k],
+                    min: k === 'to' ? custom.from || undefined : undefined,
+                    max: k === 'from' ? custom.to || undefined : undefined,
+                    onChange: (e: { target: { value: string } }) => setCustom((c) => ({ ...c, [k]: e.target.value })),
+                    style: {
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      height: 36,
+                      padding: '0 6px',
+                      border: `1px solid ${colors.border}`,
+                      borderRadius: 8,
+                      background: colors.surface,
+                      color: colors.text,
+                      fontSize: 12.5,
+                      fontFamily: 'inherit',
+                    },
+                  })}
+                </View>
+              ))}
+            </Row>
+          ) : null}
         </View>
         <View style={{ paddingHorizontal: 6, paddingTop: 12, gap: 1 }}>
           {[
@@ -1083,6 +1126,7 @@ function InboxBody() {
               onPress={() => {
                 setAdv(EMPTY_INBOX_FILTER);
                 setRange('all');
+                setCustom({ from: '', to: '' });
                 setServer(null);
                 void runServer(filter, EMPTY_INBOX_FILTER);
               }}
