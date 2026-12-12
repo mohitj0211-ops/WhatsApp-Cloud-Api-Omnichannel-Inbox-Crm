@@ -663,8 +663,22 @@ export const retryMediaDownload = async (acct: string, messageId: string) => {
   patch(acct, (a) => ({ threads: { ...a.threads, [m.contact]: (a.threads[m.contact] ?? []).map((x) => (x.id === m.id ? keepKeys(x, m) : x)) } }));
 };
 
-/** Puts a contact's new tags on its chat row in every signed-in account's list (after a change made from the contact panel). */
+/**
+ * Puts a contact's new tags on its chat row in every signed-in account's list (after a change made
+ * from the contact panel or a bulk edit), and writes them to the chat record too: the inbox keeps
+ * its own copy of a chat's tags, and without this a later refresh brings a removed tag back.
+ */
 export const patchChatTags = (id: string, tags: Chat['tags']) => {
-  for (const acct of Object.keys(useInboxStore.getState().byAccount))
+  for (const acct of Object.keys(useInboxStore.getState().byAccount)) {
+    const has = inboxOf(acct).chats.some((c) => c.id === id);
     patch(acct, (a) => (a.chats.some((c) => c.id === id) ? { chats: a.chats.map((c) => (c.id === id ? { ...c, tags } : c)) } : {}));
+    const inbox = inboxFor(acct);
+    if (has && inbox)
+      void inbox.chats
+        .updateTags(id, (tags ?? []).map((x) => x.id))
+        .then((r) => {
+          if (r && r.chat) upsertChat(acct, { ...r.chat, tags: r.chat.tags ?? tags });
+        })
+        .catch(() => undefined);
+  }
 };

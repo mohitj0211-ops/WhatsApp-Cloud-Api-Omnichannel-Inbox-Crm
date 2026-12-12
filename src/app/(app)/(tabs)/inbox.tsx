@@ -332,6 +332,22 @@ function InboxBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acct, firstIds]);
 
+  // The connection heals itself in the background, quietly: retry after 3 s, then a little longer each time (max 30 s).
+  const retries = useRef(0);
+  useEffect(() => {
+    if (inbox.state === 'connected') {
+      retries.current = 0;
+      return;
+    }
+    if (inbox.state === 'connecting' && retries.current === 0) return;
+    const wait = Math.min(30_000, 3_000 * 2 ** retries.current);
+    const id = setTimeout(() => {
+      retries.current += 1;
+      reconnectInboxes();
+    }, wait);
+    return () => clearTimeout(id);
+  }, [inbox.state]);
+
   const pickFilter = (f: Filter) => {
     setFilter(f);
     void runServer(f, adv);
@@ -543,18 +559,6 @@ function InboxBody() {
                   </Text>
                 </View>
               </Pressable>
-            ) : null}
-            {inbox.state !== 'connected' ? (
-              <View style={[styles.err, { backgroundColor: inbox.state === 'error' ? colors.dangerSoft : colors.warningSoft, borderRadius: radius.md }]}>
-                <Text variant="caption" style={{ flex: 1, color: inbox.state === 'error' ? colors.danger : colors.text }}>
-                  {inbox.state === 'error' ? t('inbox.connectFailed') : t('inbox.reconnectingLong')}
-                </Text>
-                <Pressable onPress={() => reconnectInboxes()} hitSlop={8}>
-                  <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
-                    {t('inbox.reconnect')}
-                  </Text>
-                </Pressable>
-              </View>
             ) : null}
           </View>
         }
@@ -971,7 +975,7 @@ function InboxBody() {
           {t('inbox.title')}
         </Text>
         <Text variant="micro" tone={inbox.state === 'connected' ? 'faint' : 'warning'} style={{ letterSpacing: 0 }}>
-          {inbox.state === 'connected' ? '● Live' : status}
+          {inbox.state === 'connected' ? '● Live' : ''}
         </Text>
       </Row>
       <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>

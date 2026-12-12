@@ -485,7 +485,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {inbox.state === 'connected' ? (phone ? formatPhone(phone) : '') : t('inbox.reconnecting')}
+                {phone ? formatPhone(phone) : ''}
               </Text>
               {/* Only a working bot/automation gets a mark; paused or none shows nothing. */}
               {inbox.state === 'connected' && chat && automationState(chat) === 'running' ? (
