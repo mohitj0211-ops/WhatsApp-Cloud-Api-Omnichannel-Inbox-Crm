@@ -821,7 +821,9 @@
       "custom": "Custom range",
       "from": "From",
       "to": "To"
-    }
+    },
+    "channels": "Channels",
+    "filterByChannels": "Filter by channels"
   },
   "quick": {
     "title": "Быстрые ответы",

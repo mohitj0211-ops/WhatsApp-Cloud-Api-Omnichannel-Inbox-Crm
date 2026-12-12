@@ -50,7 +50,9 @@ import { formatPhone, phoneKey } from '@/lib/phone';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { ContactChips } from '@/components/leads/ContactChips';
-import { useTags, useTeam } from '@/hooks/queries';
+import { useTags, useTeam, useWaChannels } from '@/hooks/queries';
+import { useChannels } from '@/hooks/channels';
+import { channelColor, channelName, channelType } from '@/services/crm/channels';
 import { ChatActionsSheet } from '@/components/inbox/ChatActionsSheet';
 import { ChatView } from '@/components/inbox/ChatView';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -196,6 +198,24 @@ function InboxBody() {
   // Desktop filter column: last activity within a period (DoubleTick's "Date range").
   const [range, setRange] = useState<DateRange>('all');
   const [custom, setCustom] = useState<Custom>({ from: '', to: '' });
+  // Desktop filter column: chats on these channels (DoubleTick's "Filter by Channels").
+  const [chans, setChans] = useState<string[]>([]);
+  const waChannels = useWaChannels();
+  const allChannels = useChannels();
+  const channelList = (() => {
+    const map = new Map<string, { id: string; label: string; kind: string; color?: string }>();
+    for (const c of waChannels.data ?? []) map.set(c.id, { id: c.id, label: c.number ? `${c.name} · ${formatPhone(c.number)}` : c.name, kind: 'whatsapp', color: c.color });
+    for (const c of allChannels.data ?? []) map.set(c.id, { id: c.id, label: channelName(c), kind: channelType(c), color: channelColor(c) });
+    return [...map.values()];
+  })();
+  /** Whether a chat is on a channel: its messages say so, or its last message does, or it is the account's only channel of that kind. */
+  const onChannel = (c: Chat, id: string) => {
+    const ch = channelList.find((x) => x.id === id);
+    if (!ch) return true;
+    if ((inbox.threads[c.id] ?? []).some((m) => m.channel === id)) return true;
+    if (JSON.stringify(c.last_interaction_props ?? {}).includes(id)) return true;
+    return channelList.filter((x) => x.kind === ch.kind).length === 1 && !!c.profile?.[ch.kind];
+  };
   // Desktop: newest first, or the chats waiting longest for a reply first.
   const [sort, setSort] = useState<'newest' | 'waiting'>('newest');
   const [sortOpen, setSortOpen] = useState(false);
@@ -316,7 +336,7 @@ function InboxBody() {
           : filter === 'closed'
             ? !!(c.chat_metadata?.closed || c.chat_metadata?.marked_as_done)
             : true,
-    ).filter((c) => inRange(c.last_seen, range, custom));
+    ).filter((c) => inRange(c.last_seen, range, custom) && (!chans.length || chans.some((id) => onChannel(c, id))));
     // Pinned first, in pin order; then, if asked, the ones waiting longest for us.
     const rank = (c: Chat) => (pins.includes(c.id) ? pins.indexOf(c.id) : Number.MAX_SAFE_INTEGER);
     const waitedSince = (c: Chat) =>
@@ -1060,6 +1080,19 @@ function InboxBody() {
                 : undefined
             }
           />
+          {channelList.length ? (
+            <FilterDrop
+              label={t('inbox.channels')}
+              value={chans.length ? chans.map((id) => channelList.find((x) => x.id === id)?.label ?? '…').join(', ') : undefined}
+              placeholder={t('inbox.filterByChannels')}
+              options={channelList.map((c) => ({ id: c.id, label: c.label, color: c.color }))}
+              picked={chans}
+              multi
+              search
+              onToggle={(id) => setChans((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+              onClear={chans.length ? () => setChans([]) : undefined}
+            />
+          ) : null}
           <FilterDrop
             label={t('inbox.dateRange')}
             value={rangeLabel(range)}
@@ -1121,12 +1154,13 @@ function InboxBody() {
               ) : null}
             </Pressable>
           ))}
-          {advCount || range !== 'all' ? (
+          {advCount || range !== 'all' || chans.length ? (
             <Pressable
               onPress={() => {
                 setAdv(EMPTY_INBOX_FILTER);
                 setRange('all');
                 setCustom({ from: '', to: '' });
+                setChans([]);
                 setServer(null);
                 void runServer(filter, EMPTY_INBOX_FILTER);
               }}
