@@ -1,12 +1,12 @@
 /**
  * Web shell around every signed-in page.
  *
- * Desktop (≥ 900 px): a dark sidebar with the account switcher, search, the
- * work sections, and settings + profile at the bottom;
+ * Desktop (≥ 900 px): a narrow dark menu of icons (names on hover) with the
+ * account switcher, search, the work sections, and wallet, settings and profile
+ * at the bottom;
  * contacts open in a panel that slides in from the right. Narrow windows get
  * the phone-style bottom strip. `flexDirection: 'row'` mirrors under RTL.
  */
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
 import { Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect } from 'react';
@@ -15,9 +15,10 @@ import { SidebarRootsContext } from '@/components/ui/Screen';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AccountPill } from '@/components/accounts/AccountSwitcher';
-import { BrandLogo, StarField } from '@/components/Brand';
-import { SidebarWallet } from '@/components/channels/SidebarWallet';
+import { AccountRailButton } from '@/components/accounts/AccountSwitcher';
+import { BrandMark } from '@/components/Brand';
+import { RailWallet } from '@/components/channels/SidebarWallet';
+import { RailButton } from '@/components/navigation/RailTip';
 import { ContactPanel } from '@/components/leads/ContactPanel';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { HIDDEN } from '@/components/navigation/FloatingTabBar';
@@ -94,32 +95,23 @@ export default function AppLayoutWeb() {
     if (typeof document !== 'undefined') document.title = sectionLabel ? `${sectionLabel} · WA Starbuz` : 'WA Starbuz';
   }, [sectionLabel]);
 
-  const row = (i: Item) => {
-    // The more specific items above win over Settings' broad "/settings" match.
+  /** One menu icon; the more specific items win over Settings' broad "/settings" match. */
+  const railItem = (i: Item) => {
     const claimed = [...work, ...whatsapp].some((x) => x !== i && x.show && isActive(pathname, x.match));
     const active = isActive(pathname, i.match) && !(i === settings && claimed);
     return (
-      <Pressable
-        key={i.label}
-        onPress={() => router.navigate(i.href)}
-        style={({ hovered }: { hovered?: boolean }) => [styles.sideItem, active ? styles.sideActive : hovered ? styles.sideHover : null]}
-      >
-        <i.Icon size={18} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.62)'} />
-        <Text variant="bodyStrong" numberOfLines={1} style={{ color: active ? '#FFFFFF' : 'rgba(255,255,255,0.72)', flex: 1 }}>
-          {i.label}
-        </Text>
-      </Pressable>
+      <RailButton key={i.label} label={i.label} active={active} badge={i.match[0] === '/inbox' ? waiting : undefined} onPress={() => router.navigate(i.href)}>
+        <i.Icon size={20} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.66)'} />
+      </RailButton>
     );
   };
-  const group = (title: string, items: Item[]) => {
+  const railGroup = (items: Item[], first = false) => {
     const shown = items.filter((i) => i.show);
     if (!shown.length) return null;
     return (
-      <View style={{ gap: 2 }}>
-        <Text variant="micro" style={styles.sectionTitle}>
-          {title.toUpperCase()}
-        </Text>
-        {shown.map(row)}
+      <View style={{ gap: 4, alignItems: 'center' }}>
+        {first ? null : <View style={styles.railRule} />}
+        {shown.map(railItem)}
       </View>
     );
   };
@@ -178,50 +170,31 @@ export default function AppLayoutWeb() {
   return (
     <AppLockGate>
       <View style={[styles.root, { backgroundColor: colors.background, flexDirection: 'row' }]}>
-        <LinearGradient colors={['#020B24', '#04184A', '#062A72']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.sidebar}>
-          <StarField />
-          <View style={styles.brand}>
-            <BrandLogo height={34} light animated />
-          </View>
-          <View style={{ paddingHorizontal: 12, gap: 10 }}>
-            <AccountPill />
+        {/* A narrow menu (names on hover) so the pages, the inbox above all, get the width. */}
+        <View style={styles.rail}>
+          <View style={{ alignItems: 'center', gap: 8, paddingTop: 12 }}>
+            <BrandMark size={34} />
+            <AccountRailButton />
             {can.contacts ? (
-              <Pressable
-                onPress={() => router.navigate('/(app)/search')}
-                style={({ hovered }: { hovered?: boolean }) => [styles.search, hovered && { backgroundColor: 'rgba(255,255,255,0.12)' }]}
-              >
-                <Search size={16} color="rgba(255,255,255,0.7)" />
-                <Text variant="caption" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                  {t('common.search')}
-                </Text>
-              </Pressable>
+              <RailButton label={t('common.search')} onPress={() => router.navigate('/(app)/search')}>
+                <Search size={20} color="rgba(255,255,255,0.66)" />
+              </RailButton>
             ) : null}
           </View>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 14, gap: 18 }} showsVerticalScrollIndicator={false}>
-            {group(t('nav.conversations'), chat)}
-            {group(t('nav.audience'), audience)}
-            {group(t('nav.marketing'), marketing)}
-            {group(t('nav.setup'), setup)}
+          <ScrollView style={{ flex: 1, overflow: 'visible' as never }} contentContainerStyle={{ paddingVertical: 10, gap: 6, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+            {railGroup(chat, true)}
+            {railGroup(audience)}
+            {railGroup(marketing)}
+            {railGroup(setup)}
           </ScrollView>
-          <View style={styles.footer}>
-            {can.channels ? <SidebarWallet /> : null}
-            {row(settings)}
-            <Pressable
-              onPress={() => router.navigate('/(app)/settings/profile')}
-              style={({ hovered }: { hovered?: boolean }) => [styles.profile, hovered && styles.sideHover]}
-            >
-              <Avatar name={name} uri={profile?.avatarUrl} size={34} />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong" numberOfLines={1} style={{ color: '#fff' }}>
-                  {name}
-                </Text>
-                <Text variant="micro" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', letterSpacing: 0 }}>
-                  {profile?.email}
-                </Text>
-              </View>
-            </Pressable>
+          <View style={styles.railFooter}>
+            {can.channels ? <RailWallet /> : null}
+            {railItem(settings)}
+            <RailButton label={name || t('more.settings')} hint={profile?.email} onPress={() => router.navigate('/(app)/settings/profile')}>
+              <Avatar name={name} uri={profile?.avatarUrl} size={32} />
+            </RailButton>
           </View>
-        </LinearGradient>
+        </View>
         {/* Pages use the full width; each one caps its own reading width where it helps. */}
         <View style={styles.content}>
           {stack}
@@ -237,7 +210,9 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -5, end: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   root: { flex: 1 },
   content: { flex: 1, position: 'relative', overflow: 'hidden' },
-  sidebar: { width: 252 },
+  rail: { width: 64, backgroundColor: '#03164A', zIndex: 20, overflow: 'visible' as never },
+  railRule: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 6 },
+  railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   brand: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },
   search: {
     flexDirection: 'row',

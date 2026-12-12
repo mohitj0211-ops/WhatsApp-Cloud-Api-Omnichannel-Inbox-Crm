@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Sheet, Text } from '@/components/ui';
+import { RailButton } from '@/components/navigation/RailTip';
 import { showAlert } from '@/lib/dialog';
 import { withAlpha } from '@/lib/color';
 import { ACCOUNT_COLORS, sessionId, useAccountsStore, useActiveSession, type AccountSession } from '@/stores/accounts';
@@ -56,6 +57,24 @@ export function AccountPill({ inPage = false }: { inPage?: boolean }) {
         ) : null}
         <ChevronDown size={14} color="#fff" />
       </Pressable>
+      <AccountSwitcherSheet open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** The narrow desktop menu's account button: the workspace's initial in its colour. */
+export function AccountRailButton() {
+  const session = useActiveSession();
+  const [open, setOpen] = useState(false);
+  if (!session) return null;
+  const initial = (session.workspaceName || '?').trim().charAt(0).toUpperCase();
+  return (
+    <>
+      <RailButton label={session.workspaceName} hint="Switch account" onPress={() => setOpen(true)}>
+        <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: session.color, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{initial}</Text>
+        </View>
+      </RailButton>
       <AccountSwitcherSheet open={open} onClose={() => setOpen(false)} />
     </>
   );

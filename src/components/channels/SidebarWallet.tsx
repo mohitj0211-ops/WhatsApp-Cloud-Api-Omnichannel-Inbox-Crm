@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
+import { RailButton } from '@/components/navigation/RailTip';
 import { useChannel, useWalletBalance } from '@/hooks/channels';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
@@ -80,3 +81,24 @@ const styles = StyleSheet.create({
   info: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
   topUp: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });
+
+/** The same balance as one icon in the narrow desktop menu: the amount shows on hover, a red dot when low. */
+export function RailWallet() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { channelId } = useWhatsAppConfig();
+  const channel = useChannel(channelId ?? undefined);
+  const { balance, currency, loading } = useWalletBalance(channel.data);
+  if (!channelId || (!loading && balance == null)) return null;
+  const low = balance != null && balance < LOW_BALANCE;
+  return (
+    <RailButton
+      label={low ? t('channels.walletLow') : t('channels.walletBalance')}
+      hint={loading ? '…' : formatMoney(balance ?? 0, currency)}
+      dot={low ? '#EF4444' : undefined}
+      onPress={() => router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } })}
+    >
+      <Wallet size={20} color={low ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
+    </RailButton>
+  );
+}
