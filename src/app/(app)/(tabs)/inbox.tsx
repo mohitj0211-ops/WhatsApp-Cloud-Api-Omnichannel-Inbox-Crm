@@ -1047,7 +1047,9 @@ function NewChatPanel({ onClose, onStart, findChat }: { onClose: () => void; onS
     }
   };
   const startRef = useRef(start);
-  startRef.current = start;
+  useEffect(() => {
+    startRef.current = start;
+  });
   // Enter starts, Escape cancels.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
