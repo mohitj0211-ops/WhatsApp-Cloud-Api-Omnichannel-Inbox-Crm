@@ -9,7 +9,7 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, use
 import { Image } from 'expo-image';
 import { CalendarClock, Camera, ChevronUp, Smile, FileText, LayoutTemplate, Images, Mic, Paperclip, Send, Sticker, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -57,6 +57,22 @@ export function Composer({
   const [menu, setMenu] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickers, setStickers] = useState(false);
+  // Web: the emoji palette closes on Escape or a click anywhere outside it (and its smiley).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !emojiOpen) return;
+    const doc = (globalThis as unknown as { document: Document }).document;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setEmojiOpen(false);
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (!el?.closest?.('#composer-emoji-pad, #composer-emoji-btn')) setEmojiOpen(false);
+    };
+    doc.addEventListener('keydown', onKey);
+    doc.addEventListener('mousedown', onDown);
+    return () => {
+      doc.removeEventListener('keydown', onKey);
+      doc.removeEventListener('mousedown', onDown);
+    };
+  }, [emojiOpen]);
   const [tray, setTray] = useState<Prepared[] | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [scheduling, setScheduling] = useState<'text' | 'files' | null>(null);
@@ -220,13 +236,13 @@ export function Composer({
             <LayoutTemplate size={20} color={disabled ? '#fff' : colors.text} />
           </Pressable>
           {!disabled ? (
-            <Pressable onPress={() => setMenu(true)} style={[styles.round, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel={t('inbox.attach')} {...(Platform.OS === 'web' ? ({ title: t('inbox.attach') } as object) : {})}>
+            <Pressable onPress={() => { setEmojiOpen(false); setMenu(true); }} style={[styles.round, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel={t('inbox.attach')} {...(Platform.OS === 'web' ? ({ title: t('inbox.attach') } as object) : {})}>
               {preparing ? <ActivityIndicator color={colors.primary} /> : <Paperclip size={20} color={colors.text} />}
             </Pressable>
           ) : null}
           <View style={[styles.inputBox, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
             {!disabled ? (
-              <Pressable onPress={() => setEmojiOpen((o) => !o)} hitSlop={8} accessibilityLabel={t('inbox.emoji')}>
+              <Pressable nativeID="composer-emoji-btn" onPress={() => setEmojiOpen((o) => !o)} hitSlop={8} accessibilityLabel={t('inbox.emoji')}>
                 <Smile size={20} color={emojiOpen ? colors.primary : colors.textMuted} />
               </Pressable>
             ) : null}
@@ -252,7 +268,7 @@ export function Composer({
             />
           </View>
           {emojiOpen ? (
-            <View style={[styles.emojiPad, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+            <View nativeID="composer-emoji-pad" style={[styles.emojiPad, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
               {EMOJIS.map((e) => (
                 <Pressable key={e} onPress={() => setText((cur) => cur + e)} style={styles.emojiBtn} hitSlop={2}>
                   <Text style={{ fontSize: 22 }}>{e}</Text>
