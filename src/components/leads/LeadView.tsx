@@ -71,6 +71,9 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
   const [tagging, setTagging] = useState(false);
   const updateTags = useUpdateLead();
   const allTags = useTags();
+  // Opt-in shows the new state at once and takes no second click until it's saved.
+  const [optLocal, setOptLocal] = useState<boolean | null>(null);
+  const [optBusy, setOptBusy] = useState(false);
 
   if (lead.isLoading)
     return inPanel ? (
@@ -102,14 +105,22 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
       showAlert(t('common.couldNotSave'), describeCrmError(err));
     }
   };
-  const optedIn = !isOptedOutValue(l.fields[OPT_OUT_FIELD]);
+  const optedIn = optLocal ?? !isOptedOutValue(l.fields[OPT_OUT_FIELD]);
   const toggleOptIn = async () => {
+    if (optBusy) return;
+    const next = !optedIn;
+    setOptLocal(next);
+    setOptBusy(true);
     try {
       await ensureOptOutField();
-      await updateTags.mutateAsync({ lead: l, input: { fields: { [OPT_OUT_FIELD]: optedIn ? '1' : '0' } } });
-      void logActivity(l.id, optedIn ? 'Opted out of broadcasts' : 'Opted in to broadcasts', qc);
+      await updateTags.mutateAsync({ lead: l, input: { fields: { [OPT_OUT_FIELD]: next ? '0' : '1' } } });
+      void logActivity(l.id, next ? 'Opted in to broadcasts' : 'Opted out of broadcasts', qc);
+      await qc.invalidateQueries({ queryKey: ['lead', l.id] });
     } catch (err) {
       showAlert(t('common.couldNotSave'), describeCrmError(err));
+    } finally {
+      setOptLocal(null);
+      setOptBusy(false);
     }
   };
   const edit = () => {
@@ -207,7 +218,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
             </Text>
             {l.phone ? <Copy size={13} color={colors.onHeroMuted} /> : null}
           </Pressable>
-          {isOptedOutValue(l.fields[OPT_OUT_FIELD]) ? (
+          {!optedIn ? (
             <View style={[styles.optBadge, { backgroundColor: 'rgba(239,68,68,0.9)' }]}>
               <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{t('optout.badgeLong')}</Text>
             </View>
@@ -303,7 +314,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
             {/* Opt-in: ticked means broadcasts reach this contact; unticked = opted out (same field STOP replies set). */}
             <Pressable
               onPress={can.update ? () => void toggleOptIn() : undefined}
-              disabled={!can.update}
+              disabled={!can.update || optBusy}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: optedIn }}
               style={[styles.optRow, { borderTopColor: colors.border }]}
