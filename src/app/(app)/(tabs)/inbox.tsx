@@ -8,13 +8,23 @@ import { Redirect, router } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
+  ArrowDownUp,
   Ban,
+  Clock3,
+  Inbox as InboxIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search as SearchIcon,
+  UserRound,
+  UserX,
   Check,
   CheckCheck,
   EllipsisVertical,
   ListFilter,
   Megaphone,
   MessageCircle,
+  MessageSquareDot,
   PencilLine,
   Pin,
   Trash2,
@@ -27,7 +37,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View, type ListViewToken } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, type ListViewToken } from 'react-native';
 
 import { PushPrompt } from '@/components/inbox/PushPrompt';
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
@@ -68,6 +78,9 @@ const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'archived'];
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
 const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'archived'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
+
+/** Hover state from a Pressable's style callback (web only). */
+const hov = (st: object) => !!(st as { hovered?: boolean }).hovered;
 
 const DAY = 86_400;
 /** Today: the time. Yesterday: "Yesterday". Older: the date. */
@@ -155,6 +168,28 @@ function InboxBody() {
     [acct],
   );
   const [filter, setFilter] = useState<Filter>('needs');
+  // Desktop: newest first, or the chats waiting longest for a reply first.
+  const [sort, setSort] = useState<'newest' | 'waiting'>('newest');
+  const [sortOpen, setSortOpen] = useState(false);
+  const [listMenu, setListMenu] = useState(false);
+  const [askNumber, setAskNumber] = useState(false);
+  // Desktop: the filter column, remembered on this browser.
+  const [railOpen, setRailOpen] = useState(() => {
+    try {
+      return typeof window === 'undefined' || window.localStorage.getItem('inbox.filters') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleRail = () =>
+    setRailOpen((o) => {
+      try {
+        window.localStorage.setItem('inbox.filters', o ? '0' : '1');
+      } catch {
+        // private mode
+      }
+      return !o;
+    });
   const [viewsOpen, setViewsOpen] = useState(false);
   // The clock for "reply within": ticks once a minute.
   const [now, setNow] = useState(() => Date.now());
@@ -241,9 +276,11 @@ function InboxBody() {
           ? !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done
           : true,
     );
-    // Pinned first, in pin order.
+    // Pinned first, in pin order; then, if asked, the ones waiting longest for us.
     const rank = (c: Chat) => (pins.includes(c.id) ? pins.indexOf(c.id) : Number.MAX_SAFE_INTEGER);
-    return [...shown].sort((a, b) => rank(a) - rank(b));
+    const waitedSince = (c: Chat) =>
+      needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id]) ? lastFromCustomer(c, inbox.threads[c.id]) || Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
+    return [...shown].sort((a, b) => rank(a) - rank(b) || (sort === 'waiting' ? waitedSince(a) - waitedSince(b) : 0));
   })();
 
   // Tab counts, from the live list.
@@ -287,8 +324,96 @@ function InboxBody() {
 
   const status = inbox.state === 'connected' ? t('inbox.live') : inbox.state === 'error' ? inbox.error || t('inbox.offline') : t('inbox.connecting');
 
+  const viewTitle = t(viewLabel(filter));
+  const viewN = filter === 'needs' ? counts.needs : filter === 'unread' ? counts.unread : filter === 'unassigned' ? counts.unassigned : 0;
+  const deskHeader = desktop ? (
+    <View style={[styles.deskHead, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
+      <Row gap={6} style={{ alignItems: 'center' }}>
+        <Pressable onPress={toggleRail} hitSlop={6} style={styles.iconBtn} accessibilityLabel={railOpen ? 'Hide filters' : 'Show filters'}>
+          {railOpen ? <PanelLeftClose size={18} color={colors.textMuted} /> : <PanelLeftOpen size={18} color={colors.textMuted} />}
+        </Pressable>
+        <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontSize: 16 }}>
+          {viewTitle}
+          {viewN ? <Text tone="muted" style={{ fontSize: 14 }}>{`  ${viewN}`}</Text> : null}
+        </Text>
+        <View style={{ position: 'relative' }}>
+          <Pressable onPress={() => setSortOpen((o) => !o)} hitSlop={6} style={[styles.iconBtn, sort === 'waiting' && { backgroundColor: colors.primarySoft }]} accessibilityLabel="Sort">
+            <ArrowDownUp size={17} color={sort === 'waiting' ? colors.primary : colors.textMuted} />
+          </Pressable>
+          {sortOpen ? (
+            <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text variant="micro" tone="faint" style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
+                {t('inbox.sortBy', { defaultValue: 'Sort by' }).toUpperCase()}
+              </Text>
+              {(
+                [
+                  ['newest', t('inbox.sortNewest', { defaultValue: 'Newest message first' })],
+                  ['waiting', t('inbox.sortWaiting', { defaultValue: 'Waiting longest for reply' })],
+                ] as const
+              ).map(([k, label]) => (
+                <Pressable
+                  key={k}
+                  onPress={() => {
+                    setSort(k);
+                    setSortOpen(false);
+                  }}
+                  style={(st) => [styles.menuItem, (hov(st) || sort === k) && { backgroundColor: colors.surfaceAlt }]}
+                >
+                  <Text variant="caption" style={{ fontWeight: sort === k ? '700' : '500', color: sort === k ? colors.primary : colors.text }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+        <View style={{ position: 'relative' }}>
+          <Pressable onPress={() => setListMenu((o) => !o)} hitSlop={6} style={styles.iconBtn} accessibilityLabel="More">
+            <EllipsisVertical size={17} color={colors.textMuted} />
+          </Pressable>
+          {listMenu ? (
+            <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {[
+                { label: t('inbox.selectChats'), icon: <Check size={15} color={colors.text} />, on: () => list[0] && toggleSelect(list[0]) },
+                { label: t('trash.title'), icon: <Trash2 size={15} color={colors.text} />, on: () => router.push('/(app)/trash') },
+              ].map((x) => (
+                <Pressable
+                  key={x.label}
+                  onPress={() => {
+                    setListMenu(false);
+                    x.on();
+                  }}
+                  style={(st) => [styles.menuItem, { flexDirection: 'row', gap: 8, alignItems: 'center' }, hov(st) && { backgroundColor: colors.surfaceAlt }]}
+                >
+                  {x.icon}
+                  <Text variant="caption">{x.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </Row>
+      <View style={[styles.deskSearch, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+        <SearchIcon size={15} color={colors.textFaint} />
+        <TextInput
+          value={search}
+          onChangeText={(q) => void runSearch(q)}
+          placeholder={t('inbox.search')}
+          placeholderTextColor={colors.textFaint}
+          style={[styles.deskInput, { color: colors.text }]}
+        />
+        {search ? (
+          <Pressable onPress={() => void runSearch('')} hitSlop={8}>
+            <X size={15} color={colors.textFaint} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  ) : null;
+
   const listPane = (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {deskHeader}
       <FlatList
         data={list}
         refreshing={pulling}
@@ -320,6 +445,7 @@ function InboxBody() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View>
+            {desktop ? null : (
             <Hero
               top={<AccountPill inPage />}
               title={t('inbox.title')}
@@ -339,8 +465,10 @@ function InboxBody() {
               }
               overlap={<SearchField value={search} onChangeText={(q) => void runSearch(q)} placeholder={t('inbox.search')} elevated />}
             />
+            )}
             <PushPrompt />
-            {/* Four tabs with counts; everything rarer is behind Filters. */}
+            {/* Four tabs with counts; everything rarer is behind Filters. Desktop: the filter column. */}
+            {desktop ? null : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
               <Pressable
                 onPress={() => setViewsOpen(true)}
@@ -359,6 +487,7 @@ function InboxBody() {
                 return <Chip key={f} small label={n ? `${t(viewLabel(f))} · ${n}` : t(viewLabel(f))} selected={filter === f} onPress={() => pickFilter(f)} />;
               })}
             </ScrollView>
+            )}
             {noMatch && typedPhone ? (
               <Pressable
                 onPress={() => setNewChat({ phone: typedPhone.intl })}
@@ -408,13 +537,15 @@ function InboxBody() {
               onPress={() => (selecting ? toggleSelect(c) : desktop ? setOpenId(c.id) : router.push({ pathname: '/(app)/chat/[id]', params: { id: c.id } }))}
               onLongPress={() => toggleSelect(c)}
               delayLongPress={300}
-              style={({ pressed }) => [
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.row,
+                desktop && styles.rowDesk,
+                desktop && hovered && !(isSelected || openId === c.id) && { backgroundColor: colors.surfaceAlt },
                 { backgroundColor: isSelected || (desktop && openId === c.id) ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent' },
               ]}
             >
               <View>
-                <Avatar name={nameOf(c)} uri={c.profile?.whatsapp?.profile_pic} size={46} />
+                <Avatar name={nameOf(c)} uri={c.profile?.whatsapp?.profile_pic} size={desktop ? 40 : 46} />
                 {isSelected ? (
                   <View style={[styles.check, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
                     <Check size={12} color="#fff" strokeWidth={3} />
@@ -430,6 +561,14 @@ function InboxBody() {
                     <Ban size={13} color={colors.danger} style={{ marginHorizontal: 4 }} />
                   ) : null}
                   {pins.includes(c.id) ? <Pin size={13} color={colors.textFaint} style={{ marginHorizontal: 4 }} /> : null}
+                  {desktop && waiting ? (
+                    <View style={[styles.pill, styles.pillDesk, { backgroundColor: windowLeft > 0 ? colors.successSoft : colors.warningSoft }]}>
+                      {windowLeft > 0 ? <Clock3 size={10} color={colors.success} /> : null}
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', color: windowLeft > 0 ? colors.success : colors.warning }}>
+                        {windowLeft > 0 ? `${Math.max(1, Math.floor(windowLeft / 3600))}h` : t('inbox.templateOnly')}
+                      </Text>
+                    </View>
+                  ) : null}
                   <Text variant="micro" style={{ color: flagged ? colors.primary : colors.textFaint, letterSpacing: 0 }}>
                     {when(c.last_seen, t('inbox.yesterday'))}
                   </Text>
@@ -449,9 +588,9 @@ function InboxBody() {
                     </View>
                   ) : null}
                 </Row>
-                {waiting || agentName ? (
+                {(!desktop && waiting) || agentName ? (
                   <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                    {waiting ? (
+                    {!desktop && waiting ? (
                       <View style={[styles.pill, { backgroundColor: windowLeft > 0 ? colors.successSoft : colors.warningSoft }]}>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: windowLeft > 0 ? colors.success : colors.warning }}>
                           {windowLeft > 0 ? t('inbox.replyWithin', { hours: Math.max(1, Math.floor(windowLeft / 3600)) }) : t('inbox.templateOnly')}
@@ -467,12 +606,12 @@ function InboxBody() {
                     ) : null}
                   </Row>
                 ) : null}
-                <ContactChips hash={c.custom_field_hash as Record<string, unknown> | undefined} tags={c.tags} max={3} />
+                <ContactChips hash={c.custom_field_hash as Record<string, unknown> | undefined} tags={c.tags} max={desktop ? 2 : 3} />
               </View>
             </Pressable>
           );
         }}
-        ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginStart: 74 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginStart: desktop ? 64 : 74 }} />}
         ListEmptyComponent={
           !inbox.loaded || (serverMode && server?.loading && !server.chats.length && !results) ? (
             <ActivityIndicator style={{ padding: 32 }} color={colors.primary} />
@@ -498,6 +637,13 @@ function InboxBody() {
         }
         ListFooterComponent={more ? <ActivityIndicator style={{ padding: 16 }} color={colors.primary} /> : undefined}
       />
+      {desktop && !selecting ? (
+        <Pressable onPress={() => setAskNumber(true)} style={[styles.newBtn, shadow.floating, { backgroundColor: colors.primary }]}>
+          <Plus size={17} color="#fff" />
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
+        </Pressable>
+      ) : null}
+      {askNumber ? <AskNumberSheet onClose={() => setAskNumber(false)} onPick={(phone) => { setAskNumber(false); setNewChat({ phone }); }} /> : null}
       {viewsOpen ? (
         <Sheet open onClose={() => setViewsOpen(false)} title={t('inbox.filters')}>
           <View style={{ gap: 4 }}>
@@ -728,12 +874,90 @@ function InboxBody() {
     </>
   ) : null;
 
+  // Desktop: every view with its count in one column (hide it with the button by the title).
+  const views: { f: Filter; icon: React.ReactNode; n?: number }[] = [
+    { f: 'needs', icon: <MessageSquareDot size={16} color={filter === 'needs' ? colors.primary : colors.textMuted} />, n: counts.needs },
+    { f: 'unread', icon: <MessageCircle size={16} color={filter === 'unread' ? colors.primary : colors.textMuted} />, n: counts.unread },
+    { f: 'all', icon: <InboxIcon size={16} color={filter === 'all' ? colors.primary : colors.textMuted} /> },
+    { f: 'mine', icon: <UserRound size={16} color={filter === 'mine' ? colors.primary : colors.textMuted} /> },
+    { f: 'unassigned', icon: <UserX size={16} color={filter === 'unassigned' ? colors.primary : colors.textMuted} />, n: counts.unassigned },
+    { f: 'open', icon: <CheckCheck size={16} color={filter === 'open' ? colors.primary : colors.textMuted} /> },
+    { f: 'archived', icon: <Archive size={16} color={filter === 'archived' ? colors.primary : colors.textMuted} /> },
+  ];
+  const filterRail = desktop && railOpen ? (
+    <View style={[styles.filterCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
+      <Text variant="bodyStrong" style={{ fontSize: 16, paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6 }}>
+        {t('inbox.title')}
+      </Text>
+      <Text variant="micro" tone={inbox.state === 'connected' ? 'faint' : 'warning'} style={{ paddingHorizontal: 14, marginBottom: 8, letterSpacing: 0 }}>
+        {inbox.state === 'connected' ? `● ${status}` : status}
+      </Text>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 8, gap: 1 }}>
+        {views.map((v) => {
+          const on = filter === v.f;
+          return (
+            <Pressable
+              key={v.f}
+              onPress={() => pickFilter(v.f)}
+              style={(st) => [styles.viewRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
+            >
+              {v.icon}
+              <Text variant="caption" style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+                {t(viewLabel(v.f))}
+              </Text>
+              {v.n ? (
+                <Text variant="micro" style={{ color: on ? colors.primary : colors.textFaint, fontWeight: '700', letterSpacing: 0 }}>
+                  {v.n}
+                </Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10, marginHorizontal: 6 }} />
+        <Text variant="micro" tone="faint" style={{ paddingHorizontal: 8, marginBottom: 4 }}>
+          {t('inbox.filters').toUpperCase()}
+        </Text>
+        {[
+          { key: 'chat', icon: <ListFilter size={16} color={colors.textMuted} />, label: t('inbox.chatFilters'), n: viewCount, on: () => setAdvOpen(true) },
+          { key: 'lead', icon: <UsersRound size={16} color={colors.textMuted} />, label: t('inbox.contactFilters'), n: leadCount, on: () => setLeadOpen(true) },
+        ].map((x) => (
+          <Pressable key={x.key} onPress={x.on} style={(st) => [styles.viewRow, hov(st) && { backgroundColor: colors.surfaceAlt }]}>
+            {x.icon}
+            <Text variant="caption" style={{ flex: 1 }}>
+              {x.label}
+            </Text>
+            {x.n ? (
+              <Text variant="micro" tone="primary" style={{ fontWeight: '700', letterSpacing: 0 }}>
+                {x.n}
+              </Text>
+            ) : null}
+          </Pressable>
+        ))}
+        {advCount ? (
+          <Pressable
+            onPress={() => {
+              setAdv(EMPTY_INBOX_FILTER);
+              setServer(null);
+              void runServer(filter, EMPTY_INBOX_FILTER);
+            }}
+            style={styles.viewRow}
+          >
+            <X size={16} color={colors.danger} />
+            <Text variant="caption" style={{ color: colors.danger }}>
+              {t('inbox.clearFilters')}
+            </Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+    </View>
+  ) : null;
+
   if (!desktop) return listPane;
-  return <DesktopInbox listPane={listPane} openId={openId} pane={pane} />;
+  return <DesktopInbox filterRail={filterRail} listPane={listPane} openId={openId} pane={pane} />;
 }
 
 /** Desktop: the list, the open chat, and the contact docked beside it (not over it). */
-function DesktopInbox({ listPane, openId, pane }: { listPane: React.ReactNode; openId: string | null; pane: React.ReactNode }) {
+function DesktopInbox({ filterRail, listPane, openId, pane }: { filterRail: React.ReactNode; listPane: React.ReactNode; openId: string | null; pane: React.ReactNode }) {
   const { colors } = useTheme();
   const contactId = useContactPanel((s) => s.id);
   const closeContact = useContactPanel((s) => s.close);
@@ -743,6 +967,7 @@ function DesktopInbox({ listPane, openId, pane }: { listPane: React.ReactNode; o
   }, []);
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
+      {filterRail}
       <View style={[styles.listPane, { borderEndColor: colors.border }]}>{listPane}</View>
       <View style={{ flex: 1 }}>{pane}</View>
       {contactId ? (
@@ -755,7 +980,18 @@ function DesktopInbox({ listPane, openId, pane }: { listPane: React.ReactNode; o
 }
 
 const styles = StyleSheet.create({
-  listPane: { width: 400, borderEndWidth: StyleSheet.hairlineWidth },
+  listPane: { width: 360, borderEndWidth: StyleSheet.hairlineWidth },
+  filterCol: { width: 210, borderEndWidth: StyleSheet.hairlineWidth },
+  viewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
+  deskHead: { paddingHorizontal: 10, paddingTop: 10, paddingBottom: 10, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 10 },
+  deskInput: { flex: 1, height: 34, fontSize: 13.5, outlineStyle: 'none' } as never,
+  deskSearch: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, height: 36 },
+  iconBtn: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  menu: { position: 'absolute', top: 36, end: 0, minWidth: 230, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 6, zIndex: 100 },
+  menuItem: { paddingHorizontal: 12, paddingVertical: 9 },
+  rowDesk: { paddingVertical: 9, paddingHorizontal: 12, gap: 10 },
+  pillDesk: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 1, marginEnd: 6 },
+  newBtn: { position: 'absolute', end: 16, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 20 },
   contactPane: { width: 380, borderStartWidth: StyleSheet.hairlineWidth },
   noChat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   paneTile: { flex: 1, padding: 14, gap: 2, borderWidth: 1 },
@@ -771,6 +1007,24 @@ const styles = StyleSheet.create({
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 8 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', marginStart: 8 },
 });
+
+/** Desktop "New chat": asks for the number, then the usual new-chat sheet (contact + template). */
+function AskNumberSheet({ onClose, onPick }: { onClose: () => void; onPick: (intl: string) => void }) {
+  const { t } = useTranslation();
+  const [num, setNum] = useState('');
+  const q = phoneQuery(num);
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={t('inbox.newChat', { defaultValue: 'New chat' })}
+      subtitle={t('inbox.newChatHint')}
+      footer={<Button title={t('common.next', { defaultValue: 'Next' })} disabled={!q} onPress={() => q && onPick(q.intl)} />}
+    >
+      <Input label={t('inbox.phone')} value={num} onChangeText={setNum} placeholder="+91 98765 43210" keyboardType="phone-pad" autoFocus />
+    </Sheet>
+  );
+}
 
 /** Starts a chat with a number that has none yet: saves the contact, then opens the template sender. */
 function NewChatSheet({ phone, onClose }: { phone: string; onClose: () => void }) {

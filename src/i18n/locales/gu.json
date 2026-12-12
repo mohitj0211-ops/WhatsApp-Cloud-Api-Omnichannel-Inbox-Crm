@@ -787,7 +787,12 @@
     "resolved": "Resolved",
     "assign": "Assign",
     "windowUntil": "You can reply freely until {{time}}",
-    "typeMessageHint": "Message · type / for quick replies"
+    "typeMessageHint": "Message · type / for quick replies",
+    "sortBy": "Sort by",
+    "sortNewest": "Newest message first",
+    "sortWaiting": "Waiting longest for reply",
+    "newChat": "New chat",
+    "selectChats": "Select chats"
   },
   "quick": {
     "title": "ક્વિક રિપ્લાય",
