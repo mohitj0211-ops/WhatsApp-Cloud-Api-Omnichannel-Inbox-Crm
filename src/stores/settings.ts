@@ -32,7 +32,18 @@ export const useSettingsStore = create<SettingsState>()(
       setLanguage: (language) => set({ language }),
       setCountry: (country) => set({ country }),
     }),
-    { name: 'settings', storage: createJSONStorage(() => kvStorage) },
+    {
+      name: 'settings',
+      storage: createJSONStorage(() => kvStorage),
+      // v1: the default country was guessed from the browser language first, which gave
+      // "United States" to most Indian users; guess it again from the timezone.
+      version: 1,
+      migrate: (state, version) => {
+        const s = state as SettingsState;
+        if (version < 1 && s) s.country = detectCountry().code;
+        return s;
+      },
+    },
   ),
 );
 

@@ -418,8 +418,18 @@ const TZ_COUNTRY: Record<string, CountryCode> = {
   'America/Lima': 'PE',
 };
 
-/** Device region (SIM / OS locale) first, then the timezone, then India. */
+/**
+ * The timezone first (a browser's language is often "en-US" even in India), then the
+ * device region (SIM / OS locale), then India.
+ */
 export const detectCountry = (): Country => {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const hit = countryByCode(TZ_COUNTRY[tz]);
+    if (hit) return hit;
+  } catch {
+    // no Intl
+  }
   try {
     for (const loc of getLocales()) {
       const hit = countryByCode(loc.regionCode);
@@ -427,13 +437,6 @@ export const detectCountry = (): Country => {
     }
   } catch {
     // no locale info
-  }
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const hit = countryByCode(TZ_COUNTRY[tz]);
-    if (hit) return hit;
-  } catch {
-    // no Intl
   }
   return countryByCode('IN')!;
 };
