@@ -37,6 +37,7 @@ import {
   Tag as TagIcon,
 } from 'lucide-react-native';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { DateField } from '@/components/ui/DateField';
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
@@ -113,7 +114,7 @@ const inRange = (lastSeen: number | undefined, range: DateRange, custom?: Custom
 const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'closed', 'archived'];
 /** The tabs; the rarer views sit in the Filters sheet. */
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
-const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'archived'];
+const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'closed', 'archived'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
 
 /** Hover state from a Pressable's style callback (web only). */
@@ -308,6 +309,11 @@ function InboxBody() {
     void runServer(filter, next);
   };
 
+  const setMember = (id: string | undefined) => {
+    const next = { ...adv, member: id };
+    setAdv(next);
+    void runServer(filter, next);
+  };
   const viewFor = (f: Filter, a: InboxFilter): ChatListFilter => ({
     ...a.view,
     ...(f === 'unread' ? { unread: 'unread' } : f === 'open' ? { closed: 'open' } : f === 'closed' ? { closed: 'closed' } : {}),
@@ -388,6 +394,9 @@ function InboxBody() {
   }, [rangeKey, acct]);
   const rangeMode = rangeStart !== null && !!ranged;
   const rangeLoading = rangeMode && !!ranged?.loading;
+
+  /** Every active filter, for the phone's Filters button. */
+  const quickCount = advCount + (range !== 'all' ? 1 : 0) + (chans.length ? 1 : 0);
 
   // (The React Compiler memoizes this.)
   const list = (() => {
@@ -636,12 +645,12 @@ function InboxBody() {
                 onPress={() => setViewsOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={t('inbox.filters')}
-                style={[styles.advBtn, { backgroundColor: advCount || MORE_VIEWS.includes(filter) ? colors.primary : colors.surface, borderColor: colors.border }]}
+                style={[styles.advBtn, { backgroundColor: quickCount || MORE_VIEWS.includes(filter) ? colors.primary : colors.surface, borderColor: colors.border }]}
               >
-                <ListFilter size={15} color={advCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text} />
-                <Text style={{ color: advCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text, fontSize: 12, fontWeight: '700' }}>
+                <ListFilter size={15} color={quickCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text} />
+                <Text style={{ color: quickCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text, fontSize: 12, fontWeight: '700' }}>
                   {MORE_VIEWS.includes(filter) ? t(viewLabel(filter)) : t('inbox.filters')}
-                  {advCount ? ` · ${advCount}` : ''}
+                  {quickCount ? ` · ${quickCount}` : ''}
                 </Text>
               </Pressable>
               {TABS.map((f) => {
@@ -798,6 +807,30 @@ function InboxBody() {
           ) : undefined
         }
       />
+      {/* Phone: New chat as in DoubleTick — number box in a sheet, then the chat opens (with Send template). */}
+      {!desktop && !selecting ? (
+        <Pressable
+          onPress={() => setAskNumber(true)}
+          accessibilityLabel={t('inbox.newChat', { defaultValue: 'New chat' })}
+          style={[styles.newBtn, shadow.floating, { backgroundColor: colors.primary, bottom: TAB_BAR_SPACE + 14 }]}
+        >
+          <Plus size={17} color="#fff" />
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
+        </Pressable>
+      ) : null}
+      {!desktop && askNumber ? (
+        <Sheet open onClose={() => setAskNumber(false)} title={t('inbox.newChat', { defaultValue: 'New chat' })}>
+          <NewChatPanel
+            compact
+            onClose={() => setAskNumber(false)}
+            onStart={(chatId) => {
+              setAskNumber(false);
+              router.push({ pathname: '/(app)/chat/[id]', params: { id: chatId } });
+            }}
+            findChat={(intl) => inbox.chats.find((c) => phoneKey(identifierOf(c) ?? '') === phoneKey(intl))?.id}
+          />
+        </Sheet>
+      ) : null}
       {desktop && !selecting ? (
         <Pressable onPress={() => setAskNumber(true)} style={[styles.newBtn, shadow.floating, { backgroundColor: colors.primary }]}>
           <Plus size={17} color="#fff" />
@@ -823,6 +856,62 @@ function InboxBody() {
                 />
               ))}
             </Row>
+            {/* The same quick filters as the desktop filter column. */}
+            {(team.data?.length ?? 0) > 1 ? (
+              <>
+                <Text variant="micro" tone="faint">
+                  {t('inbox.teamMember').toUpperCase()}
+                </Text>
+                <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+                  {(team.data ?? []).map((m) => (
+                    <Chip key={m.userId} label={m.name} selected={adv.member === m.userId} onPress={() => setMember(adv.member === m.userId ? undefined : m.userId)} />
+                  ))}
+                </Row>
+              </>
+            ) : null}
+            {allTags.data?.length ? (
+              <>
+                <Text variant="micro" tone="faint">
+                  {t('nav.tags').toUpperCase()}
+                </Text>
+                <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+                  {allTags.data.map((tg) => (
+                    <Chip key={tg.id} label={tg.name} color={tg.color} selected={pickedTags.includes(tg.id)} onPress={() => toggleTagFilter(tg.id)} />
+                  ))}
+                </Row>
+              </>
+            ) : null}
+            {channelList.length > 1 ? (
+              <>
+                <Text variant="micro" tone="faint">
+                  {t('inbox.channels').toUpperCase()}
+                </Text>
+                <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+                  {channelList.map((c) => (
+                    <Chip
+                      key={c.id}
+                      label={c.label}
+                      selected={chans.includes(c.id)}
+                      onPress={() => setChans((cur) => (cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]))}
+                    />
+                  ))}
+                </Row>
+              </>
+            ) : null}
+            <Text variant="micro" tone="faint">
+              {t('inbox.dateRange').toUpperCase()}
+            </Text>
+            <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: range === 'custom' ? 8 : 10 }}>
+              {RANGES.map((r) => (
+                <Chip key={r} label={t(`inbox.range.${r}`)} selected={range === r} onPress={() => setRange(r)} />
+              ))}
+            </Row>
+            {range === 'custom' ? (
+              <Row gap={8} style={{ marginBottom: 10 }}>
+                <DateField value={custom.from} max={custom.to} placeholder={t('inbox.range.from')} onChange={(v) => setCustom((c) => ({ ...c, from: v }))} />
+                <DateField value={custom.to} min={custom.from} placeholder={t('inbox.range.to')} onChange={(v) => setCustom((c) => ({ ...c, to: v }))} />
+              </Row>
+            ) : null}
             {[
               { key: 'chat', icon: <ListFilter size={18} color={colors.text} />, label: t('inbox.chatFilters'), hint: t('inbox.chatFiltersHint'), n: viewCount, on: () => setAdvOpen(true) },
               { key: 'lead', icon: <UsersRound size={18} color={colors.text} />, label: t('inbox.contactFilters'), hint: t('inbox.contactFiltersHint'), n: leadCount, on: () => setLeadOpen(true) },
@@ -845,7 +934,7 @@ function InboxBody() {
                 {x.n ? <Chip small label={String(x.n)} selected onPress={x.on} /> : null}
               </Pressable>
             ))}
-            {advCount || MORE_VIEWS.includes(filter) ? (
+            {advCount || MORE_VIEWS.includes(filter) || range !== 'all' || chans.length ? (
               <Button
                 variant="secondary"
                 title={t('inbox.clearFilters')}
@@ -853,6 +942,9 @@ function InboxBody() {
                   setViewsOpen(false);
                   setAdv(EMPTY_INBOX_FILTER);
                   setFilter('needs');
+                  setRange('all');
+                  setCustom({ from: '', to: '' });
+                  setChans([]);
                   setServer(null);
                 }}
               />
@@ -1064,11 +1156,6 @@ function InboxBody() {
     setFilter(f);
     void runServer(f, next);
   };
-  const setMember = (id: string | undefined) => {
-    const next = { ...adv, member: id };
-    setAdv(next);
-    void runServer(filter, next);
-  };
   const liveOpen = inbox.chats.filter((c) => !c.chat_metadata?.archived && !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done).length;
   const STATES: { f: Filter; label: string; n?: number; icon?: React.ReactNode }[] = [
     { f: 'open', label: t('inbox.filter.open'), n: liveOpen },
@@ -1187,35 +1274,10 @@ function InboxBody() {
             picked={[range]}
             onToggle={(id) => setRange(id as DateRange)}
           />
-          {range === 'custom' && Platform.OS === 'web' ? (
+          {range === 'custom' ? (
             <Row gap={8}>
-              {(['from', 'to'] as const).map((k) => (
-                <View key={k} style={{ flex: 1, gap: 4 }}>
-                  <Text variant="micro" tone="faint">
-                    {t(`inbox.range.${k}`)}
-                  </Text>
-                  {/* The browser's own date picker. */}
-                  {createElement('input', {
-                    type: 'date',
-                    value: custom[k],
-                    min: k === 'to' ? custom.from || undefined : undefined,
-                    max: k === 'from' ? custom.to || undefined : undefined,
-                    onChange: (e: { target: { value: string } }) => setCustom((c) => ({ ...c, [k]: e.target.value })),
-                    style: {
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      height: 36,
-                      padding: '0 6px',
-                      border: `1px solid ${colors.border}`,
-                      borderRadius: 8,
-                      background: colors.surface,
-                      color: colors.text,
-                      fontSize: 12.5,
-                      fontFamily: 'inherit',
-                    },
-                  })}
-                </View>
-              ))}
+              <DateField value={custom.from} max={custom.to} placeholder={t('inbox.range.from')} onChange={(v) => setCustom((c) => ({ ...c, from: v }))} />
+              <DateField value={custom.to} min={custom.from} placeholder={t('inbox.range.to')} onChange={(v) => setCustom((c) => ({ ...c, to: v }))} />
             </Row>
           ) : null}
         </View>
@@ -1425,7 +1487,18 @@ function FilterDrop({
  * number already has a chat, otherwise a new contact — where the closed reply window offers
  * "Send template". Nothing is sent from here.
  */
-function NewChatPanel({ onClose, onStart, findChat }: { onClose: () => void; onStart: (chatId: string) => void; findChat: (intl: string) => string | undefined }) {
+function NewChatPanel({
+  onClose,
+  onStart,
+  findChat,
+  compact,
+}: {
+  onClose: () => void;
+  onStart: (chatId: string) => void;
+  findChat: (intl: string) => string | undefined;
+  /** Inside the phone's bottom sheet: no title (the sheet has one), sized to its content. */
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [phone, setPhone] = useState('');
@@ -1462,16 +1535,16 @@ function NewChatPanel({ onClose, onStart, findChat }: { onClose: () => void; onS
     return () => doc.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
-      <View style={{ padding: 16, gap: 14, flex: 1 }}>
-        <Text variant="h3">{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
+    <View style={compact ? { gap: 4 } : { flex: 1, backgroundColor: colors.surface }}>
+      <View style={compact ? { gap: 14 } : { padding: 16, gap: 14, flex: 1 }}>
+        {compact ? null : <Text variant="h3">{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>}
         <PhoneInput label={t('inbox.customerPhone')} value={phone} onChange={setPhone} autoFocus />
         <Input label={t('inbox.newChatName')} value={name} onChangeText={setName} placeholder={t('services.optional')} autoCapitalize="words" />
         <Text variant="caption" tone="muted">
           {t('inbox.newChatHint')}
         </Text>
       </View>
-      <Row gap={10} style={{ padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+      <Row gap={10} style={compact ? { paddingTop: 12 } : { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
         <Button title={t('common.cancel')} variant="secondary" onPress={onClose} style={{ flex: 1 }} />
         <Button title={t('inbox.startChat')} disabled={!ok} loading={busy} onPress={() => void start()} style={{ flex: 1 }} />
       </Row>
