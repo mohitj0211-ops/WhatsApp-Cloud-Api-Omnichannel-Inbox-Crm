@@ -361,11 +361,6 @@ function InboxBody() {
         const inside = page.contacts.filter(
           (c) => asMs(c.last_seen) >= rangeStart && asMs(c.last_seen) < end && (filter === 'archived' || !c.chat_metadata?.archived),
         );
-        const dbg = globalThis as unknown as { __rangeDbg?: unknown[] };
-        dbg.__rangeDbg = [
-          ...(i ? (dbg.__rangeDbg ?? []) : []),
-          { cursor: next, n: page.contacts.length, inside: inside.length, ls: page.contacts.map((c) => c.last_seen), nextPage: page.nextPage },
-        ];
         found.push(...inside);
         next = page.nextPage;
         if (!next || (page.contacts.length && !inside.length && page.contacts.every((c) => asMs(c.last_seen) < rangeStart))) {
@@ -576,11 +571,9 @@ function InboxBody() {
   const listPane = (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {deskHeader}
-      <FlatList
+      <ChatList
+        desktop={desktop}
         data={list}
-        // Desktop web: draw every loaded row. The web list's lazy drawing could stop after the first
-        // 10 rows and leave blank space; rows arrive 15 at a time anyway, so drawing them all is cheap.
-        disableVirtualization={desktop}
         refreshing={pulling}
         onRefresh={async () => {
           if (!acct) return;
@@ -1283,6 +1276,54 @@ function InboxBody() {
     />
   ) : null;
   return <DesktopInbox filterRail={filterRail} listPane={startPanel ?? listPane} openId={openId} pane={pane} />;
+}
+
+type ListProps = React.ComponentProps<typeof FlatList<Chat>> & { desktop: boolean };
+/**
+ * The chat list. Phones keep FlatList. Desktop web draws every loaded row in a plain scroll view:
+ * the web FlatList draws 10 rows and then waits for size / scroll signals that this layout doesn't
+ * give it, so the rest stayed blank. Rows come 15–30 at a time, so drawing them all is cheap; the
+ * next page loads when the scroll nears the bottom.
+ */
+function ChatList({ desktop, ...props }: ListProps) {
+  const busy = useRef(false);
+  if (!desktop) return <FlatList {...props} />;
+  const { data, renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent, ItemSeparatorComponent, onEndReached, contentContainerStyle } = props;
+  const rows = (data ?? []) as Chat[];
+  const el = (C: unknown) => (C == null ? null : typeof C === 'function' ? createElement(C as React.ComponentType) : (C as React.ReactElement));
+  const reachEnd = () => {
+    if (busy.current || !onEndReached) return;
+    busy.current = true;
+    void Promise.resolve(onEndReached({ distanceFromEnd: 0 })).finally(() => {
+      busy.current = false;
+    });
+  };
+  return (
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={contentContainerStyle}
+      scrollEventThrottle={100}
+      onScroll={(e) => {
+        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+        if (contentSize.height - (contentOffset.y + layoutMeasurement.height) < 300) reachEnd();
+      }}
+      // A short page (fewer rows than the screen) asks for more straight away.
+      onContentSizeChange={(_, h) => {
+        if (rows.length && h < 1200) reachEnd();
+      }}
+    >
+      {el(ListHeaderComponent)}
+      {rows.length
+        ? rows.map((item, index) => (
+            <View key={keyExtractor ? keyExtractor(item, index) : String(index)}>
+              {renderItem?.({ item, index, separators: { highlight: () => {}, unhighlight: () => {}, updateProps: () => {} } })}
+              {index < rows.length - 1 ? el(ItemSeparatorComponent) : null}
+            </View>
+          ))
+        : el(ListEmptyComponent)}
+      {el(ListFooterComponent)}
+    </ScrollView>
+  );
 }
 
 /**
