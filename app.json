@@ -2,7 +2,7 @@
   "expo": {
     "name": "WA Starbuz",
     "slug": "inbox-and-campaigns",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "inboxcampaign",
@@ -46,7 +46,7 @@
         "android.permission.READ_PHONE_STATE",
         "android.permission.WRITE_CONTACTS"
       ],
-      "versionCode": 12
+      "versionCode": 13
     },
     "web": {
       "output": "static",

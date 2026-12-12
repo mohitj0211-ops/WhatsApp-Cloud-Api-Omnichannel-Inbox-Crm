@@ -1541,7 +1541,7 @@ function NewChatPanel({
         <PhoneInput label={t('inbox.customerPhone')} value={phone} onChange={setPhone} autoFocus />
         <Input label={t('inbox.newChatName')} value={name} onChangeText={setName} placeholder={t('services.optional')} autoCapitalize="words" />
         <Text variant="caption" tone="muted">
-          {t('inbox.newChatHint')}
+          {t('inbox.startChatHint')}
         </Text>
       </View>
       <Row gap={10} style={compact ? { paddingTop: 12 } : { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>

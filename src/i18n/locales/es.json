@@ -824,7 +824,8 @@
     },
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
-    "loadingPeriod": "Loading chats from this period…"
+    "loadingPeriod": "Loading chats from this period…",
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
   },
   "quick": {
     "title": "Respuestas rápidas",
