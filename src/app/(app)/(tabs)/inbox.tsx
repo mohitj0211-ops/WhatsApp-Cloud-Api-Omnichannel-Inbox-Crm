@@ -352,9 +352,20 @@ function InboxBody() {
       let next: number | null | undefined = cursor;
       let done = false;
       for (let i = 0; i < 12 && found.length < 15; i += 1) {
-        const page = await listFilteredChats(acct, viewFor(filter, adv), conditions, next ?? undefined, adv.member, 30);
+        // The plain list sends no "not archived" condition (archived chats are left out here instead):
+        // with it, the server skips chats that were never archived or unarchived.
+        const view = { ...viewFor(filter, adv) };
+        if (view.archived === 'unarchived') delete view.archived;
+        const page = await listFilteredChats(acct, view, conditions, next ?? undefined, adv.member, 30);
         if (seq !== rangeSeq.current) return;
-        const inside = page.contacts.filter((c) => asMs(c.last_seen) >= rangeStart && asMs(c.last_seen) < end);
+        const inside = page.contacts.filter(
+          (c) => asMs(c.last_seen) >= rangeStart && asMs(c.last_seen) < end && (filter === 'archived' || !c.chat_metadata?.archived),
+        );
+        const dbg = globalThis as unknown as { __rangeDbg?: unknown[] };
+        dbg.__rangeDbg = [
+          ...(i ? (dbg.__rangeDbg ?? []) : []),
+          { cursor: next, n: page.contacts.length, inside: inside.length, ls: page.contacts.map((c) => c.last_seen), nextPage: page.nextPage },
+        ];
         found.push(...inside);
         next = page.nextPage;
         if (!next || (page.contacts.length && !inside.length && page.contacts.every((c) => asMs(c.last_seen) < rangeStart))) {
