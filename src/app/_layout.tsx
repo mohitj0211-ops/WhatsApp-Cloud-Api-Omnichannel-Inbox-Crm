@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Text as RNText, View, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+
+import { TimingPanel } from '@/components/TimingPanel';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui';
@@ -172,6 +174,7 @@ export default function RootLayout() {
           <QueryClientProvider client={queryClient}>
             <ThemeProvider>
               <Root />
+              <TimingPanel />
             </ThemeProvider>
           </QueryClientProvider>
         </KeyboardProvider>

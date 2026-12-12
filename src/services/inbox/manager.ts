@@ -108,9 +108,17 @@ const notifyIncoming = async (acct: string, m: Message) => {
 type Timing = { at: string; what: string; via?: string; lag?: number; text?: string; status?: string };
 const timings: Timing[] = [];
 if (typeof window !== 'undefined') (window as unknown as { __chatTimings: Timing[] }).__chatTimings = timings;
+const timingListeners = new Set<() => void>();
 const noteTiming = (t: Omit<Timing, 'at'>) => {
-  timings.push({ at: new Date().toISOString().slice(11, 23), ...t });
+  timings.push({ at: new Date().toTimeString().slice(0, 8), ...t });
   if (timings.length > 200) timings.shift();
+  timingListeners.forEach((f) => f());
+};
+/** For the on-screen timing panel (web, `?timings=1`). */
+export const chatTimings = () => timings;
+export const onChatTiming = (f: () => void) => {
+  timingListeners.add(f);
+  return () => void timingListeners.delete(f);
 };
 const lagOf = (m: Message) => Math.round((Date.now() - m.timestamp * 1000) / 100) / 10;
 const textOf = (m: Message) => String((m.content as { text?: string } | undefined)?.text ?? '').slice(0, 30);
