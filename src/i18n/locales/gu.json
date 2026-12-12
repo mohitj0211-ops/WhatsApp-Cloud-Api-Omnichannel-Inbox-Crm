@@ -795,7 +795,10 @@
     "newChat": "New chat",
     "selectChats": "Select chats",
     "hideDetails": "Hide details",
-    "showDetails": "Show details"
+    "showDetails": "Show details",
+    "byCampaign": "Campaign",
+    "byBot": "Bot",
+    "byPhone": "WhatsApp app"
   },
   "quick": {
     "title": "ક્વિક રિપ્લાય",

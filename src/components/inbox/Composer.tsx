@@ -7,7 +7,7 @@
 import type { Chat } from '@ab-ecosystem/cpaas';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Image } from 'expo-image';
-import { CalendarClock, Camera, FileText, LayoutTemplate, Images, Mic, Paperclip, Send, Sticker, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
+import { CalendarClock, Camera, ChevronUp, FileText, LayoutTemplate, Images, Mic, Paperclip, Send, Sticker, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +22,7 @@ import { senderContext } from '@/services/crm/whatsapp';
 import { identifierOf, scheduleSession, sendContents, sendFiles, sendSticker, sendText, sendVoice } from '@/services/inbox/send';
 import { StickerSheet } from '@/components/inbox/StickerSheet';
 import { getLead, type Lead } from '@/services/crm/leads';
-import { applySlash, QuickReplySuggest } from '@/components/QuickReplySuggest';
+import { applySlash, QuickReplySuggest, slashQuery } from '@/components/QuickReplySuggest';
 import { useLead } from '@/hooks/queries';
 import { useNow } from '@/hooks/useNow';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -231,6 +231,17 @@ export function Composer({
               placeholder={disabled ? t('inbox.sessionExpiredShort') : t('inbox.typeMessageHint')}
               placeholderTextColor={colors.textFaint}
               multiline
+              // Computer: Enter sends, Shift+Enter starts a new line (as on WhatsApp Web and DoubleTick).
+              // While the "/" quick-reply list is open, Enter is left to it.
+              {...(Platform.OS === 'web'
+                ? ({
+                    onKeyPress: (e: { nativeEvent: { key: string; shiftKey?: boolean }; preventDefault: () => void }) => {
+                      if (e.nativeEvent.key !== 'Enter' || e.nativeEvent.shiftKey || slashQuery(text) !== null) return;
+                      e.preventDefault();
+                      sendNowText();
+                    },
+                  } as object)
+                : {})}
               style={[styles.input, { color: colors.text, fontFamily: fonts.regular }]}
             />
           </View>
@@ -245,7 +256,19 @@ export function Composer({
             >
               <Send size={20} color="#fff" />
             </Pressable>
-          ) : (
+          ) : null}
+          {/* Computer: schedule is a click (phones long-press the send button). */}
+          {text.trim() && Platform.OS === 'web' ? (
+            <Pressable
+              onPress={() => setScheduling('text')}
+              style={[styles.round, { backgroundColor: colors.surfaceAlt, width: 30 }]}
+              accessibilityLabel={t('inbox.schedule')}
+              {...({ title: t('inbox.schedule') } as object)}
+            >
+              <ChevronUp size={18} color={colors.text} />
+            </Pressable>
+          ) : null}
+          {text.trim() ? null : (
             <Pressable
               onPress={() => (Platform.OS === 'web' ? showAlert(t('inbox.voiceOnPhone')) : void startRecording())}
               disabled={disabled}

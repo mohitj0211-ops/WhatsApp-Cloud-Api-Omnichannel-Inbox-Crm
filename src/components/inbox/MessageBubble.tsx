@@ -12,7 +12,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { Check, CheckCheck, CircleAlert, Clock, FileText, MapPin, MousePointerClick, Pause, Play, User, Video as VideoIcon } from 'lucide-react-native';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -336,8 +336,14 @@ function MessageBubbleInner({
   onOpen,
   channel,
   reactions,
+  sender,
+  hoverActions,
 }: {
   m: ChatMessage;
+  /** Who sent our message (team member, Campaign, Bot…), shown on top of it as on DoubleTick. */
+  sender?: string;
+  /** Desktop: small buttons beside the bubble while the pointer is on it (react, reply, more). */
+  hoverActions?: ReactNode;
   quoted?: ChatMessage;
   /** Reactions to this message, drawn under it. */
   reactions?: Reaction[];
@@ -370,17 +376,27 @@ function MessageBubbleInner({
   // A drawn template carries the time itself (above its buttons, as WhatsApp does).
   const metaInside = r.kind === 'template' && !!r.parsed;
 
+  const [hover, setHover] = useState(false);
   return (
-    <View style={[styles.row, { alignItems: mine ? 'flex-end' : 'flex-start' }]}>
+    <View
+      style={[styles.row, { alignItems: mine ? 'flex-end' : 'flex-start' }]}
+      {...(hoverActions ? ({ onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) } as object) : {})}
+    >
+      <View style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
       <Pressable
         onLongPress={() => !m.pending && onMenu(m)}
         delayLongPress={250}
         style={[
           styles.bubble,
-          { backgroundColor: bg, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, maxWidth: wide ? '82%' : '80%' },
+          { backgroundColor: bg, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, maxWidth: wide ? '82%' : '80%', flexShrink: 1 },
           bare && { backgroundColor: 'transparent', paddingHorizontal: 0 },
         ]}
       >
+        {sender && mine ? (
+          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+            {sender}
+          </Text>
+        ) : null}
         {quoted ? (
           <View style={[styles.quote, { borderStartColor: colors.primary, backgroundColor: mine ? 'rgba(0,0,0,0.05)' : colors.surfaceAlt }]}>
             <Text variant="micro" style={{ color: colors.primary, letterSpacing: 0 }}>
@@ -404,6 +420,8 @@ function MessageBubbleInner({
         />
         {metaInside ? null : metaRow}
       </Pressable>
+      {hoverActions && hover && !m.pending ? <View style={{ flexDirection: 'row', gap: 2 }}>{hoverActions}</View> : null}
+      </View>
       {reactions?.length ? <ReactionPills reactions={reactions} mine={mine} /> : null}
     </View>
   );

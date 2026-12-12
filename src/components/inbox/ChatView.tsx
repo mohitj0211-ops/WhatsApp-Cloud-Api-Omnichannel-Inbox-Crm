@@ -25,7 +25,9 @@ import {
   Forward,
   Phone,
   Reply,
+  Smile,
   Trash2,
+  ChevronDown,
   UserRoundCog,
   X,
 } from 'lucide-react-native';
@@ -58,7 +60,7 @@ import { useNow } from '@/hooks/useNow';
 import { useChannels } from '@/hooks/channels';
 import { channelColor, channelName, channelType } from '@/services/crm/channels';
 import { chatDayLabel, dayjs } from '@/lib/time';
-import { useTemplates, useWaChannels } from '@/hooks/queries';
+import { useTeam, useTemplates, useWaChannels } from '@/hooks/queries';
 import { useTemplateLookup } from '@/hooks/useTemplateLookup';
 import { channelFor, identifierOf, sendReaction } from '@/services/inbox/send';
 import { renderContent, templateMedia, type Rendered } from '@/services/inbox/render';
@@ -183,6 +185,35 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   }
 
   // The channel mark on each bubble only helps when this contact writes on more than one channel.
+  // Who sent each of our messages: the team member, or Campaign / Bot / the WhatsApp app.
+  const team = useTeam();
+  const senderOf = (m: ChatMessage): string | undefined => {
+    if (m.direction !== 'outbound' && (!m.status || m.status === 'received')) return undefined;
+    if (m.sent_by_campaign) return t('inbox.byCampaign');
+    if (m.sent_by_bot) return t('inbox.byBot');
+    if (m.sent_by_biz_app) return t('inbox.byPhone');
+    if (m.agent) return team.data?.find((x) => x.userId === m.agent)?.name;
+    return undefined;
+  };
+  // Desktop: react, reply and more beside a message while the pointer is on it.
+  const hoverFor = (m: ChatMessage) =>
+    embedded && !selecting ? (
+      <>
+        {canSend && !expired && m.message_id && !reactionOf(m) ? (
+          <Pressable onPress={() => setReactFor(m)} style={styles.hoverBtn} {...webTitle(t('inbox.react'))}>
+            <Smile size={16} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+        {canSend ? (
+          <Pressable onPress={() => setReplyTo(m)} style={styles.hoverBtn} {...webTitle(t('inbox.reply'))}>
+            <Reply size={16} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => setMenuFor(m)} style={styles.hoverBtn} {...webTitle(t('leads.moreActions'))}>
+          <ChevronDown size={16} color={colors.textMuted} />
+        </Pressable>
+      </>
+    ) : undefined;
   const multiChannel = useMemo(() => new Set(thread.map((m) => m.channel).filter(Boolean)).size > 1, [thread]);
   const byProviderId = useMemo(() => new Map(thread.filter((m) => m.message_id).map((m) => [m.message_id, m])), [thread]);
   // Reactions sit under the message they react to, not in the list.
@@ -574,6 +605,8 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
                         lookup={lookup}
                         onOpen={openMedia}
                         channel={multiChannel && item.m.channel ? channelMap.get(item.m.channel) : undefined}
+                        sender={senderOf(item.m)}
+                        hoverActions={hoverFor(item.m)}
                         reactions={reactionsOf([item.m])}
                       />
                     )}
@@ -766,5 +799,6 @@ const styles = StyleSheet.create({
   expired: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   via: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 7, borderTopWidth: StyleSheet.hairlineWidth },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  hoverBtn: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
   chRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12 },
 });
