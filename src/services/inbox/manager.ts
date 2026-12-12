@@ -101,6 +101,20 @@ const notifyIncoming = async (acct: string, m: Message) => {
   }).catch(() => undefined);
 };
 
+/**
+ * Chat timing log for testing lag: `window.__chatTimings` in a browser (last 200 entries).
+ * `lag` = seconds between WhatsApp's own time for the message and it reaching this screen.
+ */
+type Timing = { at: string; what: string; via?: string; lag?: number; text?: string; status?: string };
+const timings: Timing[] = [];
+if (typeof window !== 'undefined') (window as unknown as { __chatTimings: Timing[] }).__chatTimings = timings;
+const noteTiming = (t: Omit<Timing, 'at'>) => {
+  timings.push({ at: new Date().toISOString().slice(11, 23), ...t });
+  if (timings.length > 200) timings.shift();
+};
+const lagOf = (m: Message) => Math.round((Date.now() - m.timestamp * 1000) / 100) / 10;
+const textOf = (m: Message) => String((m.content as { text?: string } | undefined)?.text ?? '').slice(0, 30);
+
 /** When the socket last delivered something for each chat (`acct|chat`), and for the account. */
 const lastEvent = new Map<string, number>();
 const heard = (acct: string, chat?: string) => {
@@ -112,6 +126,7 @@ const heard = (acct: string, chat?: string) => {
 const wire = (acct: string, inbox: Inbox) => [
   inbox.on('message.received', (m) => {
     heard(acct, m.contact);
+    noteTiming({ what: isOutbound(m) ? 'sent row' : 'incoming', via: 'socket', lag: lagOf(m), text: textOf(m) });
     addMessage(acct, m);
     void notifyIncoming(acct, m);
     // Read on screen: tell the server too, or the chat comes back unread for everyone.
@@ -151,6 +166,7 @@ const wire = (acct: string, inbox: Inbox) => [
   }),
   inbox.on('message.status', (u) => {
     heard(acct);
+    noteTiming({ what: 'tick', via: 'socket', status: String(u.status) });
     patch(acct, (a) => {
       const threads = { ...a.threads };
       for (const [cid, list] of Object.entries(threads)) {
@@ -322,6 +338,8 @@ export const loadThread = async (acct: string, chatId: string, older = false) =>
   patch(acct, (cur) => {
     const have = cur.threads[chatId] ?? [];
     const fresh = page.filter((m) => !have.some((x) => x.id === m.id));
+    if (have.length && !older)
+      for (const m of fresh) if (Date.now() - m.timestamp * 1000 < 600_000) noteTiming({ what: isOutbound(m) ? 'sent row' : 'incoming', via: 'sync', lag: lagOf(m), text: textOf(m) });
     // Each bubble whose stored row is now in the page is done, one row per bubble: only a new
     // row (not one already on screen), sent from here, no earlier than the bubble.
     const haveIds = new Set(have.map((x) => x.id));
@@ -465,8 +483,10 @@ export const settlePending = (acct: string, chatId: string) => {
   );
 };
 
-export const addPending = (acct: string, chatId: string, echo: Message | ChatMessage) =>
+export const addPending = (acct: string, chatId: string, echo: Message | ChatMessage) => {
+  noteTiming({ what: 'send tapped', text: textOf(echo as Message) });
   patch(acct, (a) => ({ threads: { ...a.threads, [chatId]: [...(a.threads[chatId] ?? []), { ...echo, pending: true }] } }));
+};
 
 export const failPending = (acct: string, chatId: string, id: string, reason: string) =>
   patch(acct, (a) => ({
