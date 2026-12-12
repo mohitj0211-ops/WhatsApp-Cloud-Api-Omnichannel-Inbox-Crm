@@ -10,8 +10,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, Megaphone, MessageCircle, Users, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { AuthScroller as Scroller } from '@/components/AuthScroller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandLogo, BrandMark, Reveal, StarField } from '@/components/Brand';
@@ -31,9 +32,6 @@ type Props = {
   footer?: ReactNode;
   showLogo?: boolean;
 };
-
-/** Native: keeps the focused field above the keyboard. Web: a plain scroll view (the browser does it). */
-const Scroller = (Platform.OS === 'web' ? ScrollView : KeyboardAwareScrollView) as typeof KeyboardAwareScrollView;
 
 const SKY = ['#020B24', '#05205A', '#0A47B8'] as const;
 
