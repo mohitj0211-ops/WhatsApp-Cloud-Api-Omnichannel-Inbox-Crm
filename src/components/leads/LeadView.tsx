@@ -7,13 +7,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/nav';
-import { ArrowLeft, ChevronDown, Copy, FileText, MessageCircle, MoreHorizontal, Pencil, Phone, Trash2, X } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, Copy, FileText, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, Button, Card, EmptyState, GroupRow, Input, Loading, Row, Screen, Sheet, Text, UnderlineTabs, useOptionColor } from '@/components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, GroupRow, Input, Loading, Row, Screen, Sheet, Text, UnderlineTabs, useOptionColor } from '@/components/ui';
 import { useFields, useLead, useUpdateLead } from '@/hooks/queries';
 import { useBoards, type Board } from '@/hooks/boards';
 import { callPhone, copyPhone, messageOnWhatsApp } from '@/lib/actions';
@@ -24,6 +24,7 @@ import { isOptedOutValue, OPT_OUT_FIELD } from '@/services/optout';
 import { humanizeKind } from '@/services/crm/channels';
 import { useKindLabel } from '@/components/channels/ChannelBits';
 import { tagLabel } from '@/components/leads/ContactChips';
+import { TagPickerSheet } from '@/components/inbox/ChatSubSheets';
 import { fieldText, trashLead, type Lead } from '@/services/crm/leads';
 import { addNote, deleteNote, listNotes } from '@/services/crm/notes';
 import { formatPhone } from '@/lib/phone';
@@ -65,6 +66,8 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
   const [sheet, setSheet] = useState<'more' | null>(null);
   const [picking, setPicking] = useState<Board | null>(null);
   const kindLabel = useKindLabel();
+  const [tagging, setTagging] = useState(false);
+  const updateTags = useUpdateLead();
 
   if (lead.isLoading)
     return inPanel ? (
@@ -84,6 +87,13 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
       </Screen>
     );
   const l = lead.data;
+  const saveTags = async (ids: string[]) => {
+    try {
+      await updateTags.mutateAsync({ lead: l, input: { tags: ids } });
+    } catch (err) {
+      showAlert(t('common.couldNotSave'), describeCrmError(err));
+    }
+  };
   const edit = () => {
     onClose?.();
     router.push({ pathname: '/lead/new', params: { id: l.id } });
@@ -238,9 +248,45 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
       </View>
       <View style={styles.body}>
         {tab === 'details' || !notesOn ? (
+          <>
+          {/* Tags first, as chips you can add to or remove from in one click (as in DoubleTick's panel). */}
+          <Card padded={false}>
+            <View style={[styles.detail, { alignItems: 'center' }]}>
+              <Row gap={6} style={{ alignItems: 'center', flex: 1 }}>
+                <TagIcon size={14} color={colors.textMuted} />
+                <Text variant="caption" tone="muted" style={{ fontWeight: '700', letterSpacing: 0.4 }}>
+                  {t('leads.tags').toUpperCase()}
+                </Text>
+              </Row>
+              {can.update ? (
+                <Pressable onPress={() => setTagging(true)} hitSlop={8} accessibilityLabel={t('inbox.editTags')}>
+                  <Plus size={18} color={colors.primary} />
+                </Pressable>
+              ) : null}
+            </View>
+            <Row gap={6} style={{ flexWrap: 'wrap', paddingHorizontal: 14, paddingBottom: 12 }}>
+              {l.tags.length ? (
+                l.tags.map((tg) => (
+                  <Chip
+                    key={tg.id}
+                    small
+                    label={can.update ? `${tagLabel(tg)}  ×` : tagLabel(tg)}
+                    color={tg.color}
+                    selected
+                    onPress={can.update ? () => void saveTags(l.tags.filter((x) => x.id !== tg.id).map((x) => x.id)) : undefined}
+                  />
+                ))
+              ) : (
+                <Text variant="caption" tone="faint">
+                  {t('inbox.noTagsYet')}
+                </Text>
+              )}
+            </Row>
+          </Card>
+          {tagging ? <TagPickerSheet initial={l.tags.map((x) => x.id)} known={l.tags} onClose={() => setTagging(false)} onSave={(ids) => void saveTags(ids)} /> : null}
           <Card padded={false}>
             {details
-              .filter(([, , v]) => v)
+              .filter(([k, , v]) => v && k !== '__tags')
               .map(([key, k, v], i) => (
                 <View key={key} style={[styles.detail, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
                   <Text variant="caption" tone="muted" style={{ flexShrink: 1, maxWidth: '45%' }}>
@@ -257,6 +303,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
               </View>
             ) : null}
           </Card>
+          </>
         ) : (
           <Notes lead={l} canEdit={can.update} />
         )}
@@ -461,6 +508,7 @@ function Notes({ lead, canEdit }: { lead: Lead; canEdit: boolean }) {
               <View style={{ flex: 1, gap: 4 }}>
                 <Text>{n.note}</Text>
                 <Text variant="micro" tone="faint">
+                  {(n as { by?: string }).by ? `${(n as { by?: string }).by} · ` : ''}
                   {formatWhen(n.createdAt)}
                 </Text>
               </View>

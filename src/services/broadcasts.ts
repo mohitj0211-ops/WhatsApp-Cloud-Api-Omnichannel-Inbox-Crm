@@ -65,7 +65,7 @@ const ERRORS: Record<string, string> = {
   slow_down: 'Too many requests. Wait a minute and try again.',
 };
 
-const call = async <T>(path: string, body?: unknown): Promise<T> => {
+export const connectorCall = async <T>(path: string, body?: unknown): Promise<T> => {
   if (!env.legacyUrl) throw new Error('Broadcasts are not available here.');
   const res = await fetch(`${env.legacyUrl}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
@@ -94,7 +94,7 @@ export const sendBroadcast = async (channelId: string, meta: BroadcastMeta, lega
   let id: string | undefined;
   let receivers = 0;
   for (let i = 0; i < parts; i += 1) {
-    const r = await call<{ id: string; receivers: number }>(`/legacy/channels/${channelId}/campaigns/send`, {
+    const r = await connectorCall<{ id: string; receivers: number }>(`/legacy/channels/${channelId}/campaigns/send`, {
       title: meta.name,
       message: legacy.message,
       receivers: legacy.receivers.slice(i * 5000, (i + 1) * 5000),
@@ -108,22 +108,22 @@ export const sendBroadcast = async (channelId: string, meta: BroadcastMeta, lega
   return { id: id!, receivers };
 };
 
-export const listBroadcasts = (channelId: string) => call<{ rows: Broadcast[] }>(`/legacy/channels/${channelId}/relay`).then((r) => r.rows);
+export const listBroadcasts = (channelId: string) => connectorCall<{ rows: Broadcast[] }>(`/legacy/channels/${channelId}/relay`).then((r) => r.rows);
 
 export const getBroadcast = (channelId: string, id: string) =>
-  call<{ campaign: Broadcast; state: BroadcastState }>(`/legacy/channels/${channelId}/relay/${id}`);
+  connectorCall<{ campaign: Broadcast; state: BroadcastState }>(`/legacy/channels/${channelId}/relay/${id}`);
 
 /** The Send button: sends a ready broadcast now, or at `at`. */
 export const triggerBroadcast = (channelId: string, id: string, at?: Date | null) =>
-  call<{ ok: true; receivers: number; scheduledAt: number | null }>(`/legacy/channels/${channelId}/relay/${id}/trigger`, at === undefined ? {} : { schedule: at ? at.getTime() : 0 });
+  connectorCall<{ ok: true; receivers: number; scheduledAt: number | null }>(`/legacy/channels/${channelId}/relay/${id}/trigger`, at === undefined ? {} : { schedule: at ? at.getTime() : 0 });
 
 /** Cancels a scheduled one or discards a ready one; `remove` drops a ready one from the list (it was edited). */
-export const cancelBroadcast = (channelId: string, id: string, remove = false) => call(`/legacy/channels/${channelId}/relay/${id}/cancel`, remove ? { remove: true } : {});
+export const cancelBroadcast = (channelId: string, id: string, remove = false) => connectorCall(`/legacy/channels/${channelId}/relay/${id}/cancel`, remove ? { remove: true } : {});
 
 /** Deletes a broadcast record from the list (a scheduled one is cancelled first). */
-export const deleteBroadcast = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/relay/${id}/remove`, {});
+export const deleteBroadcast = (channelId: string, id: string) => connectorCall(`/legacy/channels/${channelId}/relay/${id}/remove`, {});
 /** Deletes a campaign made in the old panel. */
-export const deleteOldCampaign = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/campaigns/${id}/remove`, {});
+export const deleteOldCampaign = (channelId: string, id: string) => connectorCall(`/legacy/channels/${channelId}/campaigns/${id}/remove`, {});
 
 /** What the list shows for a record without fetching its report. */
 export const broadcastListState = (b: Broadcast): BroadcastState['status'] =>
@@ -134,11 +134,11 @@ export const broadcastListState = (b: Broadcast): BroadcastState['status'] =>
 
 export type CampaignDraft = { id: string; name: string; template: string; audience: string; createdAt: number; updatedAt: number; state?: Record<string, unknown> };
 
-export const listDrafts = (channelId: string) => call<{ rows: CampaignDraft[] }>(`/legacy/channels/${channelId}/drafts`).then((r) => r.rows);
-export const getDraft = (channelId: string, id: string) => call<{ draft: CampaignDraft }>(`/legacy/channels/${channelId}/drafts/${id}`).then((r) => r.draft);
+export const listDrafts = (channelId: string) => connectorCall<{ rows: CampaignDraft[] }>(`/legacy/channels/${channelId}/drafts`).then((r) => r.rows);
+export const getDraft = (channelId: string, id: string) => connectorCall<{ draft: CampaignDraft }>(`/legacy/channels/${channelId}/drafts/${id}`).then((r) => r.draft);
 export const saveDraft = (channelId: string, d: { id?: string; relay?: string; name: string; template: string; audience: string; state: Record<string, unknown> }) =>
-  call<{ ok: true; id: string; updatedAt: number }>(`/legacy/channels/${channelId}/drafts`, d);
-export const removeDraft = (channelId: string, id: string) => call(`/legacy/channels/${channelId}/drafts/${id}/remove`, {});
+  connectorCall<{ ok: true; id: string; updatedAt: number }>(`/legacy/channels/${channelId}/drafts`, d);
+export const removeDraft = (channelId: string, id: string) => connectorCall(`/legacy/channels/${channelId}/drafts/${id}/remove`, {});
 export const isDraftId = (id: string | undefined) => !!id && /^d_[a-z0-9]{6,32}$/.test(id);
 /** The saved setup of a broadcast, opened as a new one by Duplicate. */
 export const copyIdOf = (broadcastId: string) => `d_${broadcastId.slice(2)}`;

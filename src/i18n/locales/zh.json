@@ -590,7 +590,8 @@
       "h1": "1 小时后",
       "h3": "3 小时后",
       "evening": "今晚",
-      "tomorrow": "明天上午 10 点"
+      "tomorrow": "明天上午 10 点",
+      "monday": "Monday 9 AM"
     },
     "scheduleFor": "定时于 {{when}}",
     "scheduleNote": "仅当线索在该时间前 24 小时内给你发过消息时，WhatsApp 才会投递。超过时间请使用模板。",
@@ -798,7 +799,9 @@
     "showDetails": "Show details",
     "byCampaign": "Campaign",
     "byBot": "Bot",
-    "byPhone": "WhatsApp app"
+    "byPhone": "WhatsApp app",
+    "noTagsYet": "No tags yet",
+    "emoji": "Emoji"
   },
   "quick": {
     "title": "快捷回复",
@@ -2012,5 +2015,9 @@
     "unavailableTitle": "The person-by-person list isn't available here yet",
     "unavailableBody": "The old panel only gives this list to someone signed in to the old panel itself, so it can't be shown here. The totals above are exact, and who replied (with what they said) is below.",
     "seeReplies": "See the {{count}} who replied"
+  },
+  "tags": {
+    "searchOrCreate": "Search or create a tag",
+    "createNamed": "Create tag \"{{name}}\""
   }
 }

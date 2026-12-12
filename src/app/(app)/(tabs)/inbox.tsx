@@ -46,7 +46,7 @@ import { Avatar, Button, Chip, EmptyState, Hero, HeroButton, Input, Row, SearchF
 import { formatPhone } from '@/lib/phone';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { ContactChips } from '@/components/leads/ContactChips';
-import { useTeam } from '@/hooks/queries';
+import { useTags, useTeam } from '@/hooks/queries';
 import { ChatActionsSheet } from '@/components/inbox/ChatActionsSheet';
 import { ChatView } from '@/components/inbox/ChatView';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -214,6 +214,7 @@ function InboxBody() {
   const desktop = useDesktop();
   const [openId, setOpenId] = useState<string | null>(null);
   const team = useTeam();
+  const allTags = useTags();
   const toggleSelect = (c: Chat) => {
     const next = new Map(selected);
     if (next.has(c.id)) next.delete(c.id);
@@ -240,6 +241,14 @@ function InboxBody() {
   const leadCount = countActiveFilters(adv.lead);
   const viewCount = advCount - leadCount;
   const serverMode = advCount > 0 || SERVER_VIEWS.includes(filter);
+  /** Desktop filter column: one click to show only chats with a tag (any of the picked ones). */
+  const pickedTags = adv.lead.tags ?? [];
+  const toggleTagFilter = (id: string) => {
+    const tags = pickedTags.includes(id) ? pickedTags.filter((x) => x !== id) : [...pickedTags, id];
+    const next = { ...adv, lead: { ...adv.lead, tags: tags.length ? tags : undefined } };
+    setAdv(next);
+    void runServer(filter, next);
+  };
 
   const viewFor = (f: Filter, a: InboxFilter): ChatListFilter => ({
     ...a.view,
@@ -408,6 +417,14 @@ function InboxBody() {
           </Pressable>
         ) : null}
       </View>
+      {pickedTags.length ? (
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          {pickedTags.map((id) => {
+            const tg = allTags.data?.find((x) => x.id === id);
+            return <Chip key={id} small selected color={tg?.color} label={`${tg?.name ?? '…'}  ×`} onPress={() => toggleTagFilter(id)} />;
+          })}
+        </Row>
+      ) : null}
     </View>
   ) : null;
 
@@ -913,6 +930,30 @@ function InboxBody() {
             </Pressable>
           );
         })}
+        {allTags.data?.length ? (
+          <>
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10, marginHorizontal: 6 }} />
+            <Text variant="micro" tone="faint" style={{ paddingHorizontal: 8, marginBottom: 4 }}>
+              {t('nav.tags').toUpperCase()}
+            </Text>
+            {allTags.data.map((tg) => {
+              const on = pickedTags.includes(tg.id);
+              return (
+                <Pressable
+                  key={tg.id}
+                  onPress={() => toggleTagFilter(tg.id)}
+                  style={(st) => [styles.viewRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
+                >
+                  <View style={{ width: 9, height: 9, borderRadius: 5, marginHorizontal: 3, backgroundColor: tg.color || colors.textFaint }} />
+                  <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+                    {tg.name}
+                  </Text>
+                  {on ? <Check size={14} color={colors.primary} /> : null}
+                </Pressable>
+              );
+            })}
+          </>
+        ) : null}
         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10, marginHorizontal: 6 }} />
         <Text variant="micro" tone="faint" style={{ paddingHorizontal: 8, marginBottom: 4 }}>
           {t('inbox.filters').toUpperCase()}

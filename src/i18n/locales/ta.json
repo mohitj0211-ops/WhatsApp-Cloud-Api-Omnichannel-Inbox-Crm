@@ -590,7 +590,8 @@
       "h1": "1 மணி நேரத்தில்",
       "h3": "3 மணி நேரத்தில்",
       "evening": "இன்று மாலை",
-      "tomorrow": "நாளை காலை 10 மணி"
+      "tomorrow": "நாளை காலை 10 மணி",
+      "monday": "Monday 9 AM"
     },
     "scheduleFor": "{{when}} க்குத் திட்டமிடு",
     "scheduleNote": "அந்த நேரத்துக்கு முந்தைய 24 மணி நேரத்தில் லீட் உங்களுக்குச் செய்தி அனுப்பியிருந்தால் மட்டுமே WhatsApp அதை அனுப்பும். பிறகு அனுப்ப டெம்ப்ளேட்டைப் பயன்படுத்துங்கள்.",
@@ -798,7 +799,9 @@
     "showDetails": "Show details",
     "byCampaign": "Campaign",
     "byBot": "Bot",
-    "byPhone": "WhatsApp app"
+    "byPhone": "WhatsApp app",
+    "noTagsYet": "No tags yet",
+    "emoji": "Emoji"
   },
   "quick": {
     "title": "விரைவு பதில்கள்",
@@ -2012,5 +2015,9 @@
     "unavailableTitle": "The person-by-person list isn't available here yet",
     "unavailableBody": "The old panel only gives this list to someone signed in to the old panel itself, so it can't be shown here. The totals above are exact, and who replied (with what they said) is below.",
     "seeReplies": "See the {{count}} who replied"
+  },
+  "tags": {
+    "searchOrCreate": "Search or create a tag",
+    "createNamed": "Create tag \"{{name}}\""
   }
 }

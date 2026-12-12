@@ -7,7 +7,7 @@
 import type { Chat } from '@ab-ecosystem/cpaas';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Image } from 'expo-image';
-import { CalendarClock, Camera, ChevronUp, FileText, LayoutTemplate, Images, Mic, Paperclip, Send, Sticker, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
+import { CalendarClock, Camera, ChevronUp, Smile, FileText, LayoutTemplate, Images, Mic, Paperclip, Send, Sticker, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +55,7 @@ export function Composer({
   const { colors, radius } = useTheme();
   const [text, setText] = useState('');
   const [menu, setMenu] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickers, setStickers] = useState(false);
   const [tray, setTray] = useState<Prepared[] | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -223,7 +224,12 @@ export function Composer({
               {preparing ? <ActivityIndicator color={colors.primary} /> : <Paperclip size={20} color={colors.text} />}
             </Pressable>
           ) : null}
-          <View style={[styles.inputBox, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+          <View style={[styles.inputBox, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+            {!disabled ? (
+              <Pressable onPress={() => setEmojiOpen((o) => !o)} hitSlop={8} accessibilityLabel={t('inbox.emoji')}>
+                <Smile size={20} color={emojiOpen ? colors.primary : colors.textMuted} />
+              </Pressable>
+            ) : null}
             <TextInput
               value={text}
               onChangeText={setText}
@@ -242,9 +248,18 @@ export function Composer({
                     },
                   } as object)
                 : {})}
-              style={[styles.input, { color: colors.text, fontFamily: fonts.regular }]}
+              style={[styles.input, { color: colors.text, fontFamily: fonts.regular, flex: 1 }]}
             />
           </View>
+          {emojiOpen ? (
+            <View style={[styles.emojiPad, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+              {EMOJIS.map((e) => (
+                <Pressable key={e} onPress={() => setText((cur) => cur + e)} style={styles.emojiBtn} hitSlop={2}>
+                  <Text style={{ fontSize: 22 }}>{e}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {text.trim() ? (
             <Pressable
               onPress={sendNowText}
@@ -288,6 +303,15 @@ export function Composer({
             <MenuItem icon={<Camera size={24} color="#DB2777" />} label={t('inbox.camera')} onPress={() => void pick('camera')} />
           ) : null}
           <MenuItem icon={<FileText size={24} color="#2563EB" />} label={t('inbox.documents')} onPress={() => void pick('files')} />
+          <MenuItem
+            icon={<LayoutTemplate size={24} color="#0D9488" />}
+            label={t('inbox.sendTemplate')}
+            onPress={() => {
+              setMenu(false);
+              if (onTemplate) onTemplate();
+              else router.push({ pathname: '/(app)/whatsapp/send', params: { leadId: chat.id } });
+            }}
+          />
           <MenuItem
             icon={<Sticker size={24} color="#059669" />}
             label={t('inbox.sticker')}
@@ -401,6 +425,9 @@ export function Composer({
   );
 }
 
+/** The emoji palette under the smiley in the message box (the everyday ones; the phone keyboard has the rest). */
+const EMOJIS = ['😀', '😂', '😊', '😍', '🥰', '😘', '😎', '🤔', '😅', '😢', '😭', '😡', '👍', '👎', '🙏', '👏', '🙌', '💪', '👌', '✌️', '❤️', '🔥', '🎉', '✅', '❌', '⭐', '💯', '📞', '📅', '⏰', '💰', '🎁', '📍', '🚀', '👋', '🤝'];
+
 /** When to send a scheduled message: quick choices or a picked date and time. */
 function ScheduleSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (at: Date) => Promise<void> }) {
   const { t } = useTranslation();
@@ -419,6 +446,8 @@ function ScheduleSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
     { key: 'h3', date: new Date(now.getTime() + 3 * 3600_000) },
     { key: 'evening', date: at(now.getHours() >= 18 ? 1 : 0, 19) },
     { key: 'tomorrow', date: at(1, 10) },
+    // Next Monday 9 AM (a week ahead when today is Monday).
+    { key: 'monday', date: at(((8 - now.getDay()) % 7) || 7, 9) },
   ];
   const go = async (d: Date) => {
     setBusy(true);
@@ -475,6 +504,8 @@ function MenuItem({ icon, label, onPress }: { icon: React.ReactNode; label: stri
 const styles = StyleSheet.create({
   wrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8, paddingTop: 8, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  emojiPad: { position: 'absolute', bottom: 54, start: 0, width: 330, flexDirection: 'row', flexWrap: 'wrap', padding: 8, borderWidth: 1, zIndex: 20 },
+  emojiBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   inputBox: { flex: 1, borderWidth: 1, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   input: { fontSize: 15, maxHeight: 120, paddingVertical: 10 },

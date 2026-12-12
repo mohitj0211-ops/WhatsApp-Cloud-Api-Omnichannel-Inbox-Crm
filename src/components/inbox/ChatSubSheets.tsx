@@ -4,17 +4,17 @@
  * automation, ad referral, reply windows, blocks).
  */
 import type { Chat } from '@ab-ecosystem/cpaas';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, ExternalLink, Pause, Play, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Chip, Input, Row, Sheet, Text } from '@/components/ui';
 import { useTags, useTeam, useWaChannels } from '@/hooks/queries';
 import { showAlert } from '@/lib/dialog';
 import { formatPhone } from '@/lib/phone';
-import { describeCrmError } from '@/services/crm/client';
+import { crm, describeCrmError } from '@/services/crm/client';
 import { useBotStore, useSavedBots } from '@/services/inbox/bots';
 import { automationState, chatReferrals, inboxFor, setAutomation, setChatTags, startChatbot } from '@/services/inbox/manager';
 import { channelFor, identifierOf } from '@/services/inbox/send';
@@ -114,33 +114,131 @@ export function ChatbotSheet({ acct, chat, onClose }: { acct: string; chat: Chat
   );
 }
 
+const TAG_COLORS = ['#2A2283', '#16A34A', '#F59E0B', '#EF4444', '#7C3AED', '#0D9488', '#DB2777', '#0EA5E9'];
+
+/**
+ * A chat's tags: search the list, tick or untick, or type a new name and create it on the spot
+ * (it is ticked straight away). Saved in one go, without a second "are you sure", unlike DoubleTick.
+ */
 export function TagsSheet({ acct, chat, onClose }: { acct: string; chat: Chat; onClose: () => void }) {
   const { t } = useTranslation();
+  return (
+    <TagPickerSheet
+      initial={(chat.tags ?? []).map((x) => x.id)}
+      known={chat.tags ?? []}
+      onClose={onClose}
+      onSave={(ids) => void setChatTags(acct, chat, ids).catch(fail(t))}
+    />
+  );
+}
+
+/** The tag picker itself: also used for a contact's tags in the details panel. */
+export function TagPickerSheet({
+  initial,
+  known = [],
+  onSave,
+  onClose,
+}: {
+  initial: string[];
+  known?: { id: string; name: string; color?: string }[];
+  onSave: (ids: string[]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const qc = useQueryClient();
   const tags = useTags();
-  const [picked, setPicked] = useState<string[]>(() => (chat.tags ?? []).map((x) => x.id));
+  const [picked, setPicked] = useState<string[]>(initial);
+  const [q, setQ] = useState('');
+  const [creating, setCreating] = useState(false);
   const toggle = (tid: string) => setPicked((cur) => (cur.includes(tid) ? cur.filter((x) => x !== tid) : [...cur, tid]));
+  const all = tags.data ?? [];
+  const query = q.trim().toLowerCase();
+  const shown = query ? all.filter((x) => x.name.toLowerCase().includes(query)) : all;
+  const exact = all.some((x) => x.name.toLowerCase() === query);
+  const create = async () => {
+    const name = q.trim();
+    if (!name) return;
+    setCreating(true);
+    try {
+      const made = (await crm().contactTags.create({ name, color: TAG_COLORS[all.length % TAG_COLORS.length] })) as { id?: string; _id?: string };
+      await qc.invalidateQueries({ queryKey: ['tags'] });
+      const id = made?.id ?? made?._id;
+      if (id) setPicked((cur) => [...cur, String(id)]);
+      setQ('');
+    } catch (e) {
+      showAlert(t('inbox.actionFailed'), describeCrmError(e));
+    } finally {
+      setCreating(false);
+    }
+  };
   return (
     <Sheet
       open
       onClose={onClose}
       title={t('inbox.editTags')}
+      width={440}
       footer={
         <Button
           title={t('common.save')}
           onPress={() => {
             onClose();
-            void setChatTags(acct, chat, picked).catch(fail(t));
+            onSave(picked);
           }}
         />
       }
     >
+      <View style={[styles.tagSearch, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={t('tags.searchOrCreate')}
+          placeholderTextColor={colors.textFaint}
+          autoFocus
+          onSubmitEditing={() => (shown.length === 1 && !exact ? toggle(shown[0].id) : !exact && query ? void create() : undefined)}
+          style={[styles.tagInput, { color: colors.text }]}
+        />
+      </View>
+      {picked.length ? (
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          {picked.map((id) => {
+            const tg = all.find((x) => x.id === id) ?? known.find((x) => x.id === id);
+            if (!tg) return null;
+            return <Chip key={id} small label={`${tg.name}  ×`} color={tg.color} selected onPress={() => toggle(id)} />;
+          })}
+        </Row>
+      ) : null}
       {tags.isLoading ? <ActivityIndicator /> : null}
-      <Row gap={6} style={{ flexWrap: 'wrap' }}>
-        {(tags.data ?? []).map((tag) => (
-          <Chip key={tag.id} label={tag.name} selected={picked.includes(tag.id)} onPress={() => toggle(tag.id)} />
-        ))}
-      </Row>
-      {!tags.isLoading && !tags.data?.length ? (
+      <View style={{ gap: 1 }}>
+        {shown.map((tag) => {
+          const on = picked.includes(tag.id);
+          return (
+            <Pressable
+              key={tag.id}
+              onPress={() => toggle(tag.id)}
+              style={(st) => [styles.tagRow, { borderRadius: radius.sm, backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
+            >
+              <View style={[styles.tagBox, { borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primary : 'transparent' }]}>
+                {on ? <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>✓</Text> : null}
+              </View>
+              <View style={[styles.tagDot, { backgroundColor: tag.color || colors.textFaint }]} />
+              <Text variant="caption" style={{ flex: 1, fontWeight: on ? '700' : '500' }}>
+                {tag.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {query && !exact ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={creating}
+          title={t('tags.createNamed', { name: q.trim() })}
+          onPress={() => void create()}
+        />
+      ) : null}
+      {!tags.isLoading && !all.length && !query ? (
         <Text variant="caption" tone="muted">
           {t('inbox.noTags')}
         </Text>
@@ -230,6 +328,11 @@ export function ChatInfoSheet({ acct, chat, onClose }: { acct: string; chat: Cha
 }
 
 const styles = StyleSheet.create({
+  tagSearch: { paddingHorizontal: 12, height: 40, justifyContent: 'center' },
+  tagInput: { fontSize: 14, height: 38, outlineStyle: 'none' } as never,
+  tagRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 6 },
+  tagBox: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tagDot: { width: 9, height: 9, borderRadius: 5 },
   bot: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   ad: { padding: 12, gap: 8 },

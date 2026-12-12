@@ -590,7 +590,8 @@
       "h1": "1時間後",
       "h3": "3時間後",
       "evening": "今晩",
-      "tomorrow": "明日 10:00"
+      "tomorrow": "明日 10:00",
+      "monday": "Monday 9 AM"
     },
     "scheduleFor": "{{when}}に予約",
     "scheduleNote": "WhatsApp は、その時刻の前24時間以内にリードからメッセージがあった場合のみ配信します。それ以降はテンプレートを使用してください。",
@@ -798,7 +799,9 @@
     "showDetails": "Show details",
     "byCampaign": "Campaign",
     "byBot": "Bot",
-    "byPhone": "WhatsApp app"
+    "byPhone": "WhatsApp app",
+    "noTagsYet": "No tags yet",
+    "emoji": "Emoji"
   },
   "quick": {
     "title": "クイック返信",
@@ -2012,5 +2015,9 @@
     "unavailableTitle": "The person-by-person list isn't available here yet",
     "unavailableBody": "The old panel only gives this list to someone signed in to the old panel itself, so it can't be shown here. The totals above are exact, and who replied (with what they said) is below.",
     "seeReplies": "See the {{count}} who replied"
+  },
+  "tags": {
+    "searchOrCreate": "Search or create a tag",
+    "createNamed": "Create tag \"{{name}}\""
   }
 }

@@ -590,7 +590,8 @@
       "h1": "1 घंटे में",
       "h3": "3 घंटे में",
       "evening": "आज शाम",
-      "tomorrow": "कल सुबह 10 बजे"
+      "tomorrow": "कल सुबह 10 बजे",
+      "monday": "Monday 9 AM"
     },
     "scheduleFor": "{{when}} के लिए शेड्यूल करें",
     "scheduleNote": "WhatsApp इसे तभी पहुँचाएगा जब लीड ने उस समय से पहले के 24 घंटे में आपको मैसेज किया हो। बाद के लिए टेम्पलेट इस्तेमाल करें।",
@@ -798,7 +799,9 @@
     "showDetails": "Show details",
     "byCampaign": "Campaign",
     "byBot": "Bot",
-    "byPhone": "WhatsApp app"
+    "byPhone": "WhatsApp app",
+    "noTagsYet": "No tags yet",
+    "emoji": "Emoji"
   },
   "quick": {
     "title": "क्विक रिप्लाई",
@@ -2012,5 +2015,9 @@
     "unavailableTitle": "The person-by-person list isn't available here yet",
     "unavailableBody": "The old panel only gives this list to someone signed in to the old panel itself, so it can't be shown here. The totals above are exact, and who replied (with what they said) is below.",
     "seeReplies": "See the {{count}} who replied"
+  },
+  "tags": {
+    "searchOrCreate": "Search or create a tag",
+    "createNamed": "Create tag \"{{name}}\""
   }
 }
