@@ -21,7 +21,7 @@ import { copyIdOf } from '@/services/broadcasts';
 import { mappingComplete } from '@/services/crm/campaigns';
 import { describeCrmError } from '@/services/crm/client';
 import { parseTemplateForSend, slotsOf, slotSamples } from '@/services/crm/whatsapp';
-import { audienceOf, headerLinkOf, sendInThread, type ThreadSnap } from '@/services/threadSend';
+import { audienceOf, headerLinkOf, sendInThread, templateMediaLink, type ThreadSnap } from '@/services/threadSend';
 import type { VariableSource } from '@/stores/whatsapp';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -58,6 +58,8 @@ export function ThreadComposer({
   const [when, setWhen] = useState<'now' | 'later'>(initialWhen);
   const [at, setAt] = useState(() => new Date(Date.now() + 3600_000));
   const [busy, setBusy] = useState(false);
+  // A media template's header file (its approved one, prepared when the template is picked).
+  const [media, setMedia] = useState<{ link: string | null; busy: boolean; failed: boolean }>({ link: null, busy: false, failed: false });
 
   const parsed = useMemo(() => (tpl ? parseTemplateForSend(tpl) : null), [tpl]);
   const slots = useMemo(() => (parsed ? slotsOf(parsed) : []), [parsed]);
@@ -75,7 +77,8 @@ export function ThreadComposer({
   const problem = (): string | null => {
     if (!tpl) return t('camp.needTemplate');
     if (!canAudience) return t('bthread.noSetup');
-    if (head?.media && !head.link) return t('bthread.needsMedia');
+    if (head?.media && media.busy) return t('bthread.preparingMedia');
+    if (head?.media && !media.link) return t('bthread.needsMedia');
     if (!mappingComplete(tpl, mapping)) return t('wa.fillVariables');
     if (when === 'later' && at.getTime() < Date.now() + 60_000) return t('camp.pastTime');
     return null;
@@ -106,6 +109,7 @@ export function ThreadComposer({
         name: `${rootName} · ${tpl!.name}`,
         audienceLabel,
         at: when === 'later' ? at : null,
+        headerLink: media.link,
       });
       void qc.invalidateQueries({ queryKey: ['broadcasts'] });
       showAlert(
@@ -184,6 +188,12 @@ export function ThreadComposer({
                 onPress={() => {
                   setTpl(x);
                   setMapping({});
+                  const h = headerLinkOf(x);
+                  setMedia({ link: h.link, busy: h.media && !h.link, failed: false });
+                  if (h.media && !h.link && channelId)
+                    void templateMediaLink(channelId, x)
+                      .then((link) => setMedia({ link, busy: false, failed: false }))
+                      .catch(() => setMedia({ link: null, busy: false, failed: true }));
                 }}
                 style={(st) => [
                   styles.tplRow,
@@ -225,10 +235,17 @@ export function ThreadComposer({
                   const m = mapping[`body:${n}`];
                   return m?.kind === 'text' ? m.value : samples[`body:${n}`];
                 }}
-                mediaUri={head?.link ?? undefined}
+                mediaUri={media.link ?? undefined}
               />
             ) : null}
-            {head?.media && !head.link ? (
+            {head?.media && media.busy ? (
+              <Row gap={8}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text variant="caption" tone="muted">
+                  {t('bthread.preparingMedia')}
+                </Text>
+              </Row>
+            ) : head?.media && media.failed ? (
               <Text variant="caption" tone="warning">
                 {t('bthread.needsMedia')}
               </Text>

@@ -2091,13 +2091,14 @@
     "fullSetup": "Full setup",
     "when": "When",
     "noSetup": "This broadcast's saved audience isn't available here. Use Full setup to choose who gets it.",
-    "needsMedia": "This template needs a header file. Use Full setup to add one.",
+    "needsMedia": "This template's header file couldn't be prepared. Use Full setup to add one.",
     "sendQ": "Send this template now?",
     "scheduleQ": "Schedule this template?",
     "sendBody": "{{name}} goes to {{count}} people now.",
     "scheduleBody": "{{name}} goes to {{count}} people on {{when}}.",
     "sentDone": "Sent",
     "scheduledDone": "Scheduled for {{when}}",
-    "doneBody": "{{count}} people. It shows in this chat with its numbers."
+    "doneBody": "{{count}} people. It shows in this chat with its numbers.",
+    "preparingMedia": "Preparing the template's image…"
   }
 }

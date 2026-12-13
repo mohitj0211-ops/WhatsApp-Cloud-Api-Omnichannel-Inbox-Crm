@@ -10,7 +10,17 @@ import { copyIdOf, getDraft, saveDraft, sendBroadcast, triggerBroadcast } from '
 import { claimTracking, prepareCampaign, type CampaignAudience, type CampaignDraft, type RetargetGroup } from '@/services/crm/campaigns';
 import type { LeadFilter } from '@/lib/filters';
 import type { VariableSource } from '@/stores/whatsapp';
-import { parseTemplateForSend, reusableHeaderUrl, senderContext, slotsOf, slotSamples } from '@/services/crm/whatsapp';
+import {
+  parseTemplate,
+  parseTemplateForSend,
+  reusableHeaderUrl,
+  senderContext,
+  slotsOf,
+  slotSamples,
+  uploadSendMedia,
+  type MediaFormat,
+} from '@/services/crm/whatsapp';
+import { addToLibrary, unwrapMultipart } from '@/services/mediaLibrary';
 
 /** The part of the campaign wizard's saved setup a follow-up needs. */
 export type ThreadSnap = {
@@ -55,6 +65,25 @@ export const headerLinkOf = (template: Template) => {
   return { media, link: media ? reusableHeaderUrl(parsed) || null : null, format: parsed.header.format };
 };
 
+/**
+ * A media header's file, ready to send: the template's own approved file, fetched once and hosted
+ * like an upload (as the campaign wizard does), and kept in the channel's library.
+ */
+export const templateMediaLink = async (channelId: string, template: Template): Promise<string> => {
+  const h = headerLinkOf(template);
+  if (!h.media) return '';
+  if (h.link) return h.link;
+  const sample = parseTemplate(template.components).header.mediaUrl;
+  if (!sample) throw new Error('needsMedia');
+  const format = h.format as MediaFormat;
+  const blob = await unwrapMultipart(await (await fetch(sample)).blob());
+  const ext = format === 'IMAGE' ? 'jpg' : format === 'VIDEO' ? 'mp4' : 'pdf';
+  const name = `${template.name}.${ext}`;
+  const link = await uploadSendMedia(format, { uri: sample, name, mimeType: blob.type || 'application/octet-stream', size: blob.size, file: blob });
+  await addToLibrary(channelId, { link, name, format, size: blob.size, mime: blob.type }).catch(() => undefined);
+  return link;
+};
+
 export const sendInThread = async (o: {
   channelId: string;
   rootId: string;
@@ -65,10 +94,13 @@ export const sendInThread = async (o: {
   audienceLabel: string;
   /** Null: send now. */
   at: Date | null;
+  /** The header file for a media template (from `templateMediaLink`). */
+  headerLink?: string | null;
 }) => {
   const audience = audienceOf(o.snap);
   if (!audience) throw new Error('noAudience');
-  const h = headerLinkOf(o.template);
+  const base = headerLinkOf(o.template);
+  const h = { ...base, link: base.media ? o.headerLink || base.link : null };
   if (h.media && !h.link) throw new Error('needsMedia');
   const d: CampaignDraft = {
     name: o.name,
