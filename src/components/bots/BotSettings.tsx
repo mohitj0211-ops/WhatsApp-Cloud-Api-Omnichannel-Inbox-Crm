@@ -83,7 +83,7 @@ export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, s
         {triggers.keywords.map((k) => (
           <View key={k.id} style={[styles.kw, { borderColor: colors.border }]}>
             <Chips value={k.match} options={[['is', 'Exactly'], ['contains', 'Contains'], ['starts', 'Starts with']]} onChange={(m) => setKw(k.id, { match: m as Keyword['match'] })} />
-            <Box value={k.words.join(', ')} placeholder="Words, separated by commas: hi, hello, menu" onChangeText={(v) => setKw(k.id, { words: v.split(',').map((w) => w.trimStart()).filter((w, i, a) => w || i === a.length - 1) })} />
+            <WordsBox words={k.words} onChange={(words) => setKw(k.id, { words })} />
             {triggers.keywords.length > 1 ? (
               <Pressable onPress={() => onTriggers({ ...triggers, keywords: triggers.keywords.filter((x) => x.id !== k.id) })} style={{ alignSelf: 'flex-end' }}>
                 <Text variant="micro" tone="danger" weight="600">Remove</Text>
@@ -159,6 +159,18 @@ const EV: Record<string, string> = {
   off: 'switched off',
   error: 'error',
 };
+
+/** Keeps the text exactly as typed; the words are what's between the commas. */
+function WordsBox({ words, onChange }: { words: string[]; onChange: (w: string[]) => void }) {
+  const [raw, setRaw] = useState(words.join(', '));
+  return (
+    <Box
+      value={raw}
+      placeholder="Words, separated by commas: hi, hello, menu"
+      onChangeText={(v) => { setRaw(v); onChange(v.split(',').map((w) => w.trim()).filter(Boolean)); }}
+    />
+  );
+}
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
