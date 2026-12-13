@@ -1,7 +1,7 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { FIELD_LABEL, OPS, STEP_META, fieldsIn, opLabel, uid } from '@/lib/botFlow';
@@ -377,7 +377,7 @@ function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageI
       ) : (
         <>
           <Box value={q} placeholder={tq.isLoading ? 'Loading templates…' : 'Search approved templates'} onChangeText={setQ} />
-          <View style={{ gap: 6, maxHeight: 260 }}>
+          <ScrollView style={{ maxHeight: 260 }} contentContainerStyle={{ gap: 6 }} nestedScrollEnabled>
             {list.map((t) => (
               <Pressable key={t.id} onPress={() => pick(t)} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                 <Text variant="caption" weight="600">{t.name}</Text>
@@ -385,7 +385,7 @@ function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageI
               </Pressable>
             ))}
             {!tq.isLoading && !list.length ? <Hint>No approved templates match.</Hint> : null}
-          </View>
+          </ScrollView>
         </>
       )}
       {item.preview ? <Text variant="caption" tone="muted" numberOfLines={6}>{item.preview}</Text> : null}
