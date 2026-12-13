@@ -48,7 +48,11 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
   const clicks = useQueries({
     queries: items.map((b) => ({
       queryKey: ['campaign-clicks-count', channelId, b.id],
-      queryFn: () => clicksFor(channelId!, { campaign: b.id }).then((r) => ({ people: new Set(r.clicks.map((c) => c.n)).size, tracked: !!r.tracked || r.clicks.length > 0 })),
+      queryFn: () =>
+        clicksFor(channelId!, { campaign: b.id }).then((r) => ({
+          people: new Set(r.clicks.map((c) => c.n)).size,
+          tracked: !!r.tracked || r.clicks.length > 0,
+        })),
       enabled: !!channelId,
       staleTime: 60_000,
     })),
@@ -71,7 +75,11 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
     <View style={{ flex: 1, backgroundColor: wall }}>
       <Row gap={10} style={[styles.head, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         {!desktop ? (
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/inbox'))} hitSlop={10} accessibilityLabel={t('common.back')}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/inbox'))}
+            hitSlop={10}
+            accessibilityLabel={t('common.back')}
+          >
             <ArrowLeft size={22} color={colors.text} />
           </Pressable>
         ) : null}
@@ -124,18 +132,20 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                   </Text>
                 </Row>
                 {parsed ? (
-                  <TemplatePreview
-                    template={parsed}
-                    bare
-                    values={(n) => vals?.[`body:${n}`] || undefined}
-                    headerValues={(n) => vals?.[`header:${n}`] || undefined}
-                    mediaUri={b.header ?? undefined}
-                    meta={
-                      <Text variant="micro" style={{ color: scheme === 'dark' ? '#8696A0' : '#667781', letterSpacing: 0 }}>
-                        {time(when)}
-                      </Text>
-                    }
-                  />
+                  <View style={[styles.bubble, { backgroundColor: scheme === 'dark' ? '#005C4B' : '#D9FDD3' }]}>
+                    <TemplatePreview
+                      template={parsed}
+                      bare
+                      values={(n) => vals?.[`body:${n}`] || undefined}
+                      headerValues={(n) => vals?.[`header:${n}`] || undefined}
+                      mediaUri={b.header ?? undefined}
+                      meta={
+                        <Text variant="micro" style={{ color: scheme === 'dark' ? '#8696A0' : '#667781', letterSpacing: 0 }}>
+                          {time(when)}
+                        </Text>
+                      }
+                    />
+                  </View>
                 ) : (
                   <View style={[styles.plain, { backgroundColor: scheme === 'dark' ? '#005C4B' : '#D9FDD3' }]}>
                     <Text variant="caption">{t('bthread.templateNamed', { name: b.template })}</Text>
@@ -160,7 +170,13 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                     <Stat label={t('bthread.replied')} n={s.replied} sub={pct(s.replied)} color="#7C3AED" />
                     <Stat label={t('bthread.failed')} n={s.failed} sub={pct(s.failed)} color={colors.danger} />
                     {c?.tracked ? (
-                      <Stat label={t('bthread.clicks')} n={c.people} sub={pct(c.people)} color="#D97706" icon={<MousePointerClick size={11} color="#D97706" />} />
+                      <Stat
+                        label={t('bthread.clicks')}
+                        n={c.people}
+                        sub={pct(c.people)}
+                        color="#D97706"
+                        icon={<MousePointerClick size={11} color="#D97706" />}
+                      />
                     ) : null}
                   </Row>
                 ) : (
@@ -214,7 +230,18 @@ const styles = StyleSheet.create({
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   chip: { alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8, marginVertical: 6 },
   plain: { padding: 10, borderRadius: 10 },
-  stats: { alignSelf: 'center', width: '100%', maxWidth: 560, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 10, gap: 8, marginTop: 2, marginBottom: 8 },
+  bubble: { borderRadius: 8, borderTopRightRadius: 2, padding: 3, overflow: 'hidden' },
+  stats: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 560,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+    marginTop: 2,
+    marginBottom: 8,
+  },
   stat: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, minWidth: 78 },
   foot: { alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -255,7 +282,10 @@ export function BroadcastList({ selected, onOpen }: { selected?: string | null; 
             onPress={() => onOpen(b.id)}
             style={(s) => [
               styles.row,
-              { borderBottomColor: colors.border, backgroundColor: on ? colors.primarySoft : (s as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' },
+              {
+                borderBottomColor: colors.border,
+                backgroundColor: on ? colors.primarySoft : (s as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent',
+              },
             ]}
           >
             <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
@@ -271,7 +301,12 @@ export function BroadcastList({ selected, onOpen }: { selected?: string | null; 
                 </Text>
               </Row>
               <Text variant="caption" tone="muted" numberOfLines={1}>
-                {[last.template, t('bthread.people', { count: b.receivers }), n > 1 ? t('bthread.messages', { count: n }) : '', st !== 'completed' && st !== 'sending' ? t(`camp.state.${st}`, { defaultValue: st }) : '']
+                {[
+                  last.template,
+                  t('bthread.people', { count: b.receivers }),
+                  n > 1 ? t('bthread.messages', { count: n }) : '',
+                  st !== 'completed' && st !== 'sending' ? t(`camp.state.${st}`, { defaultValue: st }) : '',
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
