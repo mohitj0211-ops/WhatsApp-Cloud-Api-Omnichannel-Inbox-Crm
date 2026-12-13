@@ -6,6 +6,10 @@ Allow: /login
 Allow: /signup
 Allow: /forgot-password
 Allow: /accept-invite
+Allow: /about
+Allow: /privacy
+Allow: /terms
+Allow: /data-deletion
 Disallow: /
 
 Sitemap: https://dialerapp.com.bot/sitemap.xml
