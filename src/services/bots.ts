@@ -276,7 +276,7 @@ export const crmQueue = (c: string) => call<{ rows: CrmJob[] }>(`${base(c)}/botc
 export const crmAck = (c: string, items: { id: string; ok: boolean; err?: string }[]) => call(`${base(c)}/botcrm/ack`, { items });
 
 // ---------- Meta Ads connection ----------
-export type MetaStatus = { connected: boolean; accountId?: string; accountName?: string; datasetId?: string; via?: string; at?: number; user?: string; appId?: string; configId?: string };
+export type MetaStatus = { connected: boolean; accountId?: string; accountName?: string; business?: string; datasetId?: string; via?: string; at?: number; user?: string; appId?: string; configId?: string };
 export type MetaChoice = { choose: { id: string; name: string; active: boolean }[] };
 export type MetaAds = { account: string; campaigns: { id: string; name: string; objective: string; active: boolean; adsets: { id: string; name: string; ads: { id: string; name: string; status: string }[] }[] }[] };
 export const metaStatus = (c: string) => call<MetaStatus>(`${base(c)}/meta`);
