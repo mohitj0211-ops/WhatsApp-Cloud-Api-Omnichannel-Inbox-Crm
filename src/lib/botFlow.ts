@@ -12,7 +12,7 @@ export const STEP_META: Record<StepType, { label: string; color: string; hint: s
   message: { label: 'Send message', color: '#0050C8', hint: 'Text, buttons, list, image, video, file or link' },
   question: { label: 'Ask a question', color: '#7C3AED', hint: 'Wait for an answer and save it' },
   condition: { label: 'Condition', color: '#0D9488', hint: 'Go different ways by what you know' },
-  action: { label: 'Action', color: '#D97706', hint: 'Save a field, hand over to a human, call a webhook' },
+  action: { label: 'Action', color: '#D97706', hint: 'CRM fields and tags, Google Sheets, webhooks, team alerts and more' },
   delay: { label: 'Wait', color: '#64748B', hint: 'Pause, then continue' },
   split: { label: 'A/B split', color: '#DB2777', hint: 'Send people down random paths' },
   goto: { label: 'Go to step', color: '#475569', hint: 'Jump to another step' },

@@ -111,8 +111,9 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
       const x1 = p.x + CARD_W, y1 = p.y + dy;
       const t = pos[o.next];
       const x2 = t.x, y2 = t.y + 22;
-      const back = x2 <= x1;
-      const dx = back ? 140 : Math.max(50, (x2 - x1) / 2);
+      // A real loop (target in an earlier column, above or level) goes around underneath; anything else is a plain S-curve.
+      const back = x2 <= x1 - CARD_W && y2 <= y1 + 40;
+      const dx = back ? 140 : Math.max(60, Math.abs(x2 - x1) / 2);
       const d = back
         ? `M${x1},${y1} C${x1 + dx},${y1} ${x1 + dx},${Math.max(y1, y2) + 120} ${(x1 + x2) / 2},${Math.max(y1, y2) + 120} S${x2 - dx},${y2} ${x2},${y2}`
         : `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
