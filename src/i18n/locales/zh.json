@@ -542,7 +542,8 @@
       "mine": "Mine",
       "unassigned": "未分配",
       "needs": "Needs reply",
-      "closed": "Closed"
+      "closed": "Closed",
+      "broadcasts": "Broadcasts"
     },
     "empty": "暂无聊天",
     "emptyBody": "新的 WhatsApp 对话到达后会显示在这里。",
@@ -1826,7 +1827,8 @@
     "noClicks": "Nobody has tapped the link yet.",
     "taps_one": "{{count}} tap",
     "taps_other": "{{count}} taps",
-    "campaignOn": "Link buttons open your page through go.starbuz.co, so the report shows who tapped and when. Links inside the message text are sent exactly as typed."
+    "campaignOn": "Link buttons open your page through go.starbuz.co, so the report shows who tapped and when. Links inside the message text are sent exactly as typed.",
+    "noneTracked": "No tracked links in this message. Only link buttons of templates made in WA Starbuz with \"Track link clicks\" on are counted; other links (like a button that opens your site directly) can't be counted."
   },
   "tplPage": {
     "noChannel": "No WhatsApp channel yet",
@@ -2043,5 +2045,27 @@
   "tags": {
     "searchOrCreate": "Search or create a tag",
     "createNamed": "Create tag \"{{name}}\""
+  },
+  "bthread": {
+    "notFound": "This broadcast isn't in the list any more.",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "messages_one": "{{count}} message",
+    "messages_other": "{{count}} messages",
+    "templateNamed": "Template: {{name}}",
+    "scheduledFor": "Scheduled for {{when}} · to {{count}} people",
+    "notSent": "Not sent yet · {{count}} people ready",
+    "cancelled": "Cancelled",
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "read": "Read",
+    "replied": "Replied",
+    "failed": "Failed",
+    "clicks": "Link clicks",
+    "fullReport": "Full report",
+    "footHint_one": "Broadcast to {{count}} person. Send another template to the same people only when you want to.",
+    "footHint_other": "Broadcast to {{count}} people. Send another template to the same people only when you want to.",
+    "sendAnother": "Send another template",
+    "none": "No broadcasts yet. Campaigns you send show here as chats."
   }
 }

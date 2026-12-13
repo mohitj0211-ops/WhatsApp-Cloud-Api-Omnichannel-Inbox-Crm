@@ -30,6 +30,8 @@ export type Broadcast = {
   /** Status and times from the old panel's list (the relay list adds it). */
   live?: { status: 'ready' | 'scheduled' | 'sending' | 'completed' | 'cancelled'; startedAt: number | null; completedAt: number | null };
   values?: Record<string, string>;
+  /** A follow-up sent from an inbox broadcast thread: that thread's first broadcast. */
+  thread?: string | null;
 };
 export type BroadcastState = {
   status: 'ready' | 'scheduled' | 'sending' | 'completed' | 'cancelled';
@@ -82,7 +84,8 @@ export const connectorCall = async <T>(path: string, body?: unknown): Promise<T>
 };
 
 export type SaveReply = { field: string; map: Record<string, string> };
-export type BroadcastMeta = { name: string; values: Record<string, string>; header?: string | null; audience: string; skipped: number; saveReply?: SaveReply | null };
+/** `thread`: the first broadcast of the inbox thread this one was sent from (a follow-up to the same people). */
+export type BroadcastMeta = { name: string; values: Record<string, string>; header?: string | null; audience: string; skipped: number; saveReply?: SaveReply | null; thread?: string | null };
 
 /**
  * Sets up a broadcast with its recipients, ready to send: nothing goes out

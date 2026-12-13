@@ -542,7 +542,8 @@
       "mine": "Mine",
       "unassigned": "किसी को नहीं सौंपे",
       "needs": "Needs reply",
-      "closed": "बंद"
+      "closed": "बंद",
+      "broadcasts": "ब्रॉडकास्ट"
     },
     "empty": "अभी कोई चैट नहीं",
     "emptyBody": "नई WhatsApp बातचीत आते ही यहाँ दिखेगी।",
@@ -1826,7 +1827,8 @@
     "noClicks": "Nobody has tapped the link yet.",
     "taps_one": "{{count}} tap",
     "taps_other": "{{count}} taps",
-    "campaignOn": "लिंक बटन go.starbuz.co से आपका पेज खोलते हैं, ताकि रिपोर्ट में दिखे किसने कब टैप किया। मैसेज के अंदर के लिंक जैसे लिखे हैं वैसे ही जाते हैं।"
+    "campaignOn": "लिंक बटन go.starbuz.co से आपका पेज खोलते हैं, ताकि रिपोर्ट में दिखे किसने कब टैप किया। मैसेज के अंदर के लिंक जैसे लिखे हैं वैसे ही जाते हैं।",
+    "noneTracked": "इस मैसेज में कोई ट्रैक होने वाला लिंक नहीं था। सिर्फ़ WA Starbuz में \"लिंक क्लिक ट्रैक करें\" चालू रखकर बनाए गए टेम्पलेट के लिंक बटन गिने जाते हैं; बाकी लिंक सीधे वेबसाइट खोलते हैं।"
   },
   "tplPage": {
     "noChannel": "No WhatsApp channel yet",
@@ -2043,5 +2045,27 @@
   "tags": {
     "searchOrCreate": "Search or create a tag",
     "createNamed": "Create tag \"{{name}}\""
+  },
+  "bthread": {
+    "notFound": "यह ब्रॉडकास्ट अब सूची में नहीं है।",
+    "people_one": "{{count}} व्यक्ति",
+    "people_other": "{{count}} लोग",
+    "messages_one": "{{count}} मैसेज",
+    "messages_other": "{{count}} मैसेज",
+    "templateNamed": "टेम्पलेट: {{name}}",
+    "scheduledFor": "{{when}} के लिए शेड्यूल · {{count}} लोगों को",
+    "notSent": "अभी भेजा नहीं · {{count}} लोग तैयार",
+    "cancelled": "रद्द",
+    "sent": "भेजे",
+    "delivered": "पहुंचे",
+    "read": "पढ़े",
+    "replied": "जवाब",
+    "failed": "फेल",
+    "clicks": "लिंक क्लिक",
+    "fullReport": "पूरी रिपोर्ट",
+    "footHint_one": "{{count}} व्यक्ति को ब्रॉडकास्ट। चाहें तो इन्हीं लोगों को दूसरा टेम्पलेट भेजें।",
+    "footHint_other": "{{count}} लोगों को ब्रॉडकास्ट। चाहें तो इन्हीं लोगों को दूसरा टेम्पलेट भेजें।",
+    "sendAnother": "दूसरा टेम्पलेट भेजें",
+    "none": "अभी कोई ब्रॉडकास्ट नहीं। भेजे गए कैंपेन यहाँ चैट की तरह दिखेंगे।"
   }
 }

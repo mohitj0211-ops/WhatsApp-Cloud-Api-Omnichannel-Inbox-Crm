@@ -49,8 +49,21 @@ export function CampaignClicks({ channelId, campaignId, delivered }: { channelId
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
-  // Nothing tracked in this campaign (its template has no tracked links): say nothing.
-  if (!q.isLoading && !q.error && !q.data?.tracked && !q.data?.clicks.length) return null;
+  // Nothing tracked in this campaign: say why, so an empty report isn't a mystery.
+  if (!q.isLoading && !q.error && !q.data?.tracked && !q.data?.clicks.length)
+    return (
+      <Card style={{ gap: 6 }}>
+        <Row gap={8}>
+          <MousePointerClick size={18} color={colors.textMuted} />
+          <Text variant="h3" style={{ flex: 1 }}>
+            {t('track.clicksTitle')}
+          </Text>
+        </Row>
+        <Text variant="caption" tone="muted">
+          {t('track.noneTracked')}
+        </Text>
+      </Card>
+    );
   const base = delivered || q.data?.tracked || 0;
   return (
     <Card style={{ gap: 10 }}>

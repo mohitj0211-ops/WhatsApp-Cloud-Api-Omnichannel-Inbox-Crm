@@ -160,7 +160,7 @@ function NewCampaign() {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string; edit?: string }>();
+  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string; edit?: string; thread?: string }>();
   const [selectedIds, setSelectedIds] = useState<string[]>(() => readIds(params.leadIds));
   const config = useWhatsAppConfig();
   const channels = useWaChannels();
@@ -492,6 +492,8 @@ function NewCampaign() {
             audience: [audienceLabel, countLabel].filter(Boolean).join(' · '),
             skipped: prep.optedOut,
             saveReply: saveField && replyButtons.length ? { field: saveField, map: Object.fromEntries(replyButtons.map((b) => [b, (replyMap[b] ?? '').trim() || b])) } : null,
+            // Sent from an inbox broadcast thread: it joins that thread.
+            thread: isBroadcastId(params.thread) ? params.thread : null,
           },
           prep.legacy,
           when === 'later' ? at : undefined,
