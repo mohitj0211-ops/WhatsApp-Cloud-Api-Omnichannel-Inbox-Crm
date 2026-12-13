@@ -17,6 +17,7 @@ const raw = {
   EXPO_PUBLIC_CPASS_BASE_URL: clean(process.env.EXPO_PUBLIC_CPASS_BASE_URL),
   EXPO_PUBLIC_SDK_CLIENT_ID: clean(process.env.EXPO_PUBLIC_SDK_CLIENT_ID),
   EXPO_PUBLIC_ACCESS_ID: clean(process.env.EXPO_PUBLIC_ACCESS_ID),
+  EXPO_PUBLIC_EXTRA_ACCESS_IDS: clean(process.env.EXPO_PUBLIC_EXTRA_ACCESS_IDS),
   EXPO_PUBLIC_APP_ORIGIN: clean(process.env.EXPO_PUBLIC_APP_ORIGIN),
   EXPO_PUBLIC_INBOX_URL: clean(process.env.EXPO_PUBLIC_INBOX_URL),
   EXPO_PUBLIC_FIREBASE_VAPID_KEY: clean(process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY),
@@ -36,6 +37,12 @@ export const env = {
    * in with it, and the Access ID screen never shows. Empty: users choose one per account.
    */
   fixedAccessId: raw.EXPO_PUBLIC_ACCESS_ID,
+  /**
+   * More partner panels this build also serves (comma-separated Access IDs). Sign-in tries the
+   * fixed one and then these with the same email and password, so users of every panel use the
+   * same login page. Only used together with a fixed Access ID.
+   */
+  extraAccessIds: raw.EXPO_PUBLIC_EXTRA_ACCESS_IDS.split(',').map((x) => x.trim()).filter(Boolean),
   ssoUrl: raw.EXPO_PUBLIC_SSO_URL,
   ssoProjectId: projectId,
   cpassBaseUrl: raw.EXPO_PUBLIC_CPASS_BASE_URL,

@@ -19,7 +19,7 @@ import { useWhatsAppStore } from './whatsapp';
 import { useSettingsStore } from './settings';
 import { usePinStore } from '@/services/inbox/pins';
 import { removePin, unlock } from './appLock';
-import { getAuthAccessId, labelAccessId, registerTokenAccess, setAuthAccessId } from '@/services/accessId';
+import { getAuthAccessId, labelAccessId, registerTokenAccess, setAuthAccessId, signInOrder } from '@/services/accessId';
 import { configureSessionCheck } from '@/services/sessionExpiry';
 import {
   activeSession,
@@ -52,7 +52,8 @@ type AuthState = {
   boot: () => Promise<void>;
   /** `accessId` defaults to the one the sign-in screens chose. */
   adoptToken: (token: string, accessId?: string) => Promise<AccountSession>;
-  login: (email: string, password: string, captchaToken?: string) => Promise<void>;
+  /** `nextCaptcha` gives a fresh captcha token when the sign-in is tried on another partner panel. */
+  login: (email: string, password: string, captchaToken?: string, nextCaptcha?: () => Promise<string | undefined>) => Promise<void>;
   verifyOtp: (code: string, captchaToken?: string) => Promise<void>;
   chooseAccount: (accountId: string) => Promise<void>;
   /** Replaces the active session with another workspace (used when access was lost). */
@@ -170,9 +171,29 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return session;
   },
 
-  login: async (email, password, captchaToken) => {
+  login: async (email, password, captchaToken, nextCaptcha) => {
     set({ error: null });
-    const res = await sso.login({ email, password, captchaToken });
+    // Users of every partner panel share this login page: try each panel with the same details.
+    const order = signInOrder();
+    let res: Awaited<ReturnType<typeof sso.login>> | null = null;
+    let lastErr: unknown = null;
+    for (let i = 0; i < order.length; i++) {
+      setAuthAccessId(order[i]);
+      try {
+        res = await sso.login({ email, password, captchaToken: i === 0 ? captchaToken : await nextCaptcha?.() });
+        if ((res as { success?: boolean })?.success === false) throw new sso.SsoError((res as { message?: string }).message || 'Wrong email or password');
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        res = null;
+        if (!(e instanceof sso.SsoError)) break; // network trouble: don't try the next panel
+      }
+    }
+    if (!res) {
+      setAuthAccessId(order[0]);
+      throw lastErr ?? new sso.SsoError('Wrong email or password');
+    }
     if (res.twoFactorRequired) {
       set({ pending: { kind: '2fa', email, password } });
       return;

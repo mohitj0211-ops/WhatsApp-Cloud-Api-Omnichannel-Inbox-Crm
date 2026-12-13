@@ -73,7 +73,7 @@ export default function LoginScreen() {
     setError(null);
     try {
       const captchaToken = await captcha.getToken();
-      await login(email.trim(), password, captchaToken);
+      await login(email.trim(), password, captchaToken, () => captcha.getToken());
       // The password was accepted (a 2FA or workspace step may still follow).
       if (canRemember) {
         // Never for a PIN-locked account: the saved password would open it without the PIN.

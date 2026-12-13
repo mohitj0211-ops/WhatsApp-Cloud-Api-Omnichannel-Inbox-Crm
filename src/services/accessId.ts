@@ -46,6 +46,13 @@ export const looksLikeAccessId = (id: string) => /^[A-Za-z0-9._:-]{4,120}$/.test
 
 /** The build is for one Access ID (`EXPO_PUBLIC_ACCESS_ID`): nobody picks one. */
 export const ACCESS_LOCKED = !!env.fixedAccessId;
+/** With a fixed Access ID: every partner panel this build serves (the fixed one first). */
+export const PANEL_ACCESS_IDS: string[] = ACCESS_LOCKED ? [env.fixedAccessId, ...env.extraAccessIds.filter((x) => x !== env.fixedAccessId)] : [];
+/** The panels to try a password sign-in on, the one used last first. */
+export const signInOrder = (): string[] => {
+  const cur = getAuthAccessId();
+  return ACCESS_LOCKED ? [cur, ...PANEL_ACCESS_IDS.filter((x) => x !== cur)] : [cur];
+};
 
 let authAccessId: string = kvGlobal().getString(AUTH_KEY) ?? '';
 
@@ -54,13 +61,14 @@ let authAccessId: string = kvGlobal().getString(AUTH_KEY) ?? '';
  * accounts signed in before Access IDs existed; the sign-in screens never
  * show or assume it.
  */
-export const getAuthAccessId = (): string => env.fixedAccessId || authAccessId || env.clientId;
+export const getAuthAccessId = (): string =>
+  ACCESS_LOCKED ? (PANEL_ACCESS_IDS.includes(authAccessId) ? authAccessId : env.fixedAccessId) : authAccessId || env.clientId;
 /** Whether sign-in can start: an Access ID was entered on this device, or the build has one. */
 export const hasChosenAccessId = () => ACCESS_LOCKED || !!authAccessId;
 
 export const setAuthAccessId = (id: string) => {
-  // A fixed Access ID can't be changed (a link or an old account's id is ignored).
-  if (ACCESS_LOCKED) return;
+  // A fixed build only moves between its own panels (a link or an unknown id is ignored).
+  if (ACCESS_LOCKED && !PANEL_ACCESS_IDS.includes(clean(id))) return;
   authAccessId = clean(id);
   if (authAccessId) kvGlobal().set(AUTH_KEY, authAccessId);
   else kvGlobal().remove(AUTH_KEY);
