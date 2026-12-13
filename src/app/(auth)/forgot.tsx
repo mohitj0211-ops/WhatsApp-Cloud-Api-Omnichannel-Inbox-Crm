@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { AuthShell } from '@/components/AuthShell';
 import { useCaptchaField } from '@/components/captcha/useCaptchaField';
 import { Button, GradientDisc, Input, Text } from '@/components/ui';
-import { forgotPassword } from '@/services/sso/client';
+import { acrossPanels, forgotPassword } from '@/services/sso/client';
 import type { Metadata } from 'expo-router/server';
 
 /** Web: this page's title and description for search and link previews. */
@@ -28,8 +28,8 @@ export default function ForgotScreen() {
     setBusy(true);
     setError(null);
     try {
-      const captchaToken = await captcha.getToken();
-      await forgotPassword(email.trim(), captchaToken);
+      // Asked on every partner panel: the one that knows this email sends the link.
+      await acrossPanels((id, tok) => forgotPassword(email.trim(), tok, id), () => captcha.getToken(), true);
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.errorTitle'));

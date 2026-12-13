@@ -13,7 +13,7 @@ import { AuthShell } from '@/components/AuthShell';
 import { useCaptchaField } from '@/components/captcha/useCaptchaField';
 import { Button, Input, Text } from '@/components/ui';
 import { setAuthAccessId } from '@/services/accessId';
-import { resetPassword } from '@/services/sso/client';
+import { acrossPanels, resetPassword } from '@/services/sso/client';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Metadata } from 'expo-router/server';
 
@@ -41,7 +41,8 @@ export default function ResetPassword() {
     setError(null);
     try {
       if (params.access) setAuthAccessId(params.access);
-      await resetPassword(token, password, await captcha.getToken());
+      // The link's token belongs to one panel: use the one that accepts it.
+      await acrossPanels((id, tok) => resetPassword(token, password, tok, id), () => captcha.getToken());
       setDone(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.errorTitle'));

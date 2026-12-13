@@ -28,7 +28,7 @@ import type {
 import { Platform } from 'react-native';
 
 import { env } from '@/config/env';
-import { accessIdForToken, getAuthAccessId } from '@/services/accessId';
+import { accessIdForToken, getAuthAccessId, signInOrder } from '@/services/accessId';
 import { reportUnauthorized } from '@/services/sessionExpiry';
 import { tokenFor, useAccountsStore } from '@/stores/accounts';
 
@@ -188,12 +188,37 @@ export const selectAccount = async (selectionTicket: string, accountId: string):
 
 export const signup = (body: SignupRequest) => requestRaw<AuthResponse>('/auth/signup', json(body));
 
-export const forgotPassword = (email: string, captchaToken?: string) => requestRaw<Envelope>('/auth/forgot-password', json({ email, captchaToken }));
+export const forgotPassword = (email: string, captchaToken?: string, accessId?: string) =>
+  requestRaw<Envelope>('/auth/forgot-password', { ...json({ email, captchaToken }), accessId });
 
-export const resetPassword = (token: string, password: string, captchaToken?: string) =>
-  requestRaw<Envelope>('/auth/reset-password', json({ token, password, captchaToken }));
+/**
+ * Runs a sign-in-page action on every partner panel this build serves (see `signInOrder`), so a
+ * user never has to know which panel they belong to. `all`: each panel is asked (a reset email
+ * goes out from whichever knows the address); otherwise it stops at the first that accepts.
+ * Throws the last error only when no panel accepted.
+ */
+export async function acrossPanels(run: (accessId: string, captchaToken?: string) => Promise<unknown>, nextCaptcha: () => Promise<string | undefined>, all = false): Promise<void> {
+  let ok = false;
+  let lastErr: unknown = null;
+  for (const id of signInOrder()) {
+    try {
+      const res = (await run(id, await nextCaptcha())) as Envelope | undefined;
+      if (res && (res as { success?: boolean }).success === false) throw new SsoError((res as { message?: string }).message || 'Not accepted');
+      ok = true;
+      if (!all) return;
+    } catch (e) {
+      lastErr = e;
+      if (!(e instanceof SsoError)) break;
+    }
+  }
+  if (!ok) throw lastErr ?? new SsoError('Not accepted');
+}
 
-export const verifyEmail = (token: string, captchaToken?: string) => requestRaw<Envelope>('/auth/verify-email', json({ token, captchaToken }));
+export const resetPassword = (token: string, password: string, captchaToken?: string, accessId?: string) =>
+  requestRaw<Envelope>('/auth/reset-password', { ...json({ token, password, captchaToken }), accessId });
+
+export const verifyEmail = (token: string, captchaToken?: string, accessId?: string) =>
+  requestRaw<Envelope>('/auth/verify-email', { ...json({ token, captchaToken }), accessId });
 
 /** Reads `accessToken` out of any envelope shape the auth endpoints return. */
 export const readAccessToken = (res: unknown): string => {

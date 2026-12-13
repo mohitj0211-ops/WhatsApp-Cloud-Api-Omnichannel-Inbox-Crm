@@ -13,7 +13,7 @@ import { AuthShell } from '@/components/AuthShell';
 import { useCaptchaField } from '@/components/captcha/useCaptchaField';
 import { Button, Text } from '@/components/ui';
 import { setAuthAccessId } from '@/services/accessId';
-import { verifyEmail } from '@/services/sso/client';
+import { acrossPanels, verifyEmail } from '@/services/sso/client';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Metadata } from 'expo-router/server';
 
@@ -37,7 +37,7 @@ export default function VerifyEmail() {
     setError(null);
     try {
       if (params.access) setAuthAccessId(params.access);
-      await verifyEmail(token, await captcha.getToken());
+      await acrossPanels((id, tok) => verifyEmail(token, tok, id), () => captcha.getToken());
       setDone(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.errorTitle'));
