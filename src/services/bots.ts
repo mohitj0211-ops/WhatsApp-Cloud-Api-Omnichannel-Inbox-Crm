@@ -11,11 +11,14 @@ import { activeAccountId, tokenFor } from '@/stores/accounts';
 export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto';
 
 export type Choice = { id: string; title: string; desc?: string; next?: string | null; /** Position of a template's quick-reply button. */ index?: number };
+export type MsgHeader = { type: 'none' | 'text' | 'image' | 'video' | 'document'; text?: string; url?: string };
 export type MessageItem =
-  | { id: string; kind: 'text'; text: string; buttons?: Choice[] }
+  | { id: string; kind: 'text'; text: string; buttons?: Choice[]; header?: MsgHeader; footer?: string }
   | { id: string; kind: 'media'; media: 'image' | 'video' | 'document' | 'audio'; url: string; caption?: string; filename?: string }
-  | { id: string; kind: 'list'; text: string; button?: string; rows: Choice[] }
-  | { id: string; kind: 'cta'; text: string; title: string; url: string }
+  | { id: string; kind: 'list'; text: string; button?: string; rows: Choice[]; header?: MsgHeader; footer?: string }
+  | { id: string; kind: 'cta'; text: string; title: string; url: string; header?: MsgHeader; footer?: string }
+  | { id: string; kind: 'location'; lat: string; lng: string; name?: string; address?: string }
+  | { id: string; kind: 'contact'; name: string; phone: string; email?: string }
   | {
       id: string;
       kind: 'template';
@@ -31,7 +34,7 @@ export type MessageItem =
       preview?: string;
       buttons?: Choice[];
     };
-export type QuestionKind = 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice';
+export type QuestionKind = 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice' | 'location' | 'media' | 'regex';
 export type CondOp = 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'gt' | 'lt' | 'is_set' | 'is_not_set' | 'between';
 export type Cond = { field: string; op: CondOp; value?: string };
 export type CondGroup = { id: string; match: 'all' | 'any'; conds: Cond[]; next?: string | null };
@@ -39,11 +42,37 @@ export type ActionItem =
   | { id: string; kind: 'set_field'; key: string; value: string }
   | { id: string; kind: 'clear_field'; key: string }
   | { id: string; kind: 'human'; hours?: number }
-  | { id: string; kind: 'webhook'; url: string; method?: 'POST' | 'GET'; saveTo?: string }
+  | {
+      id: string;
+      kind: 'webhook';
+      url: string;
+      method?: 'POST' | 'GET' | 'PUT';
+      saveTo?: string;
+      headers?: { k: string; v: string }[];
+      bodyMode?: 'all' | 'custom';
+      body?: string;
+      /** Save parts of a JSON answer into fields: path like `data.id` or `slots`. */
+      responseMap?: { path: string; field: string }[];
+    }
+  | {
+      id: string;
+      kind: 'sheets';
+      url: string;
+      sheet?: string;
+      op: 'append' | 'update' | 'lookup';
+      key?: string;
+      keyValue?: string;
+      columns: { col: string; value: string }[];
+      saveRow?: boolean;
+      secret?: string;
+    }
+  | { id: string; kind: 'format'; input: string; op: 'upper' | 'lower' | 'title' | 'trim' | 'first_word' | 'digits' | 'replace' | 'number' | 'date'; from?: string; to?: string; pattern?: string; addDays?: number; saveTo: string }
+  | { id: string; kind: 'typing'; seconds?: number }
+  | { id: string; kind: 'meta_event'; event: string; value?: string; currency?: string }
   | { id: string; kind: 'optout' }
   | { id: string; kind: 'notify'; to: string[]; text: string }
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[] }
-  | { id: string; kind: 'crm_field'; key: string; value: string }
+  | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
   | { id: string; kind: 'assign'; member: string; memberName?: string }
   | { id: string; kind: 'close' };
 
@@ -62,6 +91,14 @@ export type Step =
       attempts?: number;
       expiry?: number;
       skip?: string;
+      header?: MsgHeader;
+      footer?: string;
+      /** Choices built from a field (a list saved by a webhook, a sheet…). */
+      dynamic?: { field: string; path?: string } | null;
+      media?: 'any' | 'image' | 'document' | 'video' | 'audio';
+      pattern?: string;
+      /** Also save the answer to this CRM custom field. */
+      crmField?: string;
       next?: string | null;
       noMatch?: string | null;
       noInput?: string | null;
@@ -87,11 +124,15 @@ export type Trigger = {
   /** Default reply: at most once every N minutes per contact (0 = every time). */
   every?: number;
   adIds?: string[];
+  adsetIds?: string[];
+  campaignIds?: string[];
+  /** Names shown on the card for the picked campaigns / ad sets / ads. */
+  adLabels?: Record<string, string>;
   buttons?: string[];
   /** Inbound webhook: the secret part of its link. */
   secret?: string;
 };
-export type Flow = { start: string | null; steps: Record<string, Step>; triggers?: Trigger[] };
+export type Flow = { start: string | null; steps: Record<string, Step>; triggers?: Trigger[]; /** Card positions the user dragged to (canvas units). Empty = arranged automatically. */ pos?: Record<string, { x: number; y: number }> };
 export type Keyword = { id: string; match: 'is' | 'contains' | 'starts'; words: string[] };
 export type Triggers = { keywords: Keyword[]; fallback: boolean; fallbackEvery: number; anyMessage: boolean; kinds?: TriggerKind[] };
 
@@ -224,3 +265,15 @@ export const recentAds = (c: string) => call<{ rows: SeenAd[] }>(`${base(c)}/bot
 export type CrmJob = { id: string; n: string; name: string; kind: 'tag' | 'crm_field' | 'assign' | 'close'; op?: 'add' | 'remove'; tags?: string[]; key?: string; value?: string; member?: string; at: number; status: string };
 export const crmQueue = (c: string) => call<{ rows: CrmJob[] }>(`${base(c)}/botcrm`).then((r) => r.rows);
 export const crmAck = (c: string, items: { id: string; ok: boolean; err?: string }[]) => call(`${base(c)}/botcrm/ack`, { items });
+
+// ---------- Meta Ads connection ----------
+export type MetaStatus = { connected: boolean; accountId?: string; accountName?: string; datasetId?: string; via?: string; at?: number; user?: string; appId?: string };
+export type MetaChoice = { choose: { id: string; name: string; active: boolean }[] };
+export type MetaAds = { account: string; campaigns: { id: string; name: string; objective: string; active: boolean; adsets: { id: string; name: string; ads: { id: string; name: string; status: string }[] }[] }[] };
+export const metaStatus = (c: string) => call<MetaStatus>(`${base(c)}/meta`);
+export const metaConnect = (c: string, body: { token?: string; accountId?: string }) => call<MetaStatus | MetaChoice>(`${base(c)}/meta/connect`, body);
+export const metaOauth = (c: string, code: string, redirectUri: string) => call<MetaStatus | MetaChoice>(`${base(c)}/meta/oauth`, { code, redirectUri });
+export const metaDisconnect = (c: string) => call<MetaStatus>(`${base(c)}/meta/disconnect`, {});
+export const metaDataset = (c: string, datasetId: string) => call<MetaStatus>(`${base(c)}/meta/dataset`, { datasetId });
+export const metaAds = (c: string, fresh = false) => call<MetaAds>(`${base(c)}/meta/ads${fresh ? '?fresh=1' : ''}`);
+export const sheetsTest = (c: string, url: string, sheet?: string, secret?: string) => call<{ ok: boolean; sheet?: string; columns?: string[]; error?: string }>(`${base(c)}/sheets/test`, { url, sheet, secret });

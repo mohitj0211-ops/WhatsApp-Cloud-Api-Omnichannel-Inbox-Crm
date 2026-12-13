@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, History, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, History, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -431,6 +431,7 @@ export default function BotStudio() {
               onStepMenu={(stepId) => setMenu({ kind: 'step', stepId })}
               onStatPress={(stepId) => router.push(`/(app)/bots/runs?bot=${id}&step=${stepId}`)}
               onTriggerChange={(t) => putTrigger(t)}
+              onMoveCard={(cid, p) => update({ ...flow, pos: { ...(flow.pos ?? {}), [cid]: p } }, `move:${cid}`)}
             />
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
@@ -446,6 +447,10 @@ export default function BotStudio() {
             <Text variant="micro" weight="700" style={{ width: 40, textAlign: 'center' }}>{Math.round(zoom * 100)}%</Text>
             <Pressable onPress={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))} style={styles.zBtn}><Plus size={15} color={colors.text} /></Pressable>
             <Pressable onPress={() => setZoom(1)} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
+            <Pressable onPress={() => { if (flow.pos && Object.keys(flow.pos).length) { update({ ...flow, pos: {} }); toast('Flow arranged'); } else toast('Already arranged'); }} style={[styles.zBtn, { flexDirection: 'row', gap: 4, paddingHorizontal: 8 }]}>
+              <Wand2 size={15} color={colors.primary} />
+              <Text variant="micro" weight="700" tone="primary">Arrange</Text>
+            </Pressable>
           </View>
           {numbers && stats.data ? (
             <View style={[styles.statsBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>

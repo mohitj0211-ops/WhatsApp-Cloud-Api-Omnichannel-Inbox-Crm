@@ -4,7 +4,7 @@
  * edge. An empty dot shows "+": tapping it adds the next step already connected.
  * Lines are drawn from each dot to the step it points at.
  */
-import { CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, HelpCircle, Trash2, Zap } from 'lucide-react-native';
+import { GripHorizontal, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, HelpCircle, Trash2, Zap } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -43,9 +43,12 @@ type Props = {
   onStepMenu: (stepId: string) => void;
   onStatPress?: (stepId: string) => void;
   onTriggerChange: (t: Trigger) => void;
+  /** A card was dragged to a new spot (canvas units). */
+  onMoveCard?: (id: string, p: { x: number; y: number }) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange, onMoveCard }: Props) {
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const { colors } = useTheme();
   const { columns } = useMemo(() => layout(flow), [flow]);
   const reach = useMemo(() => reachable(flow), [flow]);
@@ -65,8 +68,25 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
     }
     maxH = Math.max(maxH, y);
   });
-  const width = PAD * 2 + Math.max(1, columns.length) * (CARD_W + GAP_X);
-  const height = Math.max(maxH + PAD, 600);
+  // Cards the user placed by hand keep their spot; the rest are arranged automatically.
+  for (const [id, p] of Object.entries(flow.pos ?? {})) if (pos[id]) pos[id] = { x: p.x, y: p.y };
+  if (drag && pos[drag.id]) pos[drag.id] = { x: Math.max(0, pos[drag.id].x + drag.dx / zoom), y: Math.max(0, pos[drag.id].y + drag.dy / zoom) };
+  let maxX = 0;
+  for (const [id, p] of Object.entries(pos)) { maxX = Math.max(maxX, p.x + CARD_W); maxH = Math.max(maxH, p.y + (heights[id] ?? 180)); }
+  const width = Math.max(PAD * 2 + Math.max(1, columns.length) * (CARD_W + GAP_X), maxX + GAP_X + PAD);
+  const height = Math.max(maxH + PAD + 200, 600);
+  const grip = (id: string) =>
+    onMoveCard ? (
+      <DragGrip
+        onDrag={(dx, dy) => setDrag({ id, dx, dy })}
+        onDrop={(dx, dy) => {
+          setDrag(null);
+          const p = pos[id];
+          // `pos` here is from the render when the drag started, so it has no drag offset yet.
+          if (p && Math.abs(dx) + Math.abs(dy) > 3) onMoveCard(id, { x: Math.round(Math.max(0, p.x + dx / zoom)), y: Math.round(Math.max(0, p.y + dy / zoom)) });
+        }}
+      />
+    ) : null;
 
   // Lines: from each connected dot to the target card's left side (header height).
   const lines: { d: string; color: string; key: string }[] = [];
@@ -118,6 +138,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
             {(flow.triggers ?? []).map((t) =>
               pos[t.id] ? (
                 <View key={t.id} style={{ position: 'absolute', left: pos[t.id].x, top: pos[t.id].y, width: CARD_W }} onLayout={(e: LayoutChangeEvent) => setHeight(t.id, Math.round(e.nativeEvent.layout.height))}>
+                  {grip(t.id)}
                   <TriggerCard
                     trigger={t}
                     selected={selected === t.id}
@@ -140,6 +161,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     setHeight(s.id, Math.round(e.nativeEvent.layout.height));
                   }}
                 >
+                  {grip(s.id)}
                   <StepCard
                     step={s}
                     isStart={!flow.triggers?.length && flow.start === s.id}
@@ -161,6 +183,29 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
         </Pressable>
       </ScrollView>
     </ScrollView>
+  );
+}
+
+/** The ⠿ handle above a card: drag it to move the card anywhere (web). */
+function DragGrip({ onDrag, onDrop }: { onDrag: (dx: number, dy: number) => void; onDrop: (dx: number, dy: number) => void }) {
+  const { colors } = useTheme();
+  const start = (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const x0 = e.nativeEvent.pageX, y0 = e.nativeEvent.pageY;
+    const move = (ev: PointerEvent) => { ev.preventDefault(); onDrag(ev.pageX - x0, ev.pageY - y0); };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      onDrop(ev.pageX - x0, ev.pageY - y0);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  if (Platform.OS !== 'web') return null;
+  return (
+    <Pressable onPressIn={start} style={[styles.grip, { backgroundColor: colors.surface, borderColor: colors.border }, { cursor: 'grab', userSelect: 'none' } as object]}>
+      <GripHorizontal size={14} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -394,7 +439,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
   const targets = triggerTargets(t);
   const summary =
     t.kind === 'no_match' ? (t.every ? `At most once every ${fmtMinutes(t.every)} per contact` : 'Every time')
-    : t.kind === 'ctwa' ? (t.adIds?.length ? `Ads: ${t.adIds.join(', ')}` : 'Any ad')
+    : t.kind === 'ctwa' ? (() => { const ids = [...(t.campaignIds ?? []), ...(t.adsetIds ?? []), ...(t.adIds ?? [])]; return ids.length ? ids.map((x) => t.adLabels?.[x] ?? x).join(', ') : 'Any ad'; })()
     : t.kind === 'webhook' ? 'Link in the side panel'
     : def?.hint ?? '';
   return (
@@ -465,6 +510,7 @@ export const newChoice = (title = ''): Choice => ({ id: uid('c'), title, next: n
 export { Copy, Trash2 };
 
 const styles = StyleSheet.create({
+  grip: { position: 'absolute', top: -13, right: 44, zIndex: 5, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   card: { borderRadius: 16, overflow: 'visible' },
   startTag: { position: 'absolute', top: -11, left: 14, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, zIndex: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, height: 45 },

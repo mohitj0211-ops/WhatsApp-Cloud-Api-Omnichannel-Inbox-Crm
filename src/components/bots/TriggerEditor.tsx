@@ -8,7 +8,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui';
 import { env } from '@/config/env';
 import { toast } from '@/lib/toast';
-import { recentAds, type Flow, type Trigger } from '@/services/bots';
+import { router } from 'expo-router';
+
+import { metaAds, metaStatus, recentAds, type Flow, type Trigger } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
 import { Box, Chips, Hint, Pill } from './StepEditor';
@@ -32,6 +34,15 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
   const list = (v: string) => v.split(',').map((w) => w.trim()).filter(Boolean);
   const link = `${env.legacyUrl}/bothook/${channelId}/${botId}/${t.secret ?? ''}`;
   const targets = [t.next, ...(t.more ?? [])].filter((x): x is string => !!x && !!flow.steps[x]);
+  const meta = useQuery({ queryKey: ['bots', 'meta', channelId], queryFn: () => metaStatus(channelId), enabled: t.kind === 'ctwa' && !!channelId });
+  const tree = useQuery({ queryKey: ['bots', 'meta-ads', channelId], queryFn: () => metaAds(channelId), enabled: t.kind === 'ctwa' && !!meta.data?.connected, staleTime: 300_000 });
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [adQ, setAdQ] = useState('');
+  const toggle = (k: 'campaignIds' | 'adsetIds' | 'adIds', id: string, label: string) => {
+    const cur = t[k] ?? [];
+    const on = cur.includes(id);
+    onChange({ ...t, [k]: on ? cur.filter((x) => x !== id) : [...cur, id], adLabels: { ...(t.adLabels ?? {}), [id]: label } });
+  };
   const ads = useQuery({ queryKey: ['bots', 'ads', channelId], queryFn: () => recentAds(channelId), enabled: t.kind === 'ctwa' && !!channelId, staleTime: 60000 });
   const Icon = def?.Icon;
   return (
@@ -58,7 +69,36 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Chips value={String(t.every ?? 0)} options={[['0', 'Every time'], ['60', 'Once an hour'], ['1440', 'Once a day'], ['10080', 'Once a week']]} onChange={(v) => onChange({ ...t, every: Number(v) })} />
         </Section>
       ) : null}
-      {t.kind === 'ctwa' ? (
+      {t.kind === 'ctwa' && meta.data?.connected ? (
+        <Section title={`Which campaigns / ad sets / ads · ${meta.data.accountName}`}>
+          <Box value={adQ} placeholder="Search campaigns, ad sets, ads" onChangeText={setAdQ} />
+          {tree.isLoading ? <Hint>Loading your campaigns…</Hint> : null}
+          {(tree.data?.campaigns ?? []).filter((c) => !adQ || [c.name, ...c.adsets.flatMap((a) => [a.name, ...a.ads.map((x) => x.name)])].some((x) => x.toLowerCase().includes(adQ.toLowerCase()))).slice(0, 30).map((c) => (
+            <View key={c.id} style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Pressable onPress={() => setOpen((o) => ({ ...o, [c.id]: !o[c.id] }))} hitSlop={6}><Text variant="caption" tone="muted">{open[c.id] ? '▾' : '▸'}</Text></Pressable>
+                <Pill on={(t.campaignIds ?? []).includes(c.id)} label={`${c.active ? '🟢' : '⚪'} ${c.name}`} onPress={() => toggle('campaignIds', c.id, c.name)} />
+              </View>
+              {open[c.id] ? c.adsets.map((a) => (
+                <View key={a.id} style={{ paddingLeft: 22, gap: 4 }}>
+                  <Pill on={(t.adsetIds ?? []).includes(a.id)} label={`Ad set · ${a.name}`} onPress={() => toggle('adsetIds', a.id, a.name)} />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingLeft: 14 }}>
+                    {a.ads.map((x) => <Pill key={x.id} on={(t.adIds ?? []).includes(x.id)} label={`${x.status === 'ACTIVE' ? '' : '⏸ '}${x.name}`} onPress={() => toggle('adIds', x.id, x.name)} />)}
+                  </View>
+                </View>
+              )) : null}
+            </View>
+          ))}
+          <Hint>Nothing picked = every ad. Pick a campaign to cover all its ad sets and ads, or open it (▸) to pick single ad sets or ads. Ad names and campaigns are saved to {'{{ad_name}}'} and {'{{ad_campaign}}'}.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'ctwa' && meta.data && !meta.data.connected ? (
+        <Section title="Pick by campaign or ad set">
+          <Hint>Connect your Meta ad account to choose campaigns, ad sets and ads by name (like DoubleTick).</Hint>
+          <Pressable onPress={() => router.push('/(app)/bots/meta')}><Text variant="caption" tone="primary" weight="700">Connect Meta Ads →</Text></Pressable>
+        </Section>
+      ) : null}
+      {t.kind === 'ctwa' && !meta.data?.connected ? (
         <Section title="Which ads">
           <Box value={raw} placeholder="Any ad (or ad ids, separated by commas)" onChangeText={(v) => { setRaw(v); onChange({ ...t, adIds: list(v) }); }} />
           {(ads.data ?? []).length ? (

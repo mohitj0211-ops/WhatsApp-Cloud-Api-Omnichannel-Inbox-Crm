@@ -72,7 +72,7 @@ export function outputsOf(s: Step): Out[] {
     case 'action':
       return [
         { key: 'next', label: 'Then', next: s.next, tone: 'main' },
-        ...(s.items.some((a) => a.kind === 'webhook') ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
       ];
     case 'delay':
       return [{ key: 'next', label: s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
@@ -219,6 +219,9 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
         if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
         if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
+        if (a.kind === 'sheets' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the Google Sheet's script link.` });
+        if (a.kind === 'sheets' && a.op !== 'lookup' && !a.columns.some((c) => c.col)) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one column.` });
+        if (a.kind === 'format' && !a.saveTo) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to save the result in.` });
         if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
       }
     if (s.type === 'delay' && !s.until) wait += s.minutes;
@@ -237,7 +240,14 @@ export function fieldsIn(flow: Flow): string[] {
   for (const s of Object.values(flow.steps)) {
     if (s.type === 'question' && s.saveTo) f.add(s.saveTo);
     if (s.type === 'action') for (const a of s.items) if ((a.kind === 'set_field' || a.kind === 'clear_field') && a.key) f.add(a.key);
-    if (s.type === 'action') for (const a of s.items) if (a.kind === 'webhook' && a.saveTo) f.add(a.saveTo);
+    if (s.type === 'action')
+      for (const a of s.items) {
+        if (a.kind === 'webhook' && a.saveTo) f.add(a.saveTo);
+        if (a.kind === 'webhook') for (const m of a.responseMap ?? []) if (m.field) f.add(m.field);
+        if (a.kind === 'format' && a.saveTo) f.add(a.saveTo);
+        if (a.kind === 'sheets' && a.op === 'lookup' && a.saveRow) for (const c of a.columns) if (c.col) f.add(c.col.toLowerCase().replace(/[^a-z0-9_]+/g, '_'));
+      }
+    if (s.type === 'question' && s.kind === 'location' && s.saveTo) f.add(`${s.saveTo}_address`);
     if (s.type === 'condition') for (const g of s.groups) for (const c of g.conds) if (c.field.startsWith('var:') && c.field.length > 4) f.add(c.field.slice(4));
   }
   return [...f].sort();
@@ -293,6 +303,8 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
     const bt = (it.buttons ?? []).map((b) => b.title);
     return [{ id, from: 'bot', text: body, buttons: bt.length ? bt : undefined, step }];
   }
+  if (it.kind === 'location') return [{ id, from: 'bot', text: `📍 ${it.name || 'Location'}${it.address ? ` · ${it.address}` : ''}`, step }];
+  if (it.kind === 'contact') return [{ id, from: 'bot', text: `👤 ${fillVars(it.name, vars) || 'Contact'} · +${fillVars(it.phone, vars).replace(/\D/g, '')}`, step }];
   if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
   const bt = (it.buttons ?? []).map((b) => b.title);
   if (bt.length > 3) return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: 'Choose', rows: bt }, step }];
@@ -315,8 +327,9 @@ export function simRun(flow: Flow, st: SimState, from: string | null | undefined
       if (choiceList(s).length) { s2.wait = { kind: 'choice', tries: 0 }; return { st: s2, out }; }
       id = s.next ?? null;
     } else if (s.type === 'question') {
-      const ch = s.kind === 'choice' ? s.choices ?? [] : [];
-      out.push(
+      const ch = s.kind === 'choice' ? (s.dynamic?.field ? dynSample(s2.vars[s.dynamic.field]) : s.choices ?? []) : [];
+      if (s.kind === 'location') out.push({ id: uid('m'), from: 'bot', text: `${fillVars(s.text, s2.vars)}\n[📍 Send location]`, step: id });
+      else out.push(
         ch.length > 3 || (ch.length && s.display === 'list')
           ? { id: uid('m'), from: 'bot', text: fillVars(s.text, s2.vars), list: { button: s.listButton || 'Choose', rows: ch.map((c) => c.title) }, step: id }
           : { id: uid('m'), from: 'bot', text: fillVars(s.text, s2.vars), buttons: ch.length ? ch.map((c) => c.title) : s.skip ? [s.skip] : undefined, step: id },
@@ -352,7 +365,8 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
   if (a.kind === 'clear_field' && a.key) { delete st.vars[a.key]; out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} cleared` }); }
   if (a.kind === 'human') out.push({ id: uid('n'), from: 'note', text: '👤 Handed over to a human: the bot stays quiet for this contact' });
   if (a.kind === 'webhook') out.push({ id: uid('n'), from: 'note', text: '↗ Webhook is called (not in preview)' });
-  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
+  if (a.kind === 'format' && a.saveTo) { st.vars[a.saveTo] = fillVars(a.input, st.vars); out.push({ id: uid('n'), from: 'note', text: `✎ ${a.saveTo} = ${st.vars[a.saveTo]} (format not applied in preview)` }); }
+  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout', 'sheets', 'meta_event', 'typing'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
 }
 
 export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimState; out: SimBubble[] } {
@@ -367,11 +381,12 @@ export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimStat
   }
   if (s.type === 'question') {
     if (s.skip && norm(text) === norm(s.skip)) return simRun(flow, st, s.next);
-    const ok = s.kind === 'choice' ? !!pick : (VALID[s.kind] ?? VALID.text)(text);
+    const dyn = s.type === 'question' && s.kind === 'choice' && s.dynamic?.field ? dynSample(st.vars[s.dynamic.field]).find((c) => norm(c.title) === norm(text)) : null;
+    const ok = s.kind === 'choice' ? !!(pick || dyn) : s.kind === 'regex' ? (() => { try { return new RegExp(s.pattern || '.+', 'i').test(text.trim()); } catch { return true; } })() : ['location', 'media'].includes(s.kind) ? true : (VALID[s.kind] ?? VALID.text)(text);
     if (ok) {
       const vars = { ...st.vars };
-      if (s.saveTo) vars[s.saveTo] = s.kind === 'choice' ? pick!.title : s.kind === 'phone' ? text.replace(/\D/g, '') : text.trim();
-      const r = simRun(flow, { ...st, vars }, s.kind === 'choice' ? pick!.next : s.next);
+      if (s.saveTo) vars[s.saveTo] = s.kind === 'choice' ? (pick ?? dyn)!.title : s.kind === 'phone' ? text.replace(/\D/g, '') : text.trim();
+      const r = simRun(flow, { ...st, vars }, s.kind === 'choice' && pick ? pick.next : s.next);
       return { st: r.st, out: [...(s.saveTo ? [{ id: uid('n'), from: 'note' as const, text: `✎ ${s.saveTo} = ${vars[s.saveTo]}` }] : []), ...r.out] };
     }
     const tries = st.wait.tries + 1;
@@ -379,6 +394,14 @@ export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimStat
     return { st: { ...st, wait: { ...st.wait, tries } }, out: [{ id: uid('m'), from: 'bot', text: fillVars(s.retry || "Sorry, I didn't get that. Please try again.", st.vars) }] };
   }
   return { st, out: [] };
+}
+
+/** Options a "choices from a field" question would show, for the preview. */
+function dynSample(raw: string | undefined): Choice[] {
+  let list: unknown = raw;
+  try { list = raw ? JSON.parse(raw) : null; } catch { list = String(raw ?? '').split(/\n|,/); }
+  if (!Array.isArray(list) || !list.length) list = ['Option 1', 'Option 2', 'Option 3'];
+  return (list as unknown[]).slice(0, 10).map((x, i) => ({ id: `d${i}`, title: String(typeof x === 'object' && x ? (x as Record<string, unknown>).title ?? (x as Record<string, unknown>).name ?? JSON.stringify(x) : x).trim().slice(0, 24), next: null }));
 }
 
 // ---------- starters ----------
@@ -476,7 +499,12 @@ export function actionSummary(a: ActionItem): string {
     case 'close': return 'Close the chat';
     case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
     case 'optout': return 'Opt the contact out';
-    default: return `Call webhook ${a.url ? (() => { try { return new URL(a.url).host; } catch { return ''; } })() : ''}`;
+    case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} Google Sheet${a.sheet ? ` · ${a.sheet}` : ''}`;
+    case 'format': return `Format → {{${a.saveTo || 'field'}}} (${a.op})`;
+    case 'typing': return `Show “typing…” for ${a.seconds ?? 2}s`;
+    case 'meta_event': return `Tell Meta: ${a.event}`;
+    case 'webhook': return `${a.method ?? 'POST'} ${a.url ? (() => { try { return new URL(a.url).host; } catch { return 'webhook'; } })() : 'webhook'}`;
+    default: return 'Action';
   }
 }
 

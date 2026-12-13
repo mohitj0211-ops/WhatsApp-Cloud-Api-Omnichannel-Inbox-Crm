@@ -7,7 +7,7 @@ import {
   AlarmClock, AtSign, BellRing, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, CornerDownRight, FileSpreadsheet, FileText,
   GitBranch, GitFork, Hand, Hash, Headphones, Hourglass, Image as ImageIcon, Link2, List, ListChecks, LogOut, Megaphone, MessageCircle,
   MessageSquare, MessageSquarePlus, MessageSquareX, Mic, MousePointerClick, PhoneCall, PhoneIncoming, PhoneMissed, Save, Send, ShoppingBag,
-  Sparkles, Sun, Tag, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Video, Webhook, XCircle, Zap, type LucideIcon,
+  Sparkles, Sun, Tag, MapPin, Contact, Paperclip, MoreHorizontal, Type, Database, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Video, Webhook, XCircle, Zap, type LucideIcon,
 } from 'lucide-react-native';
 
 import { newStep, uid } from '@/lib/botFlow';
@@ -103,6 +103,8 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'audio', label: 'Audio', hint: 'A voice note or audio file', Icon: Mic, color: B, from: 'uChat', make: (f) => msg(f, { kind: 'media', media: 'audio', url: '' }, 'Audio') },
       { key: 'cta', label: 'Link button', hint: 'A button that opens a website', Icon: Link2, color: B, from: 'DoubleTick · uChat', make: (f) => msg(f, { kind: 'cta', text: '', title: '', url: '' }, 'Link') },
       { key: 'template', label: 'Send template', hint: 'An approved template, works after 24 h', Icon: Send, color: B, from: 'all', make: (f) => msg(f, { kind: 'template', name: '', language: 'en', params: [] }, 'Template') },
+      { key: 'location', label: 'Location pin', hint: 'Send your shop or venue on the map', Icon: MapPin, color: B, from: 'old panel', make: (f) => msg(f, { kind: 'location', lat: '', lng: '' }, 'Location') },
+      { key: 'contact', label: 'Contact card', hint: 'Share a number they can save', Icon: Contact, color: B, from: 'old panel', make: (f) => msg(f, { kind: 'contact', name: '', phone: '' }, 'Contact card') },
       { key: 'catalog', label: 'Catalogue / product', hint: 'Products from your WhatsApp catalogue', Icon: ShoppingBag, color: B, soon: true, from: 'DoubleTick · uChat' },
     ],
   },
@@ -115,6 +117,10 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'ask_phone', label: 'Ask for phone', hint: 'Checks it is a phone number', Icon: PhoneCall, color: P, from: 'uChat · WA Starbuz', make: (f) => ask(f, 'phone', 'Which number can we call you on?', 'phone', 'Phone') },
       { key: 'ask_number', label: 'Ask for a number', hint: 'Age, budget, quantity…', Icon: Hash, color: P, from: 'uChat', make: (f) => ask(f, 'number', '', '', 'Number') },
       { key: 'ask_date', label: 'Ask for a date', hint: 'Birthday, preferred date…', Icon: CalendarDays, color: P, from: 'uChat', make: (f) => ask(f, 'date', '', 'date', 'Date') },
+      { key: 'ask_location', label: 'Ask for location', hint: '“Send location” button, saves the pin', Icon: MapPin, color: P, from: 'old panel', make: (f) => ask(f, 'location', 'Please share your location 📍', 'location', 'Location') },
+      { key: 'ask_media', label: 'Ask for a photo / file', hint: 'Prescription, ID, screenshot…', Icon: Paperclip, color: P, from: 'old panel', make: (f) => ask(f, 'media', 'Please send the photo or file here', 'file', 'File') },
+      { key: 'ask_dynamic', label: 'Choices from a field', hint: 'Slots or products from a webhook / sheet', Icon: ListChecks, color: P, from: 'old panel', make: (f) => ({ ...ask(f, 'choice', 'Please pick one', 'choice', 'Pick from list'), dynamic: { field: '' } } as Step) },
+      { key: 'ask_regex', label: 'Ask with a pattern', hint: 'PIN code, PAN, order id…', Icon: Hash, color: P, from: 'old panel', make: (f) => ({ ...ask(f, 'regex', '', '', 'Pattern'), pattern: '^[0-9]{6}$' } as Step) },
     ],
   },
   {
@@ -127,6 +133,8 @@ export const ACTION_GROUPS: ActionGroup[] = [
       },
       { key: 'split', label: 'A/B split', hint: 'Send people down random paths', Icon: GitFork, color: T, from: 'uChat', make: (f) => newStep('split', f) },
       { key: 'delay', label: 'Wait', hint: 'Pause for minutes or hours', Icon: Hourglass, color: T, from: 'all', make: (f) => newStep('delay', f) },
+      { key: 'typing', label: 'Typing…', hint: 'Show “typing” for a moment', Icon: MoreHorizontal, color: T, from: 'old panel', make: (f) => act(f, { kind: 'typing', seconds: 2 }, 'Typing') },
+      { key: 'format', label: 'Format text / date', hint: 'Title case, digits, date styles…', Icon: Type, color: T, from: 'old panel', make: (f) => act(f, { kind: 'format', input: '', op: 'title', saveTo: '' }, 'Format') },
       { key: 'goto', label: 'Go to step', hint: 'Jump to another step', Icon: CornerDownRight, color: T, from: 'WA Starbuz · uChat', make: (f) => newStep('goto', f) },
       { key: 'wait_till', label: 'Wait until a date', hint: 'Continue on a date or a saved date', Icon: Timer, color: T, from: 'DoubleTick', make: (f) => ({ ...(newStep('delay', f) as object), name: 'Wait until', until: { date: '', time: '10:00' } } as Step) },
     ],
@@ -135,10 +143,10 @@ export const ACTION_GROUPS: ActionGroup[] = [
     title: 'Contact',
     items: [
       { key: 'set_field', label: 'Save a field', hint: 'Store a value on the contact', Icon: Save, color: O, from: 'all', make: (f) => act(f, { kind: 'set_field', key: '', value: '' }, 'Save field') },
+      { key: 'crm_field_add', label: 'Save to CRM field', hint: 'Fill or create a CRM contact field', Icon: Database, color: O, from: 'DoubleTick · old panel', make: (f) => act(f, { kind: 'crm_field', key: '', value: '' }, 'CRM field') },
       { key: 'clear_field', label: 'Clear a field', hint: 'Empty a saved value', Icon: Trash2, color: O, from: 'DoubleTick · uChat', make: (f) => act(f, { kind: 'clear_field', key: '' }, 'Clear field') },
       { key: 'human', label: 'Talk to a human', hint: 'Bot goes quiet, your team replies', Icon: Hand, color: O, from: 'all', make: (f) => act(f, { kind: 'human', hours: 12 }, 'Hand over') },
       { key: 'tag', label: 'Add / remove tag', hint: 'Tag the contact in the CRM', Icon: Tag, color: O, from: 'all', make: (f) => act(f, { kind: 'tag', op: 'add', tags: [] }, 'Tag') },
-      { key: 'crm_field', label: 'Save to CRM field', hint: 'Write a value to a CRM custom field', Icon: Save, color: O, from: 'DoubleTick · WA Starbuz', make: (f) => act(f, { kind: 'crm_field', key: '', value: '' }, 'CRM field') },
       { key: 'assign', label: 'Assign to agent', hint: 'Give the chat to a teammate', Icon: Headphones, color: O, from: 'all', make: (f) => act(f, { kind: 'assign', member: '' }, 'Assign') },
       { key: 'close', label: 'Close the chat', hint: 'Mark the conversation done', Icon: CircleSlash, color: O, from: 'DoubleTick · uChat', make: (f) => act(f, { kind: 'close' }, 'Close chat') },
       { key: 'optout', label: 'Opt out', hint: 'Stop broadcasts to this contact', Icon: LogOut, color: O, from: 'DoubleTick · uChat', make: (f) => act(f, { kind: 'optout' }, 'Opt out') },
@@ -148,8 +156,9 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     title: 'Data & apps',
     items: [
-      { key: 'webhook', label: 'Call a webhook / API', hint: 'Send the data to Pabbly, Zapier, your server', Icon: Webhook, color: R, from: 'all', make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Webhook') },
-      { key: 'sheets', label: 'Google Sheets', hint: 'Add or update a row', Icon: FileSpreadsheet, color: R, soon: true, from: 'DoubleTick · uChat' },
+      { key: 'webhook', label: 'Webhook / API', hint: 'Send data to Pabbly, Zapier, Make, any app; save the reply', Icon: Webhook, color: R, from: 'all', make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Webhook') },
+      { key: 'sheets', label: 'Google Sheets', hint: 'Add, update or find a row', Icon: FileSpreadsheet, color: R, from: 'DoubleTick · uChat', make: (f) => act(f, { kind: 'sheets', url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] }, 'Google Sheet') },
+      { key: 'meta_event', label: 'Tell Meta (ads)', hint: 'Report a lead / purchase to Meta for CTWA ads', Icon: Megaphone, color: R, from: 'DoubleTick · old panel', make: (f) => act(f, { kind: 'meta_event', event: 'LeadSubmitted' }, 'Meta event') },
     ],
   },
   {

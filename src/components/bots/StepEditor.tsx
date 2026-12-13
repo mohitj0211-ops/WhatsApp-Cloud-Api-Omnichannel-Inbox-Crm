@@ -5,8 +5,13 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { Text } from '@/components/ui';
 import { FIELD_LABEL, OPS, STEP_META, fieldsIn, opLabel, uid } from '@/lib/botFlow';
-import type { ActionItem, Choice, Cond, Flow, MessageItem, QuestionKind, Step } from '@/services/bots';
-import { useTags, useTeam, useTemplates } from '@/hooks/queries';
+import type { ActionItem, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
+import * as Clipboard from 'expo-clipboard';
+
+import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { toast } from '@/lib/toast';
+import { sheetsTest } from '@/services/bots';
+import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
@@ -116,7 +121,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
       {step.items.map((it, i) => (
         <Section
           key={it.id}
-          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.media[0].toUpperCase() + it.media.slice(1)}
+          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.media[0].toUpperCase() + it.media.slice(1)}
           right={
             <Row>
               {step.items.length > 1 ? <IconBtn onPress={() => move(i, -1)}><ArrowUp size={15} color={colors.textMuted} /></IconBtn> : null}
@@ -133,6 +138,22 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
             </>
           ) : it.kind === 'template' ? (
             <TemplateItemEditor item={it} fields={fields} onChange={(t) => set(i, t)} />
+          ) : it.kind === 'location' ? (
+            <>
+              <Row>
+                <Box value={it.lat} placeholder="Latitude, e.g. 19.8762" style={{ flex: 1 }} onChangeText={(lat) => set(i, { ...it, lat })} />
+                <Box value={it.lng} placeholder="Longitude, e.g. 75.3433" style={{ flex: 1 }} onChangeText={(lng) => set(i, { ...it, lng })} />
+              </Row>
+              <Box value={it.name ?? ''} placeholder="Place name (optional)" onChangeText={(name) => set(i, { ...it, name })} />
+              <Box value={it.address ?? ''} placeholder="Address (optional)" onChangeText={(address) => set(i, { ...it, address })} />
+              <Hint>Tip: in Google Maps, long-press the place and copy the two numbers shown.</Hint>
+            </>
+          ) : it.kind === 'contact' ? (
+            <>
+              <TextWithFields value={it.name} placeholder="Name on the card" fields={fields} onChange={(name) => set(i, { ...it, name })} />
+              <Box value={it.phone} placeholder="Phone with country code, e.g. 919876543210" onChangeText={(phone) => set(i, { ...it, phone })} />
+              <Box value={it.email ?? ''} placeholder="Email (optional)" onChangeText={(email) => set(i, { ...it, email })} />
+            </>
           ) : (
             <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
           )}
@@ -142,6 +163,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               <Box value={it.url} placeholder="https://… where it opens" onChangeText={(url) => set(i, { ...it, url })} />
             </>
           ) : null}
+          {it.kind === 'text' || it.kind === 'list' || it.kind === 'cta' ? <HeaderFooter value={it} allowMedia={it.kind !== 'list'} fields={fields} onChange={(x) => set(i, { ...it, ...x } as MessageItem)} /> : null}
           {it.kind === 'list' ? <Box value={it.button ?? ''} placeholder="List button text, e.g. View options" maxLength={20} onChangeText={(button) => set(i, { ...it, button })} /> : null}
           {it.kind === 'text' || it.kind === 'list' ? (
             <ChoicesEditor
@@ -164,6 +186,8 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           <SmallBtn label="+ File" onPress={() => add({ id: uid('i'), kind: 'media', media: 'document', url: '' })} />
           <SmallBtn label="+ Audio" onPress={() => add({ id: uid('i'), kind: 'media', media: 'audio', url: '' })} />
           <SmallBtn label="+ Template" onPress={() => add({ id: uid('i'), kind: 'template', name: '', language: 'en', params: [] })} />
+          <SmallBtn label="+ Location" onPress={() => add({ id: uid('i'), kind: 'location', lat: '', lng: '' })} />
+          <SmallBtn label="+ Contact" onPress={() => add({ id: uid('i'), kind: 'contact', name: '', phone: '' })} />
           <SmallBtn label="+ List" onPress={() => add({ id: uid('i'), kind: 'list', text: '', button: 'View options', rows: [{ id: uid('c'), title: '', next: null }] })} />
           <SmallBtn label="+ Link button" onPress={() => add({ id: uid('i'), kind: 'cta', text: '', title: '', url: '' })} />
         </View>
@@ -194,7 +218,7 @@ function ChoicesEditor({ label, choices, max, hint, withDesc, onChange }: { labe
 }
 
 // ---------- question ----------
-const KINDS: [QuestionKind, string][] = [['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice']];
+const KINDS: [QuestionKind, string][] = [['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern']];
 function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'question' }>; fields: string[]; onChange: (s: Step) => void }) {
   return (
     <>
@@ -205,15 +229,36 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
         <Chips value={step.kind} options={KINDS} onChange={(kind) => onChange({ ...step, kind: kind as QuestionKind, choices: kind === 'choice' ? step.choices?.length ? step.choices : [{ id: uid('c'), title: '', next: null }, { id: uid('c'), title: '', next: null }] : step.choices })} />
         {step.kind === 'choice' ? (
           <>
-            <ChoicesEditor label="Choices" choices={step.choices ?? []} max={10} onChange={(choices) => onChange({ ...step, choices })} />
-            <Chips value={step.display ?? 'buttons'} options={[['buttons', 'Show as buttons'], ['list', 'Show as list']]} onChange={(d) => onChange({ ...step, display: d as 'buttons' | 'list' })} />
+            <Chips value={step.dynamic ? 'dynamic' : step.display ?? 'buttons'} options={[['buttons', 'Buttons'], ['list', 'List'], ['dynamic', 'From a field']]} onChange={(d) => onChange(d === 'dynamic' ? { ...step, dynamic: { field: step.dynamic?.field ?? '' } } : { ...step, dynamic: null, display: d as 'buttons' | 'list' })} />
+            {step.dynamic ? (
+              <>
+                <FieldInput value={step.dynamic.field} fields={fields.filter((f) => !['first_name', 'name', 'number'].includes(f))} placeholder="Field holding the options, e.g. slots" onChange={(field) => onChange({ ...step, dynamic: { ...step.dynamic!, field } })} />
+                <Box value={step.dynamic.path ?? ''} placeholder="Inside the field (optional), e.g. data.items" onChangeText={(path) => onChange({ ...step, dynamic: { ...step.dynamic!, field: step.dynamic!.field, path } })} />
+                <Hint>Use a list saved by a webhook or a sheet (JSON list, or one option per line / comma). Up to 10 options show as a list; the picked one is saved and the “Answered” path runs.</Hint>
+              </>
+            ) : <ChoicesEditor label="Choices" choices={step.choices ?? []} max={10} onChange={(choices) => onChange({ ...step, choices })} />}
+          </>
+        ) : step.kind === 'location' ? (
+          <Hint>Shows a “Send location” button. The pin is saved as “lat,long” and the address to {'{{field_address}}'}.</Hint>
+        ) : step.kind === 'media' ? (
+          <>
+            <Chips value={step.media ?? 'any'} options={[['any', 'Any file'], ['image', 'Photo'], ['document', 'Document'], ['video', 'Video'], ['audio', 'Voice / audio']]} onChange={(m) => onChange({ ...step, media: m as 'any' })} />
+            <Hint>The file’s WhatsApp media id is saved (it opens in the inbox chat).</Hint>
+          </>
+        ) : step.kind === 'regex' ? (
+          <>
+            <Box value={step.pattern ?? ''} placeholder="Pattern, e.g. ^[0-9]{6}$ for a PIN code" onChangeText={(pattern) => onChange({ ...step, pattern })} />
+            <Chips value="" options={[['^[0-9]{6}$', 'PIN code'], ['^[A-Z]{5}[0-9]{4}[A-Z]$', 'PAN'], ['^[0-9]{12}$', '12 digits'], ['^.{10,}$', '10+ letters']]} onChange={(pattern) => onChange({ ...step, pattern })} />
           </>
         ) : (
           <Hint>{step.kind === 'text' ? 'Any reply is accepted.' : `Only a valid ${step.kind} is accepted; otherwise the retry message is sent.`}</Hint>
         )}
+        {step.kind !== 'location' ? <HeaderFooter value={step} allowMedia fields={fields} onChange={(x) => onChange({ ...step, ...x })} /> : null}
       </Section>
       <Section title="Save the answer to">
         <FieldInput value={step.saveTo ?? ''} fields={fields.filter((f) => !['first_name', 'name', 'number'].includes(f))} onChange={(saveTo) => onChange({ ...step, saveTo })} />
+        <Text variant="caption" tone="muted">Also save to a CRM contact field (optional)</Text>
+        <CrmFieldPicker value={step.crmField ?? ''} onChange={(crmField) => onChange({ ...step, crmField })} />
       </Section>
       <Section title="If the answer is wrong">
         <Box value={step.retry ?? ''} placeholder="Retry message" multiline onChangeText={(retry) => onChange({ ...step, retry })} />
@@ -280,7 +325,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
-  ['human', 'Talk to a human'], ['webhook', 'Call a webhook'],
+  ['human', 'Talk to a human'], ['webhook', 'Webhook / API'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'],
 ];
 export const newActionItem = (k: ActionItem['kind']): ActionItem => {
   const id = uid('a');
@@ -294,6 +339,10 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'close': return { id, kind: k };
     case 'notify': return { id, kind: k, to: [], text: 'New lead: {{name}} (+{{number}})' };
     case 'optout': return { id, kind: k };
+    case 'sheets': return { id, kind: k, url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] };
+    case 'format': return { id, kind: k, input: '', op: 'title', saveTo: '' };
+    case 'typing': return { id, kind: k, seconds: 2 };
+    case 'meta_event': return { id, kind: k, event: 'LeadSubmitted' };
     default: return { id, kind: 'webhook', url: '', method: 'POST' };
   }
 };
@@ -319,14 +368,7 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
             </>
           ) : null}
           <CrmActionEditor a={a} fields={fields} onChange={(x) => set(a.id, x)} />
-          {a.kind === 'webhook' ? (
-            <>
-              <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your server)" onChangeText={(url) => set(a.id, { ...a, url })} />
-              <Chips value={a.method ?? 'POST'} options={[['POST', 'POST'], ['GET', 'GET']]} onChange={(m) => set(a.id, { ...a, method: m as 'POST' | 'GET' })} />
-              <Hint>Sends the contact’s number, name and saved fields as JSON. Connect “If it failed” to handle errors.</Hint>
-              <FieldInput value={a.saveTo ?? ''} placeholder="Save the response to a field (optional)" fields={own} onChange={(saveTo) => set(a.id, { ...a, saveTo })} />
-            </>
-          ) : null}
+          <DataActionEditor a={a} fields={fields} own={own} onChange={(x) => set(a.id, x)} />
         </Section>
       ))}
       <View style={styles.wrap}>
@@ -427,9 +469,9 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
   if (a.kind === 'crm_field') {
     return (
       <>
-        <Box value={a.key} placeholder="CRM custom field name, e.g. lead_source" onChangeText={(key) => onChange({ ...a, key })} />
+        <CrmFieldPicker value={a.key} onChange={(key) => onChange({ ...a, key })} />
         <TextWithFields value={a.value} placeholder="Value (can use {{fields}})" fields={fields} onChange={(value) => onChange({ ...a, value })} />
-        <Hint>Saves to the contact in the CRM (the field must exist there). Bot fields stay usable inside the bot either way.</Hint>
+        <Hint>Saves to the contact in the CRM, so it shows in Contacts, filters and broadcasts. A name not in the CRM yet is created as a text field.</Hint>
       </>
     );
   }
@@ -452,6 +494,223 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
         <Box value={nums} placeholder="Team WhatsApp numbers, comma separated" onChangeText={(v) => { setNums(v); onChange({ ...a, to: v.split(/[,\s]+/).map((x) => x.replace(/\D/g, '')).filter(Boolean) }); }} />
         <TextWithFields value={a.text} placeholder="Alert text" fields={fields} onChange={(text) => onChange({ ...a, text })} />
         <Hint>Sent from this number as a normal message, so it reaches a teammate only if they messaged this number in the last 24 hours.</Hint>
+      </>
+    );
+  }
+  return null;
+}
+
+// ---------- header / footer (button & list messages, questions) ----------
+function HeaderFooter({ value, allowMedia, fields, onChange }: { value: { header?: MsgHeader; footer?: string }; allowMedia: boolean; fields: string[]; onChange: (x: { header?: MsgHeader; footer?: string }) => void }) {
+  const [open, setOpen] = useState(!!(value.header?.type && value.header.type !== 'none') || !!value.footer);
+  const h = value.header ?? { type: 'none' as const };
+  if (!open) return <AddLink label="Add a header or footer" onPress={() => setOpen(true)} />;
+  const kinds: [string, string][] = allowMedia ? [['none', 'No header'], ['text', 'Text'], ['image', 'Image'], ['video', 'Video'], ['document', 'Document']] : [['none', 'No header'], ['text', 'Text']];
+  return (
+    <View style={{ gap: 6 }}>
+      <Chips value={h.type} options={kinds} onChange={(type) => onChange({ header: { ...h, type: type as MsgHeader['type'] } })} />
+      {h.type === 'text' ? <TextWithFields value={h.text ?? ''} placeholder="Header text (max 60)" fields={fields} onChange={(text) => onChange({ header: { ...h, text } })} /> : null}
+      {h.type !== 'none' && h.type !== 'text' ? <Box value={h.url ?? ''} placeholder={`https://… ${h.type} link`} onChangeText={(url) => onChange({ header: { ...h, url } })} /> : null}
+      <Box value={value.footer ?? ''} placeholder="Footer (small grey text, optional)" maxLength={60} onChangeText={(footer) => onChange({ footer })} />
+      <Hint>Header and footer show only with buttons or a list.</Hint>
+    </View>
+  );
+}
+
+// ---------- CRM field picker (create on the spot) ----------
+function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: string) => void }) {
+  const fq = useFields();
+  const [q, setQ] = useState('');
+  const [making, setMaking] = useState(false);
+  const [type, setType] = useState<UserFieldType>('text');
+  const all = fq.data ?? [];
+  const cur = all.find((f) => f.slug === value);
+  const list = all.filter((f) => !q || fieldLabel(f).toLowerCase().includes(q.toLowerCase()) || f.slug.includes(q.toLowerCase())).slice(0, 12);
+  const make = async () => {
+    const name = q.trim();
+    if (!name) return;
+    setMaking(true);
+    try {
+      const f = (await createField({ name, type, taken: all.map((x) => x.slug) })) as { slug?: string };
+      await fq.refetch();
+      onChange(f.slug ?? name.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+      setQ('');
+      toast(`CRM field “${name}” created`);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not create the field'); }
+    finally { setMaking(false); }
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      {value ? <Pill on label={`${cur ? fieldLabel(cur) : value} ✕`} onPress={() => onChange('')} /> : null}
+      <Box value={q} placeholder={fq.isLoading ? 'Loading CRM fields…' : 'Search CRM fields, or type a new name'} onChangeText={setQ} />
+      <View style={styles.wrap}>{list.filter((f) => f.slug !== value).map((f) => <Pill key={f.slug} label={fieldLabel(f)} onPress={() => { onChange(f.slug); setQ(''); }} />)}</View>
+      {q.trim() && !all.some((f) => fieldLabel(f).toLowerCase() === q.trim().toLowerCase()) ? (
+        <View style={{ gap: 6 }}>
+          <Chips value={type} options={USER_FIELD_TYPES.filter((t) => !['dropdown', 'multi_select', 'checkbox'].includes(t)).map((t) => [t, t.replace('_', ' ')] as [string, string])} onChange={(t) => setType(t as UserFieldType)} />
+          <SmallBtn label={making ? 'Creating…' : `+ Create CRM field “${q.trim()}”`} onPress={() => void make()} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// ---------- data out: webhook / API, Google Sheets, formatter, typing, Meta ----------
+export const SHEET_SCRIPT = `// WA Starbuz → Google Sheet. Paste in Extensions → Apps Script, then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+const SECRET = ""; // optional: the same word you type in the bot step
+
+function doPost(e) {
+  const b = JSON.parse((e.postData && e.postData.contents) || "{}");
+  if (SECRET && b.secret !== SECRET) return out({ ok: false, error: "wrong secret" });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = b.sheet ? (ss.getSheetByName(b.sheet) || ss.insertSheet(b.sheet)) : ss.getSheets()[0];
+  let cols = head(sh);
+  if (b.op === "ping") return out({ ok: true, sheet: sh.getName(), columns: cols.filter(String) });
+  const row = b.row || {};
+  Object.keys(row).forEach(function (k) { if (cols.indexOf(k) < 0) { cols.push(k); sh.getRange(1, cols.length).setValue(k); } });
+  if (b.op === "lookup" || b.op === "update") {
+    const ki = cols.indexOf(b.key);
+    const data = sh.getDataRange().getValues();
+    for (let r = data.length - 1; ki >= 0 && r >= 1; r--) {
+      if (String(data[r][ki]).trim() === String(b.keyValue).trim()) {
+        if (b.op === "lookup") { const o = {}; cols.forEach(function (c, i) { if (c) o[c] = data[r][i]; }); return out({ ok: true, row: o }); }
+        Object.keys(row).forEach(function (k) { sh.getRange(r + 1, cols.indexOf(k) + 1).setValue(row[k]); });
+        return out({ ok: true, updated: r + 1 });
+      }
+    }
+    if (b.op === "lookup") return out({ ok: true, row: null });
+  }
+  sh.appendRow(cols.map(function (c) { return row[c] !== undefined ? row[c] : ""; }));
+  return out({ ok: true, added: sh.getLastRow() });
+}
+function head(sh) { const n = sh.getLastColumn(); return n ? sh.getRange(1, 1, 1, n).getValues()[0].map(String) : []; }
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
+
+const META_EVENTS: [string, string][] = [['LeadSubmitted', 'Lead'], ['QualifiedLead', 'Qualified lead'], ['Purchase', 'Purchase'], ['AddToCart', 'Add to cart'], ['InitiateCheckout', 'Checkout'], ['ViewContent', 'Viewed']];
+function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields: string[]; own: string[]; onChange: (a: ActionItem) => void }) {
+  const { channelId } = useWhatsAppConfig();
+  const [testing, setTesting] = useState(false);
+  const [cols, setCols] = useState<string[]>([]);
+  const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
+  if (a.kind === 'webhook') {
+    return (
+      <>
+        <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your CRM or server)" onChangeText={(url) => onChange({ ...a, url })} />
+        <Chips value={a.method ?? 'POST'} options={[['POST', 'POST'], ['GET', 'GET'], ['PUT', 'PUT']]} onChange={(m) => onChange({ ...a, method: m as 'POST' })} />
+        {!more ? <><Hint>Sends the contact’s number, name and every saved field as JSON. Connect “If it failed” to handle errors.</Hint><AddLink label="Headers, custom body, save the reply" onPress={() => setMore(true)} /></> : (
+          <>
+            <Text variant="caption" weight="700" tone="muted">HEADERS</Text>
+            {(a.headers ?? []).map((h, i) => (
+              <Row key={i}>
+                <Box value={h.k} placeholder="Name, e.g. Authorization" style={{ flex: 1 }} onChangeText={(k) => onChange({ ...a, headers: (a.headers ?? []).map((x, j) => (j === i ? { ...x, k } : x)) })} />
+                <Box value={h.v} placeholder="Value" style={{ flex: 1 }} onChangeText={(v) => onChange({ ...a, headers: (a.headers ?? []).map((x, j) => (j === i ? { ...x, v } : x)) })} />
+                <IconBtn onPress={() => onChange({ ...a, headers: (a.headers ?? []).filter((_, j) => j !== i) })}><X size={15} color="#999" /></IconBtn>
+              </Row>
+            ))}
+            <AddLink label="Add header" onPress={() => onChange({ ...a, headers: [...(a.headers ?? []), { k: '', v: '' }] })} />
+            <Text variant="caption" weight="700" tone="muted">BODY</Text>
+            <Chips value={a.bodyMode ?? 'all'} options={[['all', 'All fields (automatic)'], ['custom', 'Custom JSON']]} onChange={(m) => onChange({ ...a, bodyMode: m as 'all', body: a.body ?? '{\n  "phone": "{{number}}",\n  "name": "{{name}}"\n}' })} />
+            {a.bodyMode === 'custom' ? <TextWithFields value={a.body ?? ''} placeholder='{"phone": "{{number}}"}' fields={fields} onChange={(body) => onChange({ ...a, body })} /> : null}
+            <Text variant="caption" weight="700" tone="muted">SAVE FROM THE REPLY</Text>
+            {(a.responseMap ?? []).map((m, i) => (
+              <Row key={i}>
+                <Box value={m.path} placeholder="Reply path, e.g. data.id" style={{ flex: 1 }} onChangeText={(path) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, path } : x)) })} />
+                <Box value={m.field} placeholder="→ field" style={{ flex: 1 }} onChangeText={(field) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, field: field.toLowerCase().replace(/[^a-z0-9_]+/g, '_') } : x)) })} />
+                <IconBtn onPress={() => onChange({ ...a, responseMap: (a.responseMap ?? []).filter((_, j) => j !== i) })}><X size={15} color="#999" /></IconBtn>
+              </Row>
+            ))}
+            <AddLink label="Save a value from the reply" onPress={() => onChange({ ...a, responseMap: [...(a.responseMap ?? []), { path: '', field: '' }] })} />
+            <FieldInput value={a.saveTo ?? ''} placeholder="Save the whole reply to a field (optional)" fields={own} onChange={(saveTo) => onChange({ ...a, saveTo })} />
+            <Hint>A saved list (e.g. slots) can feed a “Choice → From a field” question.</Hint>
+          </>
+        )}
+      </>
+    );
+  }
+  if (a.kind === 'sheets') {
+    const test = async () => {
+      if (!channelId) return;
+      setTesting(true);
+      try {
+        const r = await sheetsTest(channelId, a.url, a.sheet, a.secret);
+        if (r.ok) { setCols(r.columns ?? []); toast(`Connected to “${r.sheet}”${r.columns?.length ? ` · ${r.columns.length} columns` : ''}`); }
+        else toast(r.error ?? 'The sheet refused the request');
+      } catch (e) { toast(e instanceof Error ? e.message : 'Could not reach the sheet'); }
+      finally { setTesting(false); }
+    };
+    return (
+      <>
+        <Chips value={a.op} options={[['append', 'Add a row'], ['update', 'Update row (or add)'], ['lookup', 'Find a row']]} onChange={(op) => onChange({ ...a, op: op as 'append' })} />
+        <Box value={a.url} placeholder="Sheet script link (https://script.google.com/…/exec)" onChangeText={(url) => onChange({ ...a, url: url.trim() })} />
+        <Row>
+          <Box value={a.sheet ?? ''} placeholder="Tab name (default: first tab)" style={{ flex: 1 }} onChangeText={(sheet) => onChange({ ...a, sheet })} />
+          <SmallBtn label={testing ? 'Testing…' : 'Test'} onPress={() => void test()} />
+        </Row>
+        {cols.length ? <Hint>{`Columns found: ${cols.join(', ')}`}</Hint> : null}
+        {a.op !== 'append' ? (
+          <Row>
+            <Box value={a.key ?? ''} placeholder="Match column, e.g. Phone" style={{ flex: 1 }} onChangeText={(key) => onChange({ ...a, key })} />
+            <Box value={a.keyValue ?? ''} placeholder="equals, e.g. {{number}}" style={{ flex: 1 }} onChangeText={(keyValue) => onChange({ ...a, keyValue })} />
+          </Row>
+        ) : null}
+        {a.op === 'lookup' ? (
+          <>
+            <Chips value={a.saveRow ? 'y' : 'n'} options={[['y', 'Save every column to fields'], ['n', 'Only check it exists']]} onChange={(v) => onChange({ ...a, saveRow: v === 'y' })} />
+            <Hint>Columns are saved as fields named like the column (“Full Name” → {'{{full_name}}'}). Use a Condition on them next.</Hint>
+          </>
+        ) : (
+          <>
+            <Text variant="caption" weight="700" tone="muted">COLUMNS</Text>
+            {a.columns.map((c, i) => (
+              <Row key={i}>
+                <Box value={c.col} placeholder="Column" style={{ width: 110 }} onChangeText={(col) => onChange({ ...a, columns: a.columns.map((x, j) => (j === i ? { ...x, col } : x)) })} />
+                <View style={{ flex: 1 }}><TextWithFields value={c.value} placeholder="Value, e.g. {{email}}" fields={[...fields, 'now', 'today']} onChange={(value) => onChange({ ...a, columns: a.columns.map((x, j) => (j === i ? { ...x, value } : x)) })} /></View>
+                <IconBtn onPress={() => onChange({ ...a, columns: a.columns.filter((_, j) => j !== i) })}><X size={15} color="#999" /></IconBtn>
+              </Row>
+            ))}
+            <AddLink label="Add column" onPress={() => onChange({ ...a, columns: [...a.columns, { col: '', value: '' }] })} />
+            <Hint>Missing columns are added to the sheet’s first row automatically.</Hint>
+          </>
+        )}
+        <Box value={a.secret ?? ''} placeholder="Secret word (optional, same as in the script)" onChangeText={(secret) => onChange({ ...a, secret })} />
+        <View style={{ gap: 4 }}>
+          <Text variant="caption" weight="700" tone="muted">ONE-TIME SETUP (2 MINUTES)</Text>
+          <Hint>1. Open the sheet → Extensions → Apps Script. 2. Paste the script and save. 3. Deploy → New deployment → Web app, “Execute as: Me”, “Who has access: Anyone” → Deploy, allow access. 4. Copy the web app link here and press Test.</Hint>
+          <SmallBtn label="Copy the script" onPress={() => void Clipboard.setStringAsync(SHEET_SCRIPT).then(() => toast('Script copied'))} />
+        </View>
+      </>
+    );
+  }
+  if (a.kind === 'format') {
+    return (
+      <>
+        <TextWithFields value={a.input} placeholder="Text to format, e.g. {{city}} or {{appointment_date}}" fields={fields} onChange={(input) => onChange({ ...a, input })} />
+        <Chips value={a.op} options={[['title', 'Title Case'], ['upper', 'UPPER'], ['lower', 'lower'], ['trim', 'Clean spaces'], ['first_word', 'First word'], ['digits', 'Digits only'], ['number', '1,00,000'], ['replace', 'Replace'], ['date', 'Date']]} onChange={(op) => onChange({ ...a, op: op as 'title' })} />
+        {a.op === 'replace' ? <Row><Box value={a.from ?? ''} placeholder="Find" style={{ flex: 1 }} onChangeText={(from) => onChange({ ...a, from })} /><Box value={a.to ?? ''} placeholder="Replace with" style={{ flex: 1 }} onChangeText={(to) => onChange({ ...a, to })} /></Row> : null}
+        {a.op === 'date' ? (
+          <>
+            <Chips value={a.pattern ?? 'DD MMM YYYY'} options={[['DD MMM YYYY', '20 Dec 2026'], ['DD/MM/YYYY', '20/12/2026'], ['dddd, DD MMM', 'Sunday, 20 Dec'], ['hh:mm A', '06:30 PM'], ['YYYY-MM-DD', '2026-12-20']]} onChange={(pattern) => onChange({ ...a, pattern })} />
+            <Row><Text variant="caption" tone="muted">Add days</Text><Box value={String(a.addDays ?? 0)} keyboard="numeric" style={{ width: 70 }} onChangeText={(v) => onChange({ ...a, addDays: parseInt(v, 10) || 0 })} /></Row>
+            <Hint>Empty text = today. Accepts 2026-12-20, 20/12/2026 and dates with times.</Hint>
+          </>
+        ) : null}
+        <FieldInput value={a.saveTo} placeholder="Save the result to a field" fields={own} onChange={(saveTo) => onChange({ ...a, saveTo })} />
+      </>
+    );
+  }
+  if (a.kind === 'typing') {
+    return (
+      <>
+        <Chips value={String(a.seconds ?? 2)} options={[['1', '1 s'], ['2', '2 s'], ['3', '3 s'], ['5', '5 s']]} onChange={(v) => onChange({ ...a, seconds: Number(v) })} />
+        <Hint>Marks their message as read and shows “typing…” before the next message, so the bot feels human.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'meta_event') {
+    return (
+      <>
+        <Chips value={a.event} options={META_EVENTS} onChange={(event) => onChange({ ...a, event })} />
+        {a.event === 'Purchase' ? <Row><Box value={a.value ?? ''} placeholder="Value, e.g. 999 or {{amount}}" style={{ flex: 1 }} onChangeText={(value) => onChange({ ...a, value })} /><Box value={a.currency ?? 'INR'} placeholder="INR" style={{ width: 70 }} onChangeText={(currency) => onChange({ ...a, currency: currency.toUpperCase().slice(0, 3) })} /></Row> : null}
+        <Hint>Reports this to Meta for people who came from a Click-to-WhatsApp ad, so your ads learn who becomes a real lead. Needs Meta Ads connected with a dataset id (Bots → Meta Ads). Others are skipped.</Hint>
       </>
     );
   }
