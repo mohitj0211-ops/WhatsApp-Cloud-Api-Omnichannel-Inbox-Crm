@@ -272,7 +272,7 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
 /** Runs from `from` until the bot waits or ends; returns the new state and bubbles. */
 export function simRun(flow: Flow, st: SimState, from: string | null | undefined): { st: SimState; out: SimBubble[] } {
   const out: SimBubble[] = [];
-  const s2: SimState = { ...st, vars: { ...st.vars }, wait: null };
+  const s2: SimState = { ...st, vars: { ...st.vars }, wait: null, ended: false };
   let id = from ?? null;
   let guard = 0;
   while (id) {

@@ -464,7 +464,7 @@ function Center({ text, loading }: { text?: string; loading?: boolean }) {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   iconBtn: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '700', minWidth: 120, maxWidth: 320, paddingVertical: 4, outlineStyle: 'none' } as never,
+  title: { fontSize: 17, fontWeight: '700', minWidth: 120, flexShrink: 1, width: 360, paddingVertical: 4, outlineStyle: 'none' } as never,
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   publish: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, height: 36 },

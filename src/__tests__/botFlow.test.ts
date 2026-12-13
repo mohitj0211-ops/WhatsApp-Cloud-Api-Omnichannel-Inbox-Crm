@@ -47,3 +47,13 @@ describe('bot flow', () => {
     expect(issues.some((i) => i.level === 'error')).toBe(true);
   });
 });
+
+describe('bot flow preview state', () => {
+  it('keeps going after a button tap on the welcome menu', () => {
+    const { flow } = STARTERS.find((s) => s.key === 'welcome')!.build();
+    let r = simRun(flow, fresh(), flow.start);
+    expect(r.st.ended).toBe(false);
+    r = simAnswer(flow, r.st, 'Talk to us');
+    expect(r.out.some((b) => b.text.includes('Handed over'))).toBe(true);
+  });
+});
