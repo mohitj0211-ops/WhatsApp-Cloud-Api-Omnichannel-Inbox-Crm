@@ -158,8 +158,8 @@ export default function BotRuns() {
           onRefresh={() => runs.refetch()}
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <HeroBtn icon={<ChevronLeft size={15} color="#fff" />} label="Bots" onPress={() => router.push('/(app)/bots')} />
-              <HeroBtn icon={<RefreshCw size={14} color="#fff" />} label="Refresh" onPress={() => void runs.refetch()} />
+              <HeroBtn icon={<ChevronLeft size={15} color={colors.primary} />} label="Bots" onPress={() => router.push('/(app)/bots')} />
+              <HeroBtn icon={<RefreshCw size={14} color={colors.primary} />} label="Refresh" onPress={() => void runs.refetch()} />
             </View>
           }
         >
@@ -204,10 +204,11 @@ function ChipLine({ label, value, options, onChange }: { label: string; value: s
   );
 }
 function HeroBtn({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={styles.heroBtn}>
+    <Pressable onPress={onPress} style={[styles.heroBtn, { backgroundColor: colors.primarySoft }]}>
       {icon}
-      <Text variant="caption" weight="700" style={{ color: '#fff' }}>{label}</Text>
+      <Text variant="caption" weight="700" tone="primary">{label}</Text>
     </Pressable>
   );
 }
@@ -228,5 +229,5 @@ const styles = StyleSheet.create({
   cId: { width: 150, flexDirection: 'row', alignItems: 'center', gap: 4 },
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   drawer: { width: 580, borderLeftWidth: StyleSheet.hairlineWidth },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 12, height: 34, backgroundColor: 'rgba(255,255,255,0.14)' },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 12, height: 34 },
 });
