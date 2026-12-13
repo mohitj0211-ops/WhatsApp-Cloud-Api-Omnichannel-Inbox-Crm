@@ -118,7 +118,11 @@ async function requestRaw<T>(path: string, init: RequestInit & { token?: string;
   }
   const body = (await res.json().catch(() => null)) as (T & Envelope) | null;
   if (res.status === 401 && token) reportUnauthorized(accountForToken(token));
-  if (!res.ok) throw new SsoError(body?.message || `Request failed (${res.status})`, res.status, body?.code);
+  if (!res.ok) {
+    const b = (body ?? {}) as Record<string, unknown>;
+    const detail = [b.message, b.error, b.error_description, b.reason, b.code].find((x) => typeof x === 'string' && x) as string | undefined;
+    throw new SsoError(detail ? `${detail} (${res.status})` : `Request failed (${res.status})`, res.status, body?.code);
+  }
   return body as T;
 }
 
