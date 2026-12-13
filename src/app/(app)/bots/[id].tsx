@@ -6,22 +6,24 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, History, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, History, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Canvas, STEP_ICON } from '@/components/bots/Canvas';
+import { Canvas } from '@/components/bots/Canvas';
 import { BotSettings } from '@/components/bots/BotSettings';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
-import { STEP_META, STEP_ORDER, checkFlow, newStep, outputsOf, setOut, uid, type Issue, type Out } from '@/lib/botFlow';
+import { STEP_META, checkFlow, entryPoints, outputsOf, setOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
+import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef, type TriggerDef } from '@/components/bots/catalog';
+import { TriggerEditor } from '@/components/bots/TriggerEditor';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { botKeys, botStats, enableBot, getBot, publishBot, revertBot, saveBot, type Bot, type Flow, type Step, type StepType, type Triggers } from '@/services/bots';
+import { botKeys, botStats, enableBot, getBot, publishBot, revertBot, saveBot, type Bot, type Flow, type Step, type Trigger, type Triggers } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -40,7 +42,7 @@ export default function BotStudio() {
 
   const [bot, setBot] = useState<Bot | null>(null);
   const [flow, setFlow] = useState<Flow>({ start: null, steps: {} });
-  const [triggers, setTriggers] = useState<Triggers>({ keywords: [], fallback: false, fallbackEvery: 60, anyMessage: false });
+  const triggers: Triggers = { keywords: [], fallback: false, fallbackEvery: 60, anyMessage: false };
   const [testNumbers, setTestNumbers] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -52,6 +54,7 @@ export default function BotStudio() {
   const [save, setSave] = useState<'saved' | 'saving' | 'error'>('saved');
   const [busy, setBusy] = useState(false);
   const [paletteQ, setPaletteQ] = useState('');
+  const [pTab, setPTab] = useState<'triggers' | 'actions'>('actions');
   const [previewKey, setPreviewKey] = useState(0);
   const past = useRef<Flow[]>([]);
   const future = useRef<Flow[]>([]);
@@ -64,8 +67,7 @@ export default function BotStudio() {
     if (!q.data || loaded.current) return;
     loaded.current = true;
     setBot(q.data);
-    setFlow(q.data.draft);
-    setTriggers(q.data.triggers);
+    setFlow(withTriggers(q.data.draft, q.data.triggers));
     setTestNumbers(q.data.testNumbers);
     setName(q.data.name);
   }, [q.data]);
@@ -101,7 +103,9 @@ export default function BotStudio() {
 
   /** Every flow change: undo history (typing in one place counts as one change) + autosave. */
   const update = useCallback(
-    (next: Flow, key = '') => {
+    (raw: Flow, key = '') => {
+      // The first step the triggers lead to (older parts of the app still read `start`).
+      const next = { ...raw, start: entryPoints(raw)[0] ?? (raw.start && raw.steps[raw.start] ? raw.start : null) };
       setFlow((cur) => {
         const now = Date.now();
         const coalesce = key && lastEdit.current.key === key && now - lastEdit.current.at < 1200;
@@ -130,38 +134,68 @@ export default function BotStudio() {
   });
 
   // ---------- flow edits ----------
-  const putStep = (s: Step, key?: string) => update({ ...flow, steps: { ...flow.steps, [s.id]: s } }, key ?? `step:${s.id}`);
-  const addStep = (type: StepType, from?: { stepId: string; out: Out }, insert = false) => {
-    const s = newStep(type, flow);
-    let steps = { ...flow.steps };
-    if (from) {
-      const src = steps[from.stepId];
-      if (insert && from.out.next) {
-        const main = outputsOf(s)[0];
-        const withNext = main ? setOut(s, main.key, from.out.next) : s;
-        steps[s.id] = withNext;
-      } else steps[s.id] = s;
-      steps[from.stepId] = setOut(src, from.out.key, s.id);
-    } else steps[s.id] = s;
-    update({ start: flow.start ?? s.id, steps });
-    setSelected(s.id);
+  const isTrigger = (sid: string) => !!flow.triggers?.some((t) => t.id === sid);
+  const putStep = (st: Step, key?: string) => update({ ...flow, steps: { ...flow.steps, [st.id]: st } }, key ?? `step:${st.id}`);
+  const putTrigger = (t: Trigger, key?: string) => update({ ...flow, triggers: (flow.triggers ?? []).map((x) => (x.id === t.id ? t : x)) }, key ?? `trigger:${t.id}`);
+  /** Points one output (of a step or a trigger card) at a step. */
+  const linkOut = (f: Flow, from: { stepId: string; out: Out }, to: string | null): Flow =>
+    f.triggers?.some((t) => t.id === from.stepId)
+      ? { ...f, triggers: f.triggers.map((t) => (t.id === from.stepId ? { ...t, next: to } : t)) }
+      : { ...f, steps: { ...f.steps, [from.stepId]: setOut(f.steps[from.stepId], from.out.key, to) } };
+  /** Adds a step (from the Actions column or a "+"), connected to `from`; `insert` keeps what came after. */
+  const addAction = (def: ActionDef, from?: { stepId: string; out: Out }, insert = false) => {
+    if (def.soon || !def.make) return showAlert(def.label, 'This action is coming in the next phase.');
+    let st = def.make(flow);
+    if (insert && from?.out.next) { const main = outputsOf(st)[0]; if (main) st = setOut(st, main.key, from.out.next); }
+    let f: Flow = { ...flow, steps: { ...flow.steps, [st.id]: st } };
+    if (from) f = linkOut(f, from, st.id);
+    else if (!entryPoints(flow).length && !Object.keys(flow.steps).length) {
+      // The very first step: connect the first trigger card to it.
+      const t0 = f.triggers?.find((t) => !t.next);
+      if (t0) f = { ...f, triggers: f.triggers!.map((t) => (t.id === t0.id ? { ...t, next: st.id } : t)) };
+    }
+    update(f);
+    setSelected(st.id);
     setTab('edit');
   };
-  const connect = (from: { stepId: string; out: Out }, to: string | null) => update({ ...flow, steps: { ...flow.steps, [from.stepId]: setOut(flow.steps[from.stepId], from.out.key, to) } });
+  const addTrigger = (def: TriggerDef) => {
+    if (def.soon) return showAlert(def.label, 'This trigger is coming in the next phase.');
+    const t = newTrigger(def.kind);
+    // A new trigger leads to the same first step as the others, so it works right away.
+    t.next = entryPoints(flow)[0] ?? (flow.start && flow.steps[flow.start] ? flow.start : null);
+    update({ ...flow, triggers: [...(flow.triggers ?? []), t] });
+    setSelected(t.id);
+    setTab('edit');
+  };
+  const connect = (from: { stepId: string; out: Out }, to: string | null) => update(linkOut(flow, from, to));
   const deleteStep = async (sid: string) => {
+    if (isTrigger(sid)) {
+      const ok = await confirmAction({ title: 'Remove this trigger?', message: 'The bot no longer starts this way. You can undo this.', confirmText: 'Remove', cancelText: 'Cancel', destructive: true });
+      if (!ok) return;
+      update({ ...flow, triggers: (flow.triggers ?? []).filter((t) => t.id !== sid) });
+      setSelected(null);
+      return;
+    }
     const ok = await confirmAction({ title: `Delete “${flow.steps[sid]?.name ?? 'step'}”?`, message: 'Lines pointing to it are removed. You can undo this.', confirmText: 'Delete', cancelText: 'Cancel', destructive: true });
     if (!ok) return;
     const steps: Record<string, Step> = {};
-    for (const s of Object.values(flow.steps)) {
-      if (s.id === sid) continue;
-      let c = s;
-      for (const o of outputsOf(s)) if (o.next === sid) c = setOut(c, o.key, null);
-      steps[s.id] = c;
+    for (const st of Object.values(flow.steps)) {
+      if (st.id === sid) continue;
+      let c = st;
+      for (const o of outputsOf(st)) if (o.next === sid) c = setOut(c, o.key, null);
+      steps[st.id] = c;
     }
-    update({ start: flow.start === sid ? Object.keys(steps)[0] ?? null : flow.start, steps });
+    update({ ...flow, triggers: (flow.triggers ?? []).map((t) => (t.next === sid ? { ...t, next: null } : t)), start: flow.start === sid ? Object.keys(steps)[0] ?? null : flow.start, steps });
     setSelected(null);
   };
   const duplicateStep = (sid: string) => {
+    if (isTrigger(sid)) {
+      const src = flow.triggers!.find((t) => t.id === sid)!;
+      const copy = { ...newTrigger(src.kind), ...src, id: uid('t'), ...(src.kind === 'webhook' ? { secret: newTrigger('webhook').secret } : {}) };
+      update({ ...flow, triggers: [...flow.triggers!, copy] });
+      setSelected(copy.id);
+      return;
+    }
     const src = flow.steps[sid];
     const copy = JSON.parse(JSON.stringify(src).replace(/"id":"([a-z])[a-z0-9]+"/g, (_m, p: string) => `"id":"${uid(p)}"`)) as Step;
     copy.id = uid('s');
@@ -175,7 +209,7 @@ export default function BotStudio() {
     setBusy(true);
     try {
       if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-      await saveBot(channelId!, id, { draft: flow, triggers, testNumbers, name });
+      await saveBot(channelId!, id, { draft: flow, testNumbers, name });
       pending.current = {};
       setSave('saved');
       const b = await publishBot(channelId!, id);
@@ -226,19 +260,23 @@ export default function BotStudio() {
   };
 
   const sel = selected ? flow.steps[selected] : null;
-  const stepName = (sid?: string) => (sid ? flow.steps[sid]?.name ?? 'step' : '');
+  const selTrigger = selected ? flow.triggers?.find((t) => t.id === selected) ?? null : null;
+  const stepName = (sid?: string) => (sid ? flow.steps[sid]?.name ?? (TRIGGER_DEF[flow.triggers?.find((t) => t.id === sid)?.kind ?? '']?.label ? `Trigger: ${TRIGGER_DEF[flow.triggers!.find((t) => t.id === sid)!.kind].label}` : 'step') : '');
   const statusLabel = !bot?.enabled ? 'Off' : bot.mode === 'live' ? 'Live' : 'Test';
   const statusColor = !bot?.enabled ? colors.textFaint : bot.mode === 'live' ? colors.success : colors.warning;
-  const outMenuStep = menu?.stepId ? flow.steps[menu.stepId] : null;
+  const outMenuStep = menu?.stepId ? flow.steps[menu.stepId] ?? (isTrigger(menu.stepId) ? ({ name: `Trigger: ${TRIGGER_DEF[flow.triggers!.find((t) => t.id === menu.stepId)!.kind]?.label}` } as Step) : null) : null;
   const errorsCount = useMemo(() => (issues ?? []).filter((i) => i.level === 'error').length, [issues]);
 
   if (!channelId) return <Center text="Choose a WhatsApp channel first." />;
   if (q.isLoading || !bot) return q.error ? <Center text={(q.error as Error).message} /> : <Center loading />;
 
-  const palette = STEP_ORDER.filter((t) => STEP_META[t].label.toLowerCase().includes(paletteQ.toLowerCase()));
-  const addFromPalette = (t: StepType) => {
-    const s = sel ? outputsOf(sel).find((o) => !o.next) : null;
-    addStep(t, sel && s ? { stepId: sel.id, out: s } : undefined);
+  const pq = paletteQ.toLowerCase();
+  const tGroups = TRIGGER_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => `${i.label} ${i.hint}`.toLowerCase().includes(pq)) })).filter((g) => g.items.length);
+  const aGroups = ACTION_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => `${i.label} ${i.hint}`.toLowerCase().includes(pq)) })).filter((g) => g.items.length);
+  const addFromPalette = (def: ActionDef) => {
+    if (selTrigger && !selTrigger.next) return addAction(def, { stepId: selTrigger.id, out: { key: 'next', label: 'Then', next: null } });
+    const o = sel ? outputsOf(sel).find((x) => !x.next) : null;
+    addAction(def, sel && o ? { stepId: sel.id, out: o } : undefined);
   };
 
   const panel = (
@@ -252,7 +290,19 @@ export default function BotStudio() {
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 40 }}>
         {tab === 'edit' ? (
-          sel ? (
+          selTrigger ? (
+            <TriggerEditor
+              key={selTrigger.id}
+              trigger={selTrigger}
+              flow={flow}
+              channelId={channelId}
+              botId={id}
+              published={!!bot.published?.triggers?.some((t) => t.id === selTrigger.id)}
+              onChange={(t) => putTrigger(t, `panel:${t.id}`)}
+              onDelete={() => void deleteStep(selTrigger.id)}
+              onClose={() => setSelected(null)}
+            />
+          ) : sel ? (
             <StepEditor
               key={sel.id}
               step={sel}
@@ -264,7 +314,7 @@ export default function BotStudio() {
               onClose={() => setSelected(null)}
             />
           ) : (
-            <Text tone="muted">Tap a step on the canvas to edit it, or pick a step type on the left to add one.</Text>
+            <Text tone="muted">Tap a trigger or step on the canvas to edit it, or pick one from the Triggers or Actions column on the left.</Text>
           )
         ) : null}
         {tab === 'preview' ? (
@@ -279,12 +329,11 @@ export default function BotStudio() {
         {tab === 'settings' ? (
           <BotSettings
             bot={bot}
-            triggers={triggers}
+            testWord={flow.triggers?.find((t) => t.kind === 'keyword' && t.words?.length)?.words?.[0] ?? ''}
             testNumbers={testNumbers}
             channelNumber={list?.number ?? ''}
             logs={stats.data?.logs ?? []}
             stepName={stepName}
-            onTriggers={(t) => { setTriggers(t); queue({ triggers: t }); }}
             onTestNumbers={(n) => { setTestNumbers(n); queue({ testNumbers: n }); }}
             onStatus={(s) => void setStatus(s)}
             onRevert={(v) => void revert(v)}
@@ -327,33 +376,49 @@ export default function BotStudio() {
         {/* palette */}
         {desktop ? (
           <View style={[styles.palette, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
+            <View style={[styles.ptabs, { backgroundColor: colors.surfaceAlt }]}>
+              {(['triggers', 'actions'] as const).map((k) => (
+                <Pressable key={k} onPress={() => setPTab(k)} style={[styles.ptab, pTab === k && { backgroundColor: colors.surface }]}>
+                  <Text variant="caption" weight="700" tone={pTab === k ? 'primary' : 'muted'}>{k === 'triggers' ? `Triggers${flow.triggers?.length ? ` · ${flow.triggers.length}` : ''}` : 'Actions'}</Text>
+                </Pressable>
+              ))}
+            </View>
             <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
               <Search size={14} color={colors.textMuted} />
-              <TextInput value={paletteQ} onChangeText={setPaletteQ} placeholder="Search steps" placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, paddingVertical: 7, fontSize: 13 }} />
+              <TextInput value={paletteQ} onChangeText={setPaletteQ} placeholder={pTab === 'triggers' ? 'Search triggers' : 'Search actions'} placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, paddingVertical: 7, fontSize: 13 }} />
             </View>
-            <Text variant="micro" weight="700" tone="muted" style={{ marginTop: 4 }}>ADD A STEP</Text>
-            {palette.map((t) => {
-              const Icon = STEP_ICON[t];
-              const m = STEP_META[t];
-              return (
-                <Pressable key={t} onPress={() => addFromPalette(t)} style={[styles.pal, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                  <View style={[styles.palIcon, { backgroundColor: m.color + '1A' }]}><Icon size={15} color={m.color} /></View>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="caption" weight="700">{m.label}</Text>
-                    <Text variant="micro" tone="muted" numberOfLines={2}>{m.hint}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-            <Text variant="micro" tone="faint" style={{ marginTop: 6, lineHeight: 15 }}>
-              Tip: a step you add here is connected to the selected step. Or tap any “+” dot on a card.
-            </Text>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 20 }}>
+              {(pTab === 'triggers' ? tGroups : aGroups).map((g) => (
+                <View key={g.title} style={{ gap: 6 }}>
+                  <Text variant="micro" weight="700" tone="muted" style={{ marginTop: 8 }}>{g.title.toUpperCase()}</Text>
+                  {(g.items as (TriggerDef | ActionDef)[]).map((it) => (
+                    <Pressable
+                      key={'kind' in it ? it.kind : it.key}
+                      onPress={() => ('kind' in it ? addTrigger(it) : addFromPalette(it))}
+                      style={[styles.pal, { borderColor: colors.border, backgroundColor: colors.surface, opacity: it.soon ? 0.55 : 1 }]}
+                    >
+                      <View style={[styles.palIcon, { backgroundColor: it.color + '1A' }]}><it.Icon size={15} color={it.color} /></View>
+                      <View style={{ flex: 1 }}>
+                        <Text variant="caption" weight="700" numberOfLines={1}>{it.label}</Text>
+                        <Text variant="micro" tone="muted" numberOfLines={2}>{it.hint}</Text>
+                      </View>
+                      {it.soon ? <Lock size={13} color={colors.textFaint} /> : null}
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+              <Text variant="micro" tone="faint" style={{ marginTop: 6, lineHeight: 15 }}>
+                {pTab === 'triggers'
+                  ? 'Triggers start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming next.'
+                  : 'An action you add here is connected to the selected card. Or tap any “+” dot on the canvas. 🔒 = coming next.'}
+              </Text>
+            </ScrollView>
           </View>
         ) : null}
 
         {/* canvas */}
         <View style={{ flex: desktop ? 1 : undefined, height: desktop ? undefined : 460, backgroundColor: colors.background }}>
-          {Object.keys(flow.steps).length ? (
+          {Object.keys(flow.steps).length || flow.triggers?.length ? (
             <Canvas
               flow={flow}
               selected={selected}
@@ -365,11 +430,12 @@ export default function BotStudio() {
               onOutMenu={(stepId, out) => setMenu({ kind: 'out', stepId, out })}
               onStepMenu={(stepId) => setMenu({ kind: 'step', stepId })}
               onStatPress={(stepId) => router.push(`/(app)/bots/runs?bot=${id}&step=${stepId}`)}
+              onTriggerChange={(t) => putTrigger(t)}
             />
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
               <Text tone="muted">This bot has no steps yet.</Text>
-              <Pressable onPress={() => addStep('message')} style={[styles.publish, { backgroundColor: colors.primary }]}>
+              <Pressable onPress={() => addAction(ACTION_GROUPS[0].items[0])} style={[styles.publish, { backgroundColor: colors.primary }]}>
                 <Plus size={15} color="#fff" />
                 <Text variant="caption" weight="700" style={{ color: '#fff' }}>Add the first message</Text>
               </Pressable>
@@ -401,7 +467,7 @@ export default function BotStudio() {
         sub={menu?.out ? `After “${outMenuStep?.name ?? ''}” → ${menu.out.label}` : undefined}
         flow={flow}
         exclude={menu?.stepId}
-        onNew={(t) => menu?.out && addStep(t, { stepId: menu.stepId, out: menu.out })}
+        onNew={(def) => menu?.out && addAction(def, { stepId: menu.stepId, out: menu.out })}
         onExisting={(to) => menu?.out && connect({ stepId: menu.stepId, out: menu.out }, to)}
         onClose={() => setMenu(null)}
       />
@@ -414,7 +480,7 @@ export default function BotStudio() {
           { label: 'Show that step', icon: <LocateFixed size={16} color={colors.primary} />, onPress: () => { if (menu?.out?.next) { setSelected(menu.out.next); setTab('edit'); } } },
           { label: 'Disconnect', icon: <Link2Off size={16} color={colors.danger} />, danger: true, onPress: () => menu?.out && connect({ stepId: menu.stepId, out: menu.out }, null) },
         ]}
-        onNew={(t) => menu?.out && addStep(t, { stepId: menu.stepId, out: menu.out }, true)}
+        onNew={(def) => menu?.out && addAction(def, { stepId: menu.stepId, out: menu.out }, true)}
         onExisting={(to) => menu?.out && connect({ stepId: menu.stepId, out: menu.out }, to)}
         onClose={() => setMenu(null)}
         sub="Insert a new step in between, or point it at another step"
@@ -425,7 +491,7 @@ export default function BotStudio() {
         flow={flow}
         actions={[
           { label: 'Edit', icon: <CornerDownRight size={16} color={colors.primary} />, onPress: () => { if (menu) { setSelected(menu.stepId); setTab('edit'); } } },
-          ...(menu && flow.start !== menu.stepId ? [{ label: 'Make this the first step', icon: <Flag size={16} color={colors.success} />, onPress: () => menu && update({ ...flow, start: menu.stepId }) }] : []),
+          ...(menu && !isTrigger(menu.stepId) && !flow.triggers?.length && flow.start !== menu.stepId ? [{ label: 'Make this the first step', icon: <Flag size={16} color={colors.success} />, onPress: () => menu && update({ ...flow, start: menu.stepId }) }] : []),
           { label: 'Duplicate', icon: <Plus size={16} color={colors.text} />, onPress: () => menu && duplicateStep(menu.stepId) },
           { label: 'Delete', danger: true, icon: <AlertTriangle size={16} color={colors.danger} />, onPress: () => menu && void deleteStep(menu.stepId) },
         ]}
@@ -473,7 +539,9 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   publish: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, height: 36 },
   changes: { position: 'absolute', top: -3, right: -3, width: 10, height: 10, borderRadius: 5, backgroundColor: '#F59E0B', borderWidth: 2, borderColor: '#fff' },
-  palette: { width: 230, borderRightWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
+  ptabs: { flexDirection: 'row', borderRadius: 10, padding: 3, gap: 3 },
+  ptab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
+  palette: { width: 250, borderRightWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 9, paddingHorizontal: 8 },
   pal: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 11, padding: 8 },
   palIcon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

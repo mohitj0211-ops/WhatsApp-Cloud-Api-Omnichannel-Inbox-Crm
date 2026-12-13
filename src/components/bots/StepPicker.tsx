@@ -1,11 +1,12 @@
 /** Pop-up used from a "+" dot: pick a new step type (it is created already connected) or an existing step. */
-import { Search, X } from 'lucide-react-native';
+import { Lock, Search, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { STEP_META, STEP_ORDER } from '@/lib/botFlow';
-import type { Flow, StepType } from '@/services/bots';
+import { STEP_META } from '@/lib/botFlow';
+import type { Flow } from '@/services/bots';
+import { ACTION_GROUPS, type ActionDef } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 
@@ -28,7 +29,7 @@ export function StepPicker({
   flow: Flow;
   exclude?: string;
   actions?: PickerAction[];
-  onNew?: (t: StepType) => void;
+  onNew?: (d: ActionDef) => void;
   onExisting?: (id: string) => void;
   onClose: () => void;
 }) {
@@ -58,20 +59,24 @@ export function StepPicker({
               </View>
             ) : null}
             {onNew ? (
-              <View style={styles.grid}>
-                {STEP_ORDER.map((t) => {
-                  const Icon = STEP_ICON[t];
-                  const m = STEP_META[t];
-                  return (
-                    <Pressable key={t} onPress={() => { onNew(t); onClose(); }} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                      <View style={[styles.icon, { backgroundColor: m.color + '1A' }]}><Icon size={17} color={m.color} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="bodyStrong">{m.label}</Text>
-                        <Text variant="micro" tone="muted">{m.hint}</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
+              <View style={{ gap: 10 }}>
+                {ACTION_GROUPS.map((g) => (
+                  <View key={g.title} style={{ gap: 6 }}>
+                    <Text variant="micro" weight="700" tone="muted">{g.title.toUpperCase()}</Text>
+                    <View style={styles.grid}>
+                      {g.items.map((d) => (
+                        <Pressable key={d.key} disabled={d.soon} onPress={() => { onNew(d); onClose(); }} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface, opacity: d.soon ? 0.5 : 1 }]}>
+                          <View style={[styles.icon, { backgroundColor: d.color + '1A' }]}><d.Icon size={16} color={d.color} /></View>
+                          <View style={{ flex: 1 }}>
+                            <Text variant="caption" weight="700">{d.label}</Text>
+                            <Text variant="micro" tone="muted" numberOfLines={1}>{d.soon ? 'Coming next' : d.hint}</Text>
+                          </View>
+                          {d.soon ? <Lock size={12} color={colors.textFaint} /> : null}
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
               </View>
             ) : null}
             {onExisting && Object.keys(flow.steps).length > 1 ? (
@@ -103,7 +108,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   box: { width: '100%', maxWidth: 560, borderRadius: 18, borderWidth: 1, padding: 18, gap: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { flexGrow: 1, flexBasis: 240, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 10 },
+  tile: { flexGrow: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 10 },
   icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   action: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, padding: 10 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10 },

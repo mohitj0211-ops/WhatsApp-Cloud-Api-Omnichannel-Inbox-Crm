@@ -51,9 +51,26 @@ export type Step =
   | (Base & { type: 'split'; branches: { id: string; pct: number; next?: string | null }[] })
   | (Base & { type: 'goto'; target?: string | null });
 
-export type Flow = { start: string | null; steps: Record<string, Step> };
+export type TriggerKind =
+  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook'
+  // not running yet (shown locked in the Triggers column)
+  | 'template_delivered' | 'sheet_row' | 'order' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'missed_call' | 'incoming_call';
+export type Trigger = {
+  id: string;
+  kind: TriggerKind;
+  next?: string | null;
+  match?: 'is' | 'contains' | 'starts';
+  words?: string[];
+  /** Default reply: at most once every N minutes per contact (0 = every time). */
+  every?: number;
+  adIds?: string[];
+  buttons?: string[];
+  /** Inbound webhook: the secret part of its link. */
+  secret?: string;
+};
+export type Flow = { start: string | null; steps: Record<string, Step>; triggers?: Trigger[] };
 export type Keyword = { id: string; match: 'is' | 'contains' | 'starts'; words: string[] };
-export type Triggers = { keywords: Keyword[]; fallback: boolean; fallbackEvery: number; anyMessage: boolean };
+export type Triggers = { keywords: Keyword[]; fallback: boolean; fallbackEvery: number; anyMessage: boolean; kinds?: TriggerKind[] };
 
 export type BotSummary = {
   id: string;

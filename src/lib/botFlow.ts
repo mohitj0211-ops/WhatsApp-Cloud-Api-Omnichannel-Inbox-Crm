@@ -4,7 +4,7 @@
  * in-browser simulator behind the phone preview. The simulator follows the same
  * rules as the engine on the connector (src/bots.js there).
  */
-import type { ActionItem, Choice, Cond, Flow, MessageItem, Step, StepType, Triggers } from '@/services/bots';
+import type { ActionItem, Choice, Cond, Flow, MessageItem, Step, StepType, Trigger, Triggers } from '@/services/bots';
 
 export const uid = (p = 'x') => `${p}${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
 
@@ -124,9 +124,16 @@ export function describeGroup(conds: Cond[], match: 'all' | 'any') {
 }
 
 /** Which steps no path reaches (from the start). */
+/** Where the flow begins: every trigger card's step (or the first step for older bots). */
+export const entryPoints = (flow: Flow): string[] => {
+  const t = (flow.triggers ?? []).map((x) => x.next).filter((x): x is string => !!x);
+  return t.length ? [...new Set(t)] : flow.start ? [flow.start] : [];
+};
+export const triggerIds = (flow: Flow) => new Set((flow.triggers ?? []).map((t) => t.id));
+
 export function reachable(flow: Flow): Set<string> {
   const seen = new Set<string>();
-  const q = flow.start ? [flow.start] : [];
+  const q = entryPoints(flow);
   while (q.length) {
     const id = q.shift()!;
     if (seen.has(id) || !flow.steps[id]) continue;
@@ -143,7 +150,11 @@ export function reachable(flow: Flow): Set<string> {
 export function layout(flow: Flow): { col: Record<string, number>; columns: string[][] } {
   const col: Record<string, number> = {};
   const columns: string[][] = [];
-  const q: [string, number][] = flow.start ? [[flow.start, 0]] : [];
+  // Trigger cards sit in the first column; steps follow.
+  const trig = flow.triggers ?? [];
+  const first = trig.length ? 1 : 0;
+  if (trig.length) { columns[0] = trig.map((t) => t.id); for (const t of trig) col[t.id] = 0; }
+  const q: [string, number][] = entryPoints(flow).map((id) => [id, first]);
   while (q.length) {
     const [id, d] = q.shift()!;
     if (col[id] !== undefined || !flow.steps[id]) continue;
@@ -155,7 +166,7 @@ export function layout(flow: Flow): { col: Record<string, number>; columns: stri
   }
   const loose = Object.keys(flow.steps).filter((id) => col[id] === undefined);
   if (loose.length) {
-    const d = columns.length;
+    const d = Math.max(columns.length, first + 1);
     columns[d] = loose;
     for (const id of loose) col[id] = d;
   }
@@ -166,10 +177,18 @@ export type Issue = { step?: string; level: 'error' | 'warn'; text: string };
 const WA_BUTTON_MAX = 20;
 export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
   const out: Issue[] = [];
-  if (!flow.start) out.push({ level: 'error', text: 'The bot has no first step.' });
+  const trig = flow.triggers ?? [];
+  if (trig.length) {
+    for (const t of trig) {
+      if (!t.next) out.push({ step: t.id, level: 'error', text: 'A trigger card isn’t connected to a step (tap its “+”).' });
+      if (t.kind === 'keyword' && !(t.words ?? []).some((w) => w.trim())) out.push({ step: t.id, level: 'error', text: 'A keyword trigger has no words yet.' });
+    }
+  } else {
+    if (!flow.start) out.push({ level: 'error', text: 'The bot has no first step.' });
+    if (!triggers.keywords.some((k) => k.words.length) && !triggers.fallback && !triggers.anyMessage)
+      out.push({ level: 'error', text: 'Add a trigger from the Triggers column, so something starts this bot.' });
+  }
   const reach = reachable(flow);
-  if (!triggers.keywords.some((k) => k.words.length) && !triggers.fallback && !triggers.anyMessage)
-    out.push({ level: 'warn', text: 'No keyword or default reply is set, so nothing starts this bot yet.' });
   let wait = 0;
   for (const s of Object.values(flow.steps)) {
     const nm = s.name || STEP_META[s.type].label;
@@ -417,3 +436,18 @@ export const STARTERS: Starter[] = [
     },
   },
 ];
+
+/**
+ * Bots made before trigger cards existed keep their keywords and default reply
+ * in the bot settings: turn those into trigger cards leading to the first step.
+ */
+export function withTriggers(flow: Flow, legacy?: Triggers): Flow {
+  if (flow.triggers?.length || !legacy) return flow;
+  const to = flow.start ?? null;
+  const t: Trigger[] = [
+    ...legacy.keywords.filter((k) => k.words.length).map((k): Trigger => ({ id: uid('t'), kind: 'keyword', match: k.match, words: k.words, next: to })),
+    ...(legacy.anyMessage ? [{ id: uid('t'), kind: 'any', next: to } as Trigger] : []),
+    ...(legacy.fallback ? [{ id: uid('t'), kind: 'no_match', every: legacy.fallbackEvery, next: to } as Trigger] : []),
+  ];
+  return t.length ? { ...flow, triggers: t } : flow;
+}

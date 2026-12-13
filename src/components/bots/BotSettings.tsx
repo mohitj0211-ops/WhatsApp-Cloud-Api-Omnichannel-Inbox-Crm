@@ -6,19 +6,17 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { toast } from '@/lib/toast';
-import { uid } from '@/lib/botFlow';
-import type { Bot, BotLog, Keyword, Triggers } from '@/services/bots';
+import type { Bot, BotLog } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Box, Chips, Hint, Pill } from './StepEditor';
 
 type Props = {
   bot: Bot;
-  triggers: Triggers;
+  testWord: string;
   testNumbers: string[];
   channelNumber: string;
   logs: BotLog[];
   stepName: (id?: string) => string;
-  onTriggers: (t: Triggers) => void;
   onTestNumbers: (n: string[]) => void;
   onStatus: (s: 'off' | 'test' | 'live') => void;
   onRevert: (v: number) => void;
@@ -26,12 +24,11 @@ type Props = {
   onHistory: () => void;
 };
 
-export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, stepName, onTriggers, onTestNumbers, onStatus, onRevert, onRetry, onHistory }: Props) {
+export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, stepName, onTestNumbers, onStatus, onRevert, onRetry, onHistory }: Props) {
   const { colors } = useTheme();
   const [num, setNum] = useState('');
   const status = !bot.enabled ? 'off' : bot.mode;
-  const setKw = (id: string, p: Partial<Keyword>) => onTriggers({ ...triggers, keywords: triggers.keywords.map((k) => (k.id === id ? { ...k, ...p } : k)) });
-  const firstWord = triggers.keywords.find((k) => k.words.length)?.words[0] ?? '';
+  const firstWord = testWord;
   const link = channelNumber ? `https://wa.me/${channelNumber.replace(/\D/g, '')}${firstWord ? `?text=${encodeURIComponent(firstWord)}` : ''}` : '';
 
   return (
@@ -79,30 +76,6 @@ export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, s
             </View>
           </View>
         ) : null}
-      </Card>
-
-      <Card title="Starts when someone sends">
-        {triggers.keywords.map((k) => (
-          <View key={k.id} style={[styles.kw, { borderColor: colors.border }]}>
-            <Chips value={k.match} options={[['is', 'Exactly'], ['contains', 'Contains'], ['starts', 'Starts with']]} onChange={(m) => setKw(k.id, { match: m as Keyword['match'] })} />
-            <WordsBox words={k.words} onChange={(words) => setKw(k.id, { words })} />
-            {triggers.keywords.length > 1 ? (
-              <Pressable onPress={() => onTriggers({ ...triggers, keywords: triggers.keywords.filter((x) => x.id !== k.id) })} style={{ alignSelf: 'flex-end' }}>
-                <Text variant="micro" tone="danger" weight="600">Remove</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ))}
-        <Pressable onPress={() => onTriggers({ ...triggers, keywords: [...triggers.keywords, { id: uid('k'), match: 'contains', words: [] }] })} style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <Plus size={14} color={colors.primary} />
-          <Text variant="caption" tone="primary" weight="600">Add keyword rule</Text>
-        </Pressable>
-        <Hint>Capital letters and punctuation are ignored. A keyword always starts the bot again from the first step.</Hint>
-        <Toggle on={triggers.fallback} label="Default reply" sub="Runs when a message matches no keyword and no bot is waiting for an answer" onPress={() => onTriggers({ ...triggers, fallback: !triggers.fallback, anyMessage: false })} />
-        {triggers.fallback ? (
-          <Chips value={String(triggers.fallbackEvery)} options={[['0', 'Every time'], ['60', 'Once an hour'], ['1440', 'Once a day'], ['10080', 'Once a week']]} onChange={(v) => onTriggers({ ...triggers, fallbackEvery: Number(v) })} />
-        ) : null}
-        <Toggle on={triggers.anyMessage} label="Any message" sub="Every message that isn't an answer starts this bot (use with care)" onPress={() => onTriggers({ ...triggers, anyMessage: !triggers.anyMessage, fallback: false })} />
       </Card>
 
       <Card title="If sending fails">
@@ -173,18 +146,6 @@ const EV: Record<string, string> = {
   rerun: 're-ran',
 };
 
-/** Keeps the text exactly as typed; the words are what's between the commas. */
-function WordsBox({ words, onChange }: { words: string[]; onChange: (w: string[]) => void }) {
-  const [raw, setRaw] = useState(words.join(', '));
-  return (
-    <Box
-      value={raw}
-      placeholder="Words, separated by commas: hi, hello, menu"
-      onChangeText={(v) => { setRaw(v); onChange(v.split(',').map((w) => w.trim()).filter(Boolean)); }}
-    />
-  );
-}
-
 function Card({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
@@ -192,20 +153,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <Text variant="caption" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.4, color: colors.textMuted }}>{title}</Text>
       {children}
     </View>
-  );
-}
-function Toggle({ on, label, sub, onPress }: { on: boolean; label: string; sub: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
-      <View style={[styles.sw, { backgroundColor: on ? colors.primary : colors.borderStrong }]}>
-        <View style={[styles.knob, { marginLeft: on ? 18 : 2 }]} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text variant="caption" weight="600">{label}</Text>
-        <Text variant="micro" tone="muted">{sub}</Text>
-      </View>
-    </Pressable>
   );
 }
 function SmallAction({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {

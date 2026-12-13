@@ -11,7 +11,8 @@ import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
 import { STEP_META, choiceList, fmtMinutes, layout, outputsOf, reachable, uid, type Out } from '@/lib/botFlow';
-import type { BotStats, Choice, Flow, MessageItem, Step, StepType } from '@/services/bots';
+import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } from '@/services/bots';
+import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export const CARD_W = 300;
@@ -40,9 +41,10 @@ type Props = {
   onOutMenu: (stepId: string, out: Out) => void;
   onStepMenu: (stepId: string) => void;
   onStatPress?: (stepId: string) => void;
+  onTriggerChange: (t: Trigger) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange }: Props) {
   const { colors } = useTheme();
   const { columns } = useMemo(() => layout(flow), [flow]);
   const reach = useMemo(() => reachable(flow), [flow]);
@@ -67,6 +69,14 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
 
   // Lines: from each connected dot to the target card's left side (header height).
   const lines: { d: string; color: string; key: string }[] = [];
+  for (const t of flow.triggers ?? []) {
+    const p = pos[t.id];
+    const dy = dots[`${t.id}|next`];
+    if (!p || !t.next || !pos[t.next] || dy === undefined) continue;
+    const x1 = p.x + CARD_W, y1 = p.y + dy, x2 = pos[t.next].x, y2 = pos[t.next].y + 22;
+    const dx = Math.max(50, (x2 - x1) / 2);
+    lines.push({ key: `${t.id}|next`, color: '#059669', d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
+  }
   for (const s of Object.values(flow.steps)) {
     const p = pos[s.id];
     if (!p) continue;
@@ -101,6 +111,22 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                 return m ? <Circle key={`${l.key}e`} cx={Number(m[1])} cy={Number(m[2])} r={4} fill={l.color} /> : null;
               })}
             </Svg>
+            {(flow.triggers ?? []).map((t) =>
+              pos[t.id] ? (
+                <View key={t.id} style={{ position: 'absolute', left: pos[t.id].x, top: pos[t.id].y, width: CARD_W }} onLayout={(e: LayoutChangeEvent) => setHeight(t.id, Math.round(e.nativeEvent.layout.height))}>
+                  <TriggerCard
+                    trigger={t}
+                    selected={selected === t.id}
+                    count={stats?.steps[t.id]?.reached}
+                    onSelect={() => onSelect(t.id)}
+                    onChange={onTriggerChange}
+                    onMenu={() => onStepMenu(t.id)}
+                    onDot={() => { const o = { key: 'next', label: 'Then', next: t.next }; if (t.next) onOutMenu(t.id, o); else onAddFrom(t.id, o); }}
+                    onDotY={(y) => setDot(`${t.id}|next`, y)}
+                  />
+                </View>
+              ) : null,
+            )}
             {Object.values(flow.steps).map((s) =>
               pos[s.id] ? (
                 <View
@@ -112,7 +138,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                 >
                   <StepCard
                     step={s}
-                    isStart={flow.start === s.id}
+                    isStart={!flow.triggers?.length && flow.start === s.id}
                     loose={!reach.has(s.id)}
                     selected={selected === s.id}
                     flow={flow}
@@ -346,6 +372,76 @@ function StepCard({
   );
 }
 
+// ---------- a trigger card ("Starts when …") ----------
+function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, onDot, onDotY }: { trigger: Trigger; selected: boolean; count?: number; onSelect: () => void; onChange: (t: Trigger) => void; onMenu: () => void; onDot: () => void; onDotY: (y: number) => void }) {
+  const { colors } = useTheme();
+  const def = TRIGGER_DEF[t.kind];
+  const Icon = def?.Icon ?? Flag;
+  const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.words)?.join(', ') ?? '');
+  const bodyY = useRef(0);
+  const rowY = useRef(0);
+  const emit = () => onDotY(Math.round(bodyY.current + rowY.current));
+  const summary =
+    t.kind === 'no_match' ? (t.every ? `At most once every ${fmtMinutes(t.every)} per contact` : 'Every time')
+    : t.kind === 'ctwa' ? (t.adIds?.length ? `Ads: ${t.adIds.join(', ')}` : 'Any ad')
+    : t.kind === 'webhook' ? 'Link in the side panel'
+    : def?.hint ?? '';
+  return (
+    <Pressable onPress={onSelect} style={[styles.card, { backgroundColor: colors.surface, borderColor: selected ? '#059669' : '#05966955', borderWidth: selected ? 2 : 1.5, ...(Platform.OS === 'web' ? ({ boxShadow: '0 4px 16px rgba(5,150,105,0.12)' } as object) : {}) }]}>
+      <View style={[styles.startTag, { backgroundColor: '#059669' }]}>
+        <Flag size={11} color="#fff" />
+        <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>Starts when</Text>
+      </View>
+      <View style={[styles.head, { borderBottomColor: colors.border }]}>
+        <View style={[styles.icon, { backgroundColor: '#0596691A' }]}><Icon size={15} color="#059669" /></View>
+        <Text variant="caption" weight="700" style={{ flex: 1 }} numberOfLines={1}>{def?.label ?? t.kind}</Text>
+        {count !== undefined ? (
+          <View style={[styles.badge, { backgroundColor: '#059669' }]}><Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{count}</Text></View>
+        ) : null}
+        <Pressable onPress={onMenu} hitSlop={8} style={styles.more}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
+      </View>
+      <View style={{ padding: 12, gap: 8 }} onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; emit(); }}>
+        {t.kind === 'keyword' ? (
+          <>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              {(['is', 'contains', 'starts'] as const).map((m) => (
+                <Pressable key={m} onPress={() => onChange({ ...t, match: m })} style={[styles.mini, { backgroundColor: (t.match ?? 'is') === m ? '#059669' : colors.surfaceAlt }]}>
+                  <Text variant="micro" weight="700" style={{ color: (t.match ?? 'is') === m ? '#fff' : colors.textMuted }}>{m === 'is' ? 'Exactly' : m === 'contains' ? 'Contains' : 'Starts with'}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              value={raw}
+              onFocus={onSelect}
+              placeholder="hi, hello, menu"
+              placeholderTextColor={colors.textFaint}
+              onChangeText={(v) => { setRaw(v); onChange({ ...t, words: v.split(',').map((w) => w.trim()).filter(Boolean) }); }}
+              style={[styles.kwBox, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surfaceAlt }]}
+            />
+          </>
+        ) : t.kind === 'template_button' ? (
+          <TextInput
+            value={raw}
+            onFocus={onSelect}
+            placeholder="Any button, or titles: Yes I'm in, Interested"
+            placeholderTextColor={colors.textFaint}
+            onChangeText={(v) => { setRaw(v); onChange({ ...t, buttons: v.split(',').map((w) => w.trim()).filter(Boolean) }); }}
+            style={[styles.kwBox, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surfaceAlt }]}
+          />
+        ) : (
+          <Text variant="micro" tone="muted">{summary}</Text>
+        )}
+        <View onLayout={(e) => { rowY.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; emit(); }} style={[styles.out, { borderColor: '#05966955' }]}>
+          <Text variant="caption" style={{ flex: 1 }}>Then</Text>
+          <Pressable onPress={onDot} hitSlop={10} style={[styles.dot, { borderColor: '#059669', backgroundColor: t.next ? '#059669' : colors.surface }]}>
+            {t.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color="#059669" />}
+          </Pressable>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 export const newChoice = (title = ''): Choice => ({ id: uid('c'), title, next: null });
 export { Copy, Trash2 };
 
@@ -363,5 +459,7 @@ const styles = StyleSheet.create({
   cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingVertical: 7 },
   out: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingLeft: 10, paddingRight: 0, minHeight: 34, marginRight: -13 },
   outInput: { flex: 1, fontSize: 13, fontWeight: '600', paddingVertical: 6, outlineStyle: 'none' } as never,
+  mini: { borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 },
+  kwBox: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7, fontSize: 13, outlineStyle: 'none' } as never,
   dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
 });
