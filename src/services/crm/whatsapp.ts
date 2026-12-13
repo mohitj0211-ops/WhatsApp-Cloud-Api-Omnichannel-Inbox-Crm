@@ -650,10 +650,11 @@ const sendNowOrCancel = async (id: string) => {
 };
 
 export const sendTemplate = async (input: SendInput) => {
-  // Tracked link buttons, and links filled into blanks, get this person's own code (one call to the tracker).
+  // Tracked link buttons get this person's own code (one call to the tracker). Links in the message
+  // text are sent exactly as typed.
   const allSlots = slotsOf(parseTemplateForSend(input.template));
   const tracked = allSlots.filter((s) => s.tracked);
-  const linkSlots = allSlots.filter((s) => !s.tracked && s.part !== 'button' && /^https?:\/\/\S+$/i.test((input.values[s.key] ?? '').trim()));
+  const linkSlots: typeof allSlots = [];
   let values = input.values;
   const needLead = tracked.length || linkSlots.length;
   const lead = needLead ? await getLead(input.contactId).catch(() => null) : null;

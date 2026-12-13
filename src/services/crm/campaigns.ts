@@ -230,7 +230,6 @@ type Prepared = Omit<CreateResult, 'campaign' | 'receivers'> & {
 export const prepareCampaign = async (d: CampaignDraft, ctx: Ctx, onProgress?: (n: number) => void): Promise<Prepared> => {
   const plan: { slot: Slot; varId: string | null; link?: boolean }[] = planVariables(slotsOf(parseTemplate(d.template.components)), d.mapping);
   const values: Record<string, string> = {};
-  let nextVar = plan.filter((p) => p.varId).length;
   for (const p of plan) {
     const { slot, varId } = p;
     if (varId || slot.tracked) {
@@ -240,13 +239,6 @@ export const prepareCampaign = async (d: CampaignDraft, ctx: Ctx, onProgress?: (
     // Fixed for everyone (typed text, my name, workspace): WhatsApp refuses an empty parameter.
     const v = valueFor(d.mapping[slot.key], null, null, ctx).trim();
     if (!v) throw new Error('fixedEmpty');
-    // A link in a blank is tracked: everyone gets their own go.starbuz.co link, so it becomes per-person.
-    if (d.trackLinks !== false && slot.part !== 'button' && isLink(v)) {
-      p.varId = `v${(nextVar += 1)}`;
-      p.link = true;
-      values[slot.key] = `{{${p.varId}}}`;
-      continue;
-    }
     values[slot.key] = v;
   }
   const messages = [{ channel: { id: d.channelId }, message: templateMessage(d, values) }];
@@ -254,7 +246,8 @@ export const prepareCampaign = async (d: CampaignDraft, ctx: Ctx, onProgress?: (
   // Tracked links get their code once the recipients are known (below); until then a stand-in.
   const fields = (lead: Lead | null, row: Row | null) =>
     plan.filter((p) => p.varId).map((p) => ({ id: p.varId!, value: p.slot.tracked ? TRACK_AUTO : valueFor(d.mapping[p.slot.key], lead, row, ctx).trim() }));
-  const linkSlots = d.trackLinks === false ? [] : plan.filter((p) => p.varId && !p.slot.tracked && p.slot.part !== 'button');
+  // Links in the message text go out exactly as typed; only link buttons go through click tracking.
+  const linkSlots: typeof plan = [];
 
   const receivers: { waba: string; custom_fields: { id: string; value: string }[] }[] = [];
   const seen = new Set<string>();

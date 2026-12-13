@@ -1826,7 +1826,7 @@
     "noClicks": "Nobody has tapped the link yet.",
     "taps_one": "{{count}} tap",
     "taps_other": "{{count}} taps",
-    "campaignOn": "Links in this message become go.starbuz.co links that open your page, so the report shows who tapped and when."
+    "campaignOn": "लिंक बटण go.starbuz.co मधून तुमचे पेज उघडतात, त्यामुळे रिपोर्टमध्ये कोणी कधी टॅप केले ते दिसते. मेसेजमधील लिंक जशा लिहिल्या तशाच जातात."
   },
   "tplPage": {
     "noChannel": "No WhatsApp channel yet",
