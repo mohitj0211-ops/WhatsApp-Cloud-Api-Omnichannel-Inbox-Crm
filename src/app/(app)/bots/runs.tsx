@@ -33,7 +33,10 @@ export default function BotRuns() {
   const { colors } = useTheme();
   const tone = useToneColor();
   const desktop = useDesktop();
-  const [bot, setBot] = useState(params.bot ?? '');
+  // Opened from a bot (Studio history button): only that bot's conversations.
+  const locked = params.bot ?? '';
+  const [botPick, setBot] = useState('');
+  const bot = locked || botPick;
   const [step, setStep] = useState(params.step ?? '');
   const [status, setStatus] = useState(params.status ?? '');
   const [period, setPeriod] = useState('30');
@@ -51,6 +54,7 @@ export default function BotRuns() {
   const bots = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: !!channelId });
   const runs = useQuery({ queryKey: runKeys.list(channelId, filters), queryFn: () => listRuns(channelId!, filters), enabled: !!channelId, refetchInterval: 15000 });
   const stats = runs.data?.stats;
+  const lockedName = locked ? bots.data?.rows.find((b) => b.id === locked)?.name ?? 'this bot' : '';
 
   const list = (
     <View style={{ gap: 14 }}>
@@ -76,7 +80,7 @@ export default function BotRuns() {
           />
         </View>
         <ChipLine label="Status" value={status} options={STATUS_CHIPS} onChange={setStatus} />
-        <ChipLine label="Bot" value={bot} options={[['', 'All bots'], ...(bots.data?.rows ?? []).map((b) => [b.id, b.name] as [string, string])]} onChange={(v) => { setBot(v); setStep(''); }} />
+        {locked ? null : <ChipLine label="Bot" value={bot} options={[['', 'All bots'], ...(bots.data?.rows ?? []).map((b) => [b.id, b.name] as [string, string])]} onChange={(v) => { setBot(v); setStep(''); }} />}
         <ChipLine label="When" value={period} options={PERIODS.map(([k, l]) => [k, l] as [string, string])} onChange={setPeriod} />
         <ChipLine label="Type" value={kind} options={[['', 'All'], ['normal', 'Normal'], ['rerun', 'Re-runs']]} onChange={(v) => setKind(v as typeof kind)} />
         {step ? (
@@ -149,8 +153,8 @@ export default function BotRuns() {
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
       <View style={{ flex: 1 }}>
         <Screen
-          title="Bot run history"
-          subtitle="Every bot conversation, step by step"
+          title={locked ? `Run history · ${lockedName}` : 'Bot run history'}
+          subtitle={locked ? 'Every conversation of this bot, step by step' : 'Every bot conversation, step by step'}
           hero
           back={false}
           scroll
@@ -158,7 +162,8 @@ export default function BotRuns() {
           onRefresh={() => runs.refetch()}
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <HeroBtn icon={<ChevronLeft size={15} color={colors.primary} />} label="Bots" onPress={() => router.push('/(app)/bots')} />
+              <HeroBtn icon={<ChevronLeft size={15} color={colors.primary} />} label={locked ? 'Back to the bot' : 'Bots'} onPress={() => router.push(locked ? `/(app)/bots/${locked}` : '/(app)/bots')} />
+              {locked ? <HeroBtn icon={<Search size={14} color={colors.primary} />} label="All bots" onPress={() => router.replace('/(app)/bots/runs')} /> : null}
               <HeroBtn icon={<RefreshCw size={14} color={colors.primary} />} label="Refresh" onPress={() => void runs.refetch()} />
             </View>
           }
