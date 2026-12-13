@@ -42,7 +42,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
     title: 'Apps & data',
     items: [
       { kind: 'webhook', label: 'Inbound webhook', hint: 'Another app (Pabbly, a form) starts the bot', Icon: Webhook, color: P, from: 'DoubleTick · WA Starbuz' },
-      { kind: 'sheet_row', label: 'New Google Sheet row', hint: 'A row is added to a sheet', Icon: FileSpreadsheet, color: P, soon: true, from: 'DoubleTick' },
+      { kind: 'sheet_row', label: 'New Google Sheet row', hint: 'Message people as rows are added to a sheet', Icon: FileSpreadsheet, color: P, from: 'DoubleTick' },
       { kind: 'order', label: 'New order or payment', hint: 'Shop order, payment done or failed', Icon: ShoppingBag, color: P, soon: true, from: 'WA Starbuz · uChat' },
     ],
   },

@@ -182,6 +182,8 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
     for (const t of trig) {
       if (!t.next) out.push({ step: t.id, level: 'error', text: 'A trigger card isn’t connected to a step (tap its “+”).' });
       if (t.kind === 'keyword' && !(t.words ?? []).some((w) => w.trim())) out.push({ step: t.id, level: 'error', text: 'A keyword trigger has no words yet.' });
+      if (t.kind === 'sheet_row' && !(t.spreadsheetId && t.phoneCol)) out.push({ step: t.id, level: 'error', text: 'The Google Sheet trigger needs a sheet and its phone number column.' });
+      if (t.kind === 'sheet_row' && t.next && flow.steps[t.next]?.type === 'message' && !(flow.steps[t.next] as Extract<Step, { type: 'message' }>).items.some((i) => i.kind === 'template')) out.push({ step: t.id, level: 'warn', text: 'People from a sheet haven’t messaged you yet: the first message should be an approved template.' });
     }
   } else {
     if (!flow.start) out.push({ level: 'error', text: 'The bot has no first step.' });

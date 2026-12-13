@@ -10,9 +10,10 @@ import { env } from '@/config/env';
 import { toast } from '@/lib/toast';
 import { router } from 'expo-router';
 
-import { metaAds, metaStatus, recentAds, type Flow, type Trigger } from '@/services/bots';
+import { metaAds, metaStatus, recentAds, type Flow, type SheetInfo, type Trigger } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
+import { SheetPicker } from './SheetPicker';
 import { Box, Chips, Hint, Pill } from './StepEditor';
 
 type Props = { trigger: Trigger; flow: Flow; channelId: string; botId: string; published: boolean; onChange: (t: Trigger) => void; onDelete: () => void; onClose: () => void };
@@ -38,6 +39,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
   const tree = useQuery({ queryKey: ['bots', 'meta-ads', channelId], queryFn: () => metaAds(channelId), enabled: t.kind === 'ctwa' && !!meta.data?.connected, staleTime: 300_000 });
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [adQ, setAdQ] = useState('');
+  const [sheetInfo, setSheetInfo] = useState<SheetInfo | null>(null);
   const toggle = (k: 'campaignIds' | 'adsetIds' | 'adIds', id: string, label: string) => {
     const cur = t[k] ?? [];
     const on = cur.includes(id);
@@ -113,6 +115,20 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
             </>
           ) : <Hint>No ad clicks seen on this number yet. Once someone writes from an ad, it shows here so you can pick it.</Hint>}
           <Hint>Leave empty to run for every ad. To send different ads to different flows, add one trigger per ad. The ad’s headline, id and link are saved to {'{{ad_headline}}'}, {'{{ad_id}}'} and {'{{ad_url}}'}. An ad click always restarts the bot, even mid-conversation.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'sheet_row' ? (
+        <Section title="Which Google Sheet">
+          <SheetPicker channelId={channelId} value={{ spreadsheetId: t.spreadsheetId, sheetTitle: t.sheetTitle, sheet: t.sheet }} onChange={(v) => onChange({ ...t, ...v })} onInfo={setSheetInfo} />
+          {sheetInfo?.columns.length ? (
+            <>
+              <Text variant="caption" weight="700">Phone number column</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {sheetInfo.columns.filter(Boolean).map((c) => <Pill key={c} on={t.phoneCol === c} label={c} onPress={() => onChange({ ...t, phoneCol: c })} />)}
+              </View>
+            </>
+          ) : null}
+          <Hint>Checked every 2 minutes. Each new row starts the bot for that row’s number (10-digit numbers get +91); rows already in the sheet are skipped. Every other column is saved as a field (“City” → {'{{city}}'}). These people haven’t messaged you, so start with an approved template.</Hint>
         </Section>
       ) : null}
       {t.kind === 'template_button' ? (

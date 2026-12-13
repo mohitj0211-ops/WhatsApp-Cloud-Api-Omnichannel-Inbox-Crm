@@ -48,6 +48,8 @@ export default function BotStudio() {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('preview');
   const [zoom, setZoom] = useState(1);
+  // Where a dragged line was dropped on empty canvas: the step added next is placed there.
+  const [dropAt, setDropAt] = useState<{ x: number; y: number } | null>(null);
   const [numbers, setNumbers] = useState(false);
   const [menu, setMenu] = useState<Menu>(null);
   const [issues, setIssues] = useState<Issue[] | null>(null);
@@ -147,7 +149,8 @@ export default function BotStudio() {
     if (def.soon || !def.make) return showAlert(def.label, 'This action is coming in the next phase.');
     let st = def.make(flow);
     if (insert && from?.out.next) { const main = outputsOf(st)[0]; if (main) st = setOut(st, main.key, from.out.next); }
-    let f: Flow = { ...flow, steps: { ...flow.steps, [st.id]: st } };
+    let f: Flow = { ...flow, steps: { ...flow.steps, [st.id]: st }, ...(dropAt && from ? { pos: { ...(flow.pos ?? {}), [st.id]: dropAt } } : {}) };
+    setDropAt(null);
     if (from) f = linkOut(f, from, st.id);
     else if (!entryPoints(flow).length && !Object.keys(flow.steps).length) {
       // The very first step: connect the first trigger card to it.
@@ -426,7 +429,8 @@ export default function BotStudio() {
               stats={numbers ? stats.data?.stats : null}
               onSelect={(sid) => { setSelected(sid); if (sid) setTab('edit'); }}
               onChange={(s) => putStep(s)}
-              onAddFrom={(stepId, out) => setMenu({ kind: 'add', stepId, out })}
+              onAddFrom={(stepId, out, at) => { setDropAt(at ?? null); setMenu({ kind: 'add', stepId, out }); }}
+              onDisconnect={(fromId, out) => connect({ stepId: fromId, out }, null)}
               onOutMenu={(stepId, out) => setMenu({ kind: 'out', stepId, out })}
               onStepMenu={(stepId) => setMenu({ kind: 'step', stepId })}
               onStatPress={(stepId) => router.push(`/(app)/bots/runs?bot=${id}&step=${stepId}`)}

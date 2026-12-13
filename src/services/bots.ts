@@ -135,6 +135,11 @@ export type Trigger = {
   buttons?: string[];
   /** Inbound webhook: the secret part of its link. */
   secret?: string;
+  /** New row in a Google Sheet: the sheet, its tab and the phone-number column. */
+  spreadsheetId?: string;
+  sheetTitle?: string;
+  sheet?: string;
+  phoneCol?: string;
 };
 export type Flow = { start: string | null; steps: Record<string, Step>; triggers?: Trigger[]; /** Card positions the user dragged to (canvas units). Empty = arranged automatically. */ pos?: Record<string, { x: number; y: number }> };
 export type Keyword = { id: string; match: 'is' | 'contains' | 'starts'; words: string[] };
@@ -271,7 +276,7 @@ export const crmQueue = (c: string) => call<{ rows: CrmJob[] }>(`${base(c)}/botc
 export const crmAck = (c: string, items: { id: string; ok: boolean; err?: string }[]) => call(`${base(c)}/botcrm/ack`, { items });
 
 // ---------- Meta Ads connection ----------
-export type MetaStatus = { connected: boolean; accountId?: string; accountName?: string; datasetId?: string; via?: string; at?: number; user?: string; appId?: string };
+export type MetaStatus = { connected: boolean; accountId?: string; accountName?: string; datasetId?: string; via?: string; at?: number; user?: string; appId?: string; configId?: string };
 export type MetaChoice = { choose: { id: string; name: string; active: boolean }[] };
 export type MetaAds = { account: string; campaigns: { id: string; name: string; objective: string; active: boolean; adsets: { id: string; name: string; ads: { id: string; name: string; status: string }[] }[] }[] };
 export const metaStatus = (c: string) => call<MetaStatus>(`${base(c)}/meta`);
@@ -283,9 +288,10 @@ export const metaAds = (c: string, fresh = false) => call<MetaAds>(`${base(c)}/m
 export const sheetsTest = (c: string, url: string, sheet?: string, secret?: string) => call<{ ok: boolean; sheet?: string; columns?: string[]; error?: string }>(`${base(c)}/sheets/test`, { url, sheet, secret });
 
 // ---------- Google account (Sheets) ----------
-export type GoogleStatus = { connected: boolean; email: string; clientId: string };
+export type GoogleStatus = { connected: boolean; email: string; clientId: string; apiKey: string; appId: string };
 export type SheetInfo = { id: string; title: string; tabs: string[]; tab: string; columns: string[] };
 export const googleStatus = (c: string) => call<GoogleStatus>(`${base(c)}/google`);
 export const googleOauth = (c: string, code: string, redirectUri: string) => call<GoogleStatus>(`${base(c)}/google/oauth`, { code, redirectUri });
 export const googleDisconnect = (c: string) => call<GoogleStatus>(`${base(c)}/google/disconnect`, {});
 export const googleSheet = (c: string, url: string, tab?: string) => call<SheetInfo>(`${base(c)}/google/sheet`, { url, tab });
+export const googleToken = (c: string) => call<{ token: string }>(`${base(c)}/google/token`).then((r) => r.token);

@@ -40,7 +40,10 @@ type Props = {
   stats?: BotStats | null;
   onSelect: (id: string | null) => void;
   onChange: (step: Step) => void;
-  onAddFrom: (stepId: string, out: Out) => void;
+  /** `at`: where a dragged line was dropped on empty canvas (the new step goes there). */
+  onAddFrom: (stepId: string, out: Out, at?: { x: number; y: number }) => void;
+  /** Remove one connection (the line's trash button). */
+  onDisconnect?: (fromId: string, out: Out) => void;
   onOutMenu: (stepId: string, out: Out) => void;
   onStepMenu: (stepId: string) => void;
   onStatPress?: (stepId: string) => void;
@@ -51,11 +54,12 @@ type Props = {
   onMoveCard?: (id: string, p: { x: number; y: number }) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange, onMoveCard, onConnect }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect }: Props) {
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   // A line being dragged from an output dot: start and pointer, in canvas units.
   const [wire, setWire] = useState<{ x1: number; y1: number; x2: number; y2: number; color: string } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const [hoverLine, setHoverLine] = useState<string | null>(null);
   const board = useRef<unknown>(null);
   const { colors } = useTheme();
   const { columns } = useMemo(() => layout(flow), [flow]);
@@ -116,8 +120,11 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
       setHover(null);
       if (!moved) return;
       lastWire = Date.now();
-      const target = hit(toCanvas(ev));
+      const c = toCanvas(ev);
+      const target = hit(c);
       if (target) onConnect(cardId, out, target);
+      // Dropped on empty canvas: pick the next step, placed where the line ended (like uChat).
+      else if (Math.abs(c.x - start.x1) + Math.abs(c.y - start.y1) > 40) onAddFrom(cardId, out, { x: Math.max(0, Math.round(c.x)), y: Math.max(0, Math.round(c.y - 22)) });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -136,7 +143,9 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
     ) : null;
 
   // Lines: from each connected dot to the target card's left side (header height).
-  const lines: { d: string; color: string; key: string }[] = [];
+  const lines: { d: string; color: string; key: string; from: string; out: Out; mid: { x: number; y: number } }[] = [];
+  /** Point halfway along a cubic curve. */
+  const midOf = (x1: number, y1: number, c1x: number, c1y: number, c2x: number, c2y: number, x2: number, y2: number) => ({ x: (x1 + 3 * c1x + 3 * c2x + x2) / 8, y: (y1 + 3 * c1y + 3 * c2y + y2) / 8 });
   for (const t of flow.triggers ?? []) {
     const p = pos[t.id];
     if (!p) continue;
@@ -145,7 +154,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
       if (!o.next || !pos[o.next] || dy === undefined) continue;
       const x1 = p.x + CARD_W, y1 = p.y + dy, x2 = pos[o.next].x, y2 = pos[o.next].y + 22;
       const dx = Math.max(50, (x2 - x1) / 2);
-      lines.push({ key: `${t.id}|${o.key}`, color: '#059669', d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
+      lines.push({ key: `${t.id}|${o.key}`, from: t.id, out: { key: o.key, label: o.key === 'next' ? 'Then' : 'Also', next: o.next }, mid: midOf(x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2), color: '#059669', d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
     }
   }
   for (const s of Object.values(flow.steps)) {
@@ -164,7 +173,8 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
       const d = back
         ? `M${x1},${y1} C${x1 + dx},${y1} ${x1 + dx},${Math.max(y1, y2) + 120} ${(x1 + x2) / 2},${Math.max(y1, y2) + 120} S${x2 - dx},${y2} ${x2},${y2}`
         : `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
-      lines.push({ d, key: `${s.id}|${o.key}`, color: o.tone === 'warn' ? colors.warning : o.tone === 'muted' ? colors.textFaint : STEP_META[s.type].color });
+      const mid = back ? { x: (x1 + x2) / 2, y: Math.max(y1, y2) + 120 } : midOf(x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2);
+      lines.push({ d, key: `${s.id}|${o.key}`, from: s.id, out: o, mid, color: o.tone === 'warn' ? colors.warning : o.tone === 'muted' ? colors.textFaint : STEP_META[s.type].color });
     }
   }
 
@@ -176,7 +186,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
             <DotGrid width={width} height={height} color={colors.border} />
             <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
               {lines.map((l) => (
-                <Path key={l.key} d={l.d} stroke={l.color} strokeWidth={2} fill="none" opacity={0.85} />
+                <Path key={l.key} d={l.d} stroke={l.color} strokeWidth={hoverLine === l.key ? 4 : 2} strokeDasharray={hoverLine === l.key ? '8 5' : undefined} fill="none" opacity={hoverLine === l.key ? 1 : 0.85} />
               ))}
               {wire ? (
                 <Path d={`M${wire.x1},${wire.y1} C${wire.x1 + 60},${wire.y1} ${wire.x2 - 60},${wire.y2} ${wire.x2},${wire.y2}`} stroke={wire.color} strokeWidth={2.5} strokeDasharray="6 4" fill="none" />
@@ -186,6 +196,19 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                 return m ? <Circle key={`${l.key}e`} cx={Number(m[1])} cy={Number(m[2])} r={4} fill={l.color} /> : null;
               })}
             </Svg>
+            {Platform.OS === 'web'
+              ? lines.map((l) => (
+                  <LineTools
+                    key={`tools-${l.key}`}
+                    at={l.mid}
+                    color={l.color}
+                    active={hoverLine === l.key}
+                    onHover={(on) => setHoverLine((h) => (on ? l.key : h === l.key ? null : h))}
+                    onInsert={() => onOutMenu(l.from, l.out)}
+                    onDelete={onDisconnect ? () => { setHoverLine(null); onDisconnect(l.from, l.out); } : undefined}
+                  />
+                ))
+              : null}
             {(flow.triggers ?? []).map((t) =>
               pos[t.id] ? (
                 <View key={t.id} style={{ position: 'absolute', left: pos[t.id].x, top: pos[t.id].y, width: CARD_W }} onLayout={(e: LayoutChangeEvent) => setHeight(t.id, Math.round(e.nativeEvent.layout.height))}>
@@ -237,6 +260,36 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
         </Pressable>
       </ScrollView>
     </ScrollView>
+  );
+}
+
+/** Middle of a line (like uChat): hover shows it bold, with "insert a step" and "disconnect". */
+function LineTools({ at, color, active, onHover, onInsert, onDelete }: { at: { x: number; y: number }; color: string; active: boolean; onHover: (on: boolean) => void; onInsert: () => void; onDelete?: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onHoverIn={() => onHover(true)}
+      onHoverOut={() => onHover(false)}
+      onPress={onInsert}
+      style={{ position: 'absolute', left: at.x - (active ? 34 : 9), top: at.y - (active ? 15 : 9), zIndex: 4, flexDirection: 'row', gap: 6, padding: active ? 4 : 0 }}
+    >
+      {active ? (
+        <>
+          {onDelete ? (
+            <Pressable onPress={onDelete} style={[styles.lineBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Trash2 size={14} color={colors.danger} />
+            </Pressable>
+          ) : null}
+          <Pressable onPress={onInsert} style={[styles.lineBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Plus size={14} color={colors.primary} />
+          </Pressable>
+        </>
+      ) : (
+        <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, opacity: 0.55 }} />
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -499,6 +552,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
     t.kind === 'no_match' ? (t.every ? `At most once every ${fmtMinutes(t.every)} per contact` : 'Every time')
     : t.kind === 'ctwa' ? (() => { const ids = [...(t.campaignIds ?? []), ...(t.adsetIds ?? []), ...(t.adIds ?? [])]; return ids.length ? ids.map((x) => t.adLabels?.[x] ?? x).join(', ') : 'Any ad'; })()
     : t.kind === 'webhook' ? 'Link in the side panel'
+    : t.kind === 'sheet_row' ? (t.spreadsheetId ? `${t.sheetTitle || 'Google Sheet'}${t.sheet ? ` · ${t.sheet}` : ''}${t.phoneCol ? ` · phone: ${t.phoneCol}` : ' · choose the phone column'}` : 'Choose the sheet →')
     : def?.hint ?? '';
   return (
     <Pressable onPress={onSelect} style={[styles.card, { backgroundColor: colors.surface, borderColor: selected ? '#059669' : '#05966955', borderWidth: selected ? 2 : 1.5, ...(Platform.OS === 'web' ? ({ boxShadow: '0 4px 16px rgba(5,150,105,0.12)' } as object) : {}) }]}>
@@ -568,6 +622,7 @@ export const newChoice = (title = ''): Choice => ({ id: uid('c'), title, next: n
 export { Copy, Trash2 };
 
 const styles = StyleSheet.create({
+  lineBtn: { width: 26, height: 26, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   grip: { position: 'absolute', top: -13, right: 44, zIndex: 5, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   card: { borderRadius: 16, overflow: 'visible' },
   startTag: { position: 'absolute', top: -11, left: 14, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, zIndex: 2 },

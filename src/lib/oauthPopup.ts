@@ -29,11 +29,12 @@ export function oauthPopup(url: string, state: string): Promise<string> {
   });
 }
 
-export const facebookLoginUrl = (appId: string, state: string) =>
-  `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(oauthRedirect())}&scope=ads_read,business_management&response_type=code&state=${encodeURIComponent(state)}`;
+/** Facebook Login for Business (like DoubleTick): with a configuration id, Facebook asks which business portfolio and ad accounts to share. */
+export const facebookLoginUrl = (appId: string, state: string, configId?: string) =>
+  `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(oauthRedirect())}&response_type=code&state=${encodeURIComponent(state)}${configId ? `&config_id=${encodeURIComponent(configId)}&override_default_response_type=true` : '&scope=ads_read,business_management'}`;
 
 export const googleLoginUrl = (clientId: string, state: string) =>
-  `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(oauthRedirect())}&response_type=code&access_type=offline&prompt=consent&include_granted_scopes=true&scope=${encodeURIComponent('openid email https://www.googleapis.com/auth/spreadsheets')}&state=${encodeURIComponent(state)}`;
+  `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(oauthRedirect())}&response_type=code&access_type=offline&prompt=consent&include_granted_scopes=true&scope=${encodeURIComponent('openid email https://www.googleapis.com/auth/drive.file')}&state=${encodeURIComponent(state)}`;
 
 /** Google login in a popup; resolves when the account is connected on the server. */
 export async function connectGoogle(channelId: string, clientId: string) {

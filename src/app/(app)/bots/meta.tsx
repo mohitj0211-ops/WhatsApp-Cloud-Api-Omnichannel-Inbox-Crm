@@ -50,7 +50,7 @@ export default function MetaAdsPage() {
   const fbLogin = () => {
     if (!st.data?.appId) return;
     const state = `meta:${Math.random().toString(36).slice(2, 10)}`;
-    void run(async () => metaOauth(channelId!, await oauthPopup(facebookLoginUrl(st.data!.appId!, state), state), oauthRedirect()));
+    void run(async () => metaOauth(channelId!, await oauthPopup(facebookLoginUrl(st.data!.appId!, state, st.data!.configId), state), oauthRedirect()));
   };
   const gLogin = async () => {
     if (!gq.data?.clientId || !channelId) return;
