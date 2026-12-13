@@ -40,7 +40,12 @@ export default function BotsScreen() {
 
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
-      right={<Button size="sm" variant="light" title="New bot" onPress={() => setNewOpen(true)} />}>
+      right={
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button size="sm" variant="light" title="Run history" onPress={() => router.push('/(app)/bots/runs')} />
+          <Button size="sm" variant="light" title="New bot" onPress={() => setNewOpen(true)} />
+        </View>
+      }>
       <View style={{ gap: 14, marginTop: 8 }}>
         {q.data?.off ? (
           <Pressable onPress={allOff} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>

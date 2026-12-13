@@ -22,9 +22,11 @@ type Props = {
   onTestNumbers: (n: string[]) => void;
   onStatus: (s: 'off' | 'test' | 'live') => void;
   onRevert: (v: number) => void;
+  onRetry: (n: number) => void;
+  onHistory: () => void;
 };
 
-export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, stepName, onTriggers, onTestNumbers, onStatus, onRevert }: Props) {
+export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, stepName, onTriggers, onTestNumbers, onStatus, onRevert, onRetry, onHistory }: Props) {
   const { colors } = useTheme();
   const [num, setNum] = useState('');
   const status = !bot.enabled ? 'off' : bot.mode;
@@ -103,6 +105,11 @@ export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, s
         <Toggle on={triggers.anyMessage} label="Any message" sub="Every message that isn't an answer starts this bot (use with care)" onPress={() => onTriggers({ ...triggers, anyMessage: !triggers.anyMessage, fallback: false })} />
       </Card>
 
+      <Card title="If sending fails">
+        <Chips value={String(bot.retry ?? 1)} options={[['0', 'Don’t retry'], ['1', 'Retry once'], ['2', '2 times'], ['3', '3 times'], ['5', '5 times']]} onChange={(v) => onRetry(Number(v))} />
+        <Hint>Only temporary problems are retried (WhatsApp busy, timeouts, webhook down), after 2, 5, 15, 30 and 60 minutes. Every failure and its reason shows in the run history.</Hint>
+      </Card>
+
       <Card title="Versions">
         {bot.versions.length ? (
           [...bot.versions].reverse().map((v, i) => (
@@ -121,6 +128,10 @@ export function BotSettings({ bot, triggers, testNumbers, channelNumber, logs, s
       </Card>
 
       <Card title="Recent activity">
+        <Pressable onPress={onHistory} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <History size={14} color={colors.primary} />
+          <Text variant="caption" tone="primary" weight="700">Open the run history: every conversation, step by step</Text>
+        </Pressable>
         {logs.length ? (
           logs.slice(0, 25).map((l, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
@@ -158,6 +169,8 @@ const EV: Record<string, string> = {
   on_live: 'switched to Live',
   off: 'switched off',
   error: 'error',
+  retry: 'retried',
+  rerun: 're-ran',
 };
 
 /** Keeps the text exactly as typed; the words are what's between the commas. */

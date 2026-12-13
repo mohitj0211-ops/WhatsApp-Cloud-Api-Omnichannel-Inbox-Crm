@@ -39,9 +39,10 @@ type Props = {
   onAddFrom: (stepId: string, out: Out) => void;
   onOutMenu: (stepId: string, out: Out) => void;
   onStepMenu: (stepId: string) => void;
+  onStatPress?: (stepId: string) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress }: Props) {
   const { colors } = useTheme();
   const { columns } = useMemo(() => layout(flow), [flow]);
   const reach = useMemo(() => reachable(flow), [flow]);
@@ -119,6 +120,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     onSelect={() => onSelect(s.id)}
                     onChange={onChange}
                     onMenu={() => onStepMenu(s.id)}
+                    onStat={onStatPress ? () => onStatPress(s.id) : undefined}
                     onDot={(o) => (o.next ? onOutMenu(s.id, o) : onAddFrom(s.id, o))}
                     onDotY={(key, y) => setDot(`${s.id}|${key}`, y)}
                   />
@@ -149,6 +151,7 @@ function StepCard({
   onSelect,
   onChange,
   onMenu,
+  onStat,
   onDot,
   onDotY,
 }: {
@@ -161,6 +164,7 @@ function StepCard({
   onSelect: () => void;
   onChange: (s: Step) => void;
   onMenu: () => void;
+  onStat?: () => void;
   onDot: (o: Out) => void;
   onDotY: (key: string, y: number) => void;
 }) {
@@ -222,9 +226,9 @@ function StepCard({
           style={[styles.name, { color: colors.text }]}
         />
         {stat ? (
-          <View style={[styles.badge, { backgroundColor: meta.color }]}>
+          <Pressable onPress={onStat} style={[styles.badge, { backgroundColor: meta.color }]}>
             <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{stat.reached}</Text>
-          </View>
+          </Pressable>
         ) : null}
         <Pressable onPress={onMenu} hitSlop={8} style={styles.more}>
           <MoreHorizontal size={18} color={colors.textMuted} />

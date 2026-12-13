@@ -70,6 +70,8 @@ export type BotSummary = {
   started: number;
   finished: number;
   steps: number;
+  /** Automatic retries for temporary errors (0–5). */
+  retry: number;
 };
 export type Bot = BotSummary & { draft: Flow; published: Flow | null; versions: { v: number; at: number; steps: number }[] };
 export type BotStats = { started: number; finished: number; steps: Record<string, { reached: number; out: Record<string, number> }> };
@@ -84,6 +86,9 @@ const ERRORS: Record<string, string> = {
   too_large: 'This bot is too big to save.',
   too_many: 'You can have up to 100 bots on a channel.',
   slow_down: 'Too many changes at once. Wait a few seconds.',
+  bot_gone: 'This bot no longer exists or is not published.',
+  window_closed: 'More than 24 hours have passed since this customer last wrote, so WhatsApp only allows a template now. It can be re-run after they message again.',
+  step_gone: 'That step is no longer in the published bot.',
 };
 
 const call = async <T>(path: string, body?: unknown): Promise<T> => {
@@ -114,7 +119,7 @@ export const listBots = (c: string) => call<{ off: boolean; number: string; rows
 export const getBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}`).then((r) => r.bot);
 export const createBot = (c: string, b: { name: string; draft: Flow; triggers: Triggers; testNumbers: string[] }) =>
   call<{ bot: Bot }>(`${base(c)}/bots`, b).then((r) => r.bot);
-export const saveBot = (c: string, id: string, patch: Partial<{ name: string; draft: Flow; triggers: Triggers; testNumbers: string[] }>) =>
+export const saveBot = (c: string, id: string, patch: Partial<{ name: string; draft: Flow; triggers: Triggers; testNumbers: string[]; retry: number }>) =>
   call<{ ok: true; bot: BotSummary }>(`${base(c)}/bots/${id}`, patch).then((r) => r.bot);
 export const publishBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}/publish`, {}).then((r) => r.bot);
 export const enableBot = (c: string, id: string, enabled: boolean, mode?: 'test' | 'live') =>
@@ -125,3 +130,51 @@ export const removeBot = (c: string, id: string) => call(`${base(c)}/bots/${id}/
 export const resetBotStats = (c: string, id: string) => call(`${base(c)}/bots/${id}/resetstats`, {});
 export const setAllBotsOff = (c: string, off: boolean) => call(`${base(c)}/bots`, { off });
 export const botStats = (c: string, id: string) => call<{ stats: BotStats; active: number; logs: BotLog[] }>(`${base(c)}/bots/${id}/stats`);
+
+// ---------- run history ----------
+export type RunStatus = 'running' | 'waiting' | 'retrying' | 'success' | 'partial' | 'failed' | 'no_reply' | 'stopped' | 'handed_over';
+export type RunError = { code: number | null; http: number | null; title: string; detail?: string; transient: boolean; raw?: unknown; from?: string; late?: boolean };
+export type RunStep = {
+  i: number;
+  sid: string;
+  name: string;
+  type: StepType | 'tap';
+  at: number;
+  done?: number;
+  status: 'running' | 'ok' | 'failed' | 'waiting' | 'skipped';
+  in: unknown;
+  out: unknown;
+  err?: RunError;
+  fails?: number;
+};
+export type RunSummary = {
+  id: string;
+  bot: string;
+  botName: string;
+  n: string;
+  name: string;
+  trigger: { kind: 'keyword' | 'tap' | 'default' | 'any' | 'rerun' | 'resume'; x?: string };
+  at: number;
+  updated: number;
+  status: RunStatus;
+  steps: number;
+  failed: number;
+  sent: number;
+  rerunOf: string | null;
+  reruns: number;
+  retry: { sid: string; attempt: number; of: number; at: number } | null;
+  note: string | null;
+  lastStep: string | null;
+  error: string | null;
+};
+export type RunFilters = { bot?: string; status?: string; q?: string; n?: string; from?: number; to?: number; kind?: 'rerun' | 'normal'; step?: string; offset?: number; limit?: number };
+
+export const runKeys = { list: (c: string | null, f: RunFilters) => ['botruns', c, f] as const, one: (c: string | null, id: string) => ['botruns', c, 'one', id] as const };
+export const listRuns = (c: string, f: RunFilters) => {
+  const qs = Object.entries(f).filter(([, v]) => v !== undefined && v !== '' && v !== null).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
+  return call<{ total: number; stats: { runs: number; success: number; failed: number; waiting: number; sent: number }; rows: RunSummary[] }>(`${base(c)}/botruns${qs ? `?${qs}` : ''}`);
+};
+export const getRun = (c: string, id: string) =>
+  call<{ run: Omit<RunSummary, 'steps'> & { steps: RunStep[]; failed: number }; windowOpen: boolean; lastIn: number; botExists: boolean }>(`${base(c)}/botruns/${id}`);
+export const rerunRun = (c: string, id: string, from: 'failed' | 'start') => call<{ ok: true; run: RunSummary }>(`${base(c)}/botruns/${id}/rerun`, { from });
+export const stopRun = (c: string, id: string) => call<{ ok: true; run: RunSummary }>(`${base(c)}/botruns/${id}/stop`, {});

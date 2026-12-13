@@ -1,0 +1,319 @@
+/**
+ * One bot conversation, step by step (like Pabbly's task history): each step's
+ * status, what went in and what came out, the error in plain words, and
+ * Re-run (from the failed step, or the whole conversation) / Stop.
+ */
+import * as Clipboard from 'expo-clipboard';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CircleSlash, Clock, Copy, Hand, Loader, MousePointerClick, RotateCcw, Search, Square, X, XCircle } from 'lucide-react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+
+import { Text } from '@/components/ui';
+import { confirmAction, showAlert } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
+import { STEP_META } from '@/lib/botFlow';
+import { getRun, rerunRun, runKeys, stopRun, type RunError, type RunStatus, type RunStep } from '@/services/bots';
+import { useTheme } from '@/theme/ThemeProvider';
+import { STEP_ICON } from './Canvas';
+
+export const RUN_STATUS: Record<RunStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary' }> = {
+  success: { label: 'Success', tone: 'success' },
+  handed_over: { label: 'Handed to a human', tone: 'success' },
+  partial: { label: 'Partial', tone: 'warning' },
+  failed: { label: 'Failed', tone: 'danger' },
+  waiting: { label: 'Waiting for reply', tone: 'primary' },
+  running: { label: 'Running', tone: 'primary' },
+  retrying: { label: 'Retry scheduled', tone: 'warning' },
+  no_reply: { label: 'No reply', tone: 'muted' },
+  stopped: { label: 'Stopped', tone: 'muted' },
+};
+export const TRIGGER_LABEL: Record<string, string> = { keyword: 'Keyword', tap: 'Button tap', default: 'Default reply', any: 'Any message', rerun: 'Re-run', resume: 'Continued' };
+
+export function useToneColor() {
+  const { colors } = useTheme();
+  return (t: string) => (t === 'success' ? colors.success : t === 'danger' ? colors.danger : t === 'warning' ? colors.warning : t === 'primary' ? colors.primary : colors.textMuted);
+}
+export const when = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
+export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: string; runId: string; onClose: () => void; onOpenRun: (id: string) => void }) {
+  const { colors } = useTheme();
+  const tone = useToneColor();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: runKeys.one(channelId, runId), queryFn: () => getRun(channelId, runId), refetchInterval: (d) => (d.state.data && ['waiting', 'running', 'retrying'].includes(d.state.data.run.status) ? 5000 : false) });
+  const [menu, setMenu] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const r = q.data?.run;
+  const failedStep = r?.steps.find((s) => s.status === 'failed');
+  const live = r && ['waiting', 'running', 'retrying'].includes(r.status);
+
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['botruns', channelId] }); };
+  const rerun = async (from: 'failed' | 'start') => {
+    setMenu(false);
+    if (!r) return;
+    const ok = await confirmAction({
+      title: from === 'failed' ? 'Re-run from the failed step?' : 'Re-run the whole conversation?',
+      message: `This sends real WhatsApp messages to ${r.name || `+${r.n}`} again, using the bot's current published version.`,
+      confirmText: 'Re-run',
+      cancelText: 'Cancel',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await rerunRun(channelId, runId, from);
+      toast(`Re-run ${RUN_STATUS[res.run.status]?.label.toLowerCase() ?? res.run.status}`);
+      refresh();
+      onOpenRun(res.run.id);
+    } catch (e) {
+      showAlert('Could not re-run', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stop = async () => {
+    const ok = await confirmAction({ title: 'Stop this conversation?', message: 'Any scheduled retry is cancelled and the bot stops waiting for this contact.', confirmText: 'Stop', cancelText: 'Cancel', destructive: true });
+    if (!ok) return;
+    try { await stopRun(channelId, runId); refresh(); toast('Stopped'); } catch (e) { showAlert('Could not stop', (e as Error).message); }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={[styles.head, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text variant="h3" numberOfLines={1}>{r ? `${r.botName} · ${r.name || `+${r.n}`}` : 'Run'}</Text>
+            {r ? (
+              <>
+                <Pressable onPress={() => { void Clipboard.setStringAsync(r.id); toast('Run ID copied'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Text variant="micro" tone="muted">Run ID: {r.id}</Text>
+                  <Copy size={11} color={colors.textMuted} />
+                </Pressable>
+                <Text variant="micro" tone="muted">
+                  Started {when(r.at)} · +{r.n} · {TRIGGER_LABEL[r.trigger.kind] ?? r.trigger.kind}{r.trigger.x ? ` “${r.trigger.x}”` : ''} · {r.sent} message{r.sent === 1 ? '' : 's'} sent
+                </Text>
+              </>
+            ) : null}
+          </View>
+          <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
+        </View>
+        {r ? (
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <View style={[styles.pill, { backgroundColor: tone(RUN_STATUS[r.status].tone) + '22' }]}>
+              <Text variant="micro" weight="700" style={{ color: tone(RUN_STATUS[r.status].tone) }}>{RUN_STATUS[r.status].label}</Text>
+            </View>
+            <View>
+              <Pressable disabled={busy || !q.data?.botExists} onPress={() => setMenu((m) => !m)} style={[styles.btn, { backgroundColor: colors.primary, opacity: busy || !q.data?.botExists ? 0.5 : 1 }]}>
+                <RotateCcw size={14} color="#fff" />
+                <Text variant="caption" weight="700" style={{ color: '#fff' }}>{busy ? 'Re-running…' : 'Re-run'}</Text>
+                <ChevronDown size={14} color="#fff" />
+              </Pressable>
+              {menu ? (
+                <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  {failedStep ? <MenuItem label="From the failed step" sub={`Starts again at “${failedStep.name}”`} onPress={() => void rerun('failed')} /> : null}
+                  <MenuItem label="Whole conversation" sub="Starts again from the first step" onPress={() => void rerun('start')} />
+                </View>
+              ) : null}
+            </View>
+            {live ? (
+              <Pressable onPress={() => void stop()} style={[styles.btn, { borderWidth: 1, borderColor: colors.danger }]}>
+                <Square size={13} color={colors.danger} />
+                <Text variant="caption" weight="700" tone="danger">Stop</Text>
+              </Pressable>
+            ) : null}
+            {r.rerunOf ? (
+              <Pressable onPress={() => onOpenRun(r.rerunOf!)}>
+                <Text variant="micro" tone="primary" weight="600">Re-run of an earlier run →</Text>
+              </Pressable>
+            ) : null}
+            {r.reruns ? <Text variant="micro" tone="muted">Re-run {r.reruns} time{r.reruns === 1 ? '' : 's'}</Text> : null}
+          </View>
+        ) : null}
+      </View>
+
+      {q.isLoading ? <ActivityIndicator style={{ marginTop: 30 }} /> : null}
+      {q.error ? <Text tone="danger" style={{ padding: 16 }}>{(q.error as Error).message}</Text> : null}
+      {r ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 8, paddingBottom: 40 }}>
+          {r.retry ? (
+            <Banner tone="warning" icon={<Clock size={16} color={colors.warning} />}>
+              Automatic retry {r.retry.attempt} of {r.retry.of} of “{r.steps.find((s) => s.sid === r.retry!.sid)?.name ?? 'the failed step'}” is scheduled for {when(r.retry.at)}.
+            </Banner>
+          ) : null}
+          {failedStep && !r.retry ? (
+            <Banner tone="danger" icon={<XCircle size={16} color={colors.danger} />}>
+              Failed at step {failedStep.i} “{failedStep.name}”: {failedStep.err?.title}
+              {failedStep.err?.transient ? ' (a temporary problem: a re-run usually works)' : ''}
+            </Banner>
+          ) : null}
+          {!q.data?.windowOpen && r.status !== 'success' ? (
+            <Banner tone="muted" icon={<AlertTriangle size={16} color={colors.textMuted} />}>
+              The customer last wrote more than 24 hours ago, so WhatsApp only allows a template now. Re-run is possible after they message again.
+            </Banner>
+          ) : null}
+          {r.note && r.status !== 'failed' ? <Banner tone="muted" icon={<CircleSlash size={16} color={colors.textMuted} />}>{r.note}</Banner> : null}
+          {r.steps.map((s, i) => (
+            <View key={`${s.i}-${s.at}`} style={{ gap: 8 }}>
+              {i ? <View style={[styles.arrow, { backgroundColor: colors.borderStrong }]} /> : null}
+              <StepRow step={s} />
+            </View>
+          ))}
+          {!r.steps.length ? <Text tone="muted">No steps ran.</Text> : null}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
+function StepRow({ step }: { step: RunStep }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(step.status === 'failed');
+  const [tab, setTab] = useState<'in' | 'out'>(step.status === 'failed' ? 'out' : 'in');
+  const [raw, setRaw] = useState(false);
+  const [find, setFind] = useState('');
+  const Icon = step.type === 'tap' ? MousePointerClick : STEP_ICON[step.type] ?? Hand;
+  const color = step.type === 'tap' ? colors.primary : STEP_META[step.type]?.color ?? colors.primary;
+  const status = {
+    ok: <CheckCircle2 size={18} color={colors.success} />,
+    failed: <XCircle size={18} color={colors.danger} />,
+    waiting: <Clock size={18} color={colors.primary} />,
+    running: <Loader size={18} color={colors.primary} />,
+    skipped: <CircleSlash size={18} color={colors.textFaint} />,
+  }[step.status];
+  const data = tab === 'in' ? step.in : step.out;
+  const rows = useMemo(() => flatten(data).filter(([k, v]) => !find || `${k} ${v}`.toLowerCase().includes(find.toLowerCase())), [data, find]);
+  return (
+    <View style={[styles.step, { backgroundColor: colors.surface, borderColor: step.status === 'failed' ? colors.danger + '88' : open ? colors.primary + '66' : colors.border }]}>
+      <Pressable onPress={() => setOpen((o) => !o)} style={styles.stepHead}>
+        <View style={[styles.icon, { backgroundColor: color + '1A' }]}><Icon size={15} color={color} /></View>
+        <View style={{ flex: 1 }}>
+          <Text variant="caption" weight="700" numberOfLines={1}>{step.i}. {step.name}</Text>
+          <Text variant="micro" tone="muted">{step.type === 'tap' ? 'Button tap' : STEP_META[step.type]?.label} · {new Date(step.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</Text>
+        </View>
+        {step.fails ? (
+          <View style={[styles.fails, { backgroundColor: colors.warningSoft }]}>
+            <Text variant="micro" weight="700" tone="warning">{step.fails}×</Text>
+          </View>
+        ) : null}
+        {status}
+        {open ? <ChevronUp size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />}
+      </Pressable>
+      {open ? (
+        <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+            {(['in', 'out'] as const).map((t) => (
+              <Pressable key={t} onPress={() => setTab(t)} style={{ paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: tab === t ? colors.primary : 'transparent' }}>
+                <Text variant="caption" weight="700" tone={tab === t ? 'primary' : 'muted'}>{t === 'in' ? 'Data in' : 'Data out'}</Text>
+              </Pressable>
+            ))}
+            <View style={{ flex: 1 }} />
+            <Pressable onPress={() => setRaw((x) => !x)}>
+              <Text variant="micro" tone="primary" weight="600">{raw ? 'Simple view' : 'Raw data'}</Text>
+            </Pressable>
+          </View>
+          {tab === 'out' && step.err ? <ErrorBox err={step.err} /> : null}
+          {tab === 'in' ? (
+            <Banner tone="success" icon={<CheckCircle2 size={14} color={colors.success} />} small>
+              {step.type === 'message' || step.type === 'question' ? 'What the bot sent to WhatsApp' : step.type === 'condition' ? 'The rules it checked, with the contact’s actual values' : step.type === 'action' ? 'The actions it ran' : 'What this step started with'}
+            </Banner>
+          ) : null}
+          {raw ? (
+            <ScrollView horizontal style={[styles.raw, { backgroundColor: colors.surfaceAlt }]}>
+              <Text style={{ fontFamily: 'monospace', fontSize: 12, color: colors.text }}>{JSON.stringify(data ?? null, null, 2)}</Text>
+            </ScrollView>
+          ) : (
+            <>
+              {rows.length > 6 ? (
+                <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
+                  <Search size={13} color={colors.textMuted} />
+                  <TextInput value={find} onChangeText={setFind} placeholder={`Search ${tab === 'in' ? 'data in' : 'data out'}`} placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, fontSize: 13, paddingVertical: 6 }} />
+                </View>
+              ) : null}
+              {rows.length ? (
+                <View style={[styles.table, { borderColor: colors.border }]}>
+                  {rows.map(([k, v], i) => (
+                    <View key={i} style={[styles.tr, { borderTopColor: colors.border, borderTopWidth: i ? StyleSheet.hairlineWidth : 0 }]}>
+                      <Text variant="micro" tone="muted" style={{ width: '38%' }}>{k}</Text>
+                      <Text variant="micro" selectable style={{ flex: 1, color: /^(failed|false)$/i.test(v) ? colors.danger : colors.text }}>{v}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text variant="micro" tone="faint">{step.status === 'waiting' ? 'Waiting for the customer…' : 'Nothing here.'}</Text>
+              )}
+            </>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function ErrorBox({ err }: { err: RunError }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.err, { backgroundColor: colors.dangerSoft, borderColor: colors.danger + '55' }]}>
+      <Text variant="caption" weight="700" tone="danger">
+        Failed{err.code ? ` (code ${err.code})` : err.http ? ` (${err.http})` : ''}: {err.title}
+      </Text>
+      {err.detail ? <Text variant="micro" style={{ color: colors.text }}>{err.from ?? 'WhatsApp'} said: {err.detail}</Text> : null}
+      {err.late ? <Text variant="micro" tone="muted">WhatsApp accepted the message first and reported the failure afterwards.</Text> : null}
+      <Text variant="micro" tone="muted">{err.transient ? 'Temporary problem: an automatic retry or a re-run usually works.' : 'This needs a fix before a re-run will work.'}</Text>
+    </View>
+  );
+}
+
+function Banner({ tone: t, icon, children, small }: { tone: 'danger' | 'warning' | 'success' | 'muted'; icon: ReactNode; children: ReactNode; small?: boolean }) {
+  const { colors } = useTheme();
+  const bg = t === 'danger' ? colors.dangerSoft : t === 'warning' ? colors.warningSoft : t === 'success' ? colors.successSoft : colors.surfaceAlt;
+  return (
+    <View style={[styles.banner, { backgroundColor: bg, padding: small ? 8 : 11 }]}>
+      {icon}
+      <Text variant={small ? 'micro' : 'caption'} style={{ flex: 1, color: colors.text }}>{children}</Text>
+    </View>
+  );
+}
+
+function MenuItem({ label, sub, onPress }: { label: string; sub: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={{ paddingVertical: 8, paddingHorizontal: 12 }}>
+      <Text variant="caption" weight="700">{label}</Text>
+      <Text variant="micro" tone="muted">{sub}</Text>
+    </Pressable>
+  );
+}
+
+/** Nested data as readable rows: "Messages 1 › Text › Body" → value. */
+export function flatten(data: unknown, prefix = '', out: [string, string][] = []): [string, string][] {
+  const label = (k: string) => (/^\d+$/.test(k) ? String(Number(k) + 1) : k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()));
+  if (data === null || data === undefined) return out;
+  if (typeof data !== 'object') { out.push([prefix || 'Value', String(data)]); return out; }
+  for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+    if (v === undefined) continue;
+    const key = prefix ? `${prefix} › ${label(k)}` : label(k);
+    if (v && typeof v === 'object') {
+      if (Array.isArray(v) && v.length === 0) out.push([key, '(none)']);
+      else flatten(v, key, out);
+    } else if (/^(at|resumesAt)$/.test(k) && typeof v === 'number') out.push([key, when(v)]);
+    else out.push([key, String(v)]);
+    if (out.length > 400) break;
+  }
+  return out;
+}
+
+const styles = StyleSheet.create({
+  head: { padding: 14, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 5 },
+  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  btn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 9, paddingHorizontal: 12, height: 34 },
+  menu: { position: 'absolute', top: 38, left: 0, width: 260, borderWidth: 1, borderRadius: 12, paddingVertical: 4, zIndex: 20, elevation: 8 },
+  banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 10 },
+  arrow: { width: 2, height: 12, alignSelf: 'center' },
+  step: { borderWidth: 1, borderRadius: 12 },
+  stepHead: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  icon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  fails: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  raw: { borderRadius: 8, padding: 10, maxHeight: 360 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8 },
+  table: { borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
+  tr: { flexDirection: 'row', gap: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  err: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
+});

@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, History, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -288,6 +288,8 @@ export default function BotStudio() {
             onTestNumbers={(n) => { setTestNumbers(n); queue({ testNumbers: n }); }}
             onStatus={(s) => void setStatus(s)}
             onRevert={(v) => void revert(v)}
+            onRetry={(n) => { setBot((b) => (b ? { ...b, retry: n } : b)); queue({ retry: n }); }}
+            onHistory={() => router.push(`/(app)/bots/runs?bot=${id}`)}
           />
         ) : null}
       </ScrollView>
@@ -313,6 +315,7 @@ export default function BotStudio() {
         <TopBtn onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
+        <TopBtn onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
           <Rocket size={15} color="#fff" />
           <Text variant="caption" weight="700" style={{ color: '#fff' }}>{busy ? 'Publishing…' : 'Publish'}</Text>
@@ -361,6 +364,7 @@ export default function BotStudio() {
               onAddFrom={(stepId, out) => setMenu({ kind: 'add', stepId, out })}
               onOutMenu={(stepId, out) => setMenu({ kind: 'out', stepId, out })}
               onStepMenu={(stepId) => setMenu({ kind: 'step', stepId })}
+              onStatPress={(stepId) => router.push(`/(app)/bots/runs?bot=${id}&step=${stepId}`)}
             />
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
