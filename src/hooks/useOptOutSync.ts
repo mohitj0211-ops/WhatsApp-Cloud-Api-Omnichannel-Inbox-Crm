@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { useWaChannels } from '@/hooks/queries';
+import { syncBotCrm } from '@/services/botCrmSync';
 import { syncOptOutsInBackground } from '@/services/optout';
 import { syncSavedReplies } from '@/services/saveReplies';
 
@@ -16,6 +17,9 @@ export const useOptOutSync = () => {
     syncOptOutsInBackground(ids.split(','));
     void syncSavedReplies(ids.split(','));
     const timer = setInterval(() => void syncSavedReplies(ids.split(',')), 2 * 60_000);
-    return () => clearInterval(timer);
+    // CRM changes made by bots (tags, fields, assign, close).
+    void syncBotCrm(ids.split(','));
+    const botTimer = setInterval(() => void syncBotCrm(ids.split(',')), 20_000);
+    return () => { clearInterval(timer); clearInterval(botTimer); };
   }, [ids]);
 };

@@ -57,3 +57,16 @@ describe('bot flow preview state', () => {
     expect(r.out.some((b) => b.text.includes('Handed over'))).toBe(true);
   });
 });
+
+describe('trigger connected to several steps', () => {
+  it('adds, lists and removes extra connections', () => {
+    const { setTriggerOut, triggerTargets, entryPoints } = jest.requireActual('@/lib/botFlow');
+    let t = { id: 't1', kind: 'keyword', next: 'a', words: ['hi'] };
+    t = setTriggerOut(t, 'more:new', 'b');
+    t = setTriggerOut(t, 'more:new', 'c');
+    expect(triggerTargets(t).map((x: { next: string }) => x.next)).toEqual(['a', 'b', 'c']);
+    expect(entryPoints({ start: 'a', steps: {}, triggers: [t] })).toEqual(['a', 'b', 'c']);
+    t = setTriggerOut(t, 'more:0', null);
+    expect(t.more).toEqual(['c']);
+  });
+});

@@ -1,16 +1,17 @@
 /** Side panel for a trigger card: how it starts the bot, and its settings. */
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Trash2, X } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { env } from '@/config/env';
 import { toast } from '@/lib/toast';
-import type { Flow, Trigger } from '@/services/bots';
+import { recentAds, type Flow, type Trigger } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
-import { Box, Chips, Hint } from './StepEditor';
+import { Box, Chips, Hint, Pill } from './StepEditor';
 
 type Props = { trigger: Trigger; flow: Flow; channelId: string; botId: string; published: boolean; onChange: (t: Trigger) => void; onDelete: () => void; onClose: () => void };
 
@@ -30,7 +31,8 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
   const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.kind === 'ctwa' ? t.adIds : t.words)?.join(', ') ?? '');
   const list = (v: string) => v.split(',').map((w) => w.trim()).filter(Boolean);
   const link = `${env.legacyUrl}/bothook/${channelId}/${botId}/${t.secret ?? ''}`;
-  const to = t.next ? flow.steps[t.next]?.name : null;
+  const targets = [t.next, ...(t.more ?? [])].filter((x): x is string => !!x && !!flow.steps[x]);
+  const ads = useQuery({ queryKey: ['bots', 'ads', channelId], queryFn: () => recentAds(channelId), enabled: t.kind === 'ctwa' && !!channelId, staleTime: 60000 });
   const Icon = def?.Icon;
   return (
     <View style={{ gap: 14 }}>
@@ -59,7 +61,18 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       {t.kind === 'ctwa' ? (
         <Section title="Which ads">
           <Box value={raw} placeholder="Any ad (or ad ids, separated by commas)" onChangeText={(v) => { setRaw(v); onChange({ ...t, adIds: list(v) }); }} />
-          <Hint>Leave empty to run for every ad. To send different ads to different flows, add one trigger per ad with its ad id.</Hint>
+          {(ads.data ?? []).length ? (
+            <>
+              <Text variant="caption" tone="muted">Ads people recently came from (tap to add):</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {(ads.data ?? []).filter((a) => a.id).map((a) => {
+                  const on = (t.adIds ?? []).includes(a.id);
+                  return <Pill key={a.id} on={on} label={`${a.headline || 'Ad'} · ${a.id.slice(-6)} · ${a.count}×`} onPress={() => { const ids = on ? (t.adIds ?? []).filter((x) => x !== a.id) : [...(t.adIds ?? []), a.id]; setRaw(ids.join(', ')); onChange({ ...t, adIds: ids }); }} />;
+                })}
+              </View>
+            </>
+          ) : <Hint>No ad clicks seen on this number yet. Once someone writes from an ad, it shows here so you can pick it.</Hint>}
+          <Hint>Leave empty to run for every ad. To send different ads to different flows, add one trigger per ad. The ad’s headline, id and link are saved to {'{{ad_headline}}'}, {'{{ad_id}}'} and {'{{ad_url}}'}. An ad click always restarts the bot, even mid-conversation.</Hint>
         </Section>
       ) : null}
       {t.kind === 'template_button' ? (
@@ -85,7 +98,8 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       ) : null}
 
       <Section title="Then">
-        <Text variant="caption">{to ? `Goes to “${to}”` : 'Not connected yet: tap the “+” on the card to add the first step.'}</Text>
+        {targets.length ? targets.map((x, i) => <Text key={x} variant="caption">{`${targets.length > 1 ? `${i + 1}. ` : ''}Runs “${flow.steps[x].name || 'step'}”`}</Text>) : <Text variant="caption">Not connected yet: tap the “+” on the card to add the first step.</Text>}
+        <Hint>Use “Connect another step” on the card to start several steps from this trigger. They run one after another: when one branch finishes (or waits and then finishes), the next one runs.</Hint>
         {def?.from ? <Hint>Inspired by: {def.from}</Hint> : null}
       </Section>
 

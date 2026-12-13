@@ -1,11 +1,13 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { FIELD_LABEL, OPS, STEP_META, fieldsIn, opLabel, uid } from '@/lib/botFlow';
 import type { ActionItem, Choice, Cond, Flow, MessageItem, QuestionKind, Step } from '@/services/bots';
+import { useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 
@@ -31,7 +33,7 @@ export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMake
       {step.type === 'question' ? <QuestionEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'condition' ? <ConditionEditor step={step} fields={fieldsIn(flow)} onChange={onChange} /> : null}
       {step.type === 'action' ? <ActionEditor step={step} fields={fields} onChange={onChange} /> : null}
-      {step.type === 'delay' ? <DelayEditor step={step} onChange={onChange} /> : null}
+      {step.type === 'delay' ? <DelayEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'split' ? (
         <Section title="Paths">
           {step.branches.map((b, i) => (
@@ -66,17 +68,39 @@ export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMake
   );
 }
 
-function DelayEditor({ step, onChange }: { step: Extract<Step, { type: 'delay' }>; onChange: (s: Step) => void }) {
-  const unit = step.minutes >= 60 && step.minutes % 60 === 0 ? 'h' : 'm';
-  const shown = unit === 'h' ? step.minutes / 60 : step.minutes;
-  const put = (n: number, u: string) => onChange({ ...step, minutes: Math.max(1, Math.min(1380, n * (u === 'h' ? 60 : 1))) });
+function DelayEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'delay' }>; fields: string[]; onChange: (s: Step) => void }) {
+  const unit = step.minutes >= 1440 && step.minutes % 1440 === 0 ? 'd' : step.minutes >= 60 && step.minutes % 60 === 0 ? 'h' : 'm';
+  const mult = unit === 'd' ? 1440 : unit === 'h' ? 60 : 1;
+  const shown = step.minutes / mult;
+  const put = (n: number, u: string) => onChange({ ...step, until: null, minutes: Math.max(1, Math.min(43200, n * (u === 'd' ? 1440 : u === 'h' ? 60 : 1))) });
+  const u = step.until;
+  const mode = u ? (u.field ? 'field' : 'date') : 'time';
+  const own = fields.filter((f) => !['first_name', 'name', 'number'].includes(f));
   return (
-    <Section title="Wait for">
-      <Row>
-        <Box value={String(shown)} keyboard="numeric" style={{ width: 80 }} onChangeText={(v) => put(parseInt(v, 10) || 1, unit)} />
-        <Chips value={unit} options={[['m', 'minutes'], ['h', 'hours']]} onChange={(u) => put(shown, u)} />
-      </Row>
-      <Hint>WhatsApp allows replies only within 24 hours of the customer’s last message, so waits stop at 23 hours.</Hint>
+    <Section title="Wait">
+      <Chips value={mode} options={[['time', 'For a while'], ['date', 'Until a date'], ['field', 'Until a date in a field']]} onChange={(m) => onChange({ ...step, until: m === 'time' ? null : m === 'date' ? { date: '', time: '10:00' } : { field: '', time: '10:00' } })} />
+      {mode === 'time' ? (
+        <Row>
+          <Box value={String(shown)} keyboard="numeric" style={{ width: 80 }} onChangeText={(v) => put(parseInt(v, 10) || 1, unit)} />
+          <Chips value={unit} options={[['m', 'minutes'], ['h', 'hours'], ['d', 'days']]} onChange={(x) => put(shown, x)} />
+        </Row>
+      ) : null}
+      {mode === 'date' && u ? <Box value={u.date ?? ''} placeholder="Date, e.g. 2026-12-20 or 20/12/2026" onChangeText={(date) => onChange({ ...step, until: { ...u, date } })} /> : null}
+      {mode === 'field' && u ? <FieldInput value={u.field ?? ''} fields={own} placeholder="Field holding the date, e.g. appointment_date" onChange={(field) => onChange({ ...step, until: { ...u, field } })} /> : null}
+      {mode !== 'time' && u ? (
+        <>
+          <Row>
+            <Text variant="caption" tone="muted">At (India time)</Text>
+            <Box value={u.time ?? ''} placeholder="10:00" style={{ width: 90 }} onChangeText={(time) => onChange({ ...step, until: { ...u, time } })} />
+          </Row>
+          <Row>
+            <Text variant="caption" tone="muted">Shift</Text>
+            <Chips value={String(u.offsetMin ?? 0)} options={[['-1440', '1 day before'], ['-60', '1 hour before'], ['0', 'Exactly'], ['1440', '1 day after']]} onChange={(v) => onChange({ ...step, until: { ...u, offsetMin: Number(v) } })} />
+          </Row>
+          <Hint>Good for reminders before a webinar or appointment. If the time has passed, the bot continues at once.</Hint>
+        </>
+      ) : null}
+      <Hint>Free-form messages can only go out within 24 hours of the customer’s last message. After a long wait, send an approved template.</Hint>
     </Section>
   );
 }
@@ -92,7 +116,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
       {step.items.map((it, i) => (
         <Section
           key={it.id}
-          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.media[0].toUpperCase() + it.media.slice(1)}
+          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.media[0].toUpperCase() + it.media.slice(1)}
           right={
             <Row>
               {step.items.length > 1 ? <IconBtn onPress={() => move(i, -1)}><ArrowUp size={15} color={colors.textMuted} /></IconBtn> : null}
@@ -107,6 +131,8 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               {it.media !== 'audio' ? <TextWithFields value={it.caption ?? ''} placeholder="Caption (optional)" fields={fields} onChange={(caption) => set(i, { ...it, caption })} /> : null}
               {it.media === 'document' ? <Box value={it.filename ?? ''} placeholder="File name shown, e.g. Brochure.pdf" onChangeText={(filename) => set(i, { ...it, filename })} /> : null}
             </>
+          ) : it.kind === 'template' ? (
+            <TemplateItemEditor item={it} fields={fields} onChange={(t) => set(i, t)} />
           ) : (
             <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
           )}
@@ -137,6 +163,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           <SmallBtn label="+ Video" onPress={() => add({ id: uid('i'), kind: 'media', media: 'video', url: '' })} />
           <SmallBtn label="+ File" onPress={() => add({ id: uid('i'), kind: 'media', media: 'document', url: '' })} />
           <SmallBtn label="+ Audio" onPress={() => add({ id: uid('i'), kind: 'media', media: 'audio', url: '' })} />
+          <SmallBtn label="+ Template" onPress={() => add({ id: uid('i'), kind: 'template', name: '', language: 'en', params: [] })} />
           <SmallBtn label="+ List" onPress={() => add({ id: uid('i'), kind: 'list', text: '', button: 'View options', rows: [{ id: uid('c'), title: '', next: null }] })} />
           <SmallBtn label="+ Link button" onPress={() => add({ id: uid('i'), kind: 'cta', text: '', title: '', url: '' })} />
         </View>
@@ -250,7 +277,26 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 }
 
 // ---------- action ----------
-const ACTIONS: [ActionItem['kind'], string][] = [['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['human', 'Talk to a human'], ['webhook', 'Call a webhook']];
+const ACTIONS: [ActionItem['kind'], string][] = [
+  ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
+  ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
+  ['human', 'Talk to a human'], ['webhook', 'Call a webhook'],
+];
+export const newActionItem = (k: ActionItem['kind']): ActionItem => {
+  const id = uid('a');
+  switch (k) {
+    case 'set_field': return { id, kind: k, key: '', value: '' };
+    case 'clear_field': return { id, kind: k, key: '' };
+    case 'human': return { id, kind: k, hours: 12 };
+    case 'tag': return { id, kind: k, op: 'add', tags: [] };
+    case 'crm_field': return { id, kind: k, key: '', value: '' };
+    case 'assign': return { id, kind: k, member: '' };
+    case 'close': return { id, kind: k };
+    case 'notify': return { id, kind: k, to: [], text: 'New lead: {{name}} (+{{number}})' };
+    case 'optout': return { id, kind: k };
+    default: return { id, kind: 'webhook', url: '', method: 'POST' };
+  }
+};
 function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'action' }>; fields: string[]; onChange: (s: Step) => void }) {
   const { colors } = useTheme();
   const set = (id: string, a: ActionItem) => onChange({ ...step, items: step.items.map((x) => (x.id === id ? a : x)) });
@@ -272,6 +318,7 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
               <Chips value={String(a.hours ?? 12)} options={[['1', '1 hour'], ['12', '12 hours'], ['24', '24 hours'], ['72', '3 days']]} onChange={(v) => set(a.id, { ...a, hours: Number(v) })} />
             </>
           ) : null}
+          <CrmActionEditor a={a} fields={fields} onChange={(x) => set(a.id, x)} />
           {a.kind === 'webhook' ? (
             <>
               <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your server)" onChangeText={(url) => set(a.id, { ...a, url })} />
@@ -284,11 +331,131 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
       ))}
       <View style={styles.wrap}>
         {ACTIONS.map(([k, l]) => (
-          <SmallBtn key={k} label={`+ ${l}`} onPress={() => onChange({ ...step, items: [...step.items, k === 'set_field' ? { id: uid('a'), kind: k, key: '', value: '' } : k === 'clear_field' ? { id: uid('a'), kind: k, key: '' } : k === 'human' ? { id: uid('a'), kind: k, hours: 12 } : { id: uid('a'), kind: 'webhook', url: '', method: 'POST' }] })} />
+          <SmallBtn key={k} label={`+ ${l}`} onPress={() => onChange({ ...step, items: [...step.items, newActionItem(k)] })} />
         ))}
       </View>
     </>
   );
+}
+
+// ---------- template message ----------
+type Comp = { type?: string; format?: string; text?: string; buttons?: { type?: string; text?: string; url?: string }[] };
+const blanks = (t?: string) => Math.max(0, ...Array.from((t ?? '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)).map((m) => Number(m[1])));
+function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'template' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
+  const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
+  const tq = useTemplates(channelId, 'approved');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(!item.name);
+  const list = useMemo(() => (tq.data ?? []).filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase())).slice(0, 30), [tq.data, q]);
+  const pick = (t: NonNullable<typeof tq.data>[number]) => {
+    const comps = (t.components ?? []) as Comp[];
+    const body = comps.find((c) => c.type === 'BODY');
+    const head = comps.find((c) => c.type === 'HEADER');
+    const btns = comps.find((c) => c.type === 'BUTTONS')?.buttons ?? [];
+    const mediaType = head?.format === 'IMAGE' ? 'image' : head?.format === 'VIDEO' ? 'video' : head?.format === 'DOCUMENT' ? 'document' : null;
+    onChange({
+      id: item.id, kind: 'template', name: t.name, language: t.language,
+      params: Array.from({ length: blanks(body?.text) }, (_, k) => item.params[k] ?? (k === 0 ? '{{first_name}}' : '')),
+      header: mediaType ? { type: mediaType, url: item.header?.url ?? '' } : null,
+      headerText: head?.format === 'TEXT' && blanks(head.text) ? item.headerText ?? '' : undefined,
+      buttonParams: btns.map((b) => (b.type === 'URL' && blanks(b.url) ? '' : '')),
+      buttons: btns.map((b, k) => ({ b, k })).filter(({ b }) => b.type === 'QUICK_REPLY').map(({ b, k }) => ({ id: uid('c'), title: b.text ?? '', next: null, index: k })),
+      preview: body?.text ?? '',
+    });
+    setOpen(false);
+  };
+  const tpl = (tq.data ?? []).find((t) => t.name === item.name && t.language === item.language);
+  const urlBtns = ((tpl?.components ?? []) as Comp[]).find((c) => c.type === 'BUTTONS')?.buttons ?? [];
+  return (
+    <View style={{ gap: 8 }}>
+      {item.name && !open ? (
+        <Pressable onPress={() => setOpen(true)} style={[styles.pick, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}>
+          <Text variant="bodyStrong">{item.name}</Text>
+          <Text variant="micro" tone="muted">{item.language} · tap to change</Text>
+        </Pressable>
+      ) : (
+        <>
+          <Box value={q} placeholder={tq.isLoading ? 'Loading templates…' : 'Search approved templates'} onChangeText={setQ} />
+          <View style={{ gap: 6, maxHeight: 260 }}>
+            {list.map((t) => (
+              <Pressable key={t.id} onPress={() => pick(t)} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                <Text variant="caption" weight="600">{t.name}</Text>
+                <Text variant="micro" tone="muted">{t.category.toLowerCase()} · {t.language}</Text>
+              </Pressable>
+            ))}
+            {!tq.isLoading && !list.length ? <Hint>No approved templates match.</Hint> : null}
+          </View>
+        </>
+      )}
+      {item.preview ? <Text variant="caption" tone="muted" numberOfLines={6}>{item.preview}</Text> : null}
+      {item.header ? <Box value={item.header.url} placeholder={`https://… ${item.header.type} for the header`} onChangeText={(url) => onChange({ ...item, header: { ...item.header!, url } })} /> : null}
+      {item.headerText != null ? <TextWithFields value={item.headerText} placeholder="Header blank {{1}}" fields={fields} onChange={(headerText) => onChange({ ...item, headerText })} /> : null}
+      {item.params.map((p, k) => (
+        <TextWithFields key={k} value={p} placeholder={`Blank {{${k + 1}}}`} fields={fields} onChange={(v) => onChange({ ...item, params: item.params.map((x, j) => (j === k ? v : x)) })} />
+      ))}
+      {urlBtns.map((b, k) => (b.type === 'URL' && blanks(b.url) ? (
+        <TextWithFields key={`u${k}`} value={item.buttonParams?.[k] ?? ''} placeholder={`End of link for “${b.text}”`} fields={fields} onChange={(v) => onChange({ ...item, buttonParams: urlBtns.map((_, j) => (j === k ? v : item.buttonParams?.[j] ?? '')) })} />
+      ) : null))}
+      {item.buttons?.length ? <Hint>Each quick-reply button gets its own path on the card, like normal buttons.</Hint> : null}
+      <Hint>Templates can be sent any time, even outside the 24-hour window. Normal template charges apply.</Hint>
+    </View>
+  );
+}
+
+// ---------- CRM, team and opt-out actions ----------
+function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: string[]; onChange: (a: ActionItem) => void }) {
+  const tags = useTags();
+  const team = useTeam();
+  const [tagText, setTagText] = useState('');
+  const [nums, setNums] = useState(a.kind === 'notify' ? a.to.join(', ') : '');
+  if (a.kind === 'tag') {
+    const known = (tags.data ?? []).map((t) => t.name).filter((n) => !a.tags.includes(n));
+    return (
+      <>
+        <Chips value={a.op} options={[['add', 'Add'], ['remove', 'Remove']]} onChange={(op) => onChange({ ...a, op: op as 'add' | 'remove' })} />
+        <View style={styles.wrap}>{a.tags.map((t) => <Pill key={t} on label={`${t} ✕`} onPress={() => onChange({ ...a, tags: a.tags.filter((x) => x !== t) })} />)}</View>
+        <Row>
+          <Box value={tagText} placeholder="Tag name" style={{ flex: 1 }} onChangeText={setTagText} />
+          <SmallBtn label="Add" onPress={() => { const t = tagText.trim(); if (t && !a.tags.includes(t)) onChange({ ...a, tags: [...a.tags, t] }); setTagText(''); }} />
+        </Row>
+        {known.length ? <View style={styles.wrap}>{known.slice(0, 15).map((t) => <Pill key={t} label={t} onPress={() => onChange({ ...a, tags: [...a.tags, t] })} />)}</View> : null}
+        <Hint>{a.op === 'add' ? 'A new tag name is created in the CRM.' : 'Removes these tags from the contact’s chat.'} Applied by the dashboard within a minute while someone has it open.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'crm_field') {
+    return (
+      <>
+        <Box value={a.key} placeholder="CRM custom field name, e.g. lead_source" onChangeText={(key) => onChange({ ...a, key })} />
+        <TextWithFields value={a.value} placeholder="Value (can use {{fields}})" fields={fields} onChange={(value) => onChange({ ...a, value })} />
+        <Hint>Saves to the contact in the CRM (the field must exist there). Bot fields stay usable inside the bot either way.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'assign') {
+    return (
+      <>
+        <View style={{ gap: 6 }}>
+          {(team.data ?? []).map((m) => <Pill key={m.userId} on={a.member === m.userId} label={m.name || m.email} onPress={() => onChange({ ...a, member: m.userId, memberName: m.name || m.email })} />)}
+          {team.isLoading ? <Hint>Loading your team…</Hint> : null}
+        </View>
+        <Hint>Hands the chat to this teammate in the inbox.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'close') return <Hint>Marks the chat as done in the inbox.</Hint>;
+  if (a.kind === 'optout') return <Hint>Adds the contact to the opt-out list, so broadcasts skip them. Use it when they ask to stop.</Hint>;
+  if (a.kind === 'notify') {
+    return (
+      <>
+        <Box value={nums} placeholder="Team WhatsApp numbers, comma separated" onChangeText={(v) => { setNums(v); onChange({ ...a, to: v.split(/[,\s]+/).map((x) => x.replace(/\D/g, '')).filter(Boolean) }); }} />
+        <TextWithFields value={a.text} placeholder="Alert text" fields={fields} onChange={(text) => onChange({ ...a, text })} />
+        <Hint>Sent from this number as a normal message, so it reaches a teammate only if they messaged this number in the last 24 hours.</Hint>
+      </>
+    );
+  }
+  return null;
 }
 
 // ---------- small parts ----------

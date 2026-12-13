@@ -45,7 +45,7 @@ export function newStep(type: StepType, flow: Flow): Step {
 export type Out = { key: string; label: string; next: string | null | undefined; tone?: 'main' | 'warn' | 'muted' };
 
 export const choiceList = (s: Step): Choice[] => {
-  if (s.type === 'message') return s.items.flatMap((it) => (it.kind === 'list' ? it.rows : it.kind === 'text' ? it.buttons ?? [] : []));
+  if (s.type === 'message') return s.items.flatMap((it) => (it.kind === 'list' ? it.rows : it.kind === 'text' || it.kind === 'template' ? it.buttons ?? [] : []));
   if (s.type === 'question' && s.kind === 'choice') return s.choices ?? [];
   return [];
 };
@@ -75,7 +75,7 @@ export function outputsOf(s: Step): Out[] {
         ...(s.items.some((a) => a.kind === 'webhook') ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
       ];
     case 'delay':
-      return [{ key: 'next', label: `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
+      return [{ key: 'next', label: s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
     case 'split':
       return s.branches.map((b, i) => ({ key: `b:${b.id}`, label: `${String.fromCharCode(65 + i)} · ${b.pct}%`, next: b.next }));
     case 'goto':
@@ -90,7 +90,7 @@ export function setOut(s: Step, key: string, to: string | null): Step {
   if (k === 'c') {
     if (c.type === 'message')
       c.items = c.items.map((it) =>
-        it.kind === 'list' ? { ...it, rows: it.rows.map((r) => (r.id === id ? { ...r, next: to } : r)) } : it.kind === 'text' ? { ...it, buttons: (it.buttons ?? []).map((b) => (b.id === id ? { ...b, next: to } : b)) } : it,
+        it.kind === 'list' ? { ...it, rows: it.rows.map((r) => (r.id === id ? { ...r, next: to } : r)) } : it.kind === 'text' || it.kind === 'template' ? { ...it, buttons: (it.buttons ?? []).map((b) => (b.id === id ? { ...b, next: to } : b)) } : it,
       );
     if (c.type === 'question') c.choices = (c.choices ?? []).map((b) => (b.id === id ? { ...b, next: to } : b));
   } else if (k === 'g' && c.type === 'condition') c.groups = c.groups.map((g) => (g.id === id ? { ...g, next: to } : g));
@@ -126,7 +126,7 @@ export function describeGroup(conds: Cond[], match: 'all' | 'any') {
 /** Which steps no path reaches (from the start). */
 /** Where the flow begins: every trigger card's step (or the first step for older bots). */
 export const entryPoints = (flow: Flow): string[] => {
-  const t = (flow.triggers ?? []).map((x) => x.next).filter((x): x is string => !!x);
+  const t = (flow.triggers ?? []).flatMap((x) => [x.next, ...(x.more ?? [])]).filter((x): x is string => !!x);
   return t.length ? [...new Set(t)] : flow.start ? [flow.start] : [];
 };
 export const triggerIds = (flow: Flow) => new Set((flow.triggers ?? []).map((t) => t.id));
@@ -215,13 +215,19 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
     if (s.type === 'action')
       for (const a of s.items) {
         if ((a.kind === 'set_field' || a.kind === 'clear_field') && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a field.` });
+        if (a.kind === 'tag' && !a.tags.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one tag.` });
+        if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
+        if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
+        if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
         if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
       }
-    if (s.type === 'delay') wait += s.minutes;
+    if (s.type === 'delay' && !s.until) wait += s.minutes;
+    if (s.type === 'delay' && s.until && !(s.until.field || s.until.date)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the date to wait for.` });
+    if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });
     if (s.type === 'goto' && !s.target) out.push({ step: s.id, level: 'error', text: `“${nm}” doesn't say where to jump.` });
     if (s.type === 'split' && s.branches.reduce((a, b) => a + b.pct, 0) !== 100) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the paths don't add up to 100%.` });
   }
-  if (wait >= 1380) out.push({ level: 'warn', text: 'Waits add up to 23 hours or more: WhatsApp only allows replies within 24 hours of the customer’s last message.' });
+  if (wait >= 1380) out.push({ level: 'warn', text: 'Waits add up to 23 hours or more: after 24 hours from the customer’s last message, only template messages go through.' });
   return out;
 }
 
@@ -282,6 +288,11 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
   const id = uid('m');
   if (it.kind === 'media') return [{ id, from: 'bot', text: fillVars(it.caption ?? '', vars), media: { kind: it.media, url: it.url }, step }];
   if (it.kind === 'cta') return [{ id, from: 'bot', text: fillVars(it.text, vars), cta: { title: it.title, url: it.url }, step }];
+  if (it.kind === 'template') {
+    const body = (it.preview || `Template: ${it.name || '(choose one)'}`).replace(/\{\{\s*(\d+)\s*\}\}/g, (_, k: string) => fillVars(it.params[Number(k) - 1] ?? '', vars));
+    const bt = (it.buttons ?? []).map((b) => b.title);
+    return [{ id, from: 'bot', text: body, buttons: bt.length ? bt : undefined, step }];
+  }
   if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
   const bt = (it.buttons ?? []).map((b) => b.title);
   if (bt.length > 3) return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: 'Choose', rows: bt }, step }];
@@ -320,7 +331,7 @@ export function simRun(flow: Flow, st: SimState, from: string | null | undefined
       if (s.items.some((a) => a.kind === 'human')) { s2.ended = true; return { st: s2, out }; }
       id = s.next ?? null;
     } else if (s.type === 'delay') {
-      out.push({ id: uid('n'), from: 'note', text: `⏱ waits ${fmtMinutes(s.minutes)} (skipped in preview)` });
+      out.push({ id: uid('n'), from: 'note', text: `⏱ waits ${s.until ? `until ${s.until.field ? `{{${s.until.field}}}` : s.until.date || 'a date'}` : fmtMinutes(s.minutes)} (skipped in preview)` });
       id = s.next ?? null;
     } else if (s.type === 'split') {
       const total = s.branches.reduce((a, b) => a + b.pct, 0) || 1;
@@ -341,6 +352,7 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
   if (a.kind === 'clear_field' && a.key) { delete st.vars[a.key]; out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} cleared` }); }
   if (a.kind === 'human') out.push({ id: uid('n'), from: 'note', text: '👤 Handed over to a human: the bot stays quiet for this contact' });
   if (a.kind === 'webhook') out.push({ id: uid('n'), from: 'note', text: '↗ Webhook is called (not in preview)' });
+  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
 }
 
 export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimState; out: SimBubble[] } {
@@ -450,4 +462,35 @@ export function withTriggers(flow: Flow, legacy?: Triggers): Flow {
     ...(legacy.fallback ? [{ id: uid('t'), kind: 'no_match', every: legacy.fallbackEvery, next: to } as Trigger] : []),
   ];
   return t.length ? { ...flow, triggers: t } : flow;
+}
+
+/** One line describing an action, for cards and the preview. */
+export function actionSummary(a: ActionItem): string {
+  switch (a.kind) {
+    case 'set_field': return `Set ${a.key || 'field'} = “${a.value}”`;
+    case 'clear_field': return `Clear ${a.key || 'field'}`;
+    case 'human': return `Hand over to a human (bot quiet ${a.hours ?? 12}h)`;
+    case 'tag': return `${a.op === 'add' ? 'Add' : 'Remove'} tag${a.tags.length > 1 ? 's' : ''} ${a.tags.join(', ') || '(none yet)'}`;
+    case 'crm_field': return `CRM ${a.key || 'field'} = “${a.value}”`;
+    case 'assign': return `Assign to ${a.memberName || 'a teammate'}`;
+    case 'close': return 'Close the chat';
+    case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
+    case 'optout': return 'Opt the contact out';
+    default: return `Call webhook ${a.url ? (() => { try { return new URL(a.url).host; } catch { return ''; } })() : ''}`;
+  }
+}
+
+/** Every step a trigger starts, in order: its first connection, then the extra ones. */
+export const triggerTargets = (t: Trigger): { key: string; next: string | null }[] => [
+  { key: 'next', next: t.next ?? null },
+  ...(t.more ?? []).map((m, i) => ({ key: `more:${i}`, next: m || null })),
+];
+/** Points a trigger's connection (`next` or `more:i`) at a step; null removes an extra one. */
+export function setTriggerOut(t: Trigger, key: string, to: string | null): Trigger {
+  if (key === 'next') return { ...t, next: to };
+  if (key === 'more:new') return to ? { ...t, more: [...(t.more ?? []), to] } : t;
+  const i = Number(key.split(':')[1]);
+  const more = [...(t.more ?? [])];
+  if (to) more[i] = to; else more.splice(i, 1);
+  return { ...t, more };
 }

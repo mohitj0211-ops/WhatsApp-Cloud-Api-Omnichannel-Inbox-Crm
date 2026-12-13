@@ -11,6 +11,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
 import { STEP_META, choiceList, fmtMinutes, layout, outputsOf, reachable, uid, type Out } from '@/lib/botFlow';
+import { actionSummary, triggerTargets } from '@/lib/botFlow';
 import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } from '@/services/bots';
 import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -71,11 +72,14 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
   const lines: { d: string; color: string; key: string }[] = [];
   for (const t of flow.triggers ?? []) {
     const p = pos[t.id];
-    const dy = dots[`${t.id}|next`];
-    if (!p || !t.next || !pos[t.next] || dy === undefined) continue;
-    const x1 = p.x + CARD_W, y1 = p.y + dy, x2 = pos[t.next].x, y2 = pos[t.next].y + 22;
-    const dx = Math.max(50, (x2 - x1) / 2);
-    lines.push({ key: `${t.id}|next`, color: '#059669', d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
+    if (!p) continue;
+    for (const o of triggerTargets(t)) {
+      const dy = dots[`${t.id}|${o.key}`];
+      if (!o.next || !pos[o.next] || dy === undefined) continue;
+      const x1 = p.x + CARD_W, y1 = p.y + dy, x2 = pos[o.next].x, y2 = pos[o.next].y + 22;
+      const dx = Math.max(50, (x2 - x1) / 2);
+      lines.push({ key: `${t.id}|${o.key}`, color: '#059669', d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
+    }
   }
   for (const s of Object.values(flow.steps)) {
     const p = pos[s.id];
@@ -121,8 +125,8 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     onSelect={() => onSelect(t.id)}
                     onChange={onTriggerChange}
                     onMenu={() => onStepMenu(t.id)}
-                    onDot={() => { const o = { key: 'next', label: 'Then', next: t.next }; if (t.next) onOutMenu(t.id, o); else onAddFrom(t.id, o); }}
-                    onDotY={(y) => setDot(`${t.id}|next`, y)}
+                    onDot={(key, next) => { const o = { key, label: key === 'next' ? 'Then' : 'Also', next }; if (next) onOutMenu(t.id, o); else onAddFrom(t.id, o); }}
+                    onDotY={(key, y) => setDot(`${t.id}|${key}`, y)}
                   />
                 </View>
               ) : null,
@@ -286,6 +290,12 @@ function StepCard({
                     />
                   </View>
                 ) : null}
+                {it.kind === 'template' ? (
+                  <View style={[styles.bubble, { backgroundColor: bubble }]}>
+                    <Text variant="micro" tone="primary" weight="700">TEMPLATE · {it.name || 'choose one →'}</Text>
+                    {it.preview ? <Text variant="caption" numberOfLines={4}>{it.preview}</Text> : null}
+                  </View>
+                ) : null}
                 {it.kind === 'cta' ? (
                   <View style={[styles.cta, { borderColor: colors.border }]}>
                     <Link2 size={13} color={colors.primary} />
@@ -326,7 +336,7 @@ function StepCard({
               <View key={a.id} style={[styles.media, { backgroundColor: colors.surfaceAlt }]}>
                 <Zap size={13} color={meta.color} />
                 <Text variant="caption" numberOfLines={2} style={{ flex: 1 }}>
-                  {a.kind === 'set_field' ? `Set ${a.key || 'field'} = “${a.value}”` : a.kind === 'clear_field' ? `Clear ${a.key || 'field'}` : a.kind === 'human' ? `Hand over to a human (bot quiet ${a.hours ?? 12}h)` : `Call webhook ${a.url ? new URL(a.url, 'https://x').host : ''}`}
+                  {actionSummary(a)}
                 </Text>
               </View>
             ))
@@ -373,14 +383,15 @@ function StepCard({
 }
 
 // ---------- a trigger card ("Starts when …") ----------
-function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, onDot, onDotY }: { trigger: Trigger; selected: boolean; count?: number; onSelect: () => void; onChange: (t: Trigger) => void; onMenu: () => void; onDot: () => void; onDotY: (y: number) => void }) {
+function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, onDot, onDotY }: { trigger: Trigger; selected: boolean; count?: number; onSelect: () => void; onChange: (t: Trigger) => void; onMenu: () => void; onDot: (key: string, next: string | null) => void; onDotY: (key: string, y: number) => void }) {
   const { colors } = useTheme();
   const def = TRIGGER_DEF[t.kind];
   const Icon = def?.Icon ?? Flag;
   const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.words)?.join(', ') ?? '');
   const bodyY = useRef(0);
-  const rowY = useRef(0);
-  const emit = () => onDotY(Math.round(bodyY.current + rowY.current));
+  const rowY = useRef<Record<string, number>>({});
+  const emit = () => { for (const [k, y] of Object.entries(rowY.current)) onDotY(k, Math.round(bodyY.current + y)); };
+  const targets = triggerTargets(t);
   const summary =
     t.kind === 'no_match' ? (t.every ? `At most once every ${fmtMinutes(t.every)} per contact` : 'Every time')
     : t.kind === 'ctwa' ? (t.adIds?.length ? `Ads: ${t.adIds.join(', ')}` : 'Any ad')
@@ -431,12 +442,20 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
         ) : (
           <Text variant="micro" tone="muted">{summary}</Text>
         )}
-        <View onLayout={(e) => { rowY.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; emit(); }} style={[styles.out, { borderColor: '#05966955' }]}>
-          <Text variant="caption" style={{ flex: 1 }}>Then</Text>
-          <Pressable onPress={onDot} hitSlop={10} style={[styles.dot, { borderColor: '#059669', backgroundColor: t.next ? '#059669' : colors.surface }]}>
-            {t.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color="#059669" />}
+        {targets.map((o, i) => (
+          <View key={o.key} onLayout={(e) => { rowY.current[o.key] = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; emit(); }} style={[styles.out, { borderColor: '#05966955' }]}>
+            <Text variant="caption" style={{ flex: 1 }}>{i === 0 ? (targets.length > 1 ? '1. First' : 'Then') : `${i + 1}. Then also`}</Text>
+            <Pressable onPress={() => onDot(o.key, o.next)} hitSlop={10} style={[styles.dot, { borderColor: '#059669', backgroundColor: o.next ? '#059669' : colors.surface }]}>
+              {o.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color="#059669" />}
+            </Pressable>
+          </View>
+        ))}
+        {t.next ? (
+          <Pressable onPress={() => onDot('more:new', null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+            <Plus size={12} color="#059669" />
+            <Text variant="micro" weight="700" style={{ color: '#059669' }}>Connect another step</Text>
           </Pressable>
-        </View>
+        ) : null}
       </View>
     </Pressable>
   );

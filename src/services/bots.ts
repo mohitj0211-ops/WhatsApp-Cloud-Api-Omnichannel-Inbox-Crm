@@ -10,12 +10,27 @@ import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto';
 
-export type Choice = { id: string; title: string; desc?: string; next?: string | null };
+export type Choice = { id: string; title: string; desc?: string; next?: string | null; /** Position of a template's quick-reply button. */ index?: number };
 export type MessageItem =
   | { id: string; kind: 'text'; text: string; buttons?: Choice[] }
   | { id: string; kind: 'media'; media: 'image' | 'video' | 'document' | 'audio'; url: string; caption?: string; filename?: string }
   | { id: string; kind: 'list'; text: string; button?: string; rows: Choice[] }
-  | { id: string; kind: 'cta'; text: string; title: string; url: string };
+  | { id: string; kind: 'cta'; text: string; title: string; url: string }
+  | {
+      id: string;
+      kind: 'template';
+      name: string;
+      language: string;
+      /** Body blanks {{1}}, {{2}}… (can use {{fields}}). */
+      params: string[];
+      header?: { type: 'image' | 'video' | 'document'; url: string } | null;
+      headerText?: string;
+      /** URL button blanks. */
+      buttonParams?: string[];
+      /** The template's body text, for showing it on the card. */
+      preview?: string;
+      buttons?: Choice[];
+    };
 export type QuestionKind = 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice';
 export type CondOp = 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'gt' | 'lt' | 'is_set' | 'is_not_set' | 'between';
 export type Cond = { field: string; op: CondOp; value?: string };
@@ -24,7 +39,13 @@ export type ActionItem =
   | { id: string; kind: 'set_field'; key: string; value: string }
   | { id: string; kind: 'clear_field'; key: string }
   | { id: string; kind: 'human'; hours?: number }
-  | { id: string; kind: 'webhook'; url: string; method?: 'POST' | 'GET'; saveTo?: string };
+  | { id: string; kind: 'webhook'; url: string; method?: 'POST' | 'GET'; saveTo?: string }
+  | { id: string; kind: 'optout' }
+  | { id: string; kind: 'notify'; to: string[]; text: string }
+  | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[] }
+  | { id: string; kind: 'crm_field'; key: string; value: string }
+  | { id: string; kind: 'assign'; member: string; memberName?: string }
+  | { id: string; kind: 'close' };
 
 type Base = { id: string; name?: string };
 export type Step =
@@ -47,7 +68,7 @@ export type Step =
     })
   | (Base & { type: 'condition'; groups: CondGroup[]; otherwise?: string | null })
   | (Base & { type: 'action'; items: ActionItem[]; next?: string | null; failed?: string | null })
-  | (Base & { type: 'delay'; minutes: number; next?: string | null })
+  | (Base & { type: 'delay'; minutes: number; until?: { date?: string; field?: string; time?: string; offsetMin?: number } | null; next?: string | null })
   | (Base & { type: 'split'; branches: { id: string; pct: number; next?: string | null }[] })
   | (Base & { type: 'goto'; target?: string | null });
 
@@ -59,6 +80,8 @@ export type Trigger = {
   id: string;
   kind: TriggerKind;
   next?: string | null;
+  /** More steps this trigger runs, one after another (DoubleTick-style fan-out). */
+  more?: string[];
   match?: 'is' | 'contains' | 'starts';
   words?: string[];
   /** Default reply: at most once every N minutes per contact (0 = every time). */
@@ -195,3 +218,9 @@ export const getRun = (c: string, id: string) =>
   call<{ run: Omit<RunSummary, 'steps'> & { steps: RunStep[]; failed: number }; windowOpen: boolean; lastIn: number; botExists: boolean }>(`${base(c)}/botruns/${id}`);
 export const rerunRun = (c: string, id: string, from: 'failed' | 'start') => call<{ ok: true; run: RunSummary }>(`${base(c)}/botruns/${id}/rerun`, { from });
 export const stopRun = (c: string, id: string) => call<{ ok: true; run: RunSummary }>(`${base(c)}/botruns/${id}/stop`, {});
+
+export type SeenAd = { id: string; headline: string; url: string; count: number; first: number; last: number };
+export const recentAds = (c: string) => call<{ rows: SeenAd[] }>(`${base(c)}/botads`).then((r) => r.rows);
+export type CrmJob = { id: string; n: string; name: string; kind: 'tag' | 'crm_field' | 'assign' | 'close'; op?: 'add' | 'remove'; tags?: string[]; key?: string; value?: string; member?: string; at: number; status: string };
+export const crmQueue = (c: string) => call<{ rows: CrmJob[] }>(`${base(c)}/botcrm`).then((r) => r.rows);
+export const crmAck = (c: string, items: { id: string; ok: boolean; err?: string }[]) => call(`${base(c)}/botcrm/ack`, { items });

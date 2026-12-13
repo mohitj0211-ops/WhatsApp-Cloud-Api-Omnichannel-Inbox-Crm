@@ -18,7 +18,7 @@ import { StepEditor } from '@/components/bots/StepEditor';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
-import { STEP_META, checkFlow, entryPoints, outputsOf, setOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
+import { STEP_META, checkFlow, entryPoints, outputsOf, setOut, setTriggerOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
 import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef, type TriggerDef } from '@/components/bots/catalog';
 import { TriggerEditor } from '@/components/bots/TriggerEditor';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -140,7 +140,7 @@ export default function BotStudio() {
   /** Points one output (of a step or a trigger card) at a step. */
   const linkOut = (f: Flow, from: { stepId: string; out: Out }, to: string | null): Flow =>
     f.triggers?.some((t) => t.id === from.stepId)
-      ? { ...f, triggers: f.triggers.map((t) => (t.id === from.stepId ? { ...t, next: to } : t)) }
+      ? { ...f, triggers: f.triggers.map((t) => (t.id === from.stepId ? setTriggerOut(t, from.out.key, to) : t)) }
       : { ...f, steps: { ...f.steps, [from.stepId]: setOut(f.steps[from.stepId], from.out.key, to) } };
   /** Adds a step (from the Actions column or a "+"), connected to `from`; `insert` keeps what came after. */
   const addAction = (def: ActionDef, from?: { stepId: string; out: Out }, insert = false) => {
@@ -185,7 +185,7 @@ export default function BotStudio() {
       for (const o of outputsOf(st)) if (o.next === sid) c = setOut(c, o.key, null);
       steps[st.id] = c;
     }
-    update({ ...flow, triggers: (flow.triggers ?? []).map((t) => (t.next === sid ? { ...t, next: null } : t)), start: flow.start === sid ? Object.keys(steps)[0] ?? null : flow.start, steps });
+    update({ ...flow, triggers: (flow.triggers ?? []).map((t) => ({ ...t, next: t.next === sid ? (t.more ?? []).find((m) => m !== sid) ?? null : t.next, more: (t.more ?? []).filter((m) => m !== sid && m !== ((t.next === sid ? (t.more ?? []).find((x) => x !== sid) : null) ?? '')) })), start: flow.start === sid ? Object.keys(steps)[0] ?? null : flow.start, steps });
     setSelected(null);
   };
   const duplicateStep = (sid: string) => {
