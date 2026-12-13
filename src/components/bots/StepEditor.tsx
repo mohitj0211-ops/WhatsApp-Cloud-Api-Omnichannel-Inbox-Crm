@@ -10,7 +10,9 @@ import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
-import { sheetsTest } from '@/services/bots';
+import { connectGoogle } from '@/lib/oauthPopup';
+import { googleSheet, googleStatus, sheetsTest, type SheetInfo } from '@/services/bots';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -590,6 +592,10 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   const { channelId } = useWhatsAppConfig();
   const [testing, setTesting] = useState(false);
   const [cols, setCols] = useState<string[]>([]);
+  const qc = useQueryClient();
+  const gq = useQuery({ queryKey: ['bots', 'google', channelId], queryFn: () => googleStatus(channelId!), enabled: a.kind === 'sheets' && !!channelId });
+  const [info, setInfo] = useState<SheetInfo | null>(null);
+  const [gBusy, setGBusy] = useState(false);
   const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
   if (a.kind === 'webhook') {
     return (
@@ -627,6 +633,24 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     );
   }
   if (a.kind === 'sheets') {
+    const google = a.mode === 'google' || (a.mode !== 'script' && !a.url && !!gq.data?.connected);
+    const loadSheet = async (tab?: string) => {
+      if (!channelId || !a.spreadsheetId) return;
+      setGBusy(true);
+      try {
+        const r = await googleSheet(channelId, a.spreadsheetId, tab ?? a.sheet);
+        setInfo(r);
+        onChange({ ...a, mode: 'google', spreadsheetId: r.id, sheet: r.tab, sheetTitle: r.title });
+      } catch (e) { toast(e instanceof Error ? e.message : 'Could not open the sheet'); }
+      finally { setGBusy(false); }
+    };
+    const gLogin = async () => {
+      if (!channelId || !gq.data?.clientId) return;
+      setGBusy(true);
+      try { qc.setQueryData(['bots', 'google', channelId], await connectGoogle(channelId, gq.data.clientId)); onChange({ ...a, mode: 'google' }); toast('Google connected'); }
+      catch (e) { toast(e instanceof Error ? e.message : 'Google not connected'); }
+      finally { setGBusy(false); }
+    };
     const test = async () => {
       if (!channelId) return;
       setTesting(true);
@@ -640,12 +664,38 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     return (
       <>
         <Chips value={a.op} options={[['append', 'Add a row'], ['update', 'Update row (or add)'], ['lookup', 'Find a row']]} onChange={(op) => onChange({ ...a, op: op as 'append' })} />
-        <Box value={a.url} placeholder="Sheet script link (https://script.google.com/…/exec)" onChangeText={(url) => onChange({ ...a, url: url.trim() })} />
-        <Row>
-          <Box value={a.sheet ?? ''} placeholder="Tab name (default: first tab)" style={{ flex: 1 }} onChangeText={(sheet) => onChange({ ...a, sheet })} />
-          <SmallBtn label={testing ? 'Testing…' : 'Test'} onPress={() => void test()} />
-        </Row>
-        {cols.length ? <Hint>{`Columns found: ${cols.join(', ')}`}</Hint> : null}
+        {google ? (
+          <>
+            <Text variant="caption" tone="muted">{`Google account: ${gq.data?.email || 'connected'}`}</Text>
+            <Row>
+              <Box value={a.spreadsheetId ?? ''} placeholder="Paste the Google Sheet link" style={{ flex: 1 }} onChangeText={(spreadsheetId) => { setInfo(null); onChange({ ...a, mode: 'google', spreadsheetId: spreadsheetId.trim() }); }} />
+              <SmallBtn label={gBusy ? 'Loading…' : info ? 'Reload' : 'Open'} onPress={() => void loadSheet()} />
+            </Row>
+            {info || a.sheetTitle ? <Text variant="bodyStrong">{`📗 ${info?.title ?? a.sheetTitle}`}</Text> : null}
+            {info?.tabs.length ? <Chips value={a.sheet || info.tab} options={info.tabs.map((x) => [x, x] as [string, string])} onChange={(sheet) => void loadSheet(sheet)} /> : null}
+            {info?.columns.length ? (
+              <>
+                <Text variant="caption" tone="muted">Columns in this tab (tap to add):</Text>
+                <View style={styles.wrap}>{info.columns.filter((c) => c && !a.columns.some((x) => x.col === c)).map((c) => <Pill key={c} label={`+ ${c}`} onPress={() => onChange({ ...a, columns: [...a.columns.filter((x) => x.col || x.value), { col: c, value: '' }] })} />)}</View>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {gq.data?.clientId ? (
+              <View style={{ gap: 6 }}>
+                <SmallBtn label={gBusy ? 'Connecting…' : 'Continue with Google'} onPress={() => void gLogin()} />
+                <Hint>Sign in once and pick any of your sheets. Or use a script link below.</Hint>
+              </View>
+            ) : null}
+            <Box value={a.url} placeholder="Sheet script link (https://script.google.com/…/exec)" onChangeText={(url) => onChange({ ...a, url: url.trim(), mode: 'script' })} />
+            <Row>
+              <Box value={a.sheet ?? ''} placeholder="Tab name (default: first tab)" style={{ flex: 1 }} onChangeText={(sheet) => onChange({ ...a, sheet })} />
+              <SmallBtn label={testing ? 'Testing…' : 'Test'} onPress={() => void test()} />
+            </Row>
+            {cols.length ? <Hint>{`Columns found: ${cols.join(', ')}`}</Hint> : null}
+          </>
+        )}
         {a.op !== 'append' ? (
           <Row>
             <Box value={a.key ?? ''} placeholder="Match column, e.g. Phone" style={{ flex: 1 }} onChangeText={(key) => onChange({ ...a, key })} />
@@ -671,12 +721,14 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
             <Hint>Missing columns are added to the sheet’s first row automatically.</Hint>
           </>
         )}
+        {google ? null : <>
         <Box value={a.secret ?? ''} placeholder="Secret word (optional, same as in the script)" onChangeText={(secret) => onChange({ ...a, secret })} />
         <View style={{ gap: 4 }}>
           <Text variant="caption" weight="700" tone="muted">ONE-TIME SETUP (2 MINUTES)</Text>
           <Hint>1. Open the sheet → Extensions → Apps Script. 2. Paste the script and save. 3. Deploy → New deployment → Web app, “Execute as: Me”, “Who has access: Anyone” → Deploy, allow access. 4. Copy the web app link here and press Test.</Hint>
           <SmallBtn label="Copy the script" onPress={() => void Clipboard.setStringAsync(SHEET_SCRIPT).then(() => toast('Script copied'))} />
         </View>
+        </>}
       </>
     );
   }

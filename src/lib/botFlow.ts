@@ -219,7 +219,8 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
         if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
         if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
-        if (a.kind === 'sheets' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the Google Sheet's script link.` });
+        if (a.kind === 'sheets' && a.mode === 'google' && !a.spreadsheetId) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the Google Sheet.` });
+        if (a.kind === 'sheets' && a.mode !== 'google' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the Google Sheet's script link.` });
         if (a.kind === 'sheets' && a.op !== 'lookup' && !a.columns.some((c) => c.col)) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one column.` });
         if (a.kind === 'format' && !a.saveTo) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to save the result in.` });
         if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
@@ -499,7 +500,7 @@ export function actionSummary(a: ActionItem): string {
     case 'close': return 'Close the chat';
     case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
     case 'optout': return 'Opt the contact out';
-    case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} Google Sheet${a.sheet ? ` · ${a.sheet}` : ''}`;
+    case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} ${a.sheetTitle || 'Google Sheet'}${a.sheet ? ` · ${a.sheet}` : ''}`;
     case 'format': return `Format → {{${a.saveTo || 'field'}}} (${a.op})`;
     case 'typing': return `Show “typing…” for ${a.seconds ?? 2}s`;
     case 'meta_event': return `Tell Meta: ${a.event}`;

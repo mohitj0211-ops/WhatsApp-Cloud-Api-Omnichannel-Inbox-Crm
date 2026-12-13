@@ -431,6 +431,7 @@ export default function BotStudio() {
               onStepMenu={(stepId) => setMenu({ kind: 'step', stepId })}
               onStatPress={(stepId) => router.push(`/(app)/bots/runs?bot=${id}&step=${stepId}`)}
               onTriggerChange={(t) => putTrigger(t)}
+              onConnect={(fromId, out, toId) => { connect({ stepId: fromId, out }, toId); toast(`Connected to “${flow.steps[toId]?.name || 'step'}”`); }}
               onMoveCard={(cid, p) => update({ ...flow, pos: { ...(flow.pos ?? {}), [cid]: p } }, `move:${cid}`)}
             />
           ) : (

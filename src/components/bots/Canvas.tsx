@@ -17,6 +17,8 @@ import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export const CARD_W = 300;
+/** When a line drag just ended (so the dot's tap doesn't also open a menu). */
+let lastWire = 0;
 const GAP_X = 120;
 const GAP_Y = 36;
 const PAD = 40;
@@ -43,12 +45,18 @@ type Props = {
   onStepMenu: (stepId: string) => void;
   onStatPress?: (stepId: string) => void;
   onTriggerChange: (t: Trigger) => void;
+  /** A line was dragged from an output dot and dropped on a card. */
+  onConnect?: (fromId: string, out: Out, toId: string) => void;
   /** A card was dragged to a new spot (canvas units). */
   onMoveCard?: (id: string, p: { x: number; y: number }) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange, onMoveCard }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange, onMoveCard, onConnect }: Props) {
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  // A line being dragged from an output dot: start and pointer, in canvas units.
+  const [wire, setWire] = useState<{ x1: number; y1: number; x2: number; y2: number; color: string } | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const board = useRef<unknown>(null);
   const { colors } = useTheme();
   const { columns } = useMemo(() => layout(flow), [flow]);
   const reach = useMemo(() => reachable(flow), [flow]);
@@ -75,6 +83,45 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
   for (const [id, p] of Object.entries(pos)) { maxX = Math.max(maxX, p.x + CARD_W); maxH = Math.max(maxH, p.y + (heights[id] ?? 180)); }
   const width = Math.max(PAD * 2 + Math.max(1, columns.length) * (CARD_W + GAP_X), maxX + GAP_X + PAD);
   const height = Math.max(maxH + PAD + 200, 600);
+  /** Pointer down on an output dot: dragging it draws a line; dropping on a card connects it. A plain tap still opens the menu. */
+  const wireFrom = (cardId: string, out: Out, color: string) => (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+    if (!onConnect || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const el = board.current as unknown as HTMLElement | null;
+    const p = pos[cardId];
+    const dy = dots[`${cardId}|${out.key}`];
+    if (!el || !p || dy === undefined) return;
+    const toCanvas = (ev: { clientX: number; clientY: number }) => { const r = el.getBoundingClientRect(); return { x: (ev.clientX - r.left) / zoom, y: (ev.clientY - r.top) / zoom }; };
+    const x0 = e.nativeEvent.pageX, y0 = e.nativeEvent.pageY;
+    const start = { x1: p.x + CARD_W, y1: p.y + dy };
+    let moved = false;
+    const hit = (c: { x: number; y: number }) => {
+      for (const [id, q] of Object.entries(pos)) {
+        if (id === cardId || !flow.steps[id]) continue;
+        if (c.x >= q.x && c.x <= q.x + CARD_W && c.y >= q.y - 14 && c.y <= q.y + (heights[id] ?? 180)) return id;
+      }
+      return null;
+    };
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.pageX - x0) + Math.abs(ev.pageY - y0) < 6) return;
+      moved = true;
+      ev.preventDefault();
+      const c = toCanvas(ev);
+      setWire({ ...start, x2: c.x, y2: c.y, color });
+      setHover(hit(c));
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setWire(null);
+      setHover(null);
+      if (!moved) return;
+      lastWire = Date.now();
+      const target = hit(toCanvas(ev));
+      if (target) onConnect(cardId, out, target);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   const grip = (id: string) =>
     onMoveCard ? (
       <DragGrip
@@ -125,12 +172,15 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ minHeight: '100%' }}>
       <ScrollView horizontal contentContainerStyle={{ minWidth: '100%' }}>
         <Pressable onPress={() => onSelect(null)} style={{ width: width * zoom, height: height * zoom }}>
-          <View style={{ width, height, transform: [{ scale: zoom }], transformOrigin: 'top left' } as never}>
+          <View ref={board as never} style={{ width, height, transform: [{ scale: zoom }], transformOrigin: 'top left' } as never}>
             <DotGrid width={width} height={height} color={colors.border} />
             <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
               {lines.map((l) => (
                 <Path key={l.key} d={l.d} stroke={l.color} strokeWidth={2} fill="none" opacity={0.85} />
               ))}
+              {wire ? (
+                <Path d={`M${wire.x1},${wire.y1} C${wire.x1 + 60},${wire.y1} ${wire.x2 - 60},${wire.y2} ${wire.x2},${wire.y2}`} stroke={wire.color} strokeWidth={2.5} strokeDasharray="6 4" fill="none" />
+              ) : null}
               {lines.map((l) => {
                 const m = /([\d.]+),([\d.]+)$/.exec(l.d);
                 return m ? <Circle key={`${l.key}e`} cx={Number(m[1])} cy={Number(m[2])} r={4} fill={l.color} /> : null;
@@ -147,7 +197,8 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     onSelect={() => onSelect(t.id)}
                     onChange={onTriggerChange}
                     onMenu={() => onStepMenu(t.id)}
-                    onDot={(key, next) => { const o = { key, label: key === 'next' ? 'Then' : 'Also', next }; if (next) onOutMenu(t.id, o); else onAddFrom(t.id, o); }}
+                    onDot={(key, next) => { if (Date.now() - lastWire < 500) return; const o = { key, label: key === 'next' ? 'Then' : 'Also', next }; if (next) onOutMenu(t.id, o); else onAddFrom(t.id, o); }}
+                    onDotDown={(key, next) => wireFrom(t.id, { key, label: 'Then', next }, '#059669')}
                     onDotY={(key, y) => setDot(`${t.id}|${key}`, y)}
                   />
                 </View>
@@ -174,7 +225,9 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     onChange={onChange}
                     onMenu={() => onStepMenu(s.id)}
                     onStat={onStatPress ? () => onStatPress(s.id) : undefined}
-                    onDot={(o) => (o.next ? onOutMenu(s.id, o) : onAddFrom(s.id, o))}
+                    onDot={(o) => { if (Date.now() - lastWire < 500) return; if (o.next) onOutMenu(s.id, o); else onAddFrom(s.id, o); }}
+                    onDotDown={(o) => wireFrom(s.id, o, STEP_META[s.type].color)}
+                    dropTarget={hover === s.id}
                     onDotY={(key, y) => setDot(`${s.id}|${key}`, y)}
                   />
                 </View>
@@ -229,6 +282,8 @@ function StepCard({
   onMenu,
   onStat,
   onDot,
+  onDotDown,
+  dropTarget,
   onDotY,
 }: {
   step: Step;
@@ -242,6 +297,8 @@ function StepCard({
   onMenu: () => void;
   onStat?: () => void;
   onDot: (o: Out) => void;
+  onDotDown?: (o: Out) => (e: { nativeEvent: { pageX: number; pageY: number } }) => void;
+  dropTarget?: boolean;
   onDotY: (key: string, y: number) => void;
 }) {
   const { colors, scheme } = useTheme();
@@ -276,8 +333,8 @@ function StepCard({
         styles.card,
         {
           backgroundColor: colors.surface,
-          borderColor: selected ? meta.color : colors.border,
-          borderWidth: selected ? 2 : 1,
+          borderColor: dropTarget ? colors.primary : selected ? meta.color : colors.border,
+          borderWidth: dropTarget ? 3 : selected ? 2 : 1,
           opacity: loose ? 0.75 : 1,
           ...(Platform.OS === 'web' ? ({ boxShadow: selected ? `0 10px 30px ${meta.color}33` : '0 4px 16px rgba(15,23,42,0.07)' } as object) : {}),
         },
@@ -416,7 +473,7 @@ function StepCard({
                   </Text>
                 )}
                 {n !== undefined ? <Text variant="micro" tone="muted" style={{ marginRight: 4 }}>{n}</Text> : null}
-                <Pressable onPress={() => onDot(o)} hitSlop={10} style={[styles.dot, { borderColor: tint, backgroundColor: o.next ? tint : colors.surface }]}>
+                <Pressable onPress={() => onDot(o)} onPressIn={onDotDown?.(o)} hitSlop={10} style={[styles.dot, { borderColor: tint, backgroundColor: o.next ? tint : colors.surface }]}>
                   {o.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color={tint} />}
                 </Pressable>
               </View>
@@ -429,7 +486,7 @@ function StepCard({
 }
 
 // ---------- a trigger card ("Starts when …") ----------
-function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, onDot, onDotY }: { trigger: Trigger; selected: boolean; count?: number; onSelect: () => void; onChange: (t: Trigger) => void; onMenu: () => void; onDot: (key: string, next: string | null) => void; onDotY: (key: string, y: number) => void }) {
+function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, onDot, onDotDown, onDotY }: { trigger: Trigger; selected: boolean; count?: number; onSelect: () => void; onChange: (t: Trigger) => void; onMenu: () => void; onDot: (key: string, next: string | null) => void; onDotDown?: (key: string, next: string | null) => (e: { nativeEvent: { pageX: number; pageY: number } }) => void; onDotY: (key: string, y: number) => void }) {
   const { colors } = useTheme();
   const def = TRIGGER_DEF[t.kind];
   const Icon = def?.Icon ?? Flag;
@@ -491,7 +548,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
         {targets.map((o, i) => (
           <View key={o.key} onLayout={(e) => { rowY.current[o.key] = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; emit(); }} style={[styles.out, { borderColor: '#05966955' }]}>
             <Text variant="caption" style={{ flex: 1 }}>{i === 0 ? (targets.length > 1 ? '1. First' : 'Then') : `${i + 1}. Then also`}</Text>
-            <Pressable onPress={() => onDot(o.key, o.next)} hitSlop={10} style={[styles.dot, { borderColor: '#059669', backgroundColor: o.next ? '#059669' : colors.surface }]}>
+            <Pressable onPress={() => onDot(o.key, o.next)} onPressIn={onDotDown?.(o.key, o.next)} hitSlop={10} style={[styles.dot, { borderColor: '#059669', backgroundColor: o.next ? '#059669' : colors.surface }]}>
               {o.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color="#059669" />}
             </Pressable>
           </View>

@@ -1,28 +1,31 @@
 /**
- * Meta Ads connection for bots (like DoubleTick's "Lead from CTWA"): once an ad
+ * Connections for bots: Meta Ads (Facebook login or a token) and Google Sheets
+ * (Google login). Meta Ads connection for bots (like DoubleTick's "Lead from CTWA"): once an ad
  * account is connected, a Click-to-WhatsApp trigger can pick campaigns, ad sets
  * or single ads, and the "Tell Meta" step can report leads back to Meta.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { metaAds, metaConnect, metaDataset, metaDisconnect, metaOauth, metaStatus, type MetaChoice, type MetaStatus } from '@/services/bots';
+import { connectGoogle, facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
+import { googleDisconnect, googleStatus, metaAds, metaConnect, metaDataset, metaDisconnect, metaOauth, metaStatus, type MetaChoice, type MetaStatus } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const SCOPES = 'ads_read,business_management';
-export const metaKeys = { status: (c?: string | null) => ['bots', 'meta', c] as const, ads: (c?: string | null) => ['bots', 'meta-ads', c] as const };
+export const metaKeys = { status: (c?: string | null) => ['bots', 'meta', c] as const, ads: (c?: string | null) => ['bots', 'meta-ads', c] as const, google: (c?: string | null) => ['bots', 'google', c] as const };
+
 
 export default function MetaAdsPage() {
   const { channelId } = useWhatsAppConfig();
   const { colors } = useTheme();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ code?: string; state?: string }>();
+  const gq = useQuery({ queryKey: metaKeys.google(channelId), queryFn: () => googleStatus(channelId!), enabled: !!channelId });
+  const [gBusy, setGBusy] = useState(false);
   const st = useQuery({ queryKey: metaKeys.status(channelId), queryFn: () => metaStatus(channelId!), enabled: !!channelId });
   const ads = useQuery({ queryKey: metaKeys.ads(channelId), queryFn: () => metaAds(channelId!), enabled: !!channelId && !!st.data?.connected, staleTime: 300_000 });
   const [token, setToken] = useState('');
@@ -30,7 +33,6 @@ export default function MetaAdsPage() {
   const [choose, setChoose] = useState<MetaChoice['choose'] | null>(null);
   const [dataset, setDataset] = useState('');
   const [howTo, setHowTo] = useState(false);
-  const redirect = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/bots/meta` : '';
 
   const done = (r: MetaStatus | MetaChoice) => {
     if ('choose' in r) { setChoose(r.choose); return; }
@@ -45,26 +47,47 @@ export default function MetaAdsPage() {
     try { done(await fn()); } catch (e) { showAlert('Could not connect', e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
-  // Back from Facebook login with ?code=…
-  useEffect(() => {
-    if (!params.code || !channelId) return;
-    const code = params.code;
-    router.setParams({ code: undefined, state: undefined });
-    const t = setTimeout(() => void run(() => metaOauth(channelId, code, redirect)), 0);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.code, channelId]);
-
   const fbLogin = () => {
-    if (!st.data?.appId || Platform.OS !== 'web') return;
-    window.location.href = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${st.data.appId}&redirect_uri=${encodeURIComponent(redirect)}&scope=${SCOPES}&response_type=code&state=${channelId}`;
+    if (!st.data?.appId) return;
+    const state = `meta:${Math.random().toString(36).slice(2, 10)}`;
+    void run(async () => metaOauth(channelId!, await oauthPopup(facebookLoginUrl(st.data!.appId!, state), state), oauthRedirect()));
+  };
+  const gLogin = async () => {
+    if (!gq.data?.clientId || !channelId) return;
+    setGBusy(true);
+    try { qc.setQueryData(metaKeys.google(channelId), await connectGoogle(channelId, gq.data.clientId)); toast('Google connected'); }
+    catch (e) { showAlert('Google not connected', e instanceof Error ? e.message : String(e)); }
+    finally { setGBusy(false); }
   };
 
   const s = st.data;
   return (
-    <Screen title="Meta Ads" subtitle="Connect your ad account so bots can start from chosen Click-to-WhatsApp ads" hero scroll maxWidth={820}
+    <Screen title="Connections" subtitle="Meta Ads for Click-to-WhatsApp bots, Google for Sheets" hero scroll maxWidth={820}
       right={<Button size="sm" variant="secondary" title="Back to bots" onPress={() => router.push('/(app)/bots')} />}>
       <View style={{ gap: 14 }}>
+        <Card>
+          <View style={{ gap: 8 }}>
+            <Text variant="micro" weight="700" tone="muted">GOOGLE SHEETS</Text>
+            {gq.data?.connected ? (
+              <>
+                <Text variant="h3">{gq.data.email || 'Google account'}</Text>
+                <Text variant="caption" tone="muted">Bots can add, update and find rows in any sheet this account can edit. Pick the sheet inside the Google Sheets step.</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Button size="sm" variant="secondary" title="Switch account" loading={gBusy} onPress={() => void gLogin()} />
+                  <Button size="sm" variant="ghost" title="Disconnect" onPress={() => void googleDisconnect(channelId!).then((r) => qc.setQueryData(metaKeys.google(channelId), r))} />
+                </View>
+              </>
+            ) : gq.data?.clientId ? (
+              <>
+                <Text variant="caption" tone="muted">Sign in once with Google; then choose any of your sheets in a bot step. No scripts needed.</Text>
+                <Button title="Continue with Google" loading={gBusy} onPress={() => void gLogin()} />
+              </>
+            ) : (
+              <Text variant="caption" tone="muted">Google sign-in is being set up for WA Starbuz. Meanwhile the Google Sheets step works with a script link (instructions inside the step).</Text>
+            )}
+          </View>
+        </Card>
+        <Text variant="micro" weight="700" tone="muted">META ADS</Text>
         {s?.connected ? (
           <Card>
             <View style={{ gap: 8 }}>
@@ -84,6 +107,7 @@ export default function MetaAdsPage() {
               <Text variant="h3">Connect an ad account</Text>
               <Text variant="caption" tone="muted">Without it, the Click-to-WhatsApp trigger still works for every ad (and by ad id). Connecting adds picking by campaign or ad set, ad names in run history, and reporting leads back to Meta.</Text>
               {s?.appId && Platform.OS === 'web' ? <Button title="Continue with Facebook" loading={busy} onPress={fbLogin} /> : null}
+              {!s?.appId ? <Text variant="caption" tone="muted">Facebook sign-in is being set up for WA Starbuz. Meanwhile you can connect with a token below.</Text> : null}
               <Text variant="caption" weight="700" tone="muted">{s?.appId ? 'OR USE AN ACCESS TOKEN' : 'USE AN ACCESS TOKEN'}</Text>
               <TextInput value={token} onChangeText={setToken} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Paste a Meta access token with ads_read"
                 placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />

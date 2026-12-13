@@ -65,6 +65,10 @@ export type ActionItem =
       columns: { col: string; value: string }[];
       saveRow?: boolean;
       secret?: string;
+      /** 'google' = through the connected Google account; otherwise the Apps Script link in `url`. */
+      mode?: 'google' | 'script';
+      spreadsheetId?: string;
+      sheetTitle?: string;
     }
   | { id: string; kind: 'format'; input: string; op: 'upper' | 'lower' | 'title' | 'trim' | 'first_word' | 'digits' | 'replace' | 'number' | 'date'; from?: string; to?: string; pattern?: string; addDays?: number; saveTo: string }
   | { id: string; kind: 'typing'; seconds?: number }
@@ -277,3 +281,11 @@ export const metaDisconnect = (c: string) => call<MetaStatus>(`${base(c)}/meta/d
 export const metaDataset = (c: string, datasetId: string) => call<MetaStatus>(`${base(c)}/meta/dataset`, { datasetId });
 export const metaAds = (c: string, fresh = false) => call<MetaAds>(`${base(c)}/meta/ads${fresh ? '?fresh=1' : ''}`);
 export const sheetsTest = (c: string, url: string, sheet?: string, secret?: string) => call<{ ok: boolean; sheet?: string; columns?: string[]; error?: string }>(`${base(c)}/sheets/test`, { url, sheet, secret });
+
+// ---------- Google account (Sheets) ----------
+export type GoogleStatus = { connected: boolean; email: string; clientId: string };
+export type SheetInfo = { id: string; title: string; tabs: string[]; tab: string; columns: string[] };
+export const googleStatus = (c: string) => call<GoogleStatus>(`${base(c)}/google`);
+export const googleOauth = (c: string, code: string, redirectUri: string) => call<GoogleStatus>(`${base(c)}/google/oauth`, { code, redirectUri });
+export const googleDisconnect = (c: string) => call<GoogleStatus>(`${base(c)}/google/disconnect`, {});
+export const googleSheet = (c: string, url: string, tab?: string) => call<SheetInfo>(`${base(c)}/google/sheet`, { url, tab });
