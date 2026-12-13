@@ -6,18 +6,22 @@
  */
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowLeft, BarChart3, Megaphone, MousePointerClick, Send, X } from 'lucide-react-native';
+import { ArrowLeft, BarChart3, CalendarClock, ChevronDown, ChevronUp, Filter, Megaphone, Pencil, Send, Users, X } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { broadcastKeys } from '@/components/campaigns/Broadcast';
 import { Button, Row, Text } from '@/components/ui';
+import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
+import { ThreadComposer } from '@/components/inbox/ThreadComposer';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
-import { useTemplates } from '@/hooks/queries';
+import { useSegments, useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { broadcastListState, copyIdOf, getBroadcast, listBroadcasts, type Broadcast } from '@/services/broadcasts';
 import { parseTemplateForSend } from '@/services/crm/whatsapp';
 import { clicksFor } from '@/services/links';
+import { threadSetup, type ThreadSnap } from '@/services/threadSend';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -59,6 +63,16 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
   });
   const templates = useTemplates(channelId);
   const root = items[0];
+  const last = items[items.length - 1];
+  // Who this thread goes to: the saved setup of its latest broadcast.
+  const setup = useQuery({
+    queryKey: ['thread-setup', channelId, last?.id],
+    queryFn: () => threadSetup(channelId!, last!.id),
+    enabled: !!channelId && !!last,
+    staleTime: 60_000,
+  });
+  const [composer, setComposer] = useState<null | 'now' | 'later'>(null);
+  const [audOpen, setAudOpen] = useState(false);
   const wall = scheme === 'dark' ? '#0B141A' : '#EFE7DE';
 
   if (list.isLoading || !channelId) return <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />;
@@ -69,7 +83,8 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
       </View>
     );
 
-  const sendAnother = () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(root.id), copy: '1', thread: root.id } });
+  // Editing who it goes to opens the full setup (same people, change the conditions); the next message joins this thread.
+  const editAudience = () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(last.id), copy: '1', thread: root.id } });
 
   return (
     <View style={{ flex: 1, backgroundColor: wall }}>
@@ -100,6 +115,14 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
           </Pressable>
         ) : null}
       </Row>
+      <AudiencePanel
+        snap={setup.data ?? null}
+        loading={setup.isLoading}
+        fallback={last.audience}
+        open={audOpen}
+        onToggle={() => setAudOpen((o) => !o)}
+        onEdit={editAudience}
+      />
 
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 24, gap: 6 }}>
         {items.map((b, i) => {
@@ -111,7 +134,6 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
           const parsed = tpl ? parseTemplateForSend(tpl) : null;
           const vals = d?.campaign.values ?? b.values;
           const total = b.receivers || 1;
-          const pct = (n: number) => `${Math.round((n / total) * 100)}%`;
           const prevDay = i ? day(items[i - 1].scheduledAt ?? items[i - 1].createdAt) : '';
           const c = clicks[i]?.data;
           return (
@@ -152,43 +174,45 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                   </View>
                 )}
               </View>
-              {/* Its numbers, right under it. */}
-              <View style={[styles.stats, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Its numbers, right under the message, as bars. */}
+              <View style={[styles.stats, { backgroundColor: colors.surface, borderColor: colors.border, maxWidth: desktop ? 460 : undefined }]}>
                 {st === 'ready' || st === 'scheduled' || st === 'cancelled' ? (
-                  <Text variant="caption" tone="muted">
-                    {st === 'scheduled' && b.scheduledAt
-                      ? t('bthread.scheduledFor', { when: `${day(b.scheduledAt)}, ${time(b.scheduledAt)}`, count: b.receivers })
-                      : st === 'ready'
-                        ? t('bthread.notSent', { count: b.receivers })
-                        : t('bthread.cancelled')}
-                  </Text>
-                ) : s ? (
-                  <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                    <Stat label={t('bthread.sent')} n={s.sent} sub={pct(s.sent)} color={colors.primary} />
-                    <Stat label={t('bthread.delivered')} n={s.delivered} sub={pct(s.delivered)} color="#0E9F6E" />
-                    <Stat label={t('bthread.read')} n={s.read} sub={pct(s.read)} color="#027EB5" />
-                    <Stat label={t('bthread.replied')} n={s.replied} sub={pct(s.replied)} color="#7C3AED" />
-                    <Stat label={t('bthread.failed')} n={s.failed} sub={pct(s.failed)} color={colors.danger} />
-                    {c?.tracked ? (
-                      <Stat
-                        label={t('bthread.clicks')}
-                        n={c.people}
-                        sub={pct(c.people)}
-                        color="#D97706"
-                        icon={<MousePointerClick size={11} color="#D97706" />}
-                      />
-                    ) : null}
+                  <Row gap={6}>
+                    <CalendarClock size={14} color={colors.textMuted} />
+                    <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+                      {st === 'scheduled' && b.scheduledAt
+                        ? t('bthread.scheduledFor', { when: `${day(b.scheduledAt)}, ${time(b.scheduledAt)}`, count: b.receivers })
+                        : st === 'ready'
+                          ? t('bthread.notSent', { count: b.receivers })
+                          : t('bthread.cancelled')}
+                    </Text>
                   </Row>
+                ) : s ? (
+                  <View style={{ gap: 7 }}>
+                    <Row gap={6}>
+                      <BarChart3 size={14} color={colors.primary} />
+                      <Text variant="caption" style={{ fontWeight: '700', flex: 1 }}>
+                        {t('bthread.analytics', { count: b.receivers })}
+                      </Text>
+                    </Row>
+                    <Bar label={t('bthread.sent')} n={s.sent} total={total} color={colors.primary} />
+                    <Bar label={t('bthread.delivered')} n={s.delivered} total={total} color="#0E9F6E" />
+                    <Bar label={t('bthread.read')} n={s.read} total={total} color="#027EB5" />
+                    <Bar label={t('bthread.replied')} n={s.replied} total={total} color="#7C3AED" />
+                    {c?.tracked ? <Bar label={t('bthread.clicks')} n={c.people} total={total} color="#D97706" /> : null}
+                    <Bar label={t('bthread.failed')} n={s.failed} total={total} color={colors.danger} />
+                  </View>
                 ) : (
                   <ActivityIndicator color={colors.primary} />
                 )}
-                <Pressable onPress={() => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: b.id } })} hitSlop={6}>
-                  <Row gap={5}>
-                    <BarChart3 size={13} color={colors.primary} />
-                    <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
-                      {t('bthread.fullReport')}
-                    </Text>
-                  </Row>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: b.id } })}
+                  hitSlop={6}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+                    {t('bthread.fullReport')} →
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -196,31 +220,120 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
         })}
       </ScrollView>
 
-      {/* Only when you choose to: another template to the same people, which joins this thread. */}
-      <Row gap={10} style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      {/* Only when you choose to: another template to the same people (now or scheduled), which joins this thread. */}
+      <Row gap={8} style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
         <Text variant="caption" tone="muted" style={{ flex: 1 }} numberOfLines={2}>
-          {t('bthread.footHint', { count: root.receivers })}
+          {t('bthread.footHint', { count: last.receivers || root.receivers })}
         </Text>
-        <Button title={t('bthread.sendAnother')} icon={<Send size={15} color="#fff" />} onPress={sendAnother} />
+        <Button title={t('bthread.schedule')} variant="secondary" icon={<CalendarClock size={15} color={colors.text} />} onPress={() => setComposer('later')} />
+        <Button title={t('bthread.sendTemplate')} icon={<Send size={15} color="#fff" />} onPress={() => setComposer('now')} />
       </Row>
+      {composer ? (
+        <ThreadComposer
+          rootId={root.id}
+          lastId={last.id}
+          rootName={root.name}
+          snap={setup.data ?? null}
+          audienceLabel={last.audience}
+          receivers={last.receivers || root.receivers}
+          initialWhen={composer}
+          onEditAudience={editAudience}
+          onClose={() => setComposer(null)}
+        />
+      ) : null}
     </View>
   );
 }
 
-function Stat({ label, n, sub, color, icon }: { label: string; n: number; sub: string; color: string; icon?: React.ReactNode }) {
+function Bar({ label, n, total, color }: { label: string; n: number; total: number; color: string }) {
   const { colors } = useTheme();
+  const p = total ? Math.min(100, Math.round((n / total) * 100)) : 0;
   return (
-    <View style={[styles.stat, { backgroundColor: colors.surfaceAlt }]}>
-      <Row gap={4}>
-        {icon}
-        <Text style={{ fontSize: 15, fontWeight: '800', color }}>{n.toLocaleString()}</Text>
-        <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
-          {sub}
-        </Text>
-      </Row>
-      <Text variant="micro" tone="muted" style={{ letterSpacing: 0 }}>
+    <Row gap={8}>
+      <Text variant="micro" tone="muted" style={{ width: 70, letterSpacing: 0 }} numberOfLines={1}>
         {label}
       </Text>
+      <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={{ width: `${Math.max(p, n ? 2 : 0)}%`, height: '100%', backgroundColor: color, borderRadius: 5 }} />
+      </View>
+      <Text variant="micro" style={{ width: 82, textAlign: 'right', letterSpacing: 0, fontWeight: '700', color: colors.text }}>
+        {n.toLocaleString()}{' '}
+        <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
+          {p}%
+        </Text>
+      </Text>
+    </Row>
+  );
+}
+
+/** Who the thread goes to (the segment or conditions it was set to), with Edit. */
+function AudiencePanel({
+  snap,
+  loading,
+  fallback,
+  open,
+  onToggle,
+  onEdit,
+}: {
+  snap: ThreadSnap | null;
+  loading: boolean;
+  fallback: string;
+  open: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const describe = useDescribeConditions();
+  const segments = useSegments();
+  const f = snap?.filter;
+  const kindLabel = !snap
+    ? null
+    : snap.kind === 'leads'
+      ? f?.segment
+        ? t('bthread.aud.segment', { name: segments.data?.find((x) => x.id === f.segment)?.name ?? '…' })
+        : f?.conditions?.length
+          ? t('bthread.aud.conditions')
+          : t('camp.allLeads')
+      : t(`bthread.aud.${snap.kind}`, { count: snap.kind === 'selected' ? (snap.selectedIds?.length ?? 0) : 0, name: snap.sheet?.fileName ?? '' });
+  const conditions = snap?.kind === 'leads' && f?.conditions?.length ? describe(f.conditions) : null;
+  return (
+    <View style={[styles.aud, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+      <Row gap={8}>
+        <Users size={15} color={colors.primary} />
+        <Pressable onPress={onToggle} style={{ flex: 1, minWidth: 0 }} accessibilityRole="button">
+          <Row gap={6}>
+            <Text variant="caption" style={{ fontWeight: '700' }}>
+              {t('bthread.audience')}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+              {loading ? '…' : (kindLabel ?? fallback)}
+            </Text>
+            {conditions ? open ? <ChevronUp size={15} color={colors.textMuted} /> : <ChevronDown size={15} color={colors.textMuted} /> : null}
+          </Row>
+        </Pressable>
+        <Pressable onPress={onEdit} hitSlop={6} accessibilityRole="button">
+          <Row gap={4}>
+            <Pencil size={13} color={colors.primary} />
+            <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+              {t('bthread.editAudience')}
+            </Text>
+          </Row>
+        </Pressable>
+      </Row>
+      {conditions && open ? (
+        <Row gap={6} style={{ paddingTop: 6, alignItems: 'flex-start' }}>
+          <Filter size={13} color={colors.textMuted} style={{ marginTop: 2 }} />
+          <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+            {conditions}
+          </Text>
+        </Row>
+      ) : null}
+      {!snap && !loading ? (
+        <Text variant="micro" tone="faint" style={{ paddingTop: 4, letterSpacing: 0 }}>
+          {t('bthread.aud.unknown', { label: fallback })}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -231,18 +344,9 @@ const styles = StyleSheet.create({
   chip: { alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8, marginVertical: 6 },
   plain: { padding: 10, borderRadius: 10 },
   bubble: { borderRadius: 8, borderTopRightRadius: 2, padding: 3, overflow: 'hidden' },
-  stats: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 560,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-    padding: 10,
-    gap: 8,
-    marginTop: 2,
-    marginBottom: 8,
-  },
-  stat: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, minWidth: 78 },
+  stats: { alignSelf: 'flex-end', width: '100%', borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 10, gap: 8, marginTop: 2, marginBottom: 10 },
+  track: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
+  aud: { paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   foot: { alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
 });
