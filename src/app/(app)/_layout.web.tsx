@@ -8,7 +8,7 @@
  * the phone-style bottom strip. `flexDirection: 'row'` mirrors under RTL.
  */
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
+import { Bot, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -81,11 +81,12 @@ export default function AppLayoutWeb() {
   const marketing: Item[] = [
     { href: '/(app)/campaigns', match: ['/campaigns'], label: t('tabs.campaigns'), Icon: Megaphone, show: can.campaigns },
     { href: '/(app)/templates', match: ['/templates'], label: t('whatsapp.templates'), Icon: LayoutTemplate, show: can.channels },
+    { href: '/(app)/bots', match: ['/bots'], label: 'Bots', Icon: Bot, show: can.channels },
   ];
   const setup: Item[] = [{ href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels }];
   // The phone strip's five: the everyday sections.
   const work: Item[] = [chat[0], audience[0], audience[4], marketing[0]];
-  const whatsapp: Item[] = [...audience.slice(1, 4), marketing[1], ...setup];
+  const whatsapp: Item[] = [...audience.slice(1, 4), marketing[1], marketing[2], ...setup];
   const settings: Item = {
     // Wide windows open the settings layout directly; the bottom strip's More page stays the phone way in.
     href: wide ? '/(app)/settings/profile' : '/(app)/(tabs)/more',

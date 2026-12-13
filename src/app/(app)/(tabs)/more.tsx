@@ -3,7 +3,7 @@
  */
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -182,6 +182,13 @@ export default function MoreScreen() {
               title={t('whatsapp.templates')}
               subtitle={t('tplPage.moreSub')}
               onPress={go('/(app)/templates')}
+            />
+            <GroupRow
+              icon={<Bot size={18} color={colors.accent} />}
+              tint={colors.accent}
+              title="Bots"
+              subtitle="Automatic replies, built in the Bot Studio"
+              onPress={go('/(app)/bots')}
             />
             <GroupRow
               last

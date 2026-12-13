@@ -1,0 +1,198 @@
+/** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { Bot as BotIcon, Copy, MoreHorizontal, Plus, Power, Sparkles, Trash2, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { Button, Screen, Text } from '@/components/ui';
+import { STARTERS } from '@/lib/botFlow';
+import { confirmAction, showAlert } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
+import { botKeys, botsEnabled, createBot, duplicateBot, listBots, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { useTheme } from '@/theme/ThemeProvider';
+
+const TEST_DEFAULT = ['919767610197', '917499410659'];
+
+export default function BotsScreen() {
+  const { colors } = useTheme();
+  const { channelId, channelName } = useWhatsAppConfig();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: !!channelId && botsEnabled(), refetchInterval: 30000 });
+  const [newOpen, setNewOpen] = useState(false);
+  const [menu, setMenu] = useState<BotSummary | null>(null);
+  const refresh = () => void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
+
+  const allOff = async () => {
+    const off = !q.data?.off;
+    const ok = await confirmAction({
+      title: off ? 'Pause every bot?' : 'Resume bots?',
+      message: off ? 'No bot on this channel answers anyone until you resume. Their settings stay as they are.' : 'Bots that are switched on start answering again.',
+      confirmText: off ? 'Pause all' : 'Resume',
+      cancelText: 'Cancel',
+      destructive: off,
+    });
+    if (!ok) return;
+    await setAllBotsOff(channelId!, off).catch((e: Error) => showAlert('Failed', e.message));
+    refresh();
+  };
+
+  return (
+    <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
+      right={<Button size="sm" variant="light" title="New bot" onPress={() => setNewOpen(true)} />}>
+      <View style={{ gap: 14, marginTop: 8 }}>
+        {q.data?.off ? (
+          <Pressable onPress={allOff} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
+            <Power size={16} color={colors.danger} />
+            <Text variant="caption" weight="600" tone="danger" style={{ flex: 1 }}>All bots are paused on this channel. Tap to resume.</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.grid}>
+          <Pressable onPress={() => setNewOpen(true)} style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft }]}>
+            <View style={[styles.ic, { backgroundColor: colors.primary }]}><Plus size={20} color="#fff" /></View>
+            <Text variant="h3" tone="primary">New bot</Text>
+            <Text variant="caption" tone="muted" center>Start from a template or a blank canvas</Text>
+          </Pressable>
+          {(q.data?.rows ?? []).map((b) => {
+            const st = !b.enabled ? { l: 'Off', c: colors.textFaint } : b.mode === 'live' ? { l: 'Live', c: colors.success } : { l: 'Test', c: colors.warning };
+            const words = b.triggers.keywords.flatMap((k) => k.words).filter(Boolean);
+            return (
+              <Pressable key={b.id} onPress={() => router.push(`/(app)/bots/${b.id}`)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={[styles.ic, { backgroundColor: colors.primarySoft }]}><BotIcon size={19} color={colors.primary} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="h3" numberOfLines={1}>{b.name}</Text>
+                    <Text variant="micro" tone="muted">{b.steps} steps · {b.publishedAt ? `v${b.version}${b.hasChanges ? ' + unpublished changes' : ''}` : 'never published'}</Text>
+                  </View>
+                  <View style={[styles.pill, { backgroundColor: st.c + '22' }]}>
+                    <View style={[styles.dot, { backgroundColor: st.c }]} />
+                    <Text variant="micro" weight="700" style={{ color: st.c }}>{st.l}</Text>
+                  </View>
+                  <Pressable onPress={() => setMenu(b)} hitSlop={8}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
+                </View>
+                <View style={styles.words}>
+                  {words.length ? words.slice(0, 6).map((w, i) => (
+                    <View key={i} style={[styles.word, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="600">{w}</Text></View>
+                  )) : <Text variant="micro" tone="faint">{b.triggers.fallback ? 'Default reply' : b.triggers.anyMessage ? 'Any message' : 'No keyword yet'}</Text>}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 18 }}>
+                  <Stat n={b.started} l="started" />
+                  <Stat n={b.finished} l="finished" />
+                  <Stat n={b.started ? Math.round((b.finished / b.started) * 100) : 0} l="% completed" />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {q.data?.rows.length ? (
+          <Pressable onPress={allOff} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 6 }}>
+            <Power size={14} color={q.data.off ? colors.success : colors.danger} />
+            <Text variant="caption" weight="600" tone={q.data.off ? 'success' : 'danger'}>{q.data.off ? 'Resume all bots' : 'Pause all bots on this channel'}</Text>
+          </Pressable>
+        ) : null}
+        {q.error ? <Text tone="danger">{(q.error as Error).message}</Text> : null}
+      </View>
+
+      <NewBot open={newOpen} onClose={() => setNewOpen(false)} channelId={channelId} onCreated={(id) => { refresh(); router.push(`/(app)/bots/${id}`); }} />
+
+      <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
+        <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={() => setMenu(null)}>
+          <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+            <Text variant="h3">{menu?.name}</Text>
+            <MenuRow icon={<Copy size={16} color={colors.text} />} label="Duplicate" onPress={async () => { const b = menu!; setMenu(null); try { await duplicateBot(channelId!, b.id); refresh(); toast('Duplicated'); } catch (e) { showAlert('Failed', (e as Error).message); } }} />
+            <MenuRow icon={<Trash2 size={16} color={colors.danger} />} label="Delete" danger onPress={async () => {
+              const b = menu!; setMenu(null);
+              const ok = await confirmAction({ title: `Delete “${b.name}”?`, message: 'The bot, its versions and numbers are removed. This cannot be undone.', confirmText: 'Delete', cancelText: 'Cancel', destructive: true });
+              if (!ok) return;
+              try { await removeBot(channelId!, b.id); refresh(); } catch (e) { showAlert('Failed', (e as Error).message); }
+            }} />
+          </View>
+        </Pressable>
+      </Modal>
+    </Screen>
+  );
+}
+
+function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClose: () => void; channelId: string | null; onCreated: (id: string) => void }) {
+  const { colors } = useTheme();
+  const [pick, setPick] = useState('welcome');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    if (!channelId) return;
+    setBusy(true);
+    try {
+      const st = STARTERS.find((s) => s.key === pick)!;
+      const { flow, triggers } = st.build();
+      const b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: flow, triggers, testNumbers: TEST_DEFAULT });
+      setName('');
+      onClose();
+      onCreated(b.id);
+    } catch (e) {
+      showAlert('Could not create the bot', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose}>
+        <Pressable onPress={() => {}} style={[styles.newBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text variant="h2" style={{ flex: 1 }}>New bot</Text>
+            <Pressable onPress={onClose}><X size={20} color={colors.textMuted} /></Pressable>
+          </View>
+          <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
+          <Text variant="caption" weight="700" tone="muted">START FROM</Text>
+          <View style={styles.starters}>
+            {STARTERS.map((s) => (
+              <Pressable key={s.key} onPress={() => setPick(s.key)} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>
+                {s.key === 'blank' ? <Plus size={18} color={colors.primary} /> : <Sparkles size={18} color={colors.primary} />}
+                <Text variant="bodyStrong">{s.name}</Text>
+                <Text variant="micro" tone="muted">{s.blurb}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text variant="micro" tone="muted">New bots start switched off, with test numbers +91 97676 10197 and +91 74994 10659.</Text>
+          <Button title={busy ? 'Creating…' : 'Create and open'} onPress={() => void create()} disabled={busy} />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function Stat({ n, l }: { n: number; l: string }) {
+  return (
+    <View>
+      <Text variant="h3">{n}</Text>
+      <Text variant="micro" tone="muted">{l}</Text>
+    </View>
+  );
+}
+function MenuRow({ icon, label, onPress, danger }: { icon: React.ReactNode; label: string; onPress: () => void; danger?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+      {icon}
+      <Text variant="bodyStrong" tone={danger ? 'danger' : 'default'}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  card: { flexGrow: 1, flexBasis: 320, maxWidth: 520, borderWidth: 1, borderRadius: 18, padding: 16, gap: 12 },
+  newCard: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderWidth: 2, minHeight: 170 },
+  ic: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  words: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minHeight: 22 },
+  word: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  sheet: { width: '100%', maxWidth: 360, borderRadius: 16, padding: 16, gap: 4 },
+  newBox: { width: '100%', maxWidth: 620, borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  starter: { flexGrow: 1, flexBasis: 250, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 4 },
+});

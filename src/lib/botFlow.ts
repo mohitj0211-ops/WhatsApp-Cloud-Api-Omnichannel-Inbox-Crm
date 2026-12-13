@@ -1,0 +1,419 @@
+/**
+ * Bot Studio flow helpers: new steps, each step's outputs (the dots you connect
+ * from), automatic layout, pre-publish checks, starter templates and the
+ * in-browser simulator behind the phone preview. The simulator follows the same
+ * rules as the engine on the connector (src/bots.js there).
+ */
+import type { ActionItem, Choice, Cond, Flow, MessageItem, Step, StepType, Triggers } from '@/services/bots';
+
+export const uid = (p = 'x') => `${p}${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+
+export const STEP_META: Record<StepType, { label: string; color: string; hint: string }> = {
+  message: { label: 'Send message', color: '#0050C8', hint: 'Text, buttons, list, image, video, file or link' },
+  question: { label: 'Ask a question', color: '#7C3AED', hint: 'Wait for an answer and save it' },
+  condition: { label: 'Condition', color: '#0D9488', hint: 'Go different ways by what you know' },
+  action: { label: 'Action', color: '#D97706', hint: 'Save a field, hand over to a human, call a webhook' },
+  delay: { label: 'Wait', color: '#64748B', hint: 'Pause, then continue' },
+  split: { label: 'A/B split', color: '#DB2777', hint: 'Send people down random paths' },
+  goto: { label: 'Go to step', color: '#475569', hint: 'Jump to another step' },
+};
+export const STEP_ORDER: StepType[] = ['message', 'question', 'condition', 'action', 'delay', 'split', 'goto'];
+
+export function newStep(type: StepType, flow: Flow): Step {
+  const id = uid('s');
+  const n = Object.values(flow.steps).filter((s) => s.type === type).length + 1;
+  const name = `${STEP_META[type].label} ${n}`;
+  switch (type) {
+    case 'message':
+      return { id, name, type, items: [{ id: uid('i'), kind: 'text', text: '', buttons: [] }], next: null };
+    case 'question':
+      return { id, name, type, kind: 'text', text: '', saveTo: '', retry: "Sorry, I didn't get that. Please try again.", attempts: 2, expiry: 1440, next: null, noMatch: null, noInput: null };
+    case 'condition':
+      return { id, name, type, groups: [{ id: uid('g'), match: 'all', conds: [{ field: 'var:', op: 'is', value: '' }], next: null }], otherwise: null };
+    case 'action':
+      return { id, name, type, items: [{ id: uid('a'), kind: 'set_field', key: '', value: '' }], next: null };
+    case 'delay':
+      return { id, name, type, minutes: 5, next: null };
+    case 'split':
+      return { id, name, type, branches: [{ id: uid('b'), pct: 50, next: null }, { id: uid('b'), pct: 50, next: null }] };
+    case 'goto':
+      return { id, name, type, target: null };
+  }
+}
+
+/** One connectable output of a step. `key` is what setOut() understands. */
+export type Out = { key: string; label: string; next: string | null | undefined; tone?: 'main' | 'warn' | 'muted' };
+
+export const choiceList = (s: Step): Choice[] => {
+  if (s.type === 'message') return s.items.flatMap((it) => (it.kind === 'list' ? it.rows : it.kind === 'text' ? it.buttons ?? [] : []));
+  if (s.type === 'question' && s.kind === 'choice') return s.choices ?? [];
+  return [];
+};
+
+export function outputsOf(s: Step): Out[] {
+  switch (s.type) {
+    case 'message': {
+      const ch = choiceList(s);
+      if (ch.length)
+        return [
+          ...ch.map((c) => ({ key: `c:${c.id}`, label: c.title || 'Button', next: c.next })),
+          { key: 'otherwise', label: 'Typed something else', next: s.otherwise, tone: 'muted' as const },
+        ];
+      return [{ key: 'next', label: 'Then', next: s.next, tone: 'main' }];
+    }
+    case 'question':
+      return [
+        ...(s.kind === 'choice' ? (s.choices ?? []).map((c) => ({ key: `c:${c.id}`, label: c.title || 'Choice', next: c.next })) : [{ key: 'next', label: 'Answered', next: s.next, tone: 'main' as const }]),
+        { key: 'noMatch', label: 'Wrong answer', next: s.noMatch, tone: 'warn' },
+        { key: 'noInput', label: 'No reply in time', next: s.noInput, tone: 'muted' },
+      ];
+    case 'condition':
+      return [...s.groups.map((g, i) => ({ key: `g:${g.id}`, label: describeGroup(g.conds, g.match) || `Rule ${i + 1}`, next: g.next })), { key: 'otherwise', label: 'Otherwise', next: s.otherwise, tone: 'muted' }];
+    case 'action':
+      return [
+        { key: 'next', label: 'Then', next: s.next, tone: 'main' },
+        ...(s.items.some((a) => a.kind === 'webhook') ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+      ];
+    case 'delay':
+      return [{ key: 'next', label: `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
+    case 'split':
+      return s.branches.map((b, i) => ({ key: `b:${b.id}`, label: `${String.fromCharCode(65 + i)} · ${b.pct}%`, next: b.next }));
+    case 'goto':
+      return [{ key: 'target', label: 'Jump to', next: s.target, tone: 'main' }];
+  }
+}
+
+/** Returns a copy of the step with that output pointing at `to`. */
+export function setOut(s: Step, key: string, to: string | null): Step {
+  const c = structuredClone(s) as Step;
+  const [k, id] = key.split(':');
+  if (k === 'c') {
+    if (c.type === 'message')
+      c.items = c.items.map((it) =>
+        it.kind === 'list' ? { ...it, rows: it.rows.map((r) => (r.id === id ? { ...r, next: to } : r)) } : it.kind === 'text' ? { ...it, buttons: (it.buttons ?? []).map((b) => (b.id === id ? { ...b, next: to } : b)) } : it,
+      );
+    if (c.type === 'question') c.choices = (c.choices ?? []).map((b) => (b.id === id ? { ...b, next: to } : b));
+  } else if (k === 'g' && c.type === 'condition') c.groups = c.groups.map((g) => (g.id === id ? { ...g, next: to } : g));
+  else if (k === 'b' && c.type === 'split') c.branches = c.branches.map((b) => (b.id === id ? { ...b, next: to } : b));
+  else if (k === 'target' && c.type === 'goto') c.target = to;
+  else (c as Record<string, unknown>)[k] = to;
+  return c;
+}
+
+export const fmtMinutes = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? '' : 's'}` : m >= 60 && m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} min`);
+
+export const FIELD_LABEL = (f: string) =>
+  f === 'contact.name' ? 'Name' : f === 'contact.number' ? 'Number' : f === 'time.hour' ? 'Hour of day' : f === 'time.weekday' ? 'Day of week' : f.startsWith('var:') ? f.slice(4) || 'field' : f;
+const OP_LABEL: Record<string, string> = {
+  is: 'is',
+  is_not: 'is not',
+  contains: 'contains',
+  not_contains: "doesn't contain",
+  starts: 'starts with',
+  gt: '>',
+  lt: '<',
+  is_set: 'is filled',
+  is_not_set: 'is empty',
+  between: 'between',
+};
+export const OPS = Object.keys(OP_LABEL) as Cond['op'][];
+export const opLabel = (o: string) => OP_LABEL[o] ?? o;
+export function describeGroup(conds: Cond[], match: 'all' | 'any') {
+  const parts = conds.map((c) => `${FIELD_LABEL(c.field)} ${opLabel(c.op)}${c.op === 'is_set' || c.op === 'is_not_set' ? '' : ` "${c.value ?? ''}"`}`);
+  return parts.join(match === 'any' ? ' or ' : ' and ');
+}
+
+/** Which steps no path reaches (from the start). */
+export function reachable(flow: Flow): Set<string> {
+  const seen = new Set<string>();
+  const q = flow.start ? [flow.start] : [];
+  while (q.length) {
+    const id = q.shift()!;
+    if (seen.has(id) || !flow.steps[id]) continue;
+    seen.add(id);
+    for (const o of outputsOf(flow.steps[id])) if (o.next) q.push(o.next);
+  }
+  return seen;
+}
+
+/**
+ * Automatic layout: columns by distance from the start, steps in a column in
+ * the order they were found; unreachable steps go in a last column.
+ */
+export function layout(flow: Flow): { col: Record<string, number>; columns: string[][] } {
+  const col: Record<string, number> = {};
+  const columns: string[][] = [];
+  const q: [string, number][] = flow.start ? [[flow.start, 0]] : [];
+  while (q.length) {
+    const [id, d] = q.shift()!;
+    if (col[id] !== undefined || !flow.steps[id]) continue;
+    col[id] = d;
+    (columns[d] ||= []).push(id);
+    const s = flow.steps[id];
+    if (s.type === 'goto') continue; // a jump doesn't pull its target to the right
+    for (const o of outputsOf(s)) if (o.next) q.push([o.next, d + 1]);
+  }
+  const loose = Object.keys(flow.steps).filter((id) => col[id] === undefined);
+  if (loose.length) {
+    const d = columns.length;
+    columns[d] = loose;
+    for (const id of loose) col[id] = d;
+  }
+  return { col, columns };
+}
+
+export type Issue = { step?: string; level: 'error' | 'warn'; text: string };
+const WA_BUTTON_MAX = 20;
+export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
+  const out: Issue[] = [];
+  if (!flow.start) out.push({ level: 'error', text: 'The bot has no first step.' });
+  const reach = reachable(flow);
+  if (!triggers.keywords.some((k) => k.words.length) && !triggers.fallback && !triggers.anyMessage)
+    out.push({ level: 'warn', text: 'No keyword or default reply is set, so nothing starts this bot yet.' });
+  let wait = 0;
+  for (const s of Object.values(flow.steps)) {
+    const nm = s.name || STEP_META[s.type].label;
+    if (!reach.has(s.id)) out.push({ step: s.id, level: 'warn', text: `“${nm}” is not connected to the flow.` });
+    if (s.type === 'message') {
+      if (!s.items.length) out.push({ step: s.id, level: 'error', text: `“${nm}” has nothing to send.` });
+      for (const it of s.items) {
+        if ((it.kind === 'text' || it.kind === 'list') && !it.text.trim())
+          out.push({ step: s.id, level: 'error', text: `“${nm}” has an empty message.` });
+        if (it.kind === 'media' && !/^https:\/\//.test(it.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the file needs an https:// link.` });
+        if (it.kind === 'cta' && (!/^https?:\/\//.test(it.url) || !it.title.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}”: the link button needs a title and a link.` });
+        const ch = it.kind === 'list' ? it.rows : it.kind === 'text' ? it.buttons ?? [] : [];
+        if (ch.some((c) => !c.title.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}” has a button without a title.` });
+        if (it.kind === 'text' && ch.length <= 3 && ch.some((c) => c.title.length > WA_BUTTON_MAX)) out.push({ step: s.id, level: 'warn', text: `“${nm}”: WhatsApp shows only ${WA_BUTTON_MAX} characters on a button.` });
+        if (ch.length > 10) out.push({ step: s.id, level: 'error', text: `“${nm}”: WhatsApp allows up to 10 options.` });
+      }
+    }
+    if (s.type === 'question') {
+      if (!s.text.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}” has no question text.` });
+      if (s.kind === 'choice' && !(s.choices ?? []).length) out.push({ step: s.id, level: 'error', text: `“${nm}” has no choices.` });
+      if (!s.saveTo) out.push({ step: s.id, level: 'warn', text: `“${nm}” doesn't save the answer to a field.` });
+    }
+    if (s.type === 'condition' && s.groups.some((g) => g.conds.some((c) => !c.field || c.field === 'var:'))) out.push({ step: s.id, level: 'error', text: `“${nm}” has a rule without a field.` });
+    if (s.type === 'action')
+      for (const a of s.items) {
+        if ((a.kind === 'set_field' || a.kind === 'clear_field') && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a field.` });
+        if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
+      }
+    if (s.type === 'delay') wait += s.minutes;
+    if (s.type === 'goto' && !s.target) out.push({ step: s.id, level: 'error', text: `“${nm}” doesn't say where to jump.` });
+    if (s.type === 'split' && s.branches.reduce((a, b) => a + b.pct, 0) !== 100) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the paths don't add up to 100%.` });
+  }
+  if (wait >= 1380) out.push({ level: 'warn', text: 'Waits add up to 23 hours or more: WhatsApp only allows replies within 24 hours of the customer’s last message.' });
+  return out;
+}
+
+/** Every field the flow saves or reads (for pickers). */
+export function fieldsIn(flow: Flow): string[] {
+  const f = new Set<string>();
+  for (const s of Object.values(flow.steps)) {
+    if (s.type === 'question' && s.saveTo) f.add(s.saveTo);
+    if (s.type === 'action') for (const a of s.items) if ((a.kind === 'set_field' || a.kind === 'clear_field') && a.key) f.add(a.key);
+    if (s.type === 'action') for (const a of s.items) if (a.kind === 'webhook' && a.saveTo) f.add(a.saveTo);
+    if (s.type === 'condition') for (const g of s.groups) for (const c of g.conds) if (c.field.startsWith('var:') && c.field.length > 4) f.add(c.field.slice(4));
+  }
+  return [...f].sort();
+}
+
+// ---------- simulator (phone preview) ----------
+export type SimBubble = { id: string; from: 'bot' | 'me' | 'note'; text: string; buttons?: string[]; list?: { button: string; rows: string[] }; media?: { kind: string; url: string }; cta?: { title: string; url: string }; step?: string };
+export type SimState = { step: string | null; wait: null | { kind: 'choice' | 'question'; tries: number }; vars: Record<string, string>; ended: boolean };
+const VALID: Record<string, (x: string) => boolean> = {
+  text: (x) => x.trim().length > 0,
+  number: (x) => /^-?\d+([.,]\d+)?$/.test(x.trim()),
+  email: (x) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x.trim()),
+  phone: (x) => x.replace(/\D/g, '').length >= 10 && x.replace(/\D/g, '').length <= 15,
+  date: (x) => !Number.isNaN(Date.parse(x.trim())) || /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(x.trim()),
+};
+const norm = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+
+export function fillVars(text: string, vars: Record<string, string>) {
+  return text.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_, k: string) => {
+    if (k === 'name') return vars._name ?? '';
+    if (k === 'first_name') return (vars._name ?? '').split(' ')[0];
+    if (k === 'number' || k === 'phone') return vars._number ?? '';
+    return vars[k] ?? '';
+  });
+}
+
+function matchCond(c: Cond, vars: Record<string, string>) {
+  const now = new Date();
+  const raw =
+    c.field === 'contact.name' ? vars._name : c.field === 'contact.number' ? vars._number : c.field === 'time.hour' ? String(now.getHours()) : c.field === 'time.weekday' ? ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][now.getDay()] : vars[c.field.replace(/^var:/, '')];
+  const a = (raw ?? '').toLowerCase().trim();
+  const b = (c.value ?? '').toLowerCase().trim();
+  switch (c.op) {
+    case 'is': return a === b;
+    case 'is_not': return a !== b;
+    case 'contains': return a.includes(b);
+    case 'not_contains': return !a.includes(b);
+    case 'starts': return a.startsWith(b);
+    case 'gt': return Number(a) > Number(b);
+    case 'lt': return Number(a) < Number(b);
+    case 'is_set': return a !== '';
+    case 'is_not_set': return a === '';
+    case 'between': { const [x, y] = b.split(/[-,]/).map(Number); return Number(a) >= x && Number(a) < y; }
+  }
+}
+
+function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string): SimBubble[] {
+  const id = uid('m');
+  if (it.kind === 'media') return [{ id, from: 'bot', text: fillVars(it.caption ?? '', vars), media: { kind: it.media, url: it.url }, step }];
+  if (it.kind === 'cta') return [{ id, from: 'bot', text: fillVars(it.text, vars), cta: { title: it.title, url: it.url }, step }];
+  if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
+  const bt = (it.buttons ?? []).map((b) => b.title);
+  if (bt.length > 3) return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: 'Choose', rows: bt }, step }];
+  return [{ id, from: 'bot', text: fillVars(it.text, vars), buttons: bt.length ? bt : undefined, step }];
+}
+
+/** Runs from `from` until the bot waits or ends; returns the new state and bubbles. */
+export function simRun(flow: Flow, st: SimState, from: string | null | undefined): { st: SimState; out: SimBubble[] } {
+  const out: SimBubble[] = [];
+  const s2: SimState = { ...st, vars: { ...st.vars }, wait: null };
+  let id = from ?? null;
+  let guard = 0;
+  while (id) {
+    if (++guard > 30) { out.push({ id: uid('n'), from: 'note', text: 'Stopped: more than 30 steps in a row (loop?)' }); break; }
+    const s = flow.steps[id];
+    if (!s) break;
+    s2.step = id;
+    if (s.type === 'message') {
+      for (const it of s.items) out.push(...bubblesFor(it, s2.vars, id));
+      if (choiceList(s).length) { s2.wait = { kind: 'choice', tries: 0 }; return { st: s2, out }; }
+      id = s.next ?? null;
+    } else if (s.type === 'question') {
+      const ch = s.kind === 'choice' ? s.choices ?? [] : [];
+      out.push(
+        ch.length > 3 || (ch.length && s.display === 'list')
+          ? { id: uid('m'), from: 'bot', text: fillVars(s.text, s2.vars), list: { button: s.listButton || 'Choose', rows: ch.map((c) => c.title) }, step: id }
+          : { id: uid('m'), from: 'bot', text: fillVars(s.text, s2.vars), buttons: ch.length ? ch.map((c) => c.title) : s.skip ? [s.skip] : undefined, step: id },
+      );
+      s2.wait = { kind: 'question', tries: 0 };
+      return { st: s2, out };
+    } else if (s.type === 'condition') {
+      const g = s.groups.find((gr) => (gr.conds.length ? (gr.match === 'any' ? gr.conds.some((c) => matchCond(c, s2.vars)) : gr.conds.every((c) => matchCond(c, s2.vars))) : false));
+      id = g ? g.next ?? null : s.otherwise ?? null;
+    } else if (s.type === 'action') {
+      for (const a of s.items) applyAction(a, s2, out);
+      if (s.items.some((a) => a.kind === 'human')) { s2.ended = true; return { st: s2, out }; }
+      id = s.next ?? null;
+    } else if (s.type === 'delay') {
+      out.push({ id: uid('n'), from: 'note', text: `⏱ waits ${fmtMinutes(s.minutes)} (skipped in preview)` });
+      id = s.next ?? null;
+    } else if (s.type === 'split') {
+      const total = s.branches.reduce((a, b) => a + b.pct, 0) || 1;
+      let r = Math.random() * total;
+      let pick = s.branches[0];
+      for (const b of s.branches) { r -= b.pct; if (r <= 0) { pick = b; break; } }
+      id = pick?.next ?? null;
+    } else if (s.type === 'goto') id = s.target ?? null;
+  }
+  s2.ended = true;
+  s2.step = null;
+  out.push({ id: uid('n'), from: 'note', text: 'Bot finished' });
+  return { st: s2, out };
+}
+
+function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
+  if (a.kind === 'set_field' && a.key) { st.vars[a.key] = fillVars(a.value, st.vars); out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} = ${st.vars[a.key]}` }); }
+  if (a.kind === 'clear_field' && a.key) { delete st.vars[a.key]; out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} cleared` }); }
+  if (a.kind === 'human') out.push({ id: uid('n'), from: 'note', text: '👤 Handed over to a human: the bot stays quiet for this contact' });
+  if (a.kind === 'webhook') out.push({ id: uid('n'), from: 'note', text: '↗ Webhook is called (not in preview)' });
+}
+
+export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimState; out: SimBubble[] } {
+  const s = st.step ? flow.steps[st.step] : null;
+  if (!s || !st.wait) return { st, out: [] };
+  const ch = choiceList(s);
+  const pick = ch.find((c) => norm(c.title) === norm(text));
+  if (s.type === 'message') {
+    if (pick) return simRun(flow, st, pick.next);
+    if (s.otherwise) return simRun(flow, st, s.otherwise);
+    return { st, out: [{ id: uid('n'), from: 'note', text: 'Waiting for a button tap' }] };
+  }
+  if (s.type === 'question') {
+    if (s.skip && norm(text) === norm(s.skip)) return simRun(flow, st, s.next);
+    const ok = s.kind === 'choice' ? !!pick : (VALID[s.kind] ?? VALID.text)(text);
+    if (ok) {
+      const vars = { ...st.vars };
+      if (s.saveTo) vars[s.saveTo] = s.kind === 'choice' ? pick!.title : s.kind === 'phone' ? text.replace(/\D/g, '') : text.trim();
+      const r = simRun(flow, { ...st, vars }, s.kind === 'choice' ? pick!.next : s.next);
+      return { st: r.st, out: [...(s.saveTo ? [{ id: uid('n'), from: 'note' as const, text: `✎ ${s.saveTo} = ${vars[s.saveTo]}` }] : []), ...r.out] };
+    }
+    const tries = st.wait.tries + 1;
+    if (tries >= Math.max(1, s.attempts ?? 2)) return simRun(flow, st, s.noMatch);
+    return { st: { ...st, wait: { ...st.wait, tries } }, out: [{ id: uid('m'), from: 'bot', text: fillVars(s.retry || "Sorry, I didn't get that. Please try again.", st.vars) }] };
+  }
+  return { st, out: [] };
+}
+
+// ---------- starters ----------
+export type Starter = { key: string; name: string; blurb: string; build: () => { flow: Flow; triggers: Triggers } };
+const kw = (...words: string[]): Triggers => ({ keywords: [{ id: uid('k'), match: 'is', words }], fallback: false, fallbackEvery: 60, anyMessage: false });
+
+export const STARTERS: Starter[] = [
+  { key: 'blank', name: 'Start from blank', blurb: 'An empty canvas with one message', build: () => { const f: Flow = { start: null, steps: {} }; const s = newStep('message', f); f.steps[s.id] = s; f.start = s.id; return { flow: f, triggers: kw() }; } },
+  {
+    key: 'welcome',
+    name: 'Welcome menu',
+    blurb: 'Greets people and offers 3 choices',
+    build: () => {
+      const a = uid('s'), b = uid('s'), c = uid('s'), d = uid('s'), h = uid('s');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'Welcome', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Hi {{first_name}} 👋 Welcome! How can we help you today?', buttons: [
+            { id: uid('c'), title: 'Our programs', next: b }, { id: uid('c'), title: 'Prices', next: c }, { id: uid('c'), title: 'Talk to us', next: d }] }] },
+          [b]: { id: b, name: 'Programs', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Here are our programs: …', buttons: [] }], next: null },
+          [c]: { id: c, name: 'Prices', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Our prices start at …', buttons: [] }], next: null },
+          [d]: { id: d, name: 'Ask for a human', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Sure! Someone from our team will reply here shortly 🙂', buttons: [] }], next: h },
+          [h]: { id: h, name: 'Hand over', type: 'action', items: [{ id: uid('a'), kind: 'human', hours: 12 }], next: null },
+        },
+      };
+      return { flow, triggers: kw('hi', 'hello', 'menu') };
+    },
+  },
+  {
+    key: 'lead',
+    name: 'Lead qualifier',
+    blurb: 'Asks name, city and interest, then hands over hot leads',
+    build: () => {
+      const a = uid('s'), b = uid('s'), c = uid('s'), d = uid('s'), e = uid('s'), f2 = uid('s'), g = uid('s');
+      const yes = uid('c'), later = uid('c');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'Ask name', type: 'question', kind: 'text', text: 'Hi! May I know your name?', saveTo: 'lead_name', retry: 'Please type your name.', attempts: 2, expiry: 1440, next: b, noMatch: null, noInput: null },
+          [b]: { id: b, name: 'Ask city', type: 'question', kind: 'text', text: 'Thanks {{lead_name}}! Which city are you from?', saveTo: 'city', retry: 'Please type your city.', attempts: 2, expiry: 1440, next: c, noMatch: null, noInput: null },
+          [c]: { id: c, name: 'Interest', type: 'question', kind: 'choice', text: 'When would you like to start?', choices: [{ id: yes, title: 'This month', next: d }, { id: later, title: 'Later', next: e }], saveTo: 'start_when', retry: 'Please tap one of the options.', attempts: 2, expiry: 1440, next: null, noMatch: null, noInput: null },
+          [d]: { id: d, name: 'Hot lead', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Great! Our team will call you today 📞', buttons: [] }], next: f2 },
+          [f2]: { id: f2, name: 'Hand over', type: 'action', items: [{ id: uid('a'), kind: 'set_field', key: 'lead_status', value: 'hot' }, { id: uid('a'), kind: 'human', hours: 24 }], next: null },
+          [e]: { id: e, name: 'Later', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'No problem! We will keep you posted.', buttons: [] }], next: g },
+          [g]: { id: g, name: 'Mark warm', type: 'action', items: [{ id: uid('a'), kind: 'set_field', key: 'lead_status', value: 'warm' }], next: null },
+        },
+      };
+      return { flow, triggers: kw('interested', 'info') };
+    },
+  },
+  {
+    key: 'webinar',
+    name: 'Webinar registration',
+    blurb: 'Collects an email, confirms and sends the link',
+    build: () => {
+      const a = uid('s'), b = uid('s'), c = uid('s'), n = uid('s');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'Invite', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Hi {{first_name}}! Want to join our free webinar this Sunday?', buttons: [{ id: uid('c'), title: 'Yes, register me', next: b }, { id: uid('c'), title: 'Not now', next: n }] }] },
+          [b]: { id: b, name: 'Email', type: 'question', kind: 'email', text: 'Lovely! Please share your email so we can send the joining link.', saveTo: 'email', retry: 'That doesn’t look like an email. Please try again.', attempts: 2, expiry: 1440, next: c, noMatch: n, noInput: null },
+          [c]: { id: c, name: 'Confirm', type: 'message', items: [{ id: uid('i'), kind: 'cta', text: 'You are registered ✅ See you on Sunday!', title: 'Add to calendar', url: 'https://example.com' }], next: null },
+          [n]: { id: n, name: 'Maybe later', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'No worries! Reply WEBINAR any time to register.', buttons: [] }], next: null },
+        },
+      };
+      return { flow, triggers: kw('webinar') };
+    },
+  },
+];
