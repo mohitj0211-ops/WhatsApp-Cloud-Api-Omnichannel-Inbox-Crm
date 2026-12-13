@@ -116,11 +116,16 @@ async function requestRaw<T>(path: string, init: RequestInit & { token?: string;
   } catch (err) {
     throw new SsoError(err instanceof Error ? `Network error: ${err.message}` : 'Network error');
   }
-  const body = (await res.json().catch(() => null)) as (T & Envelope) | null;
+  const text = await res.text().catch(() => '');
+  let body: (T & Envelope) | null = null;
+  try { body = text ? (JSON.parse(text) as T & Envelope) : null; } catch { body = null; }
   if (res.status === 401 && token) reportUnauthorized(accountForToken(token));
   if (!res.ok) {
     const b = (body ?? {}) as Record<string, unknown>;
-    const detail = [b.message, b.error, b.error_description, b.reason, b.code].find((x) => typeof x === 'string' && x) as string | undefined;
+    const nested = (b.error && typeof b.error === 'object' ? (b.error as Record<string, unknown>).message : undefined) as string | undefined;
+    const raw = !body && text ? text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : undefined;
+    const detail = [b.message, nested, b.error, b.error_description, b.reason, b.code, raw].find((x) => typeof x === 'string' && x) as string | undefined;
+    if (__DEV__ || typeof window !== 'undefined') console.warn('[sso]', path, res.status, text.slice(0, 400));
     throw new SsoError(detail ? `${detail} (${res.status})` : `Request failed (${res.status})`, res.status, body?.code);
   }
   return body as T;
