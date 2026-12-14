@@ -11,11 +11,13 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { RailButton } from '@/components/navigation/RailTip';
-import { useChannel, useWalletBalance } from '@/hooks/channels';
+import { WalletsSheet } from '@/components/channels/ChannelSwitcher';
+import { useChannel, useChannels, useWalletBalance } from '@/hooks/channels';
+import { useWaChannels } from '@/hooks/queries';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
 import { describeCrmError } from '@/services/crm/client';
-import { LOW_BALANCE, rechargeUrl } from '@/services/crm/channels';
+import { LOW_BALANCE, rechargeUrl, walletBalance } from '@/services/crm/channels';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
 export function SidebarWallet() {
@@ -82,23 +84,37 @@ const styles = StyleSheet.create({
   topUp: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });
 
-/** The same balance as one icon in the narrow desktop menu: the amount shows on hover, a red dot when low. */
+/**
+ * The same balance as one icon in the narrow desktop menu: the amount shows on hover, a red dot when low.
+ * With several WhatsApp numbers it opens every number's wallet (with Top up), and the dot turns red
+ * when any of them is low, not only the default one.
+ */
 export function RailWallet() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { channelId } = useWhatsAppConfig();
+  const { channelId, channelName } = useWhatsAppConfig();
   const channel = useChannel(channelId ?? undefined);
   const { balance, currency, loading } = useWalletBalance(channel.data);
-  if (!channelId || (!loading && balance == null)) return null;
+  const waChannels = useWaChannels();
+  const allChannels = useChannels();
+  const [sheet, setSheet] = useState(false);
+  const multi = (waChannels.data?.length ?? 0) > 1;
+  const waIds = new Set((waChannels.data ?? []).map((c) => c.id));
+  const lowOthers = (allChannels.data ?? []).filter((c) => waIds.has(c.id) && c.id !== channelId && (walletBalance(c) ?? Infinity) < LOW_BALANCE).length;
+  if (!channelId || (!loading && balance == null && !multi)) return null;
   const low = balance != null && balance < LOW_BALANCE;
+  const amount = loading ? '…' : balance != null ? formatMoney(balance, currency) : '–';
   return (
-    <RailButton
-      label={low ? t('channels.walletLow') : t('channels.walletBalance')}
-      hint={loading ? '…' : formatMoney(balance ?? 0, currency)}
-      dot={low ? '#EF4444' : undefined}
-      onPress={() => router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } })}
-    >
-      <Wallet size={20} color={low ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
-    </RailButton>
+    <>
+      <RailButton
+        label={low || lowOthers ? t('channels.walletLow') : t('channels.walletBalance')}
+        hint={multi ? `${channelName}: ${amount}${lowOthers ? ` · ${lowOthers} more low` : ''}` : amount}
+        dot={low || lowOthers ? '#EF4444' : undefined}
+        onPress={() => (multi ? setSheet(true) : router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } }))}
+      >
+        <Wallet size={20} color={low || lowOthers ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
+      </RailButton>
+      {sheet ? <WalletsSheet onClose={() => setSheet(false)} /> : null}
+    </>
   );
 }

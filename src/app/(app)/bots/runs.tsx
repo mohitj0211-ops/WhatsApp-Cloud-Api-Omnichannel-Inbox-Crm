@@ -14,6 +14,7 @@ import { Screen, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import { botKeys, listBots, listRuns, runKeys, type RunFilters, type RunStatus } from '@/services/bots';
+import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -27,7 +28,13 @@ const STATUS_CHIPS: [string, string][] = [
 ];
 const PERIODS: [string, string, number][] = [['today', 'Today', 0], ['7', '7 days', 7], ['30', '30 days', 30]];
 
+/** A fresh page per channel, so bot and step filters from another number don't carry over. */
 export default function BotRuns() {
+  const { channelId } = useWhatsAppConfig();
+  return <BotRunsPage key={channelId ?? ''} />;
+}
+
+function BotRunsPage() {
   const params = useLocalSearchParams<{ bot?: string; step?: string; run?: string; status?: string }>();
   const { channelId } = useWhatsAppConfig();
   const { colors } = useTheme();
@@ -58,6 +65,7 @@ export default function BotRuns() {
 
   const list = (
     <View style={{ gap: 14 }}>
+      {locked ? null : <ChannelSwitcher />}
       <View style={styles.tiles}>
         <Tile n={stats?.runs} label="Conversations" color={colors.primary} />
         <Tile n={stats?.success} label="Finished well" color={colors.success} />

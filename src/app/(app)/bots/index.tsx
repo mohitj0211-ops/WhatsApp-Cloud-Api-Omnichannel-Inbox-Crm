@@ -10,6 +10,8 @@ import { STARTERS } from '@/lib/botFlow';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { botKeys, botsEnabled, createBot, duplicateBot, listBots, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
+import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
+import { useDesktop } from '@/hooks/useDesktop';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -17,6 +19,7 @@ const TEST_DEFAULT = ['919767610197', '917499410659'];
 
 export default function BotsScreen() {
   const { colors } = useTheme();
+  const desktop = useDesktop();
   const { channelId, channelName } = useWhatsAppConfig();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: !!channelId && botsEnabled(), refetchInterval: 30000 });
@@ -41,13 +44,25 @@ export default function BotsScreen() {
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
       right={
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button size="sm" variant="secondary" title="Connections" onPress={() => router.push('/(app)/bots/meta')} />
-          <Button size="sm" variant="secondary" title="Run history" onPress={() => router.push('/(app)/bots/runs')} />
+        // Phones: only New bot up here, so the title keeps its room; the other two sit under it.
+        desktop ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button size="sm" variant="secondary" title="Connections" onPress={() => router.push('/(app)/bots/meta')} />
+            <Button size="sm" variant="secondary" title="Run history" onPress={() => router.push('/(app)/bots/runs')} />
+            <Button size="sm" variant="primary" title="New bot" onPress={() => setNewOpen(true)} />
+          </View>
+        ) : (
           <Button size="sm" variant="primary" title="New bot" onPress={() => setNewOpen(true)} />
-        </View>
+        )
       }>
       <View style={{ gap: 14, marginTop: 8 }}>
+        {desktop ? null : (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button size="sm" variant="secondary" title="Run history" onPress={() => router.push('/(app)/bots/runs')} style={{ flex: 1 }} />
+            <Button size="sm" variant="secondary" title="Connections" onPress={() => router.push('/(app)/bots/meta')} style={{ flex: 1 }} />
+          </View>
+        )}
+        <ChannelSwitcher />
         {q.data?.off ? (
           <Pressable onPress={allOff} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
             <Power size={16} color={colors.danger} />

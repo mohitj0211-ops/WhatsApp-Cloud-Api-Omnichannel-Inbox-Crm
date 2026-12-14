@@ -45,6 +45,8 @@ export type TableRow = {
   del?: () => void;
   remove?: () => void;
   download?: () => void;
+  /** "All channels" view: the WhatsApp number the campaign is on. */
+  channel?: { name: string; color: string };
 };
 
 const ms = (x: number | null | undefined) => (!x ? null : x > 1e12 ? x : x * 1000);
@@ -55,7 +57,7 @@ const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 export function CampaignTable({ rows, channelId }: { rows: TableRow[]; channelId: string }) {
   const desktop = useDesktop();
   // Earlier campaigns open their full report page, like any other.
-  const openRow = (r: TableRow) => (r.old ? router.push({ pathname: '/(app)/campaigns/old/[cid]', params: { cid: r.old.id } }) : r.open?.());
+  const openRow = (r: TableRow) => (r.open ? r.open() : r.old ? router.push({ pathname: '/(app)/campaigns/old/[cid]', params: { cid: r.old.id } }) : undefined);
   void channelId;
   return desktop ? <Table rows={rows} onOpen={openRow} /> : <Cards rows={rows} onOpen={openRow} />;
 }
@@ -172,6 +174,7 @@ function Table({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
                             {r.template}
                           </Text>
                         ) : null}
+                        {r.channel ? <ChannelTag c={r.channel} /> : null}
                       </View>
                       <View style={cell('type')}>
                         <TypeTag type={r.type} small={compact} />
@@ -241,6 +244,7 @@ function Cards({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
                   </Text>
                   <StatusBadge status={r.status} small />
                 </Row>
+                {r.channel ? <ChannelTag c={r.channel} /> : null}
                 <Row gap={10} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
                   <TypeTag type={r.type} small />
                   {r.receivers != null ? (
@@ -351,6 +355,20 @@ function StatusBadge({ status, small }: { status: CampaignState; small?: boolean
         {t(`camp.state.${status}`)}
       </Text>
     </View>
+  );
+}
+
+/** Which WhatsApp number a campaign is on (the "All channels" view). */
+function ChannelTag({ c }: { c: { name: string; color: string } }) {
+  const { colors } = useTheme();
+  const color = c.color || colors.whatsapp;
+  return (
+    <Row gap={5} style={{ alignItems: 'center', alignSelf: 'flex-start', marginTop: 2, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: `${color}1A` }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+      <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color }}>
+        {c.name}
+      </Text>
+    </Row>
   );
 }
 

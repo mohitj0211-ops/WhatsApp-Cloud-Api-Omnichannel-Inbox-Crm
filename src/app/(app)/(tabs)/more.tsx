@@ -3,7 +3,7 @@
  */
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { AccountPill, ColorThemeSheet } from '@/components/accounts/AccountSwitcher';
 import { BrandMark } from '@/components/Brand';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
+import { WalletsSheet } from '@/components/channels/ChannelSwitcher';
 import { Avatar, Group, GroupRow, Hero, Row, StatusPill, Text } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
 import { confirmAction } from '@/lib/dialog';
@@ -30,6 +31,7 @@ export default function MoreScreen() {
   const session = useActiveSession();
   const sessionCount = useAccountsStore((s) => s.sessions.length);
   const [colorOpen, setColorOpen] = useState(false);
+  const [wallets, setWallets] = useState(false);
   const signOut = useAuthStore((s) => s.signOut);
   const isOwner = useIsOwner();
   // A member sees what their role allows.
@@ -191,6 +193,13 @@ export default function MoreScreen() {
               onPress={go('/(app)/bots')}
             />
             <GroupRow
+              icon={<Wallet size={18} color={colors.warning} />}
+              tint={colors.warning}
+              title="Wallets"
+              subtitle="Balance and top up for each WhatsApp number"
+              onPress={() => setWallets(true)}
+            />
+            <GroupRow
               last
               icon={<Radio size={18} color={colors.success} />}
               tint={colors.success}
@@ -260,6 +269,7 @@ export default function MoreScreen() {
         </Group>
 
         <ColorThemeSheet open={colorOpen} onClose={() => setColorOpen(false)} />
+        {wallets ? <WalletsSheet onClose={() => setWallets(false)} /> : null}
         <View style={[styles.footer, { width: '100%' }]}>
           <BrandMark size={26} />
           <Text variant="micro" tone="faint">

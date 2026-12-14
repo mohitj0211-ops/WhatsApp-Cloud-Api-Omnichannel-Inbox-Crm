@@ -247,7 +247,8 @@ const styles = StyleSheet.create({
   } as never,
   railOpen: { width: 232, boxShadow: '6px 0 24px rgba(3,22,74,0.35)' } as never,
   railRule: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 6 },
-  railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
+  // Opaque and above the list: the list scrolls under it (its overflow stays visible for the hover tips).
+  railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, backgroundColor: '#03164A', zIndex: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   brand: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },
   search: {
     flexDirection: 'row',

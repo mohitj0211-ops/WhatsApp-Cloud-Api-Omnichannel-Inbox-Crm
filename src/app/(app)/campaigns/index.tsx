@@ -7,7 +7,7 @@
  * the search box filters by name or template.
  */
 import type { Campaign } from '@ab-ecosystem/cpaas';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { CalendarClock, CheckCheck, FileText, Megaphone, Plus, Send } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -16,10 +16,12 @@ import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Vi
 
 import { broadcastKeys } from '@/components/campaigns/Broadcast';
 import { CampaignTable, oldRow, type TableRow } from '@/components/campaigns/CampaignTable';
+import { ALL_CHANNELS, ChannelSwitcher, useSetDefaultChannel } from '@/components/channels/ChannelSwitcher';
 import { campaignKeys } from '@/components/campaigns/shared';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { RequireCan } from '@/components/RequireCan';
 import { Button, EmptyState, Hero, HeroButton, Row, SearchField, Text, UnderlineTabs } from '@/components/ui';
+import { useWaChannels } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -42,6 +44,7 @@ import {
 import { campaignState, listCampaigns, type CampaignState } from '@/services/crm/campaigns';
 import { legacyCampaigns, legacyEnabled, legacyReport } from '@/services/legacy';
 import { useCan } from '@/stores/auth';
+import type { WaChannel } from '@/services/crm/whatsapp';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -71,7 +74,17 @@ function CampaignsScreen() {
   const desktop = useDesktop();
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
-  const { channelId } = useWhatsAppConfig();
+  const { channelId, channelName } = useWhatsAppConfig();
+  const setDefault = useSetDefaultChannel();
+  // One number (the default channel) or every number at once.
+  const [scope, setScope] = useState<'one' | 'all'>('one');
+  const waChannels = useWaChannels();
+  const multi = (waChannels.data?.length ?? 0) > 1;
+  const allMode = scope === 'all' && multi;
+  const current: WaChannel | null = channelId
+    ? (waChannels.data?.find((c) => c.id === channelId) ?? { id: channelId, name: channelName, number: '', active: true, color: '' })
+    : null;
+  const targets: WaChannel[] = allMode ? (waChannels.data ?? []) : current ? [current] : [];
 
   // Campaigns in the new CRM (if any), drafts, broadcasts, and the old panel's history.
   const crm = useInfiniteQuery({
@@ -80,43 +93,63 @@ function CampaignsScreen() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
-  const showOld = legacyEnabled() && !!channelId;
+  const showOld = legacyEnabled() && targets.length > 0;
+  // One number: the old panel's history page by page. All numbers: each number's latest page.
   const old = useInfiniteQuery({
     queryKey: ['legacy-campaigns', channelId],
     queryFn: ({ pageParam }) => legacyCampaigns(channelId!, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.more ? last.page + 1 : undefined),
-    enabled: showOld,
+    enabled: showOld && !allMode && !!channelId,
     staleTime: 60_000,
     retry: 2,
   });
-  const bcOn = broadcastsEnabled() && !!channelId;
-  const bc = useQuery({ queryKey: broadcastKeys.list(channelId), queryFn: () => listBroadcasts(channelId!), enabled: bcOn, staleTime: 30_000, retry: 2 });
-  const drafts = useQuery({ queryKey: ['broadcasts', channelId, 'drafts'], queryFn: () => listDrafts(channelId!), enabled: bcOn, staleTime: 30_000 });
-  const pull = usePullRefresh(() => Promise.all([crm.refetch(), old.refetch(), bc.refetch(), drafts.refetch()]));
+  const oldAll = useQueries({
+    queries: (allMode && showOld ? targets : []).map((ch) => ({
+      queryKey: ['legacy-campaigns-first', ch.id],
+      queryFn: () => legacyCampaigns(ch.id, 1),
+      staleTime: 60_000,
+      retry: 2,
+    })),
+  });
+  const bcOn = broadcastsEnabled();
+  const bcs = useQueries({
+    queries: (bcOn ? targets : []).map((ch) => ({ queryKey: broadcastKeys.list(ch.id), queryFn: () => listBroadcasts(ch.id), staleTime: 30_000, retry: 2 })),
+  });
+  const draftQs = useQueries({
+    queries: (bcOn ? targets : []).map((ch) => ({ queryKey: ['broadcasts', ch.id, 'drafts'], queryFn: () => listDrafts(ch.id), staleTime: 30_000 })),
+  });
+  const pull = usePullRefresh(() =>
+    Promise.all([crm.refetch(), allMode ? Promise.all(oldAll.map((x) => x.refetch())) : old.refetch(), ...bcs.map((x) => x.refetch()), ...draftQs.map((x) => x.refetch())]),
+  );
+  /** Opens something of another number: that number becomes the default first, so its page shows it. */
+  const via = (ch: WaChannel, run: () => void) => () => {
+    if (ch.id !== channelId) setDefault(ch);
+    run();
+  };
 
-  const removeDraftRow = (d: CampaignDraft) => async () => {
+  const removeDraftRow = (ch: string, d: CampaignDraft) => async () => {
     const ok = await confirmAction({ title: t('draft.removeQ'), message: t('draft.removeBody', { name: d.name || d.template }), confirmText: t('draft.remove'), cancelText: t('common.back'), destructive: true });
     if (!ok) return;
     try {
-      await removeDraft(channelId!, d.id);
-      void qc.invalidateQueries({ queryKey: ['broadcasts', channelId, 'drafts'] });
+      await removeDraft(ch, d.id);
+      void qc.invalidateQueries({ queryKey: ['broadcasts', ch, 'drafts'] });
     } catch (e) {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
   };
-  const discardRow = (b: Broadcast) => async () => {
+  const discardRow = (ch: string, b: Broadcast) => async () => {
     const ok = await confirmAction({ title: t('bc.discardQ'), message: t('bc.discardBody'), confirmText: t('bc.discard'), cancelText: t('common.back'), destructive: true });
     if (!ok) return;
     try {
-      await cancelBroadcast(channelId!, b.id);
+      await cancelBroadcast(ch, b.id);
       void qc.invalidateQueries({ queryKey: ['broadcasts'] });
     } catch (e) {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
   };
   // The row's Send button, as the old panel's trigger: one question, then it goes.
-  const sendRow = (b: Broadcast) => async () => {
+  const sendRow = (ch: string, b: Broadcast) => async () => {
     const at = b.scheduledAt && b.scheduledAt > Date.now() + 60_000 ? new Date(b.scheduledAt) : null;
     const when = at ? at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
     const ok = await confirmAction({
@@ -127,7 +160,7 @@ function CampaignsScreen() {
     });
     if (!ok) return;
     try {
-      await triggerBroadcast(channelId!, b.id, at);
+      await triggerBroadcast(ch, b.id, at);
       void qc.invalidateQueries({ queryKey: ['broadcasts'] });
       showAlert(at ? t('bc.scheduledDone', { when }) : t('bc.sentDone'), t('bc.sentDoneBody', { count: b.receivers }), 'success');
     } catch (e) {
@@ -142,22 +175,23 @@ function CampaignsScreen() {
       await run();
       void qc.invalidateQueries({ queryKey: ['broadcasts'] });
       void qc.invalidateQueries({ queryKey: ['legacy-campaigns'] });
+      void qc.invalidateQueries({ queryKey: ['legacy-campaigns-first'] });
     } catch (e) {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
   };
   const header = [t('ctable.csv.campaign'), t('camp.stat.sent'), t('camp.stat.delivered'), t('camp.stat.read'), t('camp.stat.replied'), t('camp.stat.failed')];
-  const downloadBroadcast = (b: Broadcast) => async () => {
+  const downloadBroadcast = (ch: string, b: Broadcast) => async () => {
     try {
-      const { state: s } = await getBroadcast(channelId!, b.id);
+      const { state: s } = await getBroadcast(ch, b.id);
       downloadCsv(b.name, [header, [b.name, s.sent, s.delivered, s.read, s.replied, s.failed], [], [t('bc.buttonTaps')], ...s.buttons.map((x) => [x.reply, x.count])]);
     } catch (e) {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
   };
-  const downloadOld = (id: string, name: string) => async () => {
+  const downloadOld = (ch: string, id: string, name: string) => async () => {
     try {
-      const r = await legacyReport(channelId!, id);
+      const r = await legacyReport(ch, id);
       const sum = r.messages.reduce((a, m) => ({ sent: a.sent + m.sent, delivered: a.delivered + m.delivered, read: a.read + m.read, replied: a.replied + m.replied, failed: a.failed + m.failed }), { sent: 0, delivered: 0, read: 0, replied: 0, failed: 0 });
       downloadCsv(name, [header, [name, sum.sent, sum.delivered, sum.read, sum.replied, sum.failed], [], [t('bc.buttonTaps')], ...r.messages.flatMap((m) => m.buttons).map((x) => [x.reply, x.count])]);
     } catch (e) {
@@ -165,31 +199,50 @@ function CampaignsScreen() {
     }
   };
 
+  // What the list is built from, as plain values (the query arrays are new on every render).
+  const dataStamp = [...draftQs, ...bcs, ...oldAll].map((x) => x.dataUpdatedAt).join();
+  const targetIds = targets.map((c) => c.id).join();
   const all: TableRow[] = useMemo(() => {
     const out: TableRow[] = [];
-    for (const d of drafts.data ?? [])
-      out.push({
-        key: `dr:${d.id}`, kind: 'draft', name: d.name || d.template || t('draft.untitled'), template: [d.template, d.audience].filter(Boolean).join(' · '),
-        type: 'draft', status: 'draft', receivers: null, messages: 1, createdAt: d.createdAt, scheduledAt: null, processedAt: null, completedAt: null,
-        open: () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: d.id } }),
-        remove: removeDraftRow(d),
-      });
-    for (const b of bc.data ?? []) {
-      const st = broadcastListState(b);
-      out.push({
-        key: `bc:${b.id}`, kind: 'broadcast', name: b.name, template: [b.template, b.audience].filter(Boolean).join(' · '),
-        type: b.scheduledAt ? 'schedule' : 'immediate', status: st, receivers: b.receivers, messages: 1,
-        createdAt: b.createdAt, scheduledAt: b.scheduledAt, processedAt: b.live?.startedAt ?? (st === 'sending' || st === 'completed' ? (b.triggeredAt ?? null) : null),
-        completedAt: b.live?.completedAt ?? null,
-        open: () => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: b.id } }),
-        duplicate: () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), copy: '1' } }),
-        send: st === 'ready' ? sendRow(b) : undefined,
-        edit: st === 'ready' ? () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), edit: b.id } }) : undefined,
-        download: st === 'sending' || st === 'completed' ? downloadBroadcast(b) : undefined,
-        remove: st === 'ready' ? discardRow(b) : undefined,
-        del: st !== 'ready' && st !== 'sending' ? deleteRow(b.name, () => deleteBroadcast(channelId!, b.id), st === 'scheduled' ? t('ctable.delScheduled') : undefined) : undefined,
-      });
-    }
+    // In "All channels" every row says which number it is on.
+    const tag = (ch: WaChannel) => (allMode ? { name: ch.name, color: ch.color } : undefined);
+    targets.forEach((ch, i) => {
+      for (const d of draftQs[i]?.data ?? [])
+        out.push({
+          key: `dr:${ch.id}:${d.id}`, kind: 'draft', name: d.name || d.template || t('draft.untitled'), template: [d.template, d.audience].filter(Boolean).join(' · '),
+          type: 'draft', status: 'draft', receivers: null, messages: 1, createdAt: d.createdAt, scheduledAt: null, processedAt: null, completedAt: null, channel: tag(ch),
+          open: via(ch, () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: d.id } })),
+          remove: removeDraftRow(ch.id, d),
+        });
+      for (const b of bcs[i]?.data ?? []) {
+        const st = broadcastListState(b);
+        out.push({
+          key: `bc:${ch.id}:${b.id}`, kind: 'broadcast', name: b.name, template: [b.template, b.audience].filter(Boolean).join(' · '),
+          type: b.scheduledAt ? 'schedule' : 'immediate', status: st, receivers: b.receivers, messages: 1,
+          createdAt: b.createdAt, scheduledAt: b.scheduledAt, processedAt: b.live?.startedAt ?? (st === 'sending' || st === 'completed' ? (b.triggeredAt ?? null) : null),
+          completedAt: b.live?.completedAt ?? null, channel: tag(ch),
+          open: via(ch, () => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: b.id } })),
+          duplicate: via(ch, () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), copy: '1' } })),
+          send: st === 'ready' ? sendRow(ch.id, b) : undefined,
+          edit: st === 'ready' ? via(ch, () => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(b.id), edit: b.id } })) : undefined,
+          download: st === 'sending' || st === 'completed' ? downloadBroadcast(ch.id, b) : undefined,
+          remove: st === 'ready' ? discardRow(ch.id, b) : undefined,
+          del: st !== 'ready' && st !== 'sending' ? deleteRow(b.name, () => deleteBroadcast(ch.id, b.id), st === 'scheduled' ? t('ctable.delScheduled') : undefined) : undefined,
+        });
+      }
+      const oldRows = allMode ? (oldAll[i]?.data?.rows ?? []) : (old.data?.pages.flatMap((p) => p.rows) ?? []);
+      for (const c of oldRows) {
+        const r = oldRow(c);
+        out.push({
+          ...r,
+          key: `old:${ch.id}:${c.id}`,
+          channel: tag(ch),
+          open: via(ch, () => router.push({ pathname: '/(app)/campaigns/old/[cid]', params: { cid: c.id } })),
+          download: r.status === 'completed' ? downloadOld(ch.id, c.id, c.name) : undefined,
+          del: r.status !== 'sending' ? deleteRow(c.name, () => deleteOldCampaign(ch.id, c.id), t('ctable.delOld')) : undefined,
+        });
+      }
+    });
     for (const c of crm.data?.pages.flatMap((p) => p.data) ?? []) {
       const st = campaignState(c);
       out.push({
@@ -198,17 +251,9 @@ function CampaignsScreen() {
         open: () => router.push({ pathname: '/(app)/campaigns/[id]', params: { id: c.id } }),
       });
     }
-    for (const c of old.data?.pages.flatMap((p) => p.rows) ?? []) {
-      const r = oldRow(c);
-      out.push({
-        ...r,
-        download: r.status === 'completed' ? downloadOld(c.id, c.name) : undefined,
-        del: r.status !== 'sending' ? deleteRow(c.name, () => deleteOldCampaign(channelId!, c.id), t('ctable.delOld')) : undefined,
-      });
-    }
     return out.sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- row actions only read the channel
-  }, [drafts.data, bc.data, crm.data, old.data, channelId, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- row actions only read the channels
+  }, [dataStamp, crm.data, old.data, channelId, allMode, targetIds, t]);
 
   const counts = useMemo(() => {
     const n: Record<CampaignState, number> = { draft: 0, ready: 0, scheduled: 0, sending: 0, completed: 0, failed: 0, cancelled: 0 };
@@ -217,9 +262,10 @@ function CampaignsScreen() {
   }, [all]);
   const term = search.trim().toLowerCase();
   const rows = all.filter((r) => (tab === 'all' || r.status === tab) && (!term || r.name.toLowerCase().includes(term) || (r.template ?? '').toLowerCase().includes(term)));
-  const loading = (bcOn && (bc.isLoading || drafts.isLoading)) || (showOld && old.isLoading);
-  const oldFailed = showOld && old.isError && !old.data;
-  const more = old.hasNextPage || crm.hasNextPage;
+  const loading = bcs.some((x) => x.isLoading) || draftQs.some((x) => x.isLoading) || (showOld && (allMode ? oldAll.some((x) => x.isLoading) : old.isLoading));
+  const oldFailed = showOld && (allMode ? oldAll.some((x) => x.isError && !x.data) : old.isError && !old.data);
+  const oldMoreAll = allMode && oldAll.some((x) => x.data?.more);
+  const more = (!allMode && old.hasNextPage) || crm.hasNextPage;
 
   const tiles: { k: CampaignState; icon: React.ReactNode; tint: string }[] = [
     { k: 'ready', icon: <Send size={18} color={colors.warning} />, tint: colors.warning },
@@ -249,6 +295,7 @@ function CampaignsScreen() {
         overlap={<SearchField value={search} onChangeText={setSearch} placeholder={t('camp.search')} elevated />}
       />
       <View style={[styles.body, desktop && styles.bodyWide]}>
+        <ChannelSwitcher allOption value={allMode ? ALL_CHANNELS : channelId ?? undefined} onAll={() => setScope('all')} onPickChannel={() => setScope('one')} />
         {/* The tabs carry the counts. */}
         <UnderlineTabs
           value={tab}
@@ -261,7 +308,7 @@ function CampaignsScreen() {
             <Text variant="caption" style={{ flex: 1 }}>
               {t('ctable.oldFailed')}
             </Text>
-            <Button size="sm" variant="secondary" title={t('common.retry')} onPress={() => void old.refetch()} />
+            <Button size="sm" variant="secondary" title={t('common.retry')} onPress={() => void (allMode ? Promise.all(oldAll.map((x) => x.refetch())) : old.refetch())} />
           </Row>
         ) : null}
 
@@ -291,10 +338,15 @@ function CampaignsScreen() {
             title={t('camp.loadMore')}
             loading={old.isFetchingNextPage || crm.isFetchingNextPage}
             onPress={() => {
-              if (old.hasNextPage) void old.fetchNextPage();
+              if (!allMode && old.hasNextPage) void old.fetchNextPage();
               if (crm.hasNextPage) void crm.fetchNextPage();
             }}
           />
+        ) : null}
+        {oldMoreAll ? (
+          <Text variant="caption" tone="muted" center>
+            Showing each number’s latest campaigns. Pick one number above to see all of its older ones.
+          </Text>
         ) : null}
       </View>
     </ScrollView>

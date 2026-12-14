@@ -172,6 +172,13 @@ const CHANNEL = {
   api_only: false,
   crm_only: false,
 };
+// A second number, so pages that switch between WhatsApp numbers can be seen.
+const CHANNEL2 = {
+  ...CHANNEL,
+  id: 'preview-wa2',
+  basic_details: { name: 'Aanya Bridal Studio', color_code: '#7C3AED', channel_identity: '91987654321' },
+  wallet: { balance: 62.4, currency: 'INR' },
+};
 
 const QUICK_REPLIES = [
   { id: 'q1', shortcut: 'hours', message: 'We are open 11 am to 9 pm, all days 😊' },
@@ -214,7 +221,7 @@ const fixed: Record<string, Rec> = {
     }),
   },
   cannedReplies: { list: async () => page(QUICK_REPLIES, { rows: 100 }) },
-  channels: { list: async () => page([CHANNEL], { rows: 100 }), get: async () => ({ data: CHANNEL }) },
+  channels: { list: async () => page([CHANNEL, CHANNEL2], { rows: 100 }), get: async (id: string) => ({ data: id === CHANNEL2.id ? CHANNEL2 : CHANNEL }) },
   templates: { list: async () => page(TEMPLATES, { rows: 100 }) },
   campaigns: {
     list: async (q: { status?: string } = {}) => ({ data: CAMPAIGNS.filter((c) => !q.status || c.status === q.status), nextCursor: null }),
