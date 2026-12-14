@@ -4,13 +4,13 @@
  */
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Wallet } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronRight, Wallet } from 'lucide-react-native';
+import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { RailButton } from '@/components/navigation/RailTip';
+import { RailButton, RailExpanded } from '@/components/navigation/RailTip';
 import { WalletsSheet } from '@/components/channels/ChannelSwitcher';
 import { useChannel, useChannels, useWalletBalance } from '@/hooks/channels';
 import { useWaChannels } from '@/hooks/queries';
@@ -92,29 +92,119 @@ const styles = StyleSheet.create({
 export function RailWallet() {
   const { t } = useTranslation();
   const router = useRouter();
+  const expanded = useContext(RailExpanded);
   const { channelId, channelName } = useWhatsAppConfig();
   const channel = useChannel(channelId ?? undefined);
   const { balance, currency, loading } = useWalletBalance(channel.data);
   const waChannels = useWaChannels();
   const allChannels = useChannels();
   const [sheet, setSheet] = useState(false);
-  const multi = (waChannels.data?.length ?? 0) > 1;
+  const [opening, setOpening] = useState(false);
+  const [hover, setHover] = useState(false);
+  const count = waChannels.data?.length ?? 0;
+  const multi = count > 1;
   const waIds = new Set((waChannels.data ?? []).map((c) => c.id));
   const lowOthers = (allChannels.data ?? []).filter((c) => waIds.has(c.id) && c.id !== channelId && (walletBalance(c) ?? Infinity) < LOW_BALANCE).length;
   if (!channelId || (!loading && balance == null && !multi)) return null;
   const low = balance != null && balance < LOW_BALANCE;
+  const lowCount = (low ? 1 : 0) + lowOthers;
   const amount = loading ? '…' : balance != null ? formatMoney(balance, currency) : '–';
+  const open = () => (multi ? setSheet(true) : router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } }));
+  const topUp = async () => {
+    setOpening(true);
+    try {
+      const url = await rechargeUrl(channelId);
+      if (url) await WebBrowser.openBrowserAsync(url);
+      else showAlert(t('channels.noTopUp'));
+    } catch (err) {
+      showAlert(t('channels.noTopUp'), describeCrmError(err));
+    } finally {
+      setOpening(false);
+    }
+  };
+  const sheetEl = sheet ? <WalletsSheet onClose={() => setSheet(false)} /> : null;
+
+  // Narrow menu: one icon; the hover label says the default number's balance and how many are low.
+  if (!expanded)
+    return (
+      <>
+        <RailButton
+          label={lowCount ? `${t('channels.walletLow')}${multi ? ` · ${lowCount} of ${count}` : ''}` : multi ? `Wallets · ${count} numbers` : t('channels.walletBalance')}
+          hint={multi ? `${channelName} · ${amount}` : amount}
+          dot={lowCount ? '#EF4444' : undefined}
+          onPress={open}
+        >
+          <Wallet size={20} color={lowCount ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
+        </RailButton>
+        {sheetEl}
+      </>
+    );
+
+  // Open menu: a small card. Wallet (+ how many are low), the balance with Top up, and which number it is.
   return (
     <>
-      <RailButton
-        label={low || lowOthers ? t('channels.walletLow') : t('channels.walletBalance')}
-        hint={multi ? `${channelName}: ${amount}${lowOthers ? ` · ${lowOthers} more low` : ''}` : amount}
-        dot={low || lowOthers ? '#EF4444' : undefined}
-        onPress={() => (multi ? setSheet(true) : router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } }))}
+      <Pressable
+        onPress={open}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
+        accessibilityLabel={multi ? 'Wallets' : t('channels.walletBalance')}
+        style={[card.wrap, hover && card.hover]}
       >
-        <Wallet size={20} color={low || lowOthers ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
-      </RailButton>
-      {sheet ? <WalletsSheet onClose={() => setSheet(false)} /> : null}
+        <View style={card.head}>
+          <Wallet size={14} color={lowCount ? '#FCA5A5' : 'rgba(255,255,255,0.6)'} />
+          <Text style={card.label} numberOfLines={1}>
+            {multi ? 'WALLETS' : 'WALLET'}
+          </Text>
+          {lowCount ? (
+            <View style={card.lowPill}>
+              <Text style={card.lowText}>{multi ? `${lowCount} low` : 'Low'}</Text>
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {multi ? <ChevronRight size={14} color="rgba(255,255,255,0.55)" /> : null}
+        </View>
+        <View style={card.row}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {loading ? (
+              <ActivityIndicator size="small" color="#fff" style={{ alignSelf: 'flex-start' }} />
+            ) : (
+              <Text style={[card.amount, low && { color: '#FCA5A5' }]} numberOfLines={1}>
+                {amount}
+              </Text>
+            )}
+            {multi ? (
+              <Text style={card.name} numberOfLines={1}>
+                {channelName}
+              </Text>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation?.();
+              void topUp();
+            }}
+            disabled={opening}
+            style={[card.topUp, { backgroundColor: low ? '#EF4444' : '#2F6BFF', opacity: opening ? 0.6 : 1 }]}
+          >
+            <Text style={card.topUpText}>{t('channels.topUp')}</Text>
+          </Pressable>
+        </View>
+      </Pressable>
+      {sheetEl}
     </>
   );
 }
+
+const card = StyleSheet.create({
+  wrap: { borderRadius: 12, padding: 10, gap: 6, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' },
+  hover: { backgroundColor: 'rgba(255,255,255,0.1)' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  label: { color: 'rgba(255,255,255,0.55)', fontSize: 10.5, fontWeight: '700', letterSpacing: 0.8 },
+  lowPill: { backgroundColor: 'rgba(239,68,68,0.22)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999 },
+  lowText: { color: '#FCA5A5', fontSize: 10.5, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  amount: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  name: { color: 'rgba(255,255,255,0.5)', fontSize: 11.5, marginTop: 1 },
+  topUp: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  topUpText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+});
