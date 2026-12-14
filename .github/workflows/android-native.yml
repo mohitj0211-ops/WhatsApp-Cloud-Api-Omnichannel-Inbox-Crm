@@ -33,6 +33,7 @@ jobs:
           EXPO_PUBLIC_APP_ORIGIN=https://wapp.starbuz.co
           EXPO_PUBLIC_ACCESS_ID=tpc_OqLgFMu4oPlhSVNtEXYDw5YNHwXvUuOE
           EXPO_PUBLIC_SDK_CLIENT_ID=tpc_OqLgFMu4oPlhSVNtEXYDw5YNHwXvUuOE
+          EXPO_PUBLIC_EXTRA_ACCESS_IDS=tpc_i8uJZToOJ3ae4qIEkzNTpFOeHZSs6lGN
           EXPO_PUBLIC_RECAPTCHA_VERSION=v3
           EXPO_PUBLIC_LEGACY_URL=https://starbuz-channel-mcp-production.up.railway.app
           EOF
