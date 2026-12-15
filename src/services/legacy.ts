@@ -4,6 +4,7 @@
  * that the signed-in person can open the channel before it answers, so this
  * only ever shows a channel's own campaigns.
  */
+import { connectorError } from '@/lib/friendlyError';
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
@@ -45,7 +46,7 @@ async function get<T>(path: string): Promise<T> {
     headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
   });
   const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(ERRORS[body.error ?? ''] ?? `Old panel error (${res.status})`);
+  if (!res.ok) throw new Error(connectorError(res.status, body.error, ERRORS, 'old panel'));
   return body as T;
 }
 

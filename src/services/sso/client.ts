@@ -29,6 +29,7 @@ import { Platform } from 'react-native';
 
 import { env } from '@/config/env';
 import { accessIdForToken, getAuthAccessId, signInOrder } from '@/services/accessId';
+import { friendlySso } from '@/lib/friendlyError';
 import { reportUnauthorized } from '@/services/sessionExpiry';
 import { tokenFor, useAccountsStore } from '@/stores/accounts';
 
@@ -38,17 +39,26 @@ const accountForToken = (token: string) => useAccountsStore.getState().sessions.
 export class SsoError extends Error {
   code?: string;
   status?: number;
-  constructor(message: string, status?: number, code?: string) {
+  /** What the server actually said (the message is the plain-language version), for the error log. */
+  raw?: string;
+  path?: string;
+  constructor(message: string, status?: number, code?: string, raw?: string, path?: string) {
     super(message);
     this.name = 'SsoError';
     this.status = status;
     this.code = code;
+    this.raw = raw;
+    this.path = path;
   }
   /** Revoked / expired access to *this* account (A403). The login is still valid. */
   get isAccountAccessLost() {
-    return this.code === 'A403' || (this.status === 401 && /account (access (revoked|expired)|disabled|not found|does not belong)/i.test(this.message));
+    return this.code === 'A403' || (this.status === 401 && /account (access (revoked|expired)|disabled|not found|does not belong)/i.test(this.raw ?? this.message));
   }
 }
+
+/** Plain-language error, keeping the server's own words in `raw`. */
+const ssoFail = (status: number | undefined, code: string | undefined, detail: string | undefined, path: string) =>
+  new SsoError(friendlySso(status, code, detail, path), status, code, detail ? `${detail}${status ? ` (${status})` : ''}` : status ? `HTTP ${status}` : 'network', path);
 
 type Envelope<T = unknown> = {
   success?: boolean;
@@ -89,7 +99,7 @@ async function request<T>(path: string, init: RequestInit & { token?: string } =
       headers: { ...headers(token), ...(rest.headers ?? {}) },
     });
   } catch (err) {
-    throw new SsoError(err instanceof Error ? `Network error: ${err.message}` : 'Network error');
+    throw ssoFail(undefined, undefined, err instanceof Error ? err.message : 'Network error', path);
   }
   let body: Envelope<T> | null = null;
   try {
@@ -100,7 +110,7 @@ async function request<T>(path: string, init: RequestInit & { token?: string } =
   if (!res.ok || body?.success === false) {
     // A signed-in call refused as unauthenticated: the token may have expired (checked once, not trusted blindly).
     if (res.status === 401 && token) reportUnauthorized(accountForToken(token));
-    throw new SsoError(body?.message || `Request failed (${res.status})`, res.status, body?.code);
+    throw ssoFail(res.status, body?.code, body?.message, path);
   }
   return (body?.data ?? body) as T;
 }
@@ -115,7 +125,7 @@ async function requestRaw<T>(path: string, init: RequestInit & { token?: string;
       headers: { ...headers(token), ...(rest.headers ?? {}) },
     });
   } catch (err) {
-    throw new SsoError(err instanceof Error ? `Network error: ${err.message}` : 'Network error');
+    throw ssoFail(undefined, undefined, err instanceof Error ? err.message : 'Network error', path);
   }
   const text = await res.text().catch(() => '');
   let body: (T & Envelope) | null = null;
@@ -127,7 +137,7 @@ async function requestRaw<T>(path: string, init: RequestInit & { token?: string;
     const raw = !body && text ? text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : undefined;
     const detail = [b.message, nested, b.error, b.error_description, b.reason, b.code, raw].find((x) => typeof x === 'string' && x) as string | undefined;
     if (__DEV__ || typeof window !== 'undefined') console.warn('[sso]', path, res.status, text.slice(0, 400));
-    throw new SsoError(detail ? `${detail} (${res.status})` : `Request failed (${res.status})`, res.status, body?.code);
+    throw ssoFail(res.status, body?.code, detail, path);
   }
   return body as T;
 }
@@ -217,11 +227,13 @@ export async function acrossPanels(run: (accessId: string, captchaToken?: string
       ok = true;
       if (!all) return;
     } catch (e) {
-      lastErr = e;
+      // "No account" from one panel says less than another panel's real answer.
+      const noAccount = (x: unknown) => x instanceof SsoError && (x.code === 'A404' || x.code === 'P404');
+      if (!lastErr || noAccount(lastErr) || !noAccount(e)) lastErr = e;
       if (!(e instanceof SsoError)) break;
     }
   }
-  if (!ok) throw lastErr ?? new SsoError('Not accepted');
+  if (!ok) throw lastErr ?? new SsoError("That didn't work. Try again, and ask your admin if it keeps happening.");
 }
 
 export const resetPassword = (token: string, password: string, captchaToken?: string, accessId?: string) =>

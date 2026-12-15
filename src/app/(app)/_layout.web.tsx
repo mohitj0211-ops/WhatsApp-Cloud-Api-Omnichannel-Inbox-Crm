@@ -8,7 +8,7 @@
  * the phone-style bottom strip. `flexDirection: 'row'` mirrors under RTL.
  */
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { Bot, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Bot, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -18,6 +18,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AccountRailButton } from '@/components/accounts/AccountSwitcher';
 import { BrandMark } from '@/components/Brand';
 import { RailWallet } from '@/components/channels/SidebarWallet';
+import { useErrorLog } from '@/services/errorsAdmin';
 import { RailButton, RailExpanded } from '@/components/navigation/RailTip';
 import { ContactPanel } from '@/components/leads/ContactPanel';
 import { ToastHost } from '@/components/ui/ToastHost';
@@ -43,6 +44,9 @@ export default function AppLayoutWeb() {
   const { t } = useTranslation();
   const wide = useDesktop();
   const pathname = usePathname();
+  // Admins only (the log answers null for everyone else): problems from the website, app and server.
+  const errorLog = useErrorLog();
+  const errorsOpen = errorLog.data ? errorLog.data.entries.filter((e) => !e.resolved).length : 0;
   const router = useRouter();
   // A member sees the sections their role can open.
   const can = {
@@ -209,6 +213,11 @@ export default function AppLayoutWeb() {
           </ScrollView>
           <View style={[styles.railFooter, railOpen ? { alignItems: 'stretch', paddingHorizontal: 10 } : null]}>
             {can.channels ? <RailWallet /> : null}
+            {errorLog.data ? (
+              <RailButton label="Errors" hint={errorsOpen ? `${errorsOpen} open` : 'All clear'} active={pathname === '/errors'} badge={errorsOpen} onPress={() => router.navigate('/(app)/errors' as Href)}>
+                <AlertTriangle size={20} color={errorsOpen ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
+              </RailButton>
+            ) : null}
             {railItem(settings)}
             <RailButton label={name || t('more.settings')} hint={profile?.email} onPress={() => router.navigate('/(app)/settings/profile')}>
               <Avatar name={name} uri={profile?.avatarUrl} size={32} />

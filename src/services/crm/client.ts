@@ -9,6 +9,8 @@
  * `origin` is set explicitly: React Native's fetch sends no `origin` header,
  * and the gateway refuses the call without one off-browser.
  */
+import { byStatus, NETWORK } from '@/lib/friendlyError';
+import { reportError } from '@/services/errorReport';
 import '@/polyfills';
 
 import { CrmApiError, CrmClient, CrmConfigError } from '@ab-ecosystem/cpaas';
@@ -110,19 +112,22 @@ export const describeCrmError = (err: unknown): string => {
           : `This feature${r ? ` (${r})` : ''} is not included in your plan.`;
       }
     }
-    if (err.status === 401) return 'Your session has expired. Please sign in again.';
-    if (err.status === 403) return err.code === 'A403' ? 'Your role does not allow this.' : 'Not allowed on your plan.';
+    if (err.status === 401) return byStatus(401);
+    if (err.status === 403) return err.code === 'A403' ? 'Your role in this workspace does not allow this. Ask your WA Starbuz admin.' : byStatus(403);
     if (err.status === 409) return err.message || 'That already exists.';
     if (err.status === 422) {
       const d = err.details as { fieldErrors?: Record<string, string[]> } | undefined;
       const first = d?.fieldErrors && Object.values(d.fieldErrors)[0]?.[0];
       return first ?? err.message ?? 'Some values were not accepted.';
     }
-    return err.message || `Request failed (${err.status})`;
+    if (err.status >= 500) reportError({ kind: 'server', message: `Workspace API: ${err.code ?? err.message ?? 'error'} (${err.status})`, where: 'workspace', status: err.status });
+    // The server's own sentence when it is one, else what the status means.
+    if (err.message && err.status < 500 && /\s/.test(err.message) && !/^Request failed/.test(err.message)) return err.message;
+    return byStatus(err.status, 'workspace');
   }
-  if (err instanceof CrmConfigError) return `SDK misconfigured: ${err.message}`;
-  if (err instanceof Error) return err.message;
-  return 'Something went wrong.';
+  if (err instanceof CrmConfigError) return 'WA Starbuz is not set up correctly on this device. Update the app or contact support.';
+  if (err instanceof Error) return /network|fetch|timeout/i.test(err.message) ? NETWORK : err.message;
+  return 'Something went wrong. Try again, and tell your admin if it keeps happening.';
 };
 
 export const isPlanError = (err: unknown) => err instanceof CrmApiError && err.status === 402;

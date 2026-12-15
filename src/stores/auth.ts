@@ -21,6 +21,7 @@ import { usePinStore } from '@/services/inbox/pins';
 import { removePin, unlock } from './appLock';
 import { getAuthAccessId, labelAccessId, registerTokenAccess, setAuthAccessId, signInOrder } from '@/services/accessId';
 import { configureSessionCheck } from '@/services/sessionExpiry';
+import { friendlySso } from '@/lib/friendlyError';
 import {
   activeSession,
   useActiveSession,
@@ -181,18 +182,24 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       setAuthAccessId(order[i]);
       try {
         res = await sso.login({ email, password, captchaToken: i === 0 ? captchaToken : await nextCaptcha?.() });
-        if ((res as { success?: boolean })?.success === false) throw new sso.SsoError((res as { message?: string }).message || 'Wrong email or password');
+        if ((res as { success?: boolean })?.success === false) {
+          const m = (res as { message?: string; code?: string }).message;
+          throw new sso.SsoError(friendlySso(401, (res as { code?: string }).code, m, '/auth/login'), 401, (res as { code?: string }).code, m, '/auth/login');
+        }
         lastErr = null;
         break;
       } catch (e) {
-        lastErr = e;
+        // Across panels, "no account with this email" is the least useful answer: one panel
+        // knowing the person (wrong password, access off, security check) says more.
+        const noAccount = (x: unknown) => x instanceof sso.SsoError && (x.code === 'A404' || x.code === 'P404' || /No WA Starbuz account/.test(x.message));
+        if (!lastErr || noAccount(lastErr) || !noAccount(e)) lastErr = e;
         res = null;
         if (!(e instanceof sso.SsoError)) break; // network trouble: don't try the next panel
       }
     }
     if (!res) {
       setAuthAccessId(order[0]);
-      throw lastErr ?? new sso.SsoError('Wrong email or password');
+      throw lastErr ?? new sso.SsoError('Wrong email or password. Check them and try again, or use “Forgot password”.');
     }
     if (res.twoFactorRequired) {
       set({ pending: { kind: '2fa', email, password } });

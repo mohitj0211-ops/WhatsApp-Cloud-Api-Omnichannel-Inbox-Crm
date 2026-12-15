@@ -1,10 +1,11 @@
+import { installGlobalErrorReporting, reportCrash, setReportContext } from '@/services/errorReport';
 import '@/polyfills';
 
 import { Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, Inter_900Black, useFonts } from '@expo-google-fonts/inter';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import * as Network from 'expo-network';
 import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -151,20 +152,34 @@ const openFromNotification = (r: Notifications.NotificationResponse) => {
   })();
 };
 
-/** Any render error below the root shows here instead of a blank or closed app. */
+/** Any render error below the root shows here instead of a blank or closed app (and is reported). */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  const [details, setDetails] = useState(false);
+  useEffect(() => {
+    reportCrash(error, 'screen');
+  }, [error]);
   return (
     <View style={{ flex: 1, padding: 24, paddingTop: 80, gap: 12, backgroundColor: '#FFFFFF' }}>
-      <RNText style={{ fontSize: 20, fontWeight: '700', color: '#0E0E11' }}>Something went wrong</RNText>
-      <RNText selectable style={{ fontSize: 13, color: '#5F5F6B' }}>
-        {`${error.name}: ${error.message}\n\n${(error.stack ?? '').split('\n').slice(0, 10).join('\n')}`}
+      <RNText style={{ fontSize: 20, fontWeight: '700', color: '#0E0E11' }}>Something went wrong on this screen</RNText>
+      <RNText style={{ fontSize: 15, color: '#3F3F46', lineHeight: 21 }}>
+        We have been told about it automatically. Tap Try again; if it happens again, go back and open the screen once more.
       </RNText>
       <RNText onPress={() => void retry()} style={{ fontSize: 16, fontWeight: '600', color: '#4F46E5', marginTop: 12 }}>
         Try again
       </RNText>
+      <RNText onPress={() => setDetails((d) => !d)} style={{ fontSize: 13, color: '#71717A', marginTop: 8 }}>
+        {details ? 'Hide details' : 'Show details'}
+      </RNText>
+      {details ? (
+        <RNText selectable style={{ fontSize: 12, color: '#71717A' }}>
+          {`${error.name}: ${error.message}\n\n${(error.stack ?? '').split('\n').slice(0, 10).join('\n')}`}
+        </RNText>
+      ) : null}
     </View>
   );
 }
+
+installGlobalErrorReporting();
 
 export default function RootLayout() {
   return (
@@ -206,6 +221,13 @@ function Root() {
   useEffect(() => {
     void boot();
   }, [boot]);
+
+  // Error reports say who and where.
+  const userEmail = useAccountsStore((s) => s.sessions.find((x) => x.id === s.activeId)?.email);
+  const pathname = usePathname();
+  useEffect(() => {
+    setReportContext({ user: userEmail, page: pathname });
+  }, [userEmail, pathname]);
 
   // Tapping a WhatsApp message notification opens that chat, in its own account. A tap that
   // launched the app (or came in while signing in) waits until the session is restored.

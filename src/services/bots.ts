@@ -4,6 +4,7 @@
  * A bot answers only once it is published and switched on; "Test" answers just
  * its test numbers, "Live" answers everyone.
  */
+import { connectorError } from '@/lib/friendlyError';
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
@@ -195,7 +196,7 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(ERRORS[data.error ?? ''] ?? `Bot service error (${res.status})`);
+  if (!res.ok) throw new Error(connectorError(res.status, data.error, ERRORS, 'bots'));
   return data as T;
 };
 

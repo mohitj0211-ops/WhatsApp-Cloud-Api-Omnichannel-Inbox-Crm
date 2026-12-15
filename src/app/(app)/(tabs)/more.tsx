@@ -3,7 +3,7 @@
  */
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -12,6 +12,7 @@ import { AccountPill, ColorThemeSheet } from '@/components/accounts/AccountSwitc
 import { BrandMark } from '@/components/Brand';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { WalletsSheet } from '@/components/channels/ChannelSwitcher';
+import { useErrorLog } from '@/services/errorsAdmin';
 import { Avatar, Group, GroupRow, Hero, Row, StatusPill, Text } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
 import { confirmAction } from '@/lib/dialog';
@@ -32,6 +33,9 @@ export default function MoreScreen() {
   const sessionCount = useAccountsStore((s) => s.sessions.length);
   const [colorOpen, setColorOpen] = useState(false);
   const [wallets, setWallets] = useState(false);
+  // Admins only: the error log answers null for everyone else.
+  const errorLog = useErrorLog();
+  const errorsOpen = errorLog.data ? errorLog.data.entries.filter((e) => !e.resolved).length : 0;
   const signOut = useAuthStore((s) => s.signOut);
   const isOwner = useIsOwner();
   // A member sees what their role allows.
@@ -199,6 +203,15 @@ export default function MoreScreen() {
               subtitle="Balance and top up for each WhatsApp number"
               onPress={() => setWallets(true)}
             />
+            {errorLog.data ? (
+              <GroupRow
+                icon={<AlertTriangle size={18} color={colors.danger} />}
+                tint={colors.danger}
+                title="Errors"
+                subtitle={errorsOpen ? `${errorsOpen} open · website, app and server` : 'All clear · website, app and server'}
+                onPress={() => router.push('/(app)/errors' as Href)}
+              />
+            ) : null}
             <GroupRow
               last
               icon={<Radio size={18} color={colors.success} />}

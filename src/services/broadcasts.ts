@@ -5,6 +5,7 @@
  * delivery numbers come back from the connector, so these show and behave like
  * any other campaign.
  */
+import { connectorError } from '@/lib/friendlyError';
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import type { LegacyPayload } from '@/services/crm/campaigns';
@@ -81,7 +82,7 @@ export const connectorCall = async <T>(path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
-  if (!res.ok) throw new Error(`${ERRORS[data.error ?? ''] ?? `Broadcast error (${res.status})`}${data.error === 'send_rejected' && data.detail ? ` ${data.detail}` : ''}`);
+  if (!res.ok) throw new Error(`${connectorError(res.status, data.error, ERRORS, 'broadcasts')}${data.error === 'send_rejected' && data.detail ? ` ${data.detail}` : ''}`);
   return data as T;
 };
 
