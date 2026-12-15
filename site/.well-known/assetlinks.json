@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "co.starbuz.wapp",
+      "sha256_cert_fingerprints": ["9F:FA:78:88:C2:7E:33:5A:46:97:10:DB:2E:38:6B:C5:F7:01:83:26:32:2C:7F:0D:12:56:99:FD:85:54:19:D2"]
+    }
+  }
+]

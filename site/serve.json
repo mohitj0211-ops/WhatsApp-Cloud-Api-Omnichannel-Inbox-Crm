@@ -1,0 +1,58 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/lead/:id",
+      "destination": "/lead/[id].html"
+    },
+    {
+      "source": "/chat/:id",
+      "destination": "/chat/[id].html"
+    },
+    {
+      "source": "/board/:slug",
+      "destination": "/board/[slug].html"
+    },
+    {
+      "source": "/campaigns/:id",
+      "destination": "/campaigns/[id].html"
+    },
+    {
+      "source": "/channels/:id",
+      "destination": "/channels/[id].html"
+    },
+    {
+      "source": "/whatsapp/channel/:id",
+      "destination": "/whatsapp/channel/[id].html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/settings/profile.html"
+    },
+    {
+      "source": "/lead",
+      "destination": "/contacts.html"
+    },
+    {
+      "source": "/chat",
+      "destination": "/inbox.html"
+    },
+    {
+      "source": "/whatsapp",
+      "destination": "/channels/index.html"
+    },
+    {
+      "source": "/whatsapp/channel",
+      "destination": "/channels/index.html"
+    },
+    {
+      "source": "/campaigns/old",
+      "destination": "/campaigns/index.html"
+    },
+    {
+      "source": "/campaigns/old/:cid",
+      "destination": "/campaigns/old/[cid].html"
+    }
+  ],
+  "directoryListing": false
+}
