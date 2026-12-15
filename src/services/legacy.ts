@@ -7,6 +7,7 @@
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { originHeaders } from '@/services/sso/client';
 
 export type LegacyCampaign = {
   id: string;
@@ -41,7 +42,7 @@ const ERRORS: Record<string, string> = {
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${env.legacyUrl}${path}`, {
-    headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId() },
+    headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
   });
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(ERRORS[body.error ?? ''] ?? `Old panel error (${res.status})`);

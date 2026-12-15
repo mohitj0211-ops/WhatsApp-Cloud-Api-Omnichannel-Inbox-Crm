@@ -63,9 +63,10 @@ const base = (token?: string, accessId?: string) => `${env.ssoUrl}/api/v1/projec
 /**
  * The SSO gateway refuses any call whose `Origin` does not match the app
  * origin (even the public auth-config). Browsers set the header themselves;
- * React Native sends none, so it is added explicitly off the web.
+ * React Native sends none, so it is added explicitly off the web. The connector
+ * (bots, broadcasts, links, media…) checks the same header, so its calls use this too.
  */
-const originHeaders = (): Record<string, string> => (Platform.OS === 'web' || !env.appOrigin ? {} : { Origin: env.appOrigin, Referer: `${env.appOrigin}/` });
+export const originHeaders = (): Record<string, string> => (Platform.OS === 'web' || !env.appOrigin ? {} : { Origin: env.appOrigin, Referer: `${env.appOrigin}/` });
 
 const headers = (token?: string): Record<string, string> => ({
   'Content-Type': 'application/json',

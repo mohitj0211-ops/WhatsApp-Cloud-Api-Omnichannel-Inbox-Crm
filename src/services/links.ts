@@ -8,6 +8,7 @@
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { originHeaders } from '@/services/sso/client';
 
 const call = async <T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> => {
   if (!env.legacyUrl) throw new Error('trackingUnavailable');
@@ -16,6 +17,7 @@ const call = async <T>(path: string, init?: { method?: string; body?: unknown })
     headers: {
       authorization: `Bearer ${tokenFor(activeAccountId())}`,
       'x-client-id': activeClientId(),
+      ...originHeaders(),
       ...(init?.body ? { 'content-type': 'application/json' } : {}),
     },
     body: init?.body ? JSON.stringify(init.body) : undefined,

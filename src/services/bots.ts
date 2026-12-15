@@ -7,6 +7,7 @@
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { originHeaders } from '@/services/sso/client';
 
 export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto';
 
@@ -188,6 +189,7 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
     headers: {
       authorization: `Bearer ${tokenFor(activeAccountId())}`,
       'x-client-id': activeClientId(),
+      ...originHeaders(),
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

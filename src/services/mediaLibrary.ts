@@ -6,6 +6,7 @@
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { originHeaders } from '@/services/sso/client';
 
 export type MediaFormat = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
 export type LibraryFile = { link: string; name: string; format: MediaFormat; size: number; mime?: string; at: number };
@@ -17,6 +18,7 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
     headers: {
       authorization: `Bearer ${tokenFor(activeAccountId())}`,
       'x-client-id': activeClientId(),
+      ...originHeaders(),
       ...(body ? { 'content-type': 'application/json' } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,

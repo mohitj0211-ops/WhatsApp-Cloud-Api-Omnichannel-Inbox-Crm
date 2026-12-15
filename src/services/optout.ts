@@ -15,6 +15,7 @@ import { phoneKey } from '@/lib/phone';
 import { activeClientId, crm } from '@/services/crm/client';
 import { readJson, writeJson } from '@/services/storage';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { originHeaders } from '@/services/sso/client';
 
 export const OPT_OUT_FIELD = 'opt_out';
 const YES = ['1', 'yes', 'true', 'y'];
@@ -27,7 +28,7 @@ const fetchEvents = async (channelId: string, since = 0): Promise<OptEvent[]> =>
   if (!env.legacyUrl || !channelId) return [];
   try {
     const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/optouts?since=${since}`, {
-      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId() },
+      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
     });
     if (!res.ok) return [];
     const body = (await res.json()) as { events?: OptEvent[] };
@@ -138,7 +139,7 @@ const ensureWebhook = async (channelId: string) => {
   try {
     const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/optouts/setup`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId() },
+      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
     });
     if (res.ok) writeJson(key, true);
   } catch {

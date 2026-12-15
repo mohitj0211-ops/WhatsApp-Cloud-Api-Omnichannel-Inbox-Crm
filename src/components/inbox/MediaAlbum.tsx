@@ -4,7 +4,6 @@
  * the viewer (which swipes through all of them). Beside it, forward and save
  * the whole album in one tap; a long press selects it with other messages.
  */
-import { Image } from 'expo-image';
 import { Download, Forward, Play } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { memo } from 'react';
@@ -17,6 +16,7 @@ import type { ChatMessage } from '@/services/inbox/store';
 import type { Reaction } from '@/services/inbox/reactions';
 import { MessageMeta, useBubbleColors, type MessageChannel } from './MessageBubble';
 import { ReactionPills } from './Reactions';
+import { ChatImage } from '@/components/inbox/ChatImage';
 
 const TILE = 118;
 const GAP = 3;
@@ -85,8 +85,9 @@ function MediaAlbumInner({
                   {video ? (
                     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#111' }]} />
                   ) : (
-                    <Image
-                      source={{ uri: link }}
+                    <ChatImage
+                      uri={link}
+                      messageId={m.id}
                       placeholder={m.localUri ? { uri: m.localUri } : undefined}
                       placeholderContentFit="cover"
                       transition={m.localUri ? 0 : 150}

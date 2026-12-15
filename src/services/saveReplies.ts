@@ -11,6 +11,7 @@ import { listBroadcasts, type Broadcast } from '@/services/broadcasts';
 import { activeClientId, crm } from '@/services/crm/client';
 import { readJson, writeJson } from '@/services/storage';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { originHeaders } from '@/services/sso/client';
 
 type Reply = { n: string; x: string; k: string; t: number };
 
@@ -20,7 +21,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 
 const fetchReplies = async (channelId: string, from: number, to: number): Promise<Reply[]> => {
   const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/replies?from=${from}&to=${to}`, {
-    headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId() },
+    headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
   });
   if (!res.ok) return [];
   return ((await res.json()) as { replies?: Reply[] }).replies ?? [];

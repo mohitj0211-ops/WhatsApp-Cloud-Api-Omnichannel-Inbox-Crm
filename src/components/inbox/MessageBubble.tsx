@@ -9,7 +9,6 @@
  */
 import type { Template } from '@ab-ecosystem/cpaas';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { Check, CheckCheck, CircleAlert, Clock, FileText, MapPin, MousePointerClick, Pause, Play, User, Video as VideoIcon } from 'lucide-react-native';
 import { memo, useMemo, useState, type ReactNode } from 'react';
@@ -26,6 +25,7 @@ import type { ChatMessage } from '@/services/inbox/store';
 import type { Reaction } from '@/services/inbox/reactions';
 import { isMine } from '@/services/inbox/albums';
 import { useTheme } from '@/theme/ThemeProvider';
+import { ChatImage } from '@/components/inbox/ChatImage';
 
 const open = (url: string) => {
   if (!url || url.startsWith('file:') || url.startsWith('content:')) return;
@@ -148,8 +148,11 @@ function Body({
   meta,
   localUri,
   uploading,
+  messageId,
 }: {
   r: Rendered;
+  /** Keeps a loaded photo steady when the same message comes back with a new link. */
+  messageId?: string;
   mine: boolean;
   /** The file this was sent from: shown until the uploaded copy has loaded. */
   localUri?: string;
@@ -179,8 +182,9 @@ function Body({
         <View style={{ gap: 6 }}>
           {r.media === 'image' || r.media === 'sticker' ? (
             <Pressable onLongPress={onLongPress} delayLongPress={250} onPress={() => (onOpen ? onOpen(r) : open(r.link))}>
-              <Image
-                source={{ uri: r.link }}
+              <ChatImage
+                uri={r.link}
+                messageId={messageId}
                 accessibilityLabel={r.caption || (r.media === 'sticker' ? 'Sticker' : 'Photo')}
                 placeholder={localUri ? { uri: localUri } : undefined}
                 placeholderContentFit="cover"
@@ -415,6 +419,7 @@ function MessageBubbleInner({
           onLongPress={m.pending ? undefined : () => onMenu(m)}
           meta={metaInside ? metaRow : undefined}
           localUri={m.localUri}
+          messageId={m.id}
           // Only while the file uploads; then the clock tick says it's on its way.
           uploading={m.pending && !m.sentLink}
         />
