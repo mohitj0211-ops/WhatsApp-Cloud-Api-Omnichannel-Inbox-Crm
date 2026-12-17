@@ -137,6 +137,7 @@ export function TmTabs<T extends string>({ value, options, onChange }: { value: 
           );
         })}
       </ScrollView>
+      {desktop ? null : <View pointerEvents="none" style={[{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 36 }, fade]} />}
     </View>
   );
 }
@@ -148,7 +149,6 @@ export function TmLogo({ size = 40 }: { size?: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {bad ? <Text weight="700" style={{ color: TM.orange, fontSize: size * 0.5 }}>T</Text> : <Image source={{ uri: TM_LOGO }} onError={() => setBad(true)} style={{ width: size * 0.82, height: size * 0.82 }} resizeMode="contain" accessibilityLabel="TagMango" />}
-      {desktop ? null : <View pointerEvents="none" style={[{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 36 }, fade]} />}
     </View>
   );
 }
