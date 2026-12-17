@@ -18,7 +18,7 @@ export function Overview({ status, go }: { status: TmStatus; go: (tab: string) =
   const tr = useQuery({ queryKey: tmKeys.trend(channelId), queryFn: () => tmTrend(channelId!), enabled: !!channelId, refetchInterval: 60000 });
   const cur = Object.entries(status.revenue).sort((a, b) => (a[0] === 'INR' ? -1 : b[0] === 'INR' ? 1 : b[1] - a[1]));
   const revenue = cur.length ? money(cur[0][1], cur[0][0]) : '—';
-  const revenueSub = cur.length > 1 ? `also ${cur.slice(1).map(([k, n]) => money(n, k)).join(' · ')}` : undefined;
+  const revenueSub = status.revenueNote ? 'Includes USD/EUR payments converted to ₹' : undefined;
   const days = tr.data?.days ?? [];
   const [hi, setHi] = useState<number | null>(null);
   const peak = Math.max(1, ...days.map((d) => d.customers + d.leads));

@@ -63,6 +63,7 @@ export type TmStatus = {
   hooks: { ok: string[]; failed: string[] } | null;
   counts: { people: number; customers: number; leads: number; active: number; webinars: number; upcoming: number; rules: number; queued: number; sentToday: number; failed: number };
   revenue: Record<string, number>;
+  revenueNote?: string;
   lastEvent: number | null;
   events24h: number;
   probe: { at: number; running?: boolean; error?: string; report: { path: string; status: number; items: number; keys: string[] }[]; imported: { added: number; skipped: number; total: number } } | null;
