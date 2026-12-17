@@ -242,11 +242,9 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
     if (scope !== 'tm' || autoSynced.current || templates.isLoading || !templates.data) return;
     if (templates.data.some((x) => x.name.startsWith('sb_tm_'))) return;
     autoSynced.current = true;
-    setSyncing(true);
     syncTemplates(channelId)
       .then(() => qc.invalidateQueries({ queryKey: ['wa', 'templates', channelId] }))
-      .catch(() => undefined)
-      .finally(() => setSyncing(false));
+      .catch(() => undefined);
   }, [scope, templates.isLoading, templates.data, channelId, qc]);
 
   const remove = async (tpl: Template) => {
