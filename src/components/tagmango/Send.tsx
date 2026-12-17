@@ -1,0 +1,72 @@
+/** Message the people in a TagMango filter from your own WhatsApp number, with an approved template. */
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, Card, Input, Text } from '@/components/ui';
+import { confirmAction, showAlert } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
+import { tmBroadcast, tmBroadcastPreview, tmKeys, type TmFilter, type TmTemplateRef } from '@/services/tagmango';
+import { TemplateBlock } from './Template';
+import { describeFilter, FilterEditor, Section, useTmChannel } from './ui';
+
+export function Send({ filter, setFilter, done }: { filter: TmFilter; setFilter: (f: TmFilter) => void; done: () => void }) {
+  const channelId = useTmChannel();
+  const qc = useQueryClient();
+  const [tpl, setTpl] = useState<TmTemplateRef | null>(null);
+  const [name, setName] = useState('');
+  type Prev = { recipients: number; optedOut: number; sample: string[]; preview: string[] };
+  const [checked, setChecked] = useState<{ key: string; data: Prev } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fkey = `${JSON.stringify(filter)}|${JSON.stringify(tpl)}`;
+  const prev = checked?.key === fkey ? checked.data : null;
+
+  const check = async () => {
+    if (!channelId || !tpl) return;
+    setBusy(true);
+    const data = await tmBroadcastPreview(channelId, filter, tpl).catch((e: Error) => { void showAlert('Could not check', e.message); return null; });
+    setChecked(data ? { key: fkey, data } : null);
+    setBusy(false);
+  };
+  const send = async () => {
+    if (!channelId || !tpl || !prev) return;
+    const marketing = tpl.category === 'MARKETING';
+    const ok = await confirmAction({
+      title: `Send to ${prev.recipients} people?`,
+      message: `“${tpl.name}” goes out from your connected WhatsApp number to: ${describeFilter(filter)}.${prev.optedOut ? ` ${prev.optedOut} who opted out are skipped.` : ''}${marketing ? ' Marketing messages are charged per person from your wallet.' : ''} This cannot be undone once it starts.`,
+      confirmText: 'Send now', cancelText: 'Cancel',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const r = await tmBroadcast(channelId, filter, tpl, name.trim() || tpl.name);
+      toast(`${r.queued} messages queued`);
+      void qc.invalidateQueries({ queryKey: tmKeys.jobs(channelId) });
+      done();
+    } catch (e) { void showAlert('Not sent', e instanceof Error ? e.message : 'Try again'); }
+    setBusy(false);
+  };
+
+  return (
+    <View style={{ gap: 16 }}>
+      <Section title="1 · Who">
+        <FilterEditor value={filter} onChange={setFilter} />
+      </Section>
+      <Section title="2 · What">
+        <TemplateBlock channelId={channelId} value={tpl} onChange={setTpl} />
+        <Input label="Name for your records (optional)" value={name} onChangeText={setName} placeholder="e.g. Brain Mastery webinar promo" />
+      </Section>
+      <Section title="3 · Check and send">
+        <Button variant="secondary" title="Check who will get it" onPress={check} loading={busy} disabled={!tpl} />
+        {prev ? (
+          <Card style={{ gap: 6 }}>
+            <Text weight="700">{prev.recipients} people will get it{prev.optedOut ? ` · ${prev.optedOut} opted out, skipped` : ''}</Text>
+            {prev.sample.length ? <Text variant="caption" tone="muted">e.g. {prev.sample.join(', ')}</Text> : null}
+            {prev.preview.length ? <Text variant="caption" tone="muted">First blanks would read: {prev.preview.join(' | ')}</Text> : null}
+            <Button title={`Send to ${prev.recipients}`} onPress={send} loading={busy} disabled={!prev.recipients} />
+          </Card>
+        ) : null}
+      </Section>
+    </View>
+  );
+}

@@ -1,0 +1,96 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, Card, Input, Text } from '@/components/ui';
+import { confirmAction, showAlert } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
+import { tmBackfill, tmDisconnect, tmImport, tmKeys, tmSettings, type TmStatus } from '@/services/tagmango';
+import { ago, Section, useTmChannel } from './ui';
+
+/** Very small CSV reader: header row, comma separated, quotes allowed. */
+const parseCsv = (text: string): Record<string, string>[] => {
+  const rows: string[][] = []; let row: string[] = []; let cur = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+    else cur += c;
+  }
+  row.push(cur); if (row.some((x) => x.trim())) rows.push(row);
+  const head = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
+  return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
+};
+
+export function Settings({ status }: { status: TmStatus }) {
+  const channelId = useTmChannel();
+  const qc = useQueryClient();
+  const [bearer, setBearer] = useState('');
+  const [host, setHost] = useState(status.host);
+  const [csv, setCsv] = useState('');
+  const [busy, setBusy] = useState('');
+  const put = (s: TmStatus) => qc.setQueryData(tmKeys.status(channelId), s);
+  const run = async (what: string, fn: () => Promise<void>) => {
+    setBusy(what);
+    try { await fn(); } catch (e) { void showAlert('Something went wrong', e instanceof Error ? e.message : 'Try again'); }
+    setBusy('');
+  };
+
+  return (
+    <View style={{ gap: 16 }}>
+      <Section title="Connection">
+        <Card style={{ gap: 6 }}>
+          <Text>Connected {ago(status.connectedAt)} · key {status.keyHint}</Text>
+          <Text variant="caption" tone="muted">{status.hooks ? `${status.hooks.ok.length} live updates on${status.hooks.failed.length ? `, ${status.hooks.failed.length} could not be switched on` : ''}.` : ''}</Text>
+          <Text variant="caption" tone="muted">Messages go from this WhatsApp number: the channel selected at the top. Replies from people land in that number’s inbox.</Text>
+        </Card>
+      </Section>
+
+      <Section title="Bring in existing customers">
+        <Card style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">New activity arrives by itself. For customers who joined before connecting, add your TagMango Developer Tools key (Ultimate plan) and press the button, or import a CSV below.</Text>
+          <Input label="Developer Tools key" value={bearer} onChangeText={setBearer} placeholder={status.bearer ? 'Saved. Paste again to replace.' : 'Paste the key'} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+          <Input label="TagMango address" value={host} onChangeText={setHost} placeholder="hub.yourbrand.com" autoCapitalize="none" />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button size="sm" variant="secondary" title="Save key" loading={busy === 'key'} disabled={!bearer.trim() && host === status.host}
+              onPress={() => run('key', async () => { put(await tmSettings(channelId!, { bearerKey: bearer.trim() || undefined, host: host.trim() })); setBearer(''); toast('Saved'); })} />
+            <Button size="sm" title="Load existing customers" loading={busy === 'fill'} disabled={!status.bearer}
+              onPress={() => run('fill', async () => { const r = await tmBackfill(channelId!); await qc.invalidateQueries({ queryKey: ['tm', channelId] }); toast(`${r.imported.added} added`); })} />
+          </View>
+          {status.probe ? <Text variant="caption" tone="muted">Last load {ago(status.probe.at)}: {status.probe.imported.added} added, {status.probe.imported.skipped} already here.</Text> : null}
+        </Card>
+        <Card style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">Or paste a CSV exported from TagMango. First row must name the columns: name, email, phone, service (any order).</Text>
+          <Input label="CSV" value={csv} onChangeText={setCsv} multiline placeholder={'name,email,phone,service\nAsha,asha@mail.com,919876543210,Brain Mastery'} autoCapitalize="none" />
+          <Button size="sm" title="Import" loading={busy === 'csv'} disabled={csv.trim().length < 10}
+            onPress={() => run('csv', async () => { const r = await tmImport(channelId!, parseCsv(csv)); setCsv(''); await qc.invalidateQueries({ queryKey: ['tm', channelId] }); toast(`${r.added} added, ${r.skipped} skipped`); })} />
+        </Card>
+      </Section>
+
+      <Section title="Defaults">
+        <Card style={{ gap: 10 }}>
+          <Input label="Country code for numbers saved without one" value={status.defaultDial} onChangeText={() => {}} editable={false} />
+          <Text variant="caption" tone="muted">Time zone for Zoom times in messages: {status.tz}</Text>
+        </Card>
+      </Section>
+
+      <Section title="Disconnect">
+        <Card style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">Switches off the live updates in TagMango and forgets the key. Your people, segments and automations stay here unless you also erase them.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button size="sm" variant="secondary" title="Disconnect" loading={busy === 'off'} onPress={async () => {
+              if (!(await confirmAction({ title: 'Disconnect TagMango?', message: 'Automations stop until you connect again.', confirmText: 'Disconnect', cancelText: 'Cancel', destructive: true }))) return;
+              await run('off', async () => { put(await tmDisconnect(channelId!, false)); });
+            }} />
+            <Button size="sm" variant="danger" title="Disconnect and erase" loading={busy === 'wipe'} onPress={async () => {
+              if (!(await confirmAction({ title: 'Erase everything?', message: 'All TagMango people, segments, automations and logs are deleted from here. This cannot be undone.', confirmText: 'Erase', cancelText: 'Cancel', destructive: true }))) return;
+              await run('wipe', async () => { put(await tmDisconnect(channelId!, true)); });
+            }} />
+          </View>
+        </Card>
+      </Section>
+    </View>
+  );
+}

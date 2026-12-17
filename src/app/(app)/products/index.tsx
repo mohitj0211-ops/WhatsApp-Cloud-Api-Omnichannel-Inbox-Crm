@@ -1,0 +1,44 @@
+/** All Products: every extra tool built on top of WhatsApp. Each product has its own dashboard and its own CRM. */
+import { router } from 'expo-router';
+import { Boxes, ChevronRight, Sparkles } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+
+import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
+import { useTmStatus } from '@/components/tagmango/ui';
+import { Chip, Screen, Text } from '@/components/ui';
+import { tagmangoEnabled } from '@/services/tagmango';
+import { useTheme } from '@/theme/ThemeProvider';
+
+export default function ProductsScreen() {
+  const { colors } = useTheme();
+  const st = useTmStatus();
+  const connected = st.data?.connected;
+  return (
+    <Screen title="All Products" subtitle="Tools that work with your WhatsApp number. Each one has its own dashboard and its own CRM." hero back={false} scroll maxWidth={1000}>
+      <View style={{ gap: 14, marginTop: 8 }}>
+        <ChannelSwitcher />
+        <Pressable
+          disabled={!tagmangoEnabled()}
+          onPress={() => router.push('/(app)/tagmango')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+          <View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }}>
+            <Boxes size={26} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text variant="h3">Tag Mango</Text>
+              {connected ? <Chip label="Connected" tone="success" small /> : <Chip label="Not connected" small />}
+            </View>
+            <Text variant="caption" tone="muted">Your TagMango customers, leads and Zoom sessions in one place. Segment them and message them from your own WhatsApp number, by hand or automatically.</Text>
+            {connected && st.data ? <Text variant="caption" tone="faint">{st.data.counts.people} people · {st.data.counts.upcoming} upcoming Zoom sessions · {st.data.counts.rules} automations</Text> : null}
+          </View>
+          <ChevronRight size={20} color={colors.textMuted} />
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border }}>
+          <Sparkles size={18} color={colors.textMuted} />
+          <Text tone="muted" style={{ flex: 1 }}>More products are coming here.</Text>
+        </View>
+      </View>
+    </Screen>
+  );
+}
