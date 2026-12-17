@@ -30,6 +30,35 @@ const STATE: Record<string, { label: string; kind: 'active' | 'pending' | 'faile
 };
 const stateOf = (s: string) => STATE[s] ?? { label: s.toLowerCase(), kind: 'info' as const };
 
+const SOURCE: Record<string, string> = {
+  'first name': 'The person’s first name, from TagMango',
+  service: 'Name of the service they bought or joined',
+  link: 'Link to that service in TagMango',
+  course: 'Name of the course',
+  'Zoom session': 'Title of the Zoom session',
+  'date and time': 'When the Zoom session starts, in your time zone',
+  'joining link': 'The Zoom joining link',
+};
+
+/** The template with each blank highlighted and named, so it is clear what goes where. */
+function VarBubble({ body, labels, numbered }: { body: string; labels: string[]; numbered?: boolean }) {
+  const parts = body.split(/(\{\{\d+\}\})/g);
+  return (
+    <View style={{ backgroundColor: '#E7DFD4', borderRadius: 14, padding: 12 }}>
+      <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, borderTopLeftRadius: 2, padding: 10, maxWidth: 380 }}>
+        <Text style={{ color: '#111B21', fontSize: 14, lineHeight: 22 }}>
+          {parts.map((p, i) => {
+            const m = p.match(/^\{\{(\d+)\}\}$/);
+            if (!m) return p;
+            const n = Number(m[1]);
+            return <Text key={i} style={{ backgroundColor: '#FFE3D0', color: TM.orangeDark, fontWeight: '700' }}>{` ${numbered ? `${n}: ` : ''}${labels[n - 1] ?? 'value'} `}</Text>;
+          })}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 /** A WhatsApp-style bubble with the sample message. */
 function Bubble({ text }: { text: string }) {
   return (
@@ -150,7 +179,7 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
                     <Text weight="700" style={{ flex: 1 }} numberOfLines={1}>{r.title}</Text>
                     <TmPill label={stateOf(r.status).label} kind={stateOf(r.status).kind} />
                   </View>
-                  <Bubble text={r.preview} />
+                  <VarBubble body={r.body} labels={r.labels} />
                   <Text variant="caption" tone="faint">{r.category.toLowerCase()} · {r.name}</Text>
                 </Pressable>
               ))}
@@ -171,9 +200,27 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
             </View>
             {open.status === 'REJECTED' ? <Text variant="caption" style={{ color: TM.red }}>WhatsApp rejected this message{open.reason ? ` (${open.reason.toLowerCase().replace(/_/g, ' ')})` : ''}. Tell us and we will reword it.</Text> : null}
             <View style={{ gap: 6 }}>
-              <Text variant="caption" weight="700">What people will see</Text>
+              <Text variant="caption" weight="700">The message, with the blanks highlighted</Text>
+              <VarBubble body={open.body} labels={open.labels} numbered />
+            </View>
+            <View style={{ gap: 6 }}>
+              <Text variant="caption" weight="700">Where each blank comes from</Text>
+              <Card padded={false}>
+                {open.labels.map((l, i) => (
+                  <View key={i} style={{ flexDirection: 'row', gap: 10, padding: 10, borderTopWidth: i ? 1 : 0, borderColor: 'rgba(128,128,128,0.18)' }}>
+                    <Text weight="700" style={{ width: 28, color: TM.orangeDark }}>{i + 1}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text weight="600">{l}</Text>
+                      <Text variant="caption" tone="muted">{SOURCE[l] ?? 'From TagMango'}. Example: {open.example[i]}</Text>
+                    </View>
+                  </View>
+                ))}
+              </Card>
+              <Text variant="caption" tone="muted">These are filled automatically from the TagMango event that triggers the message. If TagMango does not send a value, a dash is used.</Text>
+            </View>
+            <View style={{ gap: 6 }}>
+              <Text variant="caption" weight="700">Example of what the person receives</Text>
               <Bubble text={open.preview} />
-              <Text variant="caption" tone="muted">Filled in for each person: {open.labels.join(', ')}.</Text>
             </View>
             <View style={{ gap: 6 }}>
               <Text variant="caption" weight="700">Send after</Text>
