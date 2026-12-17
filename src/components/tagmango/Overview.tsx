@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,6 +20,7 @@ export function Overview({ status, go }: { status: TmStatus; go: (tab: string) =
   const revenue = cur.length ? money(cur[0][1], cur[0][0]) : '—';
   const revenueSub = cur.length > 1 ? `also ${cur.slice(1).map(([k, n]) => money(n, k)).join(' · ')}` : undefined;
   const days = tr.data?.days ?? [];
+  const [hi, setHi] = useState<number | null>(null);
   const peak = Math.max(1, ...days.map((d) => d.customers + d.leads));
   const sum = (k: 'customers' | 'leads') => days.reduce((n, d) => n + d[k], 0);
   const feed = (e: { type: string; name?: string; info?: string }) => {
@@ -42,16 +44,27 @@ export function Overview({ status, go }: { status: TmStatus; go: (tab: string) =
         <View style={{ padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: 8 }}>
           {tr.isLoading ? <Loading rows={2} /> : (
             <>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 110 }}>
-                {days.map((d) => {
-                  const h = ((d.customers + d.leads) / peak) * 100;
-                  return (
-                    <View key={d.d} accessibilityLabel={`${d.d}: ${d.customers} customers, ${d.leads} leads`} style={{ flex: 1, height: `${Math.max(h, 2)}%`, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surfaceAlt, justifyContent: 'flex-end' }}>
-                      <View style={{ height: `${d.customers + d.leads ? (d.leads / (d.customers + d.leads)) * 100 : 0}%`, backgroundColor: TM.amber }} />
-                      <View style={{ height: `${d.customers + d.leads ? (d.customers / (d.customers + d.leads)) * 100 : 0}%`, backgroundColor: TM.green }} />
-                    </View>
-                  );
-                })}
+              <View style={{ height: 130, justifyContent: 'flex-end' }}>
+                {hi !== null && days[hi] ? (
+                  <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: `${((hi + 0.5) / days.length) * 100}%`, zIndex: 5, transform: [{ translateX: hi < 4 ? 0 : hi > days.length - 5 ? -150 : -75 }], width: 150, padding: 8, borderRadius: 10, backgroundColor: '#17171A', gap: 2 }}>
+                    <Text variant="micro" weight="700" style={{ color: '#fff' }}>{new Date(days[hi].d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+                    <Text variant="micro" style={{ color: '#7DE3A0' }}>{days[hi].customers} {days[hi].customers === 1 ? 'customer' : 'customers'}</Text>
+                    <Text variant="micro" style={{ color: '#FFC46B' }}>{days[hi].leads} {days[hi].leads === 1 ? 'lead' : 'leads'}</Text>
+                  </View>
+                ) : null}
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 100 }}>
+                  {days.map((d, i) => {
+                    const n = d.customers + d.leads;
+                    return (
+                      <Pressable key={d.d} onHoverIn={() => setHi(i)} onHoverOut={() => setHi(null)} onPress={() => setHi(hi === i ? null : i)} accessibilityLabel={`${d.d}: ${d.customers} customers, ${d.leads} leads`} style={{ flex: 1, height: '100%', justifyContent: 'flex-end', opacity: hi === null || hi === i ? 1 : 0.55 }}>
+                        <View style={{ height: `${Math.max((n / peak) * 100, 2)}%`, borderRadius: 3, overflow: 'hidden', backgroundColor: hi === i ? TM.orange + '33' : colors.surfaceAlt, justifyContent: 'flex-end' }}>
+                          <View style={{ height: `${n ? (d.leads / n) * 100 : 0}%`, backgroundColor: TM.amber }} />
+                          <View style={{ height: `${n ? (d.customers / n) * 100 : 0}%`, backgroundColor: TM.green }} />
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text variant="micro" tone="faint">{days[0]?.d}</Text>
