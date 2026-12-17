@@ -102,8 +102,8 @@ export function Settings({ status }: { status: TmStatus }) {
             <View style={{ flex: 1 }}><Input label="Until hour" value={qTo} onChangeText={setQTo} keyboardType="number-pad" /></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title={quiet.on ? 'Save quiet hours' : 'Turn on quiet hours'} loading={busy === 'quiet'} onPress={() => run('quiet', async () => { put(await tmSettings(channelId, { quiet: { on: true, from: Number(qFrom), to: Number(qTo) } })); toast('Quiet hours saved'); })} />
-            {quiet.on ? <Button title="Turn off" variant="secondary" onPress={() => run('quiet', async () => { put(await tmSettings(channelId, { quiet: { on: false, from: Number(qFrom), to: Number(qTo) } })); toast('Quiet hours off'); })} /> : null}
+            <Button title={quiet.on ? 'Save quiet hours' : 'Turn on quiet hours'} loading={busy === 'quiet'} onPress={() => run('quiet', async () => { put(await tmSettings(channelId ?? '', { quiet: { on: true, from: Number(qFrom), to: Number(qTo) } })); toast('Quiet hours saved'); })} />
+            {quiet.on ? <Button title="Turn off" variant="secondary" onPress={() => run('quiet', async () => { put(await tmSettings(channelId ?? '', { quiet: { on: false, from: Number(qFrom), to: Number(qTo) } })); toast('Quiet hours off'); })} /> : null}
           </View>
         </Card>
       </Section>
@@ -112,7 +112,7 @@ export function Settings({ status }: { status: TmStatus }) {
         <Card style={{ gap: 10 }}>
           <Text variant="caption" tone="muted">Used to show foreign payments in rupees. Rupees per one unit.</Text>
           {Object.keys(fx).map((k) => <Input key={k} label={k} value={fx[k]} onChangeText={(v) => setFx({ ...fx, [k]: v })} keyboardType="decimal-pad" />)}
-          <Button title="Save rates" loading={busy === 'fx'} onPress={() => run('fx', async () => { put(await tmSettings(channelId, { fx: Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, Number(v)])) })); toast('Rates saved'); })} />
+          <Button title="Save rates" loading={busy === 'fx'} onPress={() => run('fx', async () => { put(await tmSettings(channelId ?? '', { fx: Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, Number(v)])) })); toast('Rates saved'); })} />
         </Card>
       </Section>
 
