@@ -211,7 +211,7 @@ export default function AppLayoutWeb() {
             {railGroup(chat, true)}
             {railGroup(audience)}
             {railGroup(marketing)}
-            {railGroup(setup)}
+            {railGroup([...setup, products])}
           </ScrollView>
           <View style={[styles.railFooter, railOpen ? { alignItems: 'stretch', paddingHorizontal: 10 } : null]}>
             {can.channels ? <RailWallet /> : null}
