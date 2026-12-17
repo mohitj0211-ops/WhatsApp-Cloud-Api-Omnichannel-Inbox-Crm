@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
-import { Automations } from '@/components/tagmango/Automations';
+import { Automations } from '@/components/tagmango/Whatsapp';
 import { Connect } from '@/components/tagmango/Connect';
 import { Analytics } from '@/components/tagmango/Analytics';
 import { Overview } from '@/components/tagmango/Overview';

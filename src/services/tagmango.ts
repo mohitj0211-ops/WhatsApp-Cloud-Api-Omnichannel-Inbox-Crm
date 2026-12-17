@@ -13,6 +13,8 @@ import { originHeaders } from '@/services/sso/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 const ERRORS: Record<string, string> = {
+  template_not_approved: 'WhatsApp has not approved this message yet.',
+  channel_not_ready: 'This WhatsApp number is not fully connected yet.',
   not_connected: 'TagMango is not connected on this WhatsApp number yet.',
   tagmango_key_rejected: 'TagMango did not accept that key. Copy it again from Dashboard → Automation → Platform Integrations.',
   key_looks_wrong: 'That does not look like a TagMango key. Paste the whole key without spaces.',
@@ -97,6 +99,7 @@ export const tmKeys = {
   webinars: (c: string | null) => ['tm', c, 'webinars'] as const,
   webinar: (c: string | null, id: string) => ['tm', c, 'webinar', id] as const,
   rules: (c: string | null) => ['tm', c, 'rules'] as const,
+  pack: (c: string | null) => ['tm', c, 'pack'] as const,
   jobs: (c: string | null) => ['tm', c, 'jobs'] as const,
   events: (c: string | null) => ['tm', c, 'events'] as const,
   person: (c: string | null, id: string) => ['tm', c, 'person', id] as const,
@@ -121,6 +124,14 @@ export type TmAnalytics = {
   workshops: { total: number; registrations: number; attended: number; rate: number };
 };
 export const tmAnalytics = (c: string, from: string, to: string) => call<TmAnalytics>(`${base(c)}/analytics?from=${from}&to=${to}`);
+export type TmPackRow = {
+  key: string; event: string; title: string; hint: string; name: string; body: string; labels: string[]; example: string[]; preview: string;
+  status: string; reason: string; category: string; ruleId: string; on: boolean; delayMin: number; service: string; sent: number;
+};
+export type TmPack = { setUp: boolean; error: string; failed: { key: string; err: string }[]; rows: TmPackRow[] };
+export const tmPack = (c: string, sync = false) => call<TmPack>(`${base(c)}/pack${sync ? '?sync=1' : ''}`);
+export const tmPackSetup = (c: string) => call<TmPack>(`${base(c)}/pack`, {});
+export const tmPackEdit = (c: string, key: string, b: { delayMin?: number; service?: string }) => call<unknown>(`${base(c)}/pack/${key}`, b);
 export const tmTrend = (c: string) => call<{ days: { d: string; customers: number; leads: number }[] }>(`${base(c)}/trend`);
 export const tmServices = (c: string) => call<{ rows: { name: string; active: number; expired: number; pending: number; failed: number; refunded: number; revenue: number; currency: string }[] }>(`${base(c)}/services`);
 export const tmSegments = (c: string) => call<{ rows: TmSegment[] }>(`${base(c)}/segments`);

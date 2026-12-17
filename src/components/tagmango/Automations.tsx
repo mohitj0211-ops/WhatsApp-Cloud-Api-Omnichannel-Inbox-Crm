@@ -39,7 +39,7 @@ const NEEDS_COURSE = (e: string) => e.startsWith('course.');
 type Draft = { id?: string; name: string; event: string; service: string; webinar: string; course: string; delayMin: number; template: TmTemplateRef | null };
 const blank = (): Draft => ({ name: '', event: 'order.created.completed', service: '', webinar: '', course: '', delayMin: 0, template: null });
 
-export function Automations({ seed }: { seed: Partial<Draft> | null }) {
+export function AdvancedAutomations({ seed }: { seed: Partial<Draft> | null }) {
   const channelId = useTmChannel();
   const qc = useQueryClient();
   const rules = useQuery({ queryKey: tmKeys.rules(channelId), queryFn: () => tmRules(channelId!), enabled: !!channelId, refetchInterval: 20000 });
