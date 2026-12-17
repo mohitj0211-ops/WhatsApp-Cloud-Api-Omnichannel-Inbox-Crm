@@ -374,7 +374,7 @@ export default function CampaignsScreenGate() {
       <View style={{ flex: 1 }}>
         {tm.connected ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 }}>
-            <SourceSwitch value={src} onChange={setSrc} waLabel="WA Starbuz campaigns" tmLabel="TagMango broadcasts" />
+            <SourceSwitch value={src} onChange={(v) => setSrc(v === 'tm' ? 'tm' : 'wa')} waLabel="WA Starbuz campaigns" tmLabel="TagMango broadcasts" />
           </View>
         ) : null}
         {src === 'tm' && tm.connected ? <TagMangoCampaigns /> : <View style={{ flex: 1 }}><CampaignsScreen /></View>}

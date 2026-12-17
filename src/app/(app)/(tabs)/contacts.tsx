@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Layers, ListFilter, Megaphone, PencilLine, Trash2, Upload, UserPlus, Users, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { tagLabel } from '@/components/leads/ContactChips';
@@ -32,7 +32,8 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useCan, useCanAny } from '@/stores/auth';
 import { RequireCan } from '@/components/RequireCan';
-import { SourceSwitch } from '@/components/tagmango/SourceSwitch';
+import { PhoneContactsView } from '@/components/leads/PhoneContactsView';
+import { SourceSwitch, type Source } from '@/components/tagmango/SourceSwitch';
 import { TagMangoContacts } from '@/components/tagmango/ContactsView';
 import { useTagmangoNumbers } from '@/hooks/useTagmangoNumbers';
 
@@ -684,21 +685,26 @@ const styles = StyleSheet.create({
 /** Members whose role can't open this page get a short explanation instead. */
 export default function LeadsScreenGate() {
   const tm = useTagmangoNumbers();
-  const [src, setSrc] = useState<'wa' | 'tm'>('wa');
+  const [src, setSrc] = useState<Source>('wa');
+  const native = Platform.OS !== 'web';
+  const show = tm.connected || native;
+  const view: Source = src === 'tm' && !tm.connected ? 'wa' : src;
   return (
     <RequireCan any={[P.contacts.list]}>
-     <View style={{ flex: 1 }}>
-      {tm.connected ? (
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, alignItems: 'flex-start' }}>
-          <SourceSwitch value={src} onChange={setSrc} waLabel="WA Starbuz contacts" tmLabel={`TagMango contacts (${tm.count})`} />
-        </View>
-      ) : null}
-      {src === 'tm' && tm.connected ? (
-        <ScrollView style={{ flex: 1 }}><TagMangoContacts /></ScrollView>
-      ) : (
-        <View style={{ flex: 1 }}><LeadsScreen /></View>
-      )}
-     </View>
+      <View style={{ flex: 1 }}>
+        {show ? (
+          <View style={{ paddingHorizontal: 12, paddingTop: 8, alignItems: 'flex-start' }}>
+            <SourceSwitch value={view} onChange={setSrc} waLabel="WA Starbuz contacts" showTm={tm.connected} tmLabel={`TagMango contacts (${tm.count})`} phoneLabel={native ? 'Phone contacts' : undefined} />
+          </View>
+        ) : null}
+        {view === 'tm' ? (
+          <ScrollView style={{ flex: 1 }}><TagMangoContacts /></ScrollView>
+        ) : view === 'phone' ? (
+          <PhoneContactsView />
+        ) : (
+          <View style={{ flex: 1 }}><LeadsScreen /></View>
+        )}
+      </View>
     </RequireCan>
   );
 }

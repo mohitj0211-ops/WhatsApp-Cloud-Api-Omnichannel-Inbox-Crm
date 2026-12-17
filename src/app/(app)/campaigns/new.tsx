@@ -160,7 +160,7 @@ function NewCampaign() {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string; edit?: string; thread?: string }>();
+  const params = useLocalSearchParams<{ retarget?: string; group?: RetargetGroup; name?: string; filter?: string; leadIds?: string; draft?: string; copy?: string; edit?: string; thread?: string; tpl?: string; ch?: string }>();
   const [selectedIds, setSelectedIds] = useState<string[]>(() => readIds(params.leadIds));
   const config = useWhatsAppConfig();
   const channels = useWaChannels();
@@ -169,7 +169,7 @@ function NewCampaign() {
   const ctx = useMemo(() => senderContext(), []);
 
   const [name, setName] = useState(params.name ?? '');
-  const [channelId, setChannelId] = useState<string | null>(config.channelId);
+  const [channelId, setChannelId] = useState<string | null>(params.ch || config.channelId);
   // The picked or default channel if it still exists and is active, else the first active one.
   const channel = pickChannel(channels.data, channelId);
   const [template, setTemplate] = useState<Template | null>(null);
@@ -299,6 +299,14 @@ function NewCampaign() {
     setPrefilled(true);
     const match = approved.data.find((x) => x.name === sourceTpl.name && (!sourceTpl.language?.code || x.language === sourceTpl.language.code));
     if (match) pickTemplate(match);
+  }
+
+  // Opened from a template's "Use this template": that template is chosen already.
+  const [tplPreset, setTplPreset] = useState(!!params.tpl && !params.retarget);
+  if (tplPreset && approved.data) {
+    setTplPreset(false);
+    const hit = approved.data.find((x) => x.name === params.tpl);
+    if (hit) pickTemplate(hit);
   }
 
   /** What a slot shows in the preview: fixed text as-is, per-recipient values as `{Field}`. */

@@ -10,12 +10,16 @@ import type { Template } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { ExternalLink, FileText, Folder, FolderPlus, ImagePlus, MousePointerClick, Phone, Reply, Trash2, Video } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import dayjs from 'dayjs';
 
-import { Button, Chip, Columns, Row, SegmentedControl, Sheet, StatusPill, Text } from '@/components/ui';
+import { Button, Chip, Columns, Input, Row, SegmentedControl, Sheet, StatusPill, Text } from '@/components/ui';
+import { stashIds } from '@/lib/handoff';
+import { normalizePhone } from '@/lib/phone';
+import { createLead, findLeadByPhone } from '@/services/crm/leads';
 import { useDesktop } from '@/hooks/useDesktop';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { showAlert } from '@/lib/dialog';
@@ -103,6 +107,33 @@ export function TemplateDetail(props: Props) {
   const [uploading, setUploading] = useState(false);
   const [copying, setCopying] = useState(false);
   const qc = useQueryClient();
+  // "Use this template": to one person, or a broadcast.
+  const [useOpen, setUseOpen] = useState(false);
+  const [one, setOne] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [who, setWho] = useState('');
+  const [going, setGoing] = useState(false);
+  const isTm = tpl.name.startsWith('sb_tm_');
+  const approvedTpl = String(tpl.status).toLowerCase() === 'approved';
+  const startBroadcast = (leadIds?: string[]) => {
+    setUseOpen(false);
+    onClose();
+    router.push({ pathname: '/(app)/campaigns/new', params: { tpl: tpl.name, ch: channelId, ...(leadIds?.length ? { leadIds: stashIds(leadIds), name: `${tpl.name} · ${who.trim() || phone}` } : {}) } });
+  };
+  const toOne = async () => {
+    const n = normalizePhone(phone);
+    if (n.length < 8) return showAlert('Check the number', 'Type the full number with the country code, e.g. 91 98765 43210.');
+    setGoing(true);
+    try {
+      let lead = await findLeadByPhone(n);
+      if (!lead) lead = await createLead({ firstName: who.trim() || n, phone: n, source: 'template_send' });
+      startBroadcast([lead.id]);
+    } catch (e) {
+      showAlert('Could not start', describeCrmError(e));
+    } finally {
+      setGoing(false);
+    }
+  };
   const canCreate = useCan(P.templates.create);
   const trackableCopy = async () => {
     setCopying(true);
@@ -384,6 +415,7 @@ export function TemplateDetail(props: Props) {
                 onPress={() => void trackableCopy()}
               />
             ) : null}
+            {approvedTpl ? <Button size="sm" title="Use this template" onPress={() => { setOne(false); setUseOpen(true); }} /> : null}
             <Button size="sm" variant="secondary" title={t('common.close')} onPress={onClose} />
           </Row>
         </Row>
@@ -400,6 +432,27 @@ export function TemplateDetail(props: Props) {
           {details}
         </View>
       )}
+      {useOpen ? (
+        <Sheet open onClose={() => setUseOpen(false)} title="Use this template" subtitle={tpl.name}>
+          <View style={{ gap: 12 }}>
+            {one ? (
+              <>
+                <Input label="WhatsApp number (with country code)" value={phone} onChangeText={setPhone} placeholder="91 98765 43210" keyboardType="phone-pad" />
+                <Input label="Name (optional)" value={who} onChangeText={setWho} placeholder="e.g. Riya" />
+                <Button title="Continue" loading={going} disabled={!phone.trim()} onPress={() => void toOne()} />
+                <Button variant="secondary" title="Back" onPress={() => setOne(false)} />
+              </>
+            ) : (
+              <>
+                <Text variant="caption" tone="muted">Pick how to send it. The template is already chosen on the next screen.</Text>
+                <Button title="Send to one person" onPress={() => setOne(true)} />
+                <Button variant="secondary" title="Broadcast to segments or contacts" onPress={() => startBroadcast()} />
+                {isTm ? <Button variant="secondary" title="Broadcast to TagMango people" onPress={() => { setUseOpen(false); onClose(); router.push('/tagmango?tab=send'); }} /> : null}
+              </>
+            )}
+          </View>
+        </Sheet>
+      ) : null}
     </Sheet>
   );
 }

@@ -22,7 +22,7 @@ function TemplatesScreen() {
       <View style={{ marginTop: 8 }}>
         <ChannelSwitcher />
       </View>
-      {tm.connected ? <View style={{ marginTop: 8 }}><SourceSwitch value={src} onChange={setSrc} waLabel="WA Starbuz templates" tmLabel="TagMango templates" /></View> : null}
+      {tm.connected ? <View style={{ marginTop: 8 }}><SourceSwitch value={src} onChange={(v) => setSrc(v === 'tm' ? 'tm' : 'wa')} waLabel="WA Starbuz templates" tmLabel="TagMango templates" /></View> : null}
       {channelId ? <TemplateLibrary key={`${channelId}${scope ?? ''}`} channelId={channelId} scope={scope} /> : <EmptyState title={t('tplPage.noChannel')} body={t('tplPage.noChannelBody')} />}
     </Screen>
   );
