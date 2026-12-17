@@ -54,6 +54,8 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
   const rows = pack.data?.rows ?? [];
   const waiting = rows.filter((r) => r.status === 'PENDING' || r.status === 'IN_APPEAL').length;
   const rejected = rows.filter((r) => r.status === 'REJECTED');
+  const missing = rows.filter((r) => r.status === 'MISSING' || r.status === 'NOT_SUBMITTED').length;
+  const marketing = rows.filter((r) => r.status === 'APPROVED' && r.category === 'MARKETING').length;
   const approved = rows.filter((r) => r.status === 'APPROVED').length;
 
   const setup = async () => {
@@ -96,6 +98,14 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
           action={busy ? 'Sending…' : 'Set up messages'} onAction={() => void setup()} />
       ) : (
         <>
+          {missing ? (
+            <Card style={{ borderColor: TM.orange, backgroundColor: 'rgba(242,104,28,0.06)' }}>
+              <Text weight="700">{missing} new message{missing === 1 ? '' : 's'} to send to WhatsApp</Text>
+              <Text variant="caption" tone="muted">We improved some wording. Send them for approval, then switch them on once approved.</Text>
+              <View style={{ alignSelf: 'flex-start', marginTop: 8 }}><Button size="sm" title={busy ? 'Sending…' : 'Send for approval'} onPress={() => void setup()} loading={busy} /></View>
+            </Card>
+          ) : null}
+          {marketing ? <Text variant="caption" tone="muted">{marketing} approved message{marketing === 1 ? ' is' : 's are'} billed by WhatsApp at the Marketing rate (higher cost).</Text> : null}
           {waiting ? (
             <Card style={{ borderColor: '#F5C77E', backgroundColor: 'rgba(245,158,11,0.08)' }}>
               <Text weight="700">WhatsApp is reviewing {waiting} message{waiting === 1 ? '' : 's'}</Text>
@@ -122,7 +132,7 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
                 <Pressable key={r.key} onPress={() => setOpen(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderColor: 'rgba(128,128,128,0.18)' }}>
                   <View style={{ flex: 1 }}>
                     <Text weight="600">{r.title}</Text>
-                    <Text variant="caption" tone="muted" numberOfLines={1}>{r.hint}{r.sent ? ` · ${r.sent} sent` : ''}</Text>
+                    <Text variant="caption" tone="muted" numberOfLines={1}>{r.hint}{r.status === 'APPROVED' && r.category === 'MARKETING' ? ' · Marketing rate' : ''}{r.sent ? ` · ${r.sent} sent` : ''}</Text>
                   </View>
                   <View style={{ width: 150, alignItems: 'flex-start' }}><TmPill label={stateOf(r.status).label} kind={stateOf(r.status).kind} /></View>
                   <View style={{ width: 60, alignItems: 'center' }}>
