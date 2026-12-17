@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { Automations } from '@/components/tagmango/Automations';
 import { Connect } from '@/components/tagmango/Connect';
+import { Analytics } from '@/components/tagmango/Analytics';
 import { Overview } from '@/components/tagmango/Overview';
 import { People } from '@/components/tagmango/People';
 import { Segments } from '@/components/tagmango/Segments';
@@ -18,9 +19,9 @@ import { Screen } from '@/components/ui';
 import { tagmangoEnabled, type TmFilter } from '@/services/tagmango';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
-type Tab = 'overview' | 'people' | 'segments' | 'services' | 'webinars' | 'automations' | 'send' | 'settings';
+type Tab = 'overview' | 'analytics' | 'people' | 'segments' | 'services' | 'webinars' | 'automations' | 'send' | 'settings';
 const TABS: { value: Tab; label: string }[] = [
-  { value: 'overview', label: 'Overview' }, { value: 'people', label: 'People' }, { value: 'segments', label: 'Segments' }, { value: 'services', label: 'Services' },
+  { value: 'overview', label: 'Overview' }, { value: 'analytics', label: 'Analytics' }, { value: 'people', label: 'People' }, { value: 'segments', label: 'Segments' }, { value: 'services', label: 'Services' },
   { value: 'webinars', label: 'Zoom sessions' }, { value: 'automations', label: 'Automations' }, { value: 'send', label: 'Send' }, { value: 'settings', label: 'Settings' },
 ];
 
@@ -48,6 +49,7 @@ export default function TagMangoScreen() {
       <View style={{ gap: 14 }}>
         <Tabs value={tab} options={TABS} onChange={goTab} />
         {tab === 'overview' ? <Overview status={s} go={(t) => goTab(t as Tab)} /> : null}
+        {tab === 'analytics' ? <Analytics /> : null}
         {tab === 'people' ? <People filter={filter} setFilter={setFilter} message={toSend} /> : null}
         {tab === 'segments' ? <Segments open={toPeople} message={toSend} /> : null}
         {tab === 'services' ? <Services open={toPeople} message={toSend} /> : null}

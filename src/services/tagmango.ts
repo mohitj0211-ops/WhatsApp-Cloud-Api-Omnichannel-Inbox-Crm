@@ -112,6 +112,15 @@ export const tmTagPerson = (c: string, id: string, b: { add?: string[]; remove?:
 export const tmNote = (c: string, id: string, b: { text?: string; remove?: string }) => call<{ notes: unknown[] }>(`${base(c)}/customers/${id}/note`, b);
 export const tmBulkTag = (c: string, filter: TmFilter, b: { add?: string[]; remove?: string[] }) => call<{ changed: number }>(`${base(c)}/bulk-tag`, { filter, ...b });
 export const tmFilters = (c: string) => call<{ services: { name: string; active: number; expired: number; pending: number; failed: number; refunded: number; total: number }[]; tags: Record<string, number>; countries: Record<string, number>; vars: string[]; events: string[] }>(`${base(c)}/filters`);
+export type TmAnalytics = {
+  range: { from: string; to: string }; signups: number; customers: number; sales: number; revenue: Record<string, number>;
+  messages: { sent: number; failed: number; queued: number; skipped: number };
+  days: { d: string; signups: number; sales: number; sent: number; failed: number; revenue: Record<string, number> }[];
+  countries: { code: string; n: number }[]; services: { name: string; sales: number; revenue: number; currency: string }[];
+  automations: { name: string; sent: number; failed: number }[];
+  workshops: { total: number; registrations: number; attended: number; rate: number };
+};
+export const tmAnalytics = (c: string, from: string, to: string) => call<TmAnalytics>(`${base(c)}/analytics?from=${from}&to=${to}`);
 export const tmTrend = (c: string) => call<{ days: { d: string; customers: number; leads: number }[] }>(`${base(c)}/trend`);
 export const tmServices = (c: string) => call<{ rows: { name: string; active: number; expired: number; pending: number; failed: number; refunded: number; revenue: number; currency: string }[] }>(`${base(c)}/services`);
 export const tmSegments = (c: string) => call<{ rows: TmSegment[] }>(`${base(c)}/segments`);
@@ -167,4 +176,5 @@ export const TM_EVENT_LABEL: Record<string, string> = {
   'webinar.reminder.15min': 'Zoom session in 15 minutes',
   'webinar.completed.all': 'A Zoom session ends',
   'webinar.zoom.assigned': 'A Zoom meeting is assigned',
+  'subscription.expiring.1day': 'A subscription ends within 24 hours',
 };

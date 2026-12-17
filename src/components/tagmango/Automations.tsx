@@ -15,11 +15,22 @@ import { TemplateBlock } from './Template';
 import { ago, PickField, Section, useTmChannel } from './ui';
 
 const RECIPES = [
-  { name: 'Zoom joining link', event: 'webinar.registered', delayMin: 0, hint: 'Someone registers for a Zoom session: send the joining link at once.' },
+  { name: 'Confirmation on purchase', event: 'order.created.completed', delayMin: 0, hint: 'Thank new customers and tell them what happens next.' },
+  { name: 'Reminder one day before expiry', event: 'subscription.expiring.1day', delayMin: 0, hint: 'A day before a paid service ends, invite them to renew.' },
+  { name: 'Incomplete order', event: 'order.created.initiated', delayMin: 30, hint: 'They started checkout but did not pay: send the link again.' },
+  { name: 'Failed order', event: 'order.created.failed', delayMin: 60, hint: 'An hour after a payment fails, help them try again.' },
+  { name: 'Zoom session created', event: 'webinar.created.all', delayMin: 0, hint: 'Send the joining link when someone is added to a session.' },
+  { name: 'Zoom joining link on registration', event: 'webinar.registered', delayMin: 0, hint: 'Someone registers for a session: send the joining link at once.' },
+  { name: 'Zoom reminder: 24 hours before', event: 'webinar.reminder.1day', delayMin: 0, hint: 'A day-before reminder for registrants.' },
   { name: 'Zoom reminder: 30 minutes before', event: 'webinar.reminder.30min', delayMin: 0, hint: 'Nudge registrants shortly before the session starts.' },
-  { name: 'Welcome after purchase', event: 'order.created.completed', delayMin: 0, hint: 'Thank new customers and tell them what happens next.' },
-  { name: 'Payment failed: try again', event: 'order.created.failed', delayMin: 60, hint: 'An hour later, send the checkout link again.' },
-  { name: 'Renewal reminder', event: 'subscription.expired', delayMin: 0, hint: 'When a subscription ends, invite them to renew.' },
+  { name: 'Zoom reminder: 15 minutes before', event: 'webinar.reminder.15min', delayMin: 0, hint: 'Last call just before the session.' },
+  { name: 'Zoom follow-up: 15 minutes after', event: 'webinar.completed.all', delayMin: 15, hint: 'After the session ends, share the replay or next step.' },
+  { name: 'Win-back: 24 hours after expiry', event: 'subscription.expired', delayMin: 1440, hint: 'A day after a subscription ends, invite them back.' },
+  { name: 'Course 10% done', event: 'course.completed.10', delayMin: 0, hint: 'Encourage them after a first start.' },
+  { name: 'Course 50% done', event: 'course.completed.50', delayMin: 0, hint: 'Halfway there: keep them going.' },
+  { name: 'Course finished', event: 'course.completed.100', delayMin: 0, hint: 'Congratulate and offer the next course.' },
+  { name: 'Welcome new sign-up', event: 'user.signup', delayMin: 0, hint: 'Greet anyone who signs up, even before they buy.' },
+  { name: 'Refund started', event: 'order.refund.initiated', delayMin: 0, hint: 'Let them know the refund is on its way.' },
 ];
 const DELAYS = [{ v: 0, l: 'Right away' }, { v: 5, l: '5 min' }, { v: 60, l: '1 hour' }, { v: 1440, l: '1 day' }];
 const NEEDS_SERVICE = (e: string) => e.startsWith('order.') || e === 'subscription.expired' || e === 'account.free-mango-subscribed';
@@ -64,18 +75,7 @@ export function Automations({ seed }: { seed: Partial<Draft> | null }) {
     <View style={{ gap: 16 }}>
       <Section title="Automations" right={list.length ? <Button size="sm" title="New automation" onPress={() => setDraft(blank())} /> : undefined}>
         {rules.isLoading ? <Loading /> : list.length === 0 ? (
-          <View style={{ gap: 12 }}>
-            <Text tone="muted">Pick a ready-made automation to start from. You choose the approved template and turn it ON yourself; nothing is sent until you do.</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {RECIPES.map((r) => (
-                <Pressable key={r.name} onPress={() => setDraft({ ...blank(), name: r.name, event: r.event, delayMin: r.delayMin })} style={{ flexGrow: 1, flexBasis: 260, padding: 14, gap: 6, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(128,128,128,0.25)' }}>
-                  <Text weight="700">{r.name}</Text>
-                  <Text variant="caption" tone="muted">{r.hint}</Text>
-                  <Text variant="caption" weight="700" style={{ color: TM.orangeDark }}>Start from this →</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+          <Text tone="muted">Nothing set up yet. Pick a ready-made automation below, choose an approved template and turn it ON yourself. Nothing is sent until you do.</Text>
         ) : list.map((r) => (
           <Card key={r.id} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -97,6 +97,20 @@ export function Automations({ seed }: { seed: Partial<Draft> | null }) {
             </View>
           </Card>
         ))}
+      </Section>
+      <Section title="Ready-made automations">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {RECIPES.map((r) => {
+            const have = list.filter((x) => x.event === r.event).length;
+            return (
+              <Pressable key={r.name} onPress={() => setDraft({ ...blank(), name: r.name, event: r.event, delayMin: r.delayMin })} style={{ flexGrow: 1, flexBasis: 260, padding: 14, gap: 6, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(128,128,128,0.25)' }}>
+                <Text weight="700">{r.name}</Text>
+                <Text variant="caption" tone="muted">{r.hint}</Text>
+                <Text variant="caption" weight="700" style={{ color: TM.orangeDark }}>{have ? `${have} set up · add another →` : 'Set this up →'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Section>
 
       <Section title="What went out" right={failed ? <Button size="sm" variant="secondary" title={`Retry ${failed} failed`} onPress={async () => { const r = await tmRetryJobs(channelId!); toast(`${r.retried} queued again`); reload(); }} /> : undefined}>
