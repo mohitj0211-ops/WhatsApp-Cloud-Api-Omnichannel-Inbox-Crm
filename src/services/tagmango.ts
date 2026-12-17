@@ -63,7 +63,7 @@ export type TmStatus = {
   revenue: Record<string, number>;
   lastEvent: number | null;
   events24h: number;
-  probe: { at: number; report: { path: string; status: number; items: number; keys: string[] }[]; imported: { added: number; skipped: number; total: number } } | null;
+  probe: { at: number; running?: boolean; error?: string; report: { path: string; status: number; items: number; keys: string[] }[]; imported: { added: number; skipped: number; total: number } } | null;
   sendCap: { perHour: number; used: number };
 };
 export type TmService = { name: string; status: 'active' | 'expired' | 'pending' | 'failed' | 'refunded'; amount: number; currency: string; orderId: string; at: number };

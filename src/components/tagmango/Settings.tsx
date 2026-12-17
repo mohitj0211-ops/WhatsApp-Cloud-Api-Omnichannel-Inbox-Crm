@@ -57,9 +57,9 @@ export function Settings({ status }: { status: TmStatus }) {
             <Button size="sm" variant="secondary" title="Save key" loading={busy === 'key'} disabled={!bearer.trim() && host === status.host}
               onPress={() => run('key', async () => { put(await tmSettings(channelId!, { bearerKey: bearer.trim() || undefined, host: host.trim() })); setBearer(''); toast('Saved'); })} />
             <Button size="sm" title="Load existing customers" loading={busy === 'fill'} disabled={!status.bearer}
-              onPress={() => run('fill', async () => { const r = await tmBackfill(channelId!); await qc.invalidateQueries({ queryKey: ['tm', channelId] }); toast(`${r.imported.added} added`); })} />
+              onPress={() => run('fill', async () => { const r = await tmBackfill(channelId!); await qc.invalidateQueries({ queryKey: ['tm', channelId] }); toast(r.running ? 'Loading in the background' : `${r.imported.added} people added`); })} />
           </View>
-          {status.probe ? <Text variant="caption" tone="muted">Last load {ago(status.probe.at)}: {status.probe.imported.added} added, {status.probe.imported.skipped} already here.</Text> : null}
+          {status.probe ? <Text variant="caption" tone="muted">{status.probe.running ? `Loading from TagMango… ${status.probe.imported.added} people so far. You can leave this page.` : status.probe.error ? `Stopped: ${status.probe.error}` : `Last load ${ago(status.probe.at)}: ${status.probe.imported.added} people added.`}</Text> : null}
           {status.probe ? (
             <View style={{ gap: 2 }}>
               <Text variant="caption" weight="700" tone="muted">What TagMango answered</Text>
