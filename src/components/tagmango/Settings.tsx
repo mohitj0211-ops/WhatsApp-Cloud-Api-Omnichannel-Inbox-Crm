@@ -34,6 +34,10 @@ export function Settings({ status }: { status: TmStatus }) {
   const [csv, setCsv] = useState('');
   const [busy, setBusy] = useState('');
   const [details, setDetails] = useState(false);
+  const quiet = status.quiet ?? { on: false, from: 22, to: 8 };
+  const [qFrom, setQFrom] = useState(String(quiet.from));
+  const [qTo, setQTo] = useState(String(quiet.to));
+  const [fx, setFx] = useState<Record<string, string>>(Object.fromEntries(Object.entries(status.fx ?? {}).map(([k, v]) => [k, String(v)])));
   const put = (s: TmStatus) => qc.setQueryData(tmKeys.status(channelId), s);
   const run = async (what: string, fn: () => Promise<void>) => {
     setBusy(what);
@@ -87,6 +91,28 @@ export function Settings({ status }: { status: TmStatus }) {
         <Card style={{ gap: 10 }}>
           <Input label="Country code for numbers saved without one" value={status.defaultDial} onChangeText={() => {}} editable={false} />
           <Text variant="caption" tone="muted">Time zone for Zoom times in messages: {status.tz}</Text>
+        </Card>
+      </Section>
+
+      <Section title="Quiet hours">
+        <Card style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">Messages that come due during quiet hours wait and go out when they end. Hours are in {status.tz} (0–23).</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Input label="From hour" value={qFrom} onChangeText={setQFrom} keyboardType="number-pad" /></View>
+            <View style={{ flex: 1 }}><Input label="Until hour" value={qTo} onChangeText={setQTo} keyboardType="number-pad" /></View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title={quiet.on ? 'Save quiet hours' : 'Turn on quiet hours'} loading={busy === 'quiet'} onPress={() => run('quiet', async () => { put(await tmSettings(channelId, { quiet: { on: true, from: Number(qFrom), to: Number(qTo) } })); toast('Quiet hours saved'); })} />
+            {quiet.on ? <Button title="Turn off" variant="secondary" onPress={() => run('quiet', async () => { put(await tmSettings(channelId, { quiet: { on: false, from: Number(qFrom), to: Number(qTo) } })); toast('Quiet hours off'); })} /> : null}
+          </View>
+        </Card>
+      </Section>
+
+      <Section title="Exchange rates">
+        <Card style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">Used to show foreign payments in rupees. Rupees per one unit.</Text>
+          {Object.keys(fx).map((k) => <Input key={k} label={k} value={fx[k]} onChangeText={(v) => setFx({ ...fx, [k]: v })} keyboardType="decimal-pad" />)}
+          <Button title="Save rates" loading={busy === 'fx'} onPress={() => run('fx', async () => { put(await tmSettings(channelId, { fx: Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, Number(v)])) })); toast('Rates saved'); })} />
         </Card>
       </Section>
 

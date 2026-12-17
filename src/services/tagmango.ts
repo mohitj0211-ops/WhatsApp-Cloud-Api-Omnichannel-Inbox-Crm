@@ -59,6 +59,9 @@ export type TmStatus = {
   bearer: boolean;
   defaultDial: string;
   tz: string;
+  quiet?: { on: boolean; from: number; to: number };
+  quietNow?: boolean;
+  fx?: Record<string, number>;
   connectedAt: number | null;
   hooks: { ok: string[]; failed: string[] } | null;
   counts: { people: number; customers: number; leads: number; active: number; webinars: number; upcoming: number; rules: number; queued: number; sentToday: number; failed: number };
@@ -109,7 +112,7 @@ export const tmKeys = {
 export const tmStatus = (c: string) => call<TmStatus>(base(c));
 export const tmConnect = (c: string, b: { apiKey: string; host?: string; bearerKey?: string; defaultDial?: string }) => call<TmStatus>(`${base(c)}/connect`, b);
 export const tmDisconnect = (c: string, wipe = false) => call<TmStatus>(`${base(c)}/disconnect`, { wipe });
-export const tmSettings = (c: string, b: { bearerKey?: string; host?: string; tz?: string; defaultDial?: string }) => call<TmStatus>(`${base(c)}/settings`, b);
+export const tmSettings = (c: string, b: { bearerKey?: string; host?: string; tz?: string; defaultDial?: string; quiet?: { on: boolean; from: number; to: number }; fx?: Record<string, number> }) => call<TmStatus>(`${base(c)}/settings`, b);
 export const tmPeople = (c: string, f: TmFilter & { page?: number; limit?: number; sort?: string; dir?: string }) => call<{ total: number; page: number; rows: TmPerson[] }>(`${base(c)}/customers${qs(f)}`);
 export const tmPerson = (c: string, id: string) => call<TmPersonDetail>(`${base(c)}/customers/${id}`);
 export const tmTagPerson = (c: string, id: string, b: { add?: string[]; remove?: string[] }) => call<TmPerson>(`${base(c)}/customers/${id}/tags`, b);
