@@ -7,7 +7,7 @@ import { Card, Input, Text } from '@/components/ui';
 import { TM, TmButton as Button } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { tmBackfill, tmDisconnect, tmImport, tmKeys, tmSettings, type TmStatus } from '@/services/tagmango';
+import { tmBackfill, tmDisconnect, tmImport, tmKeys, tmPackTestAll, tmSettings, type TmStatus } from '@/services/tagmango';
 import { ago, Section, useTmChannel } from './ui';
 
 /** Very small CSV reader: header row, comma separated, quotes allowed. */
@@ -34,6 +34,7 @@ export function Settings({ status }: { status: TmStatus }) {
   const [csv, setCsv] = useState('');
   const [busy, setBusy] = useState('');
   const [details, setDetails] = useState(false);
+  const [testNums, setTestNums] = useState('');
   const quiet = status.quiet ?? { on: false, from: 22, to: 8 };
   const [qFrom, setQFrom] = useState(String(quiet.from));
   const [qTo, setQTo] = useState(String(quiet.to));
@@ -91,6 +92,21 @@ export function Settings({ status }: { status: TmStatus }) {
         <Card style={{ gap: 10 }}>
           <Input label="Country code for numbers saved without one" value={status.defaultDial} onChangeText={() => {}} editable={false} />
           <Text variant="caption" tone="muted">Time zone for Zoom times in messages: {status.tz}</Text>
+        </Card>
+      </Section>
+
+      <Section title="Test every message">
+        <Card style={{ gap: 10 }}>
+          <Text variant="caption" tone="muted">Sends all 16 messages once, with sample words, to the numbers below only (not to customers). Separate numbers with commas, with country code.</Text>
+          <Input label="Your numbers" value={testNums} onChangeText={setTestNums} placeholder="919876543210, 917000000000" />
+          <Button title="Send all 16 as a test" loading={busy === 'testall'} onPress={() => run('testall', async () => {
+            const numbers = testNums.split(/[,\s]+/).filter(Boolean);
+            if (!numbers.length) { void showAlert('Add a number', 'Type at least one WhatsApp number with its country code.'); return; }
+            const ok = await confirmAction({ title: 'Send test messages?', message: `This sends 16 messages to each of ${numbers.length} number${numbers.length > 1 ? 's' : ''}.`, confirmText: 'Send', cancelText: 'Cancel' });
+            if (!ok) return;
+            const r = await tmPackTestAll(channelId ?? '', numbers);
+            void showAlert('Test finished', `${r.sent} sent, ${r.failed} not sent.` + (r.failed ? '\n' + r.results.filter((x) => !x.ok).slice(0, 5).map((x) => `${x.message}: ${x.error}`).join('\n') : ''));
+          })} />
         </Card>
       </Section>
 

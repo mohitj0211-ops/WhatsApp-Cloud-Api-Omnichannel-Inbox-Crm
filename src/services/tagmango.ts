@@ -104,6 +104,7 @@ export const tmKeys = {
   webinar: (c: string | null, id: string) => ['tm', c, 'webinar', id] as const,
   rules: (c: string | null) => ['tm', c, 'rules'] as const,
   pack: (c: string | null) => ['tm', c, 'pack'] as const,
+  broadcasts: (c: string | null) => ['tm', c, 'broadcasts'] as const,
   jobs: (c: string | null) => ['tm', c, 'jobs'] as const,
   events: (c: string | null) => ['tm', c, 'events'] as const,
   person: (c: string | null, id: string) => ['tm', c, 'person', id] as const,
@@ -121,7 +122,7 @@ export const tmBulkTag = (c: string, filter: TmFilter, b: { add?: string[]; remo
 export const tmFilters = (c: string) => call<{ services: { name: string; active: number; expired: number; pending: number; failed: number; refunded: number; total: number }[]; tags: Record<string, number>; countries: Record<string, number>; vars: string[]; events: string[] }>(`${base(c)}/filters`);
 export type TmAnalytics = {
   range: { from: string; to: string }; signups: number; customers: number; sales: number; revenue: Record<string, number>;
-  messages: { sent: number; failed: number; queued: number; skipped: number };
+  messages: { sent: number; failed: number; queued: number; skipped: number; delivered?: number; read?: number; replied?: number };
   days: { d: string; signups: number; sales: number; sent: number; failed: number; revenue: Record<string, number> }[];
   countries: { code: string; n: number }[]; services: { name: string; sales: number; revenue: number; currency: string }[];
   automations: { name: string; sent: number; failed: number }[];
@@ -193,3 +194,7 @@ export const TM_EVENT_LABEL: Record<string, string> = {
   'webinar.zoom.assigned': 'A Zoom meeting is assigned',
   'subscription.expiring.1day': 'A subscription ends within 24 hours',
 };
+
+export const tmPackTestAll = (c: string, numbers: string[]) => call<{ sent: number; failed: number; results: { message: string; to: string; ok: boolean; error?: string }[] }>(`${base(c)}/pack/testall`, { numbers });
+export type TmBroadcast = { id: string; name: string; at: number; total: number; queued: number; sent: number; delivered: number; read: number; replied: number; failed: number };
+export const tmBroadcasts = (c: string) => call<{ rows: TmBroadcast[] }>(`${base(c)}/broadcasts`);

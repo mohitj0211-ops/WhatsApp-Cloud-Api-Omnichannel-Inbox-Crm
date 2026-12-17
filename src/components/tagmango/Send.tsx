@@ -7,12 +7,13 @@ import { Card, Input, Text } from '@/components/ui';
 import { TM, TmButton as Button } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { tmBroadcast, tmBroadcastPreview, tmKeys, tmPeople, type TmFilter, type TmTemplateRef } from '@/services/tagmango';
+import { tmBroadcast, tmBroadcastPreview, tmBroadcasts, tmKeys, tmPeople, type TmFilter, type TmTemplateRef } from '@/services/tagmango';
 import { TemplateBlock } from './Template';
 import { describeFilter, FilterEditor, Section, useTmChannel } from './ui';
 
 export function Send({ filter, setFilter, done }: { filter: TmFilter; setFilter: (f: TmFilter) => void; done: () => void }) {
   const channelId = useTmChannel();
+  const past = useQuery({ queryKey: tmKeys.broadcasts(channelId), queryFn: () => tmBroadcasts(channelId ?? ''), enabled: !!channelId, refetchInterval: 15000 });
   const qc = useQueryClient();
   const [tpl, setTpl] = useState<TmTemplateRef | null>(null);
   const [name, setName] = useState('');
@@ -73,6 +74,17 @@ export function Send({ filter, setFilter, done }: { filter: TmFilter; setFilter:
             <Button title={`Send to ${prev.recipients}`} onPress={send} loading={busy} disabled={!prev.recipients} />
           </Card>
         ) : null}
+      </Section>
+      <Section title="Sent so far">
+        {(past.data?.rows ?? []).length === 0 ? <Text variant="caption" tone="muted">Messages you send to many people will be listed here with how many were delivered, read and replied to.</Text> : null}
+        {(past.data?.rows ?? []).map((b) => (
+          <Card key={b.id} style={{ gap: 4 }}>
+            <Text weight="700">{b.name}</Text>
+            <Text variant="caption" tone="muted">{new Date(b.at).toLocaleString()} · {b.total} people{b.queued ? ` · ${b.queued} still waiting` : ''}</Text>
+            <Text variant="caption">Sent {b.sent} · Delivered {b.delivered} · Read {b.read} · Replied {b.replied}{b.failed ? ` · Not delivered ${b.failed}` : ''}</Text>
+          </Card>
+        ))}
+        <Text variant="caption" tone="muted">These go out from your own WhatsApp number through WhatsApp directly, so they are listed here and not in the WA Starbuz inbox or Campaigns page. A person’s reply does appear in the inbox.</Text>
       </Section>
     </View>
   );

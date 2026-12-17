@@ -86,6 +86,9 @@ export function Analytics() {
             <TmStat label="Sales" value={String(d.sales)} />
             <TmStat label="Revenue" value={moneyOf(d.revenue)} />
             <TmStat label="WhatsApp sent" value={String(d.messages.sent)} sub={d.messages.failed ? `${d.messages.failed} failed` : undefined} />
+            <TmStat label="Delivered" value={String(d.messages.delivered ?? 0)} sub={d.messages.sent ? `${Math.round(((d.messages.delivered ?? 0) / d.messages.sent) * 100)}% of sent` : undefined} />
+            <TmStat label="Read" value={String(d.messages.read ?? 0)} sub={d.messages.sent ? `${Math.round(((d.messages.read ?? 0) / d.messages.sent) * 100)}% of sent` : undefined} />
+            <TmStat label="Replied" value={String(d.messages.replied ?? 0)} />
             <TmStat label="Zoom attendance" value={`${d.workshops.rate}%`} sub={`${d.workshops.attended} of ${d.workshops.registrations} registered`} />
           </View>
           <Section title="Day by day" right={<TmSeg value={metric} options={METRICS.map((m) => ({ value: m.value, label: m.label }))} onChange={(v) => setMetric(v as Metric)} />}>
