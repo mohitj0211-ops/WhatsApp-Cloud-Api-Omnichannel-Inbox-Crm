@@ -4,8 +4,8 @@ import { ChevronDown, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Input, SearchField, Sheet, Text } from '@/components/ui';
-import { TM, TmButton, TmCheck, TmChip as Chip, TmTabs } from './tm';
+import { SearchField, Sheet, Text } from '@/components/ui';
+import { TM, TmButton, TmCheck, TmChip as Chip, TmDate, TmTabs } from './tm';
 import { tagmangoEnabled, tmFilters, tmKeys, tmStatus, tmWebinars, type TmFilter, type TmService } from '@/services/tagmango';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -110,6 +110,7 @@ function MultiList({ title, options, value, onChange, search, maxHeight = 200 }:
   );
 }
 
+const VALIDITY: [string, string][] = [['dated', 'Has an expiry date'], ['expiring7', 'Expires in 7 days'], ['expiring30', 'Expires in 30 days'], ['expired', 'Already expired'], ['lifetime', 'Lifetime']];
 const STATUSES = ['all', 'active', 'expired', 'pending', 'failed', 'refunded'];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -127,6 +128,8 @@ function pieces(f: TmFilter): { label: string; clear: Partial<TmFilter> }[] {
   if (f.country) out.push({ label: f.country, clear: { country: '' } });
   for (const n of f.countries ?? []) out.push({ label: n, clear: { countries: (f.countries ?? []).filter((x) => x !== n) } });
   if (f.from || f.to) out.push({ label: `Joined ${f.from || '…'} → ${f.to || '…'}`, clear: { from: '', to: '' } });
+  if (f.source && f.source !== 'all') out.push({ label: f.source === 'imported' ? 'Imported by CSV' : 'From TagMango', clear: { source: 'all' } });
+  for (const v of f.validity ?? []) out.push({ label: VALIDITY.find((x) => x[0] === v)?.[1] ?? v, clear: { validity: (f.validity ?? []).filter((x) => x !== v) } });
   if (f.noService) out.push({ label: 'Never purchased', clear: { noService: false } });
   return out;
 }
@@ -186,8 +189,8 @@ export function FilterEditor({ value, onChange, compact }: { value: TmFilter; on
           <View style={{ gap: 6 }}>
             <Text weight="700">Joined between</Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}><Input value={d.from ?? ''} onChangeText={(from) => dset({ from })} placeholder="From (2026-01-31)" /></View>
-              <View style={{ flex: 1 }}><Input value={d.to ?? ''} onChangeText={(to) => dset({ to })} placeholder="To (2026-12-31)" /></View>
+              <TmDate label="From" value={d.from ?? ''} onChange={(from) => dset({ from })} max={d.to || undefined} />
+              <TmDate label="To" value={d.to ?? ''} onChange={(to) => dset({ to })} min={d.from || undefined} />
             </View>
           </View>
           <MultiList title="Services" search options={services.map((s) => ({ value: s.name, label: s.name, hint: `${s.active} active` }))} value={d.services ?? []} onChange={(services) => dset({ services, service: '' })} maxHeight={240} />
@@ -197,10 +200,25 @@ export function FilterEditor({ value, onChange, compact }: { value: TmFilter; on
               {STATUSES.map((s) => <Chip key={s} label={s === 'all' ? 'Any' : cap(s)} selected={(d.status ?? 'all') === s} onPress={() => dset({ status: s })} small />)}
             </View>
           </View>
+          <View style={{ gap: 6 }}>
+            <Text weight="700">Validity of the service</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {VALIDITY.map(([v, l]) => {
+                const on = (d.validity ?? []).includes(v);
+                return <Chip key={v} label={l} selected={on} small onPress={() => dset({ validity: on ? (d.validity ?? []).filter((x) => x !== v) : [...(d.validity ?? []), v] })} />;
+              })}
+            </View>
+          </View>
           <MultiList title="Leave out people who own" search options={services.map((s) => ({ value: s.name, label: s.name }))} value={d.exclude ?? []} onChange={(exclude) => dset({ exclude })} maxHeight={180} />
           <PickField label="Zoom session" value={d.webinar ?? ''} placeholder="Any session" clearLabel="Any session" options={(wq.data?.rows ?? []).map((w) => ({ value: w.id, label: w.title || w.id, hint: `${w.registrants} registered` }))} onPick={(webinar) => dset({ webinar })} />
           <MultiList title="Countries" options={countries.map(([c, n]) => ({ value: c, label: c, hint: String(n) }))} value={d.countries ?? []} onChange={(c) => dset({ countries: c, country: '' })} maxHeight={160} />
           {tags.length ? <MultiList title="Tags" options={tags.map(([t, n]) => ({ value: t, label: t, hint: String(n) }))} value={d.tags ?? []} onChange={(t) => dset({ tags: t, tag: '' })} maxHeight={160} /> : null}
+          <View style={{ gap: 6 }}>
+            <Text weight="700">Customer source</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {([['all', 'Any'], ['organic', 'From TagMango'], ['imported', 'Imported by CSV']] as const).map(([v, l]) => <Chip key={v} label={l} selected={(d.source ?? 'all') === v} small onPress={() => dset({ source: v })} />)}
+            </View>
+          </View>
           <Pressable onPress={() => dset({ noService: !d.noService })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <TmCheck on={!!d.noService} onPress={() => dset({ noService: !d.noService })} />
             <Text style={{ flex: 1 }}>Only people who never purchased</Text>

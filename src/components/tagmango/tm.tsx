@@ -1,5 +1,5 @@
 /** TagMango look for the Tag Mango product: their orange, black buttons, Poppins, solid status pills, table lists. */
-import { useEffect, type ReactNode } from 'react';
+import { createElement, useEffect, type ReactNode } from 'react';
 import { Check, Minus } from 'lucide-react-native';
 import { ActivityIndicator, Platform, Pressable, ScrollView, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -164,4 +164,22 @@ export function TmTableHead({ cols, lead }: { cols: { label: string; flex: numbe
 export function TmTable({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.surface, overflow: 'hidden', ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(16,24,40,0.04), 0 6px 20px rgba(16,24,40,0.05)' } as object) : null) }}>{children}</View>;
+}
+
+/** A date box: the browser's own calendar on the web, plain typing elsewhere. Value is YYYY-MM-DD. */
+export function TmDate({ label, value, onChange, min, max }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text variant="caption" tone="muted">{label}</Text>
+      {Platform.OS === 'web' ? createElement('input', {
+        type: 'date', value, min, max, onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+        style: { height: 44, borderRadius: 12, border: `1px solid ${colors.border}`, padding: '0 12px', fontSize: 15, background: colors.surface, color: colors.text, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit' },
+      }) : (
+        <View style={{ height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', paddingHorizontal: 12 }}>
+          <Text tone={value ? 'default' : 'faint'}>{value || 'YYYY-MM-DD'}</Text>
+        </View>
+      )}
+    </View>
+  );
 }

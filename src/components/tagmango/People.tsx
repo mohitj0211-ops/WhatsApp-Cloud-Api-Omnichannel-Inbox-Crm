@@ -86,7 +86,7 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
         <EmptyState title="Nobody here yet" body="People appear when TagMango reports a signup, a lead or a purchase. Change the filters, or bring in existing customers from Settings." />
       ) : (
         <TmTable>
-          {desktop ? <TmTableHead lead={<View style={{ width: 38 }}><TmCheck on={pageAll || everyone} partial={pageSome} onPress={flipPage} /></View>} cols={[{ label: 'Customer', flex: 2.2 }, { label: 'Contact', flex: 2.4 }, { label: 'Service', flex: 2.6 }, { label: 'Status', flex: 1.2 }, { label: 'Tags', flex: 1.6 }]} /> : null}
+          {desktop ? <TmTableHead lead={<View style={{ width: 38 }}><TmCheck on={pageAll || everyone} partial={pageSome} onPress={flipPage} /></View>} cols={[{ label: 'Customer', flex: 2.2 }, { label: 'Contact', flex: 2.4 }, { label: 'Service', flex: 2.4 }, { label: 'Expires', flex: 1.3 }, { label: 'Status', flex: 1.1 }, { label: 'Tags', flex: 1.4 }]} /> : null}
           {rows.map((p, i) => <Row key={p.id} p={p} first={i === 0} wide={desktop} on={everyone || sel.includes(p.id)} onTick={() => flip(p.id)} onPress={() => setOpen(p.id)} />)}
         </TmTable>
       )}
@@ -109,6 +109,13 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
   );
 }
 
+function Expiry({ s }: { s?: TmPerson['services'][number] }) {
+  if (s?.lifetime) return <Text variant="caption" tone="muted">Lifetime</Text>;
+  if (!s?.expiresAt) return <Text variant="caption" tone="faint">—</Text>;
+  const left = s.expiresAt - new Date().getTime();
+  return <Text variant="caption" style={{ color: left < 0 ? TM.red : left < 30 * 86400000 ? TM.amber : undefined }}>{new Date(s.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>;
+}
+
 function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: boolean; wide: boolean; on: boolean; onTick: () => void; onPress: () => void }) {
   const live = p.services.find((s) => s.status === 'active') ?? p.services[0];
   const pill = live ? <TmPill label={live.status} kind={live.status} /> : <TmPill label={p.kind === 'customer' ? 'Customer' : 'Lead'} kind={p.kind === 'customer' ? 'active' : 'pending'} />;
@@ -128,12 +135,15 @@ function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: bool
           <Text variant="caption" numberOfLines={1}>{p.phone ? `+${p.phone}` : '—'}</Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>{p.email}</Text>
         </View>
-        <View style={{ flex: 2.6 }}>
+        <View style={{ flex: 2.4 }}>
           <Text variant="caption" weight="600" numberOfLines={2}>{live ? live.name : '—'}</Text>
           {p.services.length > 1 ? <Text variant="micro" tone="faint">+{p.services.length - 1} more</Text> : null}
         </View>
-        <View style={{ flex: 1.2 }}>{pill}</View>
-        <View style={{ flex: 1.6, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        <View style={{ flex: 1.3 }}>
+          <Expiry s={live} />
+        </View>
+        <View style={{ flex: 1.1 }}>{pill}</View>
+        <View style={{ flex: 1.4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {p.tags.slice(0, 3).map((t) => <Chip key={t} label={t} tone="accent" small />)}
         </View>
       </Pressable>
