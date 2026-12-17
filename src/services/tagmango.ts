@@ -155,8 +155,9 @@ export const tmTestRule = (c: string, id: string, number: string, name?: string)
 export const tmJobs = (c: string) => call<{ rows: TmJob[] }>(`${base(c)}/jobs`);
 export const tmCancelJob = (c: string, id: string) => call<{ ok: boolean }>(`${base(c)}/jobs/${id}/cancel`, {});
 export const tmRetryJobs = (c: string) => call<{ retried: number }>(`${base(c)}/jobs/retry`, {});
-export const tmBroadcastPreview = (c: string, filter: TmFilter, template: TmTemplateRef) => call<{ recipients: number; optedOut: number; sample: string[]; preview: string[] }>(`${base(c)}/broadcast`, { filter, template, dryRun: true });
-export const tmBroadcast = (c: string, filter: TmFilter, template: TmTemplateRef, name: string) => call<{ queued: number; optedOut: number; batch: string }>(`${base(c)}/broadcast`, { filter, template, name, dryRun: false });
+export type TmExtra = { n: string; name: string };
+export const tmBroadcastPreview = (c: string, filter: TmFilter, template: TmTemplateRef, extra: TmExtra[] = []) => call<{ recipients: number; optedOut: number; sample: string[]; preview: string[] }>(`${base(c)}/broadcast`, { filter, template, extra, dryRun: true });
+export const tmBroadcast = (c: string, filter: TmFilter, template: TmTemplateRef, name: string, extra: TmExtra[] = []) => call<{ queued: number; optedOut: number; batch: string }>(`${base(c)}/broadcast`, { filter, template, name, extra, dryRun: false });
 export const tmImport = (c: string, rows: Record<string, string>[]) => call<{ added: number; skipped: number; total: number }>(`${base(c)}/import`, { rows });
 export const tmBackfill = (c: string) => call<NonNullable<TmStatus['probe']>>(`${base(c)}/backfill`, {});
 export const tmSimulate = (c: string, event: string, body: Record<string, unknown>) => call<{ understood: Record<string, string>; rules: { id: string; name: string; delayMin: number; params: string[] }[] }>(`${base(c)}/simulate`, { event, body });

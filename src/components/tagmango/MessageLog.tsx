@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Card, Input, Text } from '@/components/ui';
-import { TM, TmButton as Button, TmChip as Chip, TmDrawer as Sheet, TmEmpty as EmptyState, TmLoading as Loading, TmPill } from './tm';
+import { TM, TmButton as Button, TmChip as Chip, TmDate, TmDrawer as Sheet, TmEmpty as EmptyState, TmLoading as Loading, TmPill } from './tm';
 import { tmKeys, tmMessages, type TmLogRow, type TmLogState } from '@/services/tagmango';
 import { ago, Section, useTmChannel } from './ui';
 
@@ -19,9 +19,9 @@ const maskErr = (e: string) => (e === 'opted_out' ? 'The person opted out of mes
 
 export function MessageLog() {
   const channelId = useTmChannel();
-  const [f, setF] = useState<{ page: number; status: string; rule: string; q: string }>({ page: 1, status: '', rule: '', q: '' });
+  const [f, setF] = useState<{ page: number; status: string; rule: string; q: string; from: string; to: string }>({ page: 1, status: '', rule: '', q: '', from: '', to: '' });
   const [open, setOpen] = useState<TmLogRow | null>(null);
-  const q = useQuery({ queryKey: tmKeys.messages(channelId, f), queryFn: () => tmMessages(channelId!, f), enabled: !!channelId, refetchInterval: 10000 });
+  const q = useQuery({ queryKey: tmKeys.messages(channelId, f), queryFn: () => tmMessages(channelId!, { ...f, from: f.from || undefined, to: f.to || undefined }), enabled: !!channelId, refetchInterval: 10000 });
   const d = q.data;
   const pages = Math.max(1, Math.ceil((d?.total ?? 0) / 30));
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, page: 1, ...p }));
@@ -29,7 +29,12 @@ export function MessageLog() {
     <View style={{ gap: 14 }}>
       <Section title="Message log">
         <Text variant="caption" tone="muted">Every message sent by an automation or from the Send tab, newest first. Updates by itself.</Text>
-        <Input label="Search" value={f.q} onChangeText={(v) => set({ q: v })} placeholder="Name, number or automation" />
+        <Input label="Search" value={f.q} onChangeText={(v) => set({ q: v })} placeholder="Type a name, a phone number or an automation" keyboardType="default" />
+        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <TmDate label="From date" value={f.from} onChange={(v) => set({ from: v })} />
+          <TmDate label="To date" value={f.to} onChange={(v) => set({ to: v })} />
+          {f.from || f.to || f.rule || f.status || f.q ? <Button title="Clear filters" variant="secondary" size="sm" onPress={() => setF({ page: 1, status: '', rule: '', q: '', from: '', to: '' })} /> : null}
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {STATES.map((s) => (
             <Chip key={s.value || 'all'} small label={s.value && d?.counts?.[s.value as TmLogState] ? `${s.label} · ${d.counts[s.value as TmLogState]}` : s.label} selected={f.status === s.value} onPress={() => set({ status: s.value })} />

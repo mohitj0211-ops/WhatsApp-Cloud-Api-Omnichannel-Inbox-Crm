@@ -32,6 +32,7 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useCan, useCanAny } from '@/stores/auth';
 import { RequireCan } from '@/components/RequireCan';
+import { SourceSwitch } from '@/components/tagmango/SourceSwitch';
 import { TagMangoContacts } from '@/components/tagmango/ContactsView';
 import { useTagmangoNumbers } from '@/hooks/useTagmangoNumbers';
 
@@ -689,7 +690,7 @@ export default function LeadsScreenGate() {
      <View style={{ flex: 1 }}>
       {tm.connected ? (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, alignItems: 'flex-start' }}>
-          <SegmentedControl value={src} onChange={(v: 'wa' | 'tm') => setSrc(v)} options={[{ value: 'wa', label: 'WhatsApp contacts' }, { value: 'tm', label: `TagMango (${tm.count})` }]} />
+          <SourceSwitch value={src} onChange={setSrc} waLabel="WA Starbuz contacts" tmLabel={`TagMango contacts (${tm.count})`} />
         </View>
       ) : null}
       {src === 'tm' && tm.connected ? (

@@ -138,7 +138,8 @@ function KindIcon({ tpl }: { tpl: Template }) {
   );
 }
 
-export function TemplateLibrary({ channelId }: { channelId: string }) {
+/** `scope`: 'tm' = only the TagMango templates (sb_tm_…), 'wa' = everything else, undefined = all. */
+export function TemplateLibrary({ channelId, scope }: { channelId: string; scope?: 'tm' | 'wa' }) {
   // What the role allows with templates (owners: everything).
   const can = { create: useCan(P.templates.create), update: useCan(P.templates.update), delete: useCan(P.templates.delete) };
   const { t } = useTranslation();
@@ -186,10 +187,11 @@ export function TemplateLibrary({ channelId }: { channelId: string }) {
   const inFolder = useMemo(
     () =>
       data.filter((x) => {
+        if (scope && x.name.startsWith('sb_tm_') !== (scope === 'tm')) return false;
         const f = templateFolder(x);
         return folder.kind === 'all' || (folder.kind === 'unfiled' ? !f : f === folder.name);
       }),
-    [data, folder],
+    [data, folder, scope],
   );
   const statusCount = (s: StatusFilter) => (s === 'all' ? inFolder.length : inFolder.filter((x) => x.status === s).length);
 

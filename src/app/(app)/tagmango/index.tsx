@@ -1,4 +1,5 @@
 /** The Tag Mango product: its own dashboard and its own CRM, kept apart from the WhatsApp contacts. */
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -34,7 +35,8 @@ export default function TagMangoScreen() {
   const channelName = channels.data?.find((c) => c.id === channelId)?.name ?? cfg.channelName;
   useTmFont();
   const st = useTmStatus();
-  const [tab, setTab] = useState<Tab>('overview');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(TABS.some((x) => x.value === params.tab) ? (params.tab as Tab) : 'overview');
   const [filter, setFilter] = useState<TmFilter>({ kind: 'all' });
   const [seed, setSeed] = useState<{ event?: string; webinar?: string } | null>(null);
   const goTab = (t: Tab) => { if (t !== 'automations') setSeed(null); setTab(t); };

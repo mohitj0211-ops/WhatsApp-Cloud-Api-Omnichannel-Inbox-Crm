@@ -20,6 +20,9 @@ import { ALL_CHANNELS, ChannelSwitcher, useSetDefaultChannel } from '@/component
 import { campaignKeys } from '@/components/campaigns/shared';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { RequireCan } from '@/components/RequireCan';
+import { TagMangoCampaigns } from '@/components/tagmango/CampaignsView';
+import { SourceSwitch } from '@/components/tagmango/SourceSwitch';
+import { useTagmangoNumbers } from '@/hooks/useTagmangoNumbers';
 import { Button, EmptyState, Hero, HeroButton, Row, SearchField, Text, UnderlineTabs } from '@/components/ui';
 import { useWaChannels } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -364,9 +367,18 @@ const styles = StyleSheet.create({
 
 /** Members whose role can't open this page get a short explanation instead. */
 export default function CampaignsScreenGate() {
+  const tm = useTagmangoNumbers();
+  const [src, setSrc] = useState<'wa' | 'tm'>('wa');
   return (
     <RequireCan any={[P.campaigns.list]}>
-      <CampaignsScreen />
+      <View style={{ flex: 1 }}>
+        {tm.connected ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 }}>
+            <SourceSwitch value={src} onChange={setSrc} waLabel="WA Starbuz campaigns" tmLabel="TagMango broadcasts" />
+          </View>
+        ) : null}
+        {src === 'tm' && tm.connected ? <TagMangoCampaigns /> : <View style={{ flex: 1 }}><CampaignsScreen /></View>}
+      </View>
     </RequireCan>
   );
 }
