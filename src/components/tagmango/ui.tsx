@@ -7,10 +7,17 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SearchField, Text } from '@/components/ui';
 import { TM, TmButton, TmCheck, TmChip as Chip, TmDate, TmSeg, TmTabs, TmDrawer as Sheet } from './tm';
 import { tagmangoEnabled, tmFilters, tmKeys, tmStatus, tmWebinars, type TmFilter, type TmService } from '@/services/tagmango';
-import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { useAccountsStore } from '@/stores/accounts';
+import { useWhatsAppConfig, useWhatsAppStore } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export const useTmChannel = () => useWhatsAppConfig().channelId;
+/** The WhatsApp number TagMango works on: the one picked for TagMango, else the dashboard's default. */
+export const useTmChannel = () => { const c = useWhatsAppConfig(); return c.tagmangoChannelId || c.channelId; };
+export const useSetTmChannel = () => {
+  const acct = useAccountsStore((s) => s.activeId);
+  const set = useWhatsAppStore((s) => s.set);
+  return (id: string) => { if (acct) set(acct, { tagmangoChannelId: id }); };
+};
 
 export const useTmStatus = () => {
   const channelId = useTmChannel();

@@ -17,6 +17,7 @@ import { Tabs, useTmStatus } from '@/components/tagmango/ui';
 import { Webinars } from '@/components/tagmango/Webinars';
 import { Screen } from '@/components/ui';
 import { tagmangoEnabled, type TmFilter } from '@/services/tagmango';
+import { useWaChannels } from '@/hooks/queries';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
 type Tab = 'overview' | 'analytics' | 'people' | 'segments' | 'services' | 'webinars' | 'automations' | 'send' | 'settings';
@@ -26,7 +27,10 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 export default function TagMangoScreen() {
-  const { channelId, channelName } = useWhatsAppConfig();
+  const cfg = useWhatsAppConfig();
+  const channelId = cfg.tagmangoChannelId || cfg.channelId;
+  const channels = useWaChannels();
+  const channelName = channels.data?.find((c) => c.id === channelId)?.name ?? cfg.channelName;
   useTmFont();
   const st = useTmStatus();
   const [tab, setTab] = useState<Tab>('overview');

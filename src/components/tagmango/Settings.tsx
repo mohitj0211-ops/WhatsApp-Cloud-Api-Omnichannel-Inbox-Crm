@@ -1,3 +1,4 @@
+import { ChannelPicker } from './ChannelPicker';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -42,11 +43,14 @@ export function Settings({ status }: { status: TmStatus }) {
 
   return (
     <View style={{ gap: 16 }}>
+      <Section title="WhatsApp number">
+        <ChannelPicker />
+      </Section>
       <Section title="Connection">
         <Card style={{ gap: 6 }}>
           <Text>Connected {ago(status.connectedAt)} · key {status.keyHint}</Text>
           <Text variant="caption" tone="muted">{status.hooks ? `${status.hooks.ok.length} live updates on${status.hooks.failed.length ? `, ${status.hooks.failed.length} could not be switched on` : ''}.` : ''}</Text>
-          <Text variant="caption" tone="muted">Messages go from this WhatsApp number: the channel selected at the top. Replies from people land in that number’s inbox.</Text>
+          <Text variant="caption" tone="muted">Messages go from the WhatsApp number selected above. Replies from people land in that number’s inbox.</Text>
         </Card>
       </Section>
 

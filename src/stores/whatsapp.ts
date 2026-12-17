@@ -15,6 +15,8 @@ export type WhatsAppConfig = {
   /** CPaaS channel id used for sends by default. */
   channelId: string | null;
   channelName: string;
+  /** The number TagMango messages go out from, when different from the default. */
+  tagmangoChannelId?: string | null;
 };
 
 /** How one template variable gets its value: a contact field, or typed text that may embed `[[field]]` tokens. */

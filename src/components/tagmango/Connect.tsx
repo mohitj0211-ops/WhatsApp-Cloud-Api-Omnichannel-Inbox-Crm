@@ -1,4 +1,5 @@
 /** First screen of the product: paste the TagMango key; everything else follows from the webhooks. */
+import { ChannelPicker } from './ChannelPicker';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -34,8 +35,11 @@ export function Connect() {
 
   return (
     <View style={{ gap: 14 }}>
+      <Text variant="h3">Step 1: choose the WhatsApp number</Text>
+      <ChannelPicker showTemplates={false} />
+      <Text variant="caption" tone="muted">When you connect in step 2, we send 16 ready-made messages to WhatsApp for approval on the number selected above.</Text>
       <Card style={{ gap: 12 }}>
-        <Text variant="h3">Connect your TagMango</Text>
+        <Text variant="h3">Step 2: connect your TagMango</Text>
         <Text tone="muted">Paste your TagMango key once. From then on customers, leads, services and Zoom sessions arrive here by themselves, and you can message them from your own WhatsApp number.</Text>
         <View style={{ gap: 4 }}>
           <Text variant="caption" weight="700">Where to find it</Text>
