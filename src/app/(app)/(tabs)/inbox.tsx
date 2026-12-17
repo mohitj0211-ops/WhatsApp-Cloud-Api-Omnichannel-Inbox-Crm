@@ -53,6 +53,7 @@ import { PhoneInput } from '@/components/ui/PhoneInput';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { ContactChips } from '@/components/leads/ContactChips';
 import { useTags, useTeam, useWaChannels } from '@/hooks/queries';
+import { useTagmangoNumbers } from '@/hooks/useTagmangoNumbers';
 import { useChannels } from '@/hooks/channels';
 import { channelColor, channelName, channelType } from '@/services/crm/channels';
 import { ChatActionsSheet } from '@/components/inbox/ChatActionsSheet';
@@ -79,7 +80,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
 import { useCan, usePermissionsSettled } from '@/stores/auth';
 
-type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'closed' | 'archived' | 'broadcasts';
+type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'closed' | 'archived' | 'broadcasts' | 'tagmango';
 /** Views the live list can't answer (who a chat is assigned to, archived ones): asked of the server. */
 type DateRange = 'all' | 'today' | '7d' | '30d' | 'custom';
 const RANGES: DateRange[] = ['all', 'today', '7d', '30d', 'custom'];
@@ -117,6 +118,7 @@ const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'closed', 'archived'];
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
 const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'closed', 'archived', 'broadcasts'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
+const TM_ORANGE = '#F2681C';
 
 /** Hover state from a Pressable's style callback (web only). */
 const hov = (st: object) => !!(st as { hovered?: boolean }).hovered;
@@ -213,6 +215,8 @@ function InboxBody() {
   // Desktop filter column: chats on these channels (DoubleTick's "Filter by Channels").
   const [chans, setChans] = useState<string[]>([]);
   const waChannels = useWaChannels();
+  const tm = useTagmangoNumbers();
+  const isTm = (c: Chat) => !!tm.find(identifierOf(c));
   const allChannels = useChannels();
   const channelList = (() => {
     const map = new Map<string, { id: string; label: string; kind: string; color?: string }>();
@@ -414,7 +418,9 @@ function InboxBody() {
         ? needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id])
         : filter === 'unread'
         ? (c.chat_metadata?.unread ?? 0) > 0 || c.chat_metadata?.marked_as_unread
-        : filter === 'open'
+        : filter === 'tagmango'
+          ? isTm(c)
+          : filter === 'open'
           ? !c.chat_metadata?.closed && !c.chat_metadata?.marked_as_done
           : filter === 'closed'
             ? !!(c.chat_metadata?.closed || c.chat_metadata?.marked_as_done)
@@ -434,6 +440,7 @@ function InboxBody() {
       needs: live.filter((c) => needsReply(c, inbox.threads[c.id], inbox.lasts?.[c.id])).length,
       unread: live.filter((c) => (c.chat_metadata?.unread ?? 0) > 0 || c.chat_metadata?.marked_as_unread).length,
       unassigned: live.filter((c) => !c.agent).length,
+      tagmango: tm.connected ? live.filter(isTm).length : 0,
     };
   })();
 
@@ -662,8 +669,8 @@ function InboxBody() {
                     {quickCount ? ` · ${quickCount}` : ''}
                   </Text>
                 </Pressable>
-                {TABS.map((f) => {
-                  const n = f === 'needs' ? counts.needs : f === 'unread' ? counts.unread : 0;
+                {(tm.connected ? [...TABS, 'tagmango' as Filter] : TABS).map((f) => {
+                  const n = f === 'needs' ? counts.needs : f === 'unread' ? counts.unread : f === 'tagmango' ? counts.tagmango : 0;
                   return <Chip key={f} small label={n ? `${t(viewLabel(f))} · ${n}` : t(viewLabel(f))} selected={filter === f} onPress={() => pickFilter(f)} />;
                 })}
               </ScrollView>
@@ -725,6 +732,11 @@ function InboxBody() {
                     <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontWeight: flagged ? '700' : '500' }}>
                       {nameOf(c)}
                     </Text>
+                    {tm.find(identifierOf(c)) ? (
+                      <View style={[styles.pill, { backgroundColor: '#FDEBDD', marginHorizontal: 4 }]}>
+                        <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#B84305' }}>TagMango</Text>
+                      </View>
+                    ) : null}
                     {c.chat_metadata?.blocked?.incoming || c.chat_metadata?.blocked?.outgoing ? (
                       <Ban size={13} color={colors.danger} style={{ marginHorizontal: 4 }} />
                     ) : null}
@@ -1175,6 +1187,7 @@ function InboxBody() {
     { f: 'needs', label: t('inbox.awaitingReply'), n: counts.needs, icon: <MessageSquareDot size={14} color={colors.textFaint} /> },
     { f: 'unread', label: t('inbox.filter.unread'), n: counts.unread },
     { f: 'all', label: t('inbox.filter.all') },
+    ...(tm.connected ? [{ f: 'tagmango' as Filter, label: 'TagMango', n: counts.tagmango }] : []),
   ];
   const groups: { sc: 'all' | 'me' | 'none'; label: string; icon: (c: string) => React.ReactNode }[] = [
     { sc: 'all', label: t('inbox.allChats'), icon: (c) => <MessageCircle size={17} color={c} /> },

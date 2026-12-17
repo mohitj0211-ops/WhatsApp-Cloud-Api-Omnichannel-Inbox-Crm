@@ -13,6 +13,7 @@ import { Send } from '@/components/tagmango/Send';
 import { Services } from '@/components/tagmango/Services';
 import { Settings } from '@/components/tagmango/Settings';
 import { TmBanner, TmEmpty as EmptyState, TmLoading as Loading, tmRoot, useTmFont } from '@/components/tagmango/tm';
+import { MessageLog } from '@/components/tagmango/MessageLog';
 import { Tabs, useTmStatus } from '@/components/tagmango/ui';
 import { Webinars } from '@/components/tagmango/Webinars';
 import { Screen } from '@/components/ui';
@@ -20,10 +21,10 @@ import { tagmangoEnabled, type TmFilter } from '@/services/tagmango';
 import { useWaChannels } from '@/hooks/queries';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
-type Tab = 'overview' | 'analytics' | 'people' | 'segments' | 'services' | 'webinars' | 'automations' | 'send' | 'settings';
+type Tab = 'overview' | 'analytics' | 'people' | 'segments' | 'services' | 'webinars' | 'automations' | 'log' | 'send' | 'settings';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'overview', label: 'Overview' }, { value: 'analytics', label: 'Analytics' }, { value: 'people', label: 'People' }, { value: 'segments', label: 'Segments' }, { value: 'services', label: 'Services' },
-  { value: 'webinars', label: 'Zoom sessions' }, { value: 'automations', label: 'Automations' }, { value: 'send', label: 'Send' }, { value: 'settings', label: 'Settings' },
+  { value: 'webinars', label: 'Zoom sessions' }, { value: 'automations', label: 'Automations' }, { value: 'log', label: 'Message log' }, { value: 'send', label: 'Send' }, { value: 'settings', label: 'Settings' },
 ];
 
 export default function TagMangoScreen() {
@@ -59,6 +60,7 @@ export default function TagMangoScreen() {
         {tab === 'services' ? <Services open={toPeople} message={toSend} /> : null}
         {tab === 'webinars' ? <Webinars message={toSend} automate={(webinar) => { setSeed({ event: 'webinar.registered', webinar }); setTab('automations'); }} /> : null}
         {tab === 'automations' ? <Automations seed={seed} /> : null}
+        {tab === 'log' ? <MessageLog /> : null}
         {tab === 'send' ? <Send filter={filter} setFilter={setFilter} done={() => goTab('automations')} /> : null}
         {tab === 'settings' ? <Settings status={s} /> : null}
       </View>

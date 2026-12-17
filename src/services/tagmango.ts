@@ -104,6 +104,8 @@ export const tmKeys = {
   webinar: (c: string | null, id: string) => ['tm', c, 'webinar', id] as const,
   rules: (c: string | null) => ['tm', c, 'rules'] as const,
   pack: (c: string | null) => ['tm', c, 'pack'] as const,
+  messages: (c: string | null, f: unknown) => ['tm', c, 'messages', f] as const,
+  numbers: (c: string | null) => ['tm', c, 'numbers'] as const,
   broadcasts: (c: string | null) => ['tm', c, 'broadcasts'] as const,
   jobs: (c: string | null) => ['tm', c, 'jobs'] as const,
   events: (c: string | null) => ['tm', c, 'events'] as const,
@@ -198,3 +200,14 @@ export const TM_EVENT_LABEL: Record<string, string> = {
 export const tmPackTestAll = (c: string, numbers: string[]) => call<{ sent: number; failed: number; results: { message: string; to: string; ok: boolean; error?: string }[] }>(`${base(c)}/pack/testall`, { numbers });
 export type TmBroadcast = { id: string; name: string; at: number; total: number; queued: number; sent: number; delivered: number; read: number; replied: number; failed: number };
 export const tmBroadcasts = (c: string) => call<{ rows: TmBroadcast[] }>(`${base(c)}/broadcasts`);
+
+export type TmLogState = 'queued' | 'sent' | 'delivered' | 'read' | 'replied' | 'failed' | 'skipped';
+export type TmLogRow = { id: string; at: number; due: number; rule: string; by: string; n: string; name: string; state: TmLogState; tries: number; err: string; template: string; text: string; vars: Record<string, string>; deliveredAt: number; readAt: number; repliedAt: number };
+export type TmLogQuery = { page: number; status?: string; rule?: string; q?: string; from?: string; to?: string };
+export const tmMessages = (c: string, f: TmLogQuery) => {
+  const p = new URLSearchParams({ page: String(f.page), limit: '30' });
+  for (const k of ['status', 'rule', 'q', 'from', 'to'] as const) if (f[k]) p.set(k, f[k] as string);
+  return call<{ total: number; page: number; counts: Partial<Record<TmLogState, number>>; rules: string[]; rows: TmLogRow[] }>(`${base(c)}/messages?${p}`);
+};
+export type TmNumberRow = { k: string; n: string; c: 0 | 1; s: string };
+export const tmNumbers = (c: string) => call<{ connected: boolean; rows: TmNumberRow[] }>(`${base(c)}/numbers`);

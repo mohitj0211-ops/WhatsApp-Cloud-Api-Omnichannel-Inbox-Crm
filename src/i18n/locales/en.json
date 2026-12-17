@@ -543,7 +543,8 @@
       "unassigned": "Unassigned",
       "needs": "Needs reply",
       "closed": "Closed",
-      "broadcasts": "Broadcasts"
+      "broadcasts": "Broadcasts",
+      "tagmango": "TagMango"
     },
     "empty": "No chats yet",
     "emptyBody": "New WhatsApp conversations appear here as they arrive.",

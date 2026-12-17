@@ -32,6 +32,8 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useCan, useCanAny } from '@/stores/auth';
 import { RequireCan } from '@/components/RequireCan';
+import { TagMangoContacts } from '@/components/tagmango/ContactsView';
+import { useTagmangoNumbers } from '@/hooks/useTagmangoNumbers';
 
 const hex = (c?: string) => !!c && /^#[0-9a-f]{6}$/i.test(c);
 const PAGE_SIZES = [50, 100, 200, 500] as const;
@@ -680,9 +682,22 @@ const styles = StyleSheet.create({
 
 /** Members whose role can't open this page get a short explanation instead. */
 export default function LeadsScreenGate() {
+  const tm = useTagmangoNumbers();
+  const [src, setSrc] = useState<'wa' | 'tm'>('wa');
   return (
     <RequireCan any={[P.contacts.list]}>
-      <LeadsScreen />
+     <View style={{ flex: 1 }}>
+      {tm.connected ? (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, alignItems: 'flex-start' }}>
+          <SegmentedControl value={src} onChange={(v: 'wa' | 'tm') => setSrc(v)} options={[{ value: 'wa', label: 'WhatsApp contacts' }, { value: 'tm', label: `TagMango (${tm.count})` }]} />
+        </View>
+      ) : null}
+      {src === 'tm' && tm.connected ? (
+        <ScrollView style={{ flex: 1 }}><TagMangoContacts /></ScrollView>
+      ) : (
+        <View style={{ flex: 1 }}><LeadsScreen /></View>
+      )}
+     </View>
     </RequireCan>
   );
 }
