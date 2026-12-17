@@ -14,7 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
 import { Check, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Image as ImageIcon, Inbox, LayoutGrid, MessageSquareText, Minus, Pencil, Plus, RefreshCw, Trash2, Video, X } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -154,6 +154,11 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
   const [folder, setFolder] = useState<FolderFilter>({ kind: 'all' });
   const [search, setSearch] = useState('');
   const [syncing, setSyncing] = useState(false);
+  // List or card layout, remembered on this device (web).
+  const [view, setViewState] = useState<'list' | 'cards'>(() => {
+    try { return (globalThis as { localStorage?: Storage }).localStorage?.getItem('tpl.view') === 'cards' ? 'cards' : 'list'; } catch { return 'list'; }
+  });
+  const setView = (v: 'list' | 'cards') => { setViewState(v); try { (globalThis as { localStorage?: Storage }).localStorage?.setItem('tpl.view', v); } catch { /* ignore */ } };
   const [busy, setBusy] = useState(false);
   // Bumped when the empty-folder list on this device changes, to re-read it.
   const [foldersRev, setFoldersRev] = useState(0);
@@ -230,6 +235,19 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       setSyncing(false);
     }
   };
+
+  // The TagMango templates are submitted straight to Meta, so this device's copy may not have them yet: fetch once.
+  const autoSynced = useRef(false);
+  useEffect(() => {
+    if (scope !== 'tm' || autoSynced.current || templates.isLoading || !templates.data) return;
+    if (templates.data.some((x) => x.name.startsWith('sb_tm_'))) return;
+    autoSynced.current = true;
+    setSyncing(true);
+    syncTemplates(channelId)
+      .then(() => qc.invalidateQueries({ queryKey: ['wa', 'templates', channelId] }))
+      .catch(() => undefined)
+      .finally(() => setSyncing(false));
+  }, [scope, templates.isLoading, templates.data, channelId, qc]);
 
   const remove = async (tpl: Template) => {
     const ok = await confirmAction({
@@ -778,6 +796,44 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
     </Card>
   );
 
+  const cards = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {templates.isLoading ? <ActivityIndicator style={{ padding: 24 }} color={colors.primary} /> : null}
+      {!templates.isLoading && !list.length ? (
+        <Card style={{ flex: 1 }}>
+          <EmptyState icon={<MessageSquareText size={26} color="#fff" />} title={t('whatsapp.noTemplates')} body={scope === 'tm' ? 'Your TagMango templates appear here once they are synced. Tap Resync.' : t('whatsapp.noTemplatesBody')} />
+        </Card>
+      ) : null}
+      {list.map((tpl) => {
+        const parsedTpl = parseTemplate(tpl.components);
+        return (
+          <Pressable key={tpl.id} onPress={() => setOpenId(tpl.id)} style={{ flexGrow: 1, flexBasis: desktop ? 300 : '100%', maxWidth: desktop ? 420 : undefined }}>
+            <Card style={{ gap: 8, minHeight: 150 }}>
+              <Row gap={8} style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Text variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>{tpl.name}</Text>
+                <StatusPill label={t(`whatsapp.status.${tpl.status}`)} color={statusColor(tpl.status)} />
+              </Row>
+              <ReadableBody tpl={tpl} parsed={parsedTpl} lines={5} />
+              <Row gap={8} style={{ alignItems: 'center', marginTop: 'auto' }}>
+                <CategoryBadge category={tpl.category} />
+                <Text variant="micro" tone="faint">{dateOf(tpl)}</Text>
+              </Row>
+            </Card>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const viewToggle = (
+    <Row gap={6} style={{ alignSelf: 'flex-end' }}>
+      {(['list', 'cards'] as const).map((v) => (
+        <Pressable key={v} onPress={() => setView(v)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: view === v ? colors.primary : colors.surfaceAlt }}>
+          <Text variant="caption" weight="700" style={{ color: view === v ? '#fff' : colors.textMuted }}>{v === 'list' ? 'List view' : 'Card view'}</Text>
+        </Pressable>
+      ))}
+    </Row>
+  );
+
   return (
     <View style={{ gap: 14, marginTop: 6 }}>
       {header}
@@ -787,7 +843,8 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
           <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
             {toolbar}
             {bulkBar}
-            {table}
+            {viewToggle}
+            {view === 'cards' ? cards : table}
           </View>
         </Row>
       ) : (
@@ -795,7 +852,8 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
           {folderChips}
           {toolbar}
           {bulkBar}
-          {table}
+          {viewToggle}
+          {view === 'cards' ? cards : table}
         </>
       )}
 
