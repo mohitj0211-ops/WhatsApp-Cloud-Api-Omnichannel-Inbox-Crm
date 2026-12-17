@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 
-import { Card, Loading, Stat, Text } from '@/components/ui';
+import { Card, Loading, Text } from '@/components/ui';
+import { TM, TmStat } from './tm';
 import { tmEvents, tmKeys } from '@/services/tagmango';
 import { TM_EVENT_LABEL, type TmStatus } from '@/services/tagmango';
 import { ago, money, Section, useTmChannel } from './ui';
@@ -11,14 +12,14 @@ export function Overview({ status, go }: { status: TmStatus; go: (tab: string) =
   const ev = useQuery({ queryKey: tmKeys.events(channelId), queryFn: () => tmEvents(channelId!), enabled: !!channelId, refetchInterval: 15000 });
   const c = status.counts;
   const revenue = Object.entries(status.revenue).map(([cur, n]) => money(n, cur)).join(' + ') || '—';
-  const tiles: { v: string; l: string; tab?: string }[] = [
-    { v: String(c.people), l: 'People', tab: 'people' }, { v: String(c.customers), l: 'Customers', tab: 'people' }, { v: String(c.leads), l: 'Leads', tab: 'people' },
-    { v: revenue, l: 'Revenue seen live' }, { v: String(c.upcoming), l: 'Upcoming Zoom sessions', tab: 'webinars' }, { v: String(c.sentToday), l: 'Messages sent today', tab: 'automations' },
+  const tiles: { v: string; l: string; tab?: string; color: string }[] = [
+    { v: String(c.people), l: 'People', tab: 'people', color: TM.orange }, { v: String(c.customers), l: 'Customers', tab: 'people', color: TM.green }, { v: String(c.leads), l: 'Leads', tab: 'people', color: TM.amber },
+    { v: revenue, l: 'Revenue seen live', color: TM.blue }, { v: String(c.upcoming), l: 'Upcoming Zoom sessions', tab: 'webinars', color: TM.violet }, { v: String(c.sentToday), l: 'Messages sent today', tab: 'automations', color: TM.red },
   ];
   return (
     <View style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {tiles.map((t) => <Card key={t.l} onPress={t.tab ? () => go(t.tab!) : undefined} style={{ flexGrow: 1, flexBasis: 150 }}><Stat value={t.v} label={t.l} /></Card>)}
+        {tiles.map((t) => <TmStat key={t.l} label={t.l} value={t.v} color={t.color} onPress={t.tab ? () => go(t.tab!) : undefined} />)}
       </View>
       {c.failed || c.queued ? <Text variant="caption" tone={c.failed ? 'danger' : 'muted'}>{c.queued} message(s) waiting{c.failed ? ` · ${c.failed} failed (see Automations)` : ''}</Text> : null}
       <Section title="Live from TagMango" right={<Text variant="caption" tone="muted">last event {ago(status.lastEvent)} · {status.events24h} in 24 h</Text>}>

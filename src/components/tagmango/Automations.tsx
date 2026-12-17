@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
+import { Card, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
+import { TmButton as Button, TmChip as Chip } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import {

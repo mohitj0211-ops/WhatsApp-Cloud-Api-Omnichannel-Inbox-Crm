@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 
-import { Button, Card, EmptyState, Loading, Text } from '@/components/ui';
+import { Card, EmptyState, Loading, Text } from '@/components/ui';
+import { TmButton as Button } from './tm';
 import { confirmAction } from '@/lib/dialog';
 import { tmKeys, tmRemoveSegment, tmSegments, type TmFilter } from '@/services/tagmango';
 import { describeFilter, useTmChannel } from './ui';

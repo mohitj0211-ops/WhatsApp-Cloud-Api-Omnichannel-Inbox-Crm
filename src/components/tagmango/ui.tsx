@@ -2,9 +2,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
-import { Chip, ChipRow, SearchField, Sheet, Text } from '@/components/ui';
+import { ChipRow, SearchField, Sheet, Text } from '@/components/ui';
+import { TmChip as Chip, TmTabs } from './tm';
 import { tagmangoEnabled, tmFilters, tmKeys, tmStatus, tmWebinars, type TmFilter, type TmService } from '@/services/tagmango';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -37,7 +38,7 @@ export function Section({ title, right, children }: { title: string; right?: Rea
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="h3">{title}</Text>
+        <Text variant="h3" weight="700">{title}</Text>
         {right}
       </View>
       {children}
@@ -45,21 +46,9 @@ export function Section({ title, right, children }: { title: string; right?: Rea
   );
 }
 
-/** Product tabs, one scrolling line. */
-export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  const { colors } = useTheme();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.tab, { backgroundColor: on ? colors.primary : colors.surfaceAlt }]}>
-            <Text variant="caption" weight="700" style={{ color: on ? '#fff' : colors.textMuted }}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
+/** Product tabs, an underlined strip. */
+export function Tabs<T extends string>(props: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return <TmTabs {...props} />;
 }
 
 /** A tappable field that opens a list to pick from. */

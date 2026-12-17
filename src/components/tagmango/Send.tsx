@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Input, Text } from '@/components/ui';
+import { Card, Input, Text } from '@/components/ui';
+import { TmButton as Button } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { tmBroadcast, tmBroadcastPreview, tmKeys, type TmFilter, type TmTemplateRef } from '@/services/tagmango';

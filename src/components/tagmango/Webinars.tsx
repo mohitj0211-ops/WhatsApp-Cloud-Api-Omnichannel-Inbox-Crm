@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, EmptyState, Loading, Sheet, Text } from '@/components/ui';
+import { Card, EmptyState, Loading, Sheet, Text } from '@/components/ui';
+import { TmButton as Button, TmChip as Chip, TmPill } from './tm';
 import { tmKeys, tmWebinar, tmWebinars, type TmFilter } from '@/services/tagmango';
 import { dateOf, useTmChannel } from './ui';
 
-const TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = { scheduled: 'success', rescheduled: 'warning', cancelled: 'danger', completed: 'neutral' };
 
 export function Webinars({ message, automate }: { message: (f: TmFilter) => void; automate: (webinar: string) => void }) {
   const channelId = useTmChannel();
@@ -23,7 +23,7 @@ export function Webinars({ message, automate }: { message: (f: TmFilter) => void
         <Card key={w.id} onPress={() => setOpen(w.id)} style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text weight="700" style={{ flex: 1 }} numberOfLines={2}>{w.title || 'Zoom session'}</Text>
-            <Chip label={w.status} tone={TONE[w.status] ?? 'neutral'} small />
+            <TmPill label={w.status} kind={w.status === 'scheduled' ? 'active' : w.status === 'cancelled' ? 'failed' : w.status === 'rescheduled' ? 'pending' : 'expired'} />
           </View>
           <Text variant="caption" tone="muted">{dateOf(w.from) || 'Time not reported yet'}{w.zoom ? ' · Zoom assigned' : ''}</Text>
           <View style={{ flexDirection: 'row', gap: 6 }}>

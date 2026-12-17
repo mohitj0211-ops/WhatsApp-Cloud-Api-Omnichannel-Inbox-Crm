@@ -3,17 +3,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Avatar, Button, Card, Chip, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
+import { Avatar, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
+import { TmButton as Button, TmChip as Chip, TmPill, TmTable, TmTableHead } from './tm';
 import { confirmAction } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { tmBulkTag, tmKeys, tmNote, tmPeople, tmPerson, tmSaveSegment, tmTagPerson, type TmFilter, type TmPerson } from '@/services/tagmango';
-import { dateOf, describeFilter, FilterEditor, STATUS_TONE, useTmChannel } from './ui';
+import { useDesktop } from '@/hooks/useDesktop';
+import { dateOf, describeFilter, FilterEditor, useTmChannel } from './ui';
 
 const SIZE = 40;
 
 export function People({ filter, setFilter, message }: { filter: TmFilter; setFilter: (f: TmFilter) => void; message: (f: TmFilter) => void }) {
   const channelId = useTmChannel();
   const qc = useQueryClient();
+  const desktop = useDesktop();
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const [segName, setSegName] = useState<string | null>(null);
@@ -50,9 +53,10 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
       {q.isLoading ? <Loading /> : total === 0 ? (
         <EmptyState title="Nobody here yet" body="People appear when TagMango reports a signup, a lead or a purchase. Change the filters, or bring in existing customers from Settings." />
       ) : (
-        <Card padded={false}>
-          {(q.data?.rows ?? []).map((p, i) => <Row key={p.id} p={p} first={i === 0} onPress={() => setOpen(p.id)} />)}
-        </Card>
+        <TmTable>
+          {desktop ? <TmTableHead cols={[{ label: 'Customer', flex: 2.2 }, { label: 'Contact', flex: 2.4 }, { label: 'Service', flex: 2.6 }, { label: 'Status', flex: 1.2 }, { label: 'Tags', flex: 1.6 }]} /> : null}
+          {(q.data?.rows ?? []).map((p, i) => <Row key={p.id} p={p} first={i === 0} wide={desktop} onPress={() => setOpen(p.id)} />)}
+        </TmTable>
       )}
       {total > SIZE ? (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -73,20 +77,44 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
   );
 }
 
-function Row({ p, first, onPress }: { p: TmPerson; first: boolean; onPress: () => void }) {
+function Row({ p, first, wide, onPress }: { p: TmPerson; first: boolean; wide: boolean; onPress: () => void }) {
   const live = p.services.find((s) => s.status === 'active') ?? p.services[0];
+  const pill = live ? <TmPill label={live.status} kind={live.status} /> : <TmPill label={p.kind === 'customer' ? 'Customer' : 'Lead'} kind={p.kind === 'customer' ? 'active' : 'pending'} />;
+  const border = { borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)' } as const;
+  if (wide) {
+    return (
+      <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }, border]}>
+        <View style={{ flex: 2.2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Avatar name={p.name || p.phone} size={34} />
+          <View style={{ flex: 1 }}>
+            <Text weight="600" numberOfLines={1}>{p.name || 'No name'}</Text>
+            <Text variant="micro" tone="faint">{p.country || ''}{p.kind === 'lead' ? ' · Lead' : ''}</Text>
+          </View>
+        </View>
+        <View style={{ flex: 2.4 }}>
+          <Text variant="caption" numberOfLines={1}>{p.phone ? `+${p.phone}` : '—'}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>{p.email}</Text>
+        </View>
+        <View style={{ flex: 2.6 }}>
+          <Text variant="caption" weight="600" numberOfLines={2}>{live ? live.name : '—'}</Text>
+          {p.services.length > 1 ? <Text variant="micro" tone="faint">+{p.services.length - 1} more</Text> : null}
+        </View>
+        <View style={{ flex: 1.2 }}>{pill}</View>
+        <View style={{ flex: 1.6, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+          {p.tags.slice(0, 3).map((t) => <Chip key={t} label={t} tone="accent" small />)}
+        </View>
+      </Pressable>
+    );
+  }
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)' }}>
+    <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, border]}>
       <Avatar name={p.name || p.phone} size={38} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="700" numberOfLines={1}>{p.name || (p.phone ? `+${p.phone}` : p.email)}</Text>
         <Text variant="caption" tone="muted" numberOfLines={1}>{[p.phone ? `+${p.phone}` : '', p.email].filter(Boolean).join(' · ')}</Text>
         {live ? <Text variant="caption" tone="faint" numberOfLines={1}>{live.name}{p.services.length > 1 ? ` +${p.services.length - 1}` : ''}</Text> : null}
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <Chip label={p.kind === 'customer' ? 'Customer' : 'Lead'} tone={p.kind === 'customer' ? 'success' : 'warning'} small />
-        {live ? <Chip label={live.status} tone={STATUS_TONE[live.status]} small /> : null}
-      </View>
+      {pill}
     </Pressable>
   );
 }
@@ -116,7 +144,7 @@ function Detail({ id, onClose, onChanged }: { id: string | null; onClose: () => 
               {d.services.map((s) => (
                 <View key={s.name} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   <Text style={{ flex: 1 }} numberOfLines={2}>{s.name}</Text>
-                  <Chip label={s.status} tone={STATUS_TONE[s.status]} small />
+                  <TmPill label={s.status} kind={s.status} />
                 </View>
               ))}
             </View>

@@ -3,7 +3,8 @@ import type { Template } from '@ab-ecosystem/cpaas';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Chip, ChipRow, Input, Text } from '@/components/ui';
+import { ChipRow, Input, Text } from '@/components/ui';
+import { TmChip as Chip } from './tm';
 import { TemplatePicker } from '@/components/whatsapp/TemplatePicker';
 import { parseTemplate, slotsOf, templateDefaultMedia } from '@/services/crm/whatsapp';
 import { TM_VARS, type TmTemplateRef } from '@/services/tagmango';

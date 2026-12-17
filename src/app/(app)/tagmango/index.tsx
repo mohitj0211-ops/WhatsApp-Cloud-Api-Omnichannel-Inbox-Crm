@@ -11,6 +11,7 @@ import { Segments } from '@/components/tagmango/Segments';
 import { Send } from '@/components/tagmango/Send';
 import { Services } from '@/components/tagmango/Services';
 import { Settings } from '@/components/tagmango/Settings';
+import { TmBanner, tmRoot, useTmFont } from '@/components/tagmango/tm';
 import { Tabs, useTmStatus } from '@/components/tagmango/ui';
 import { Webinars } from '@/components/tagmango/Webinars';
 import { EmptyState, Loading, Screen, Text } from '@/components/ui';
@@ -25,6 +26,7 @@ const TABS: { value: Tab; label: string }[] = [
 
 export default function TagMangoScreen() {
   const { channelId, channelName } = useWhatsAppConfig();
+  useTmFont();
   const st = useTmStatus();
   const [tab, setTab] = useState<Tab>('overview');
   const [filter, setFilter] = useState<TmFilter>({ kind: 'all' });
@@ -58,7 +60,8 @@ export default function TagMangoScreen() {
   }
   return (
     <Screen title="Tag Mango" subtitle={channelName ? `Sending from ${channelName}` : 'Your TagMango customers on WhatsApp'} hero back scroll maxWidth={1100} onRefresh={() => st.refetch()}>
-      <View style={{ gap: 14, marginTop: 8 }}>
+      <View style={{ gap: 14, marginTop: 8 }} {...tmRoot}>
+        <TmBanner title="TagMango CRM" subtitle={st.data?.connected ? `${st.data.counts.people} people · ${st.data.counts.upcoming} upcoming Zoom sessions · ${st.data.counts.rules} automations` : 'Customers, leads and Zoom sessions, messaged from your own WhatsApp number'} />
         <ChannelSwitcher />
         <Text variant="micro" tone="faint">This CRM is separate from your WhatsApp contacts.</Text>
         {body}
