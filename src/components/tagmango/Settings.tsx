@@ -60,6 +60,14 @@ export function Settings({ status }: { status: TmStatus }) {
               onPress={() => run('fill', async () => { const r = await tmBackfill(channelId!); await qc.invalidateQueries({ queryKey: ['tm', channelId] }); toast(`${r.imported.added} added`); })} />
           </View>
           {status.probe ? <Text variant="caption" tone="muted">Last load {ago(status.probe.at)}: {status.probe.imported.added} added, {status.probe.imported.skipped} already here.</Text> : null}
+          {status.probe ? (
+            <View style={{ gap: 2 }}>
+              <Text variant="caption" weight="700" tone="muted">What TagMango answered</Text>
+              {status.probe.report.map((r) => (
+                <Text key={r.path} variant="micro" tone="faint">{r.path.replace('/api/v1/external', '')} → {r.status || 'no answer'}{r.items ? ` · ${r.items} items` : ''}{r.keys.length ? ` · ${r.keys.join(', ')}` : ''}</Text>
+              ))}
+            </View>
+          ) : null}
         </Card>
         <Card style={{ gap: 10 }}>
           <Text variant="caption" tone="muted">Or paste a CSV exported from TagMango. First row must name the columns: name, email, phone, service (any order).</Text>
