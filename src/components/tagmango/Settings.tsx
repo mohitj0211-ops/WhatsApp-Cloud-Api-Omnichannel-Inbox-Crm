@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Card, Input, Text } from '@/components/ui';
-import { TmButton as Button } from './tm';
+import { TM, TmButton as Button } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { tmBackfill, tmDisconnect, tmImport, tmKeys, tmSettings, type TmStatus } from '@/services/tagmango';
@@ -32,6 +32,7 @@ export function Settings({ status }: { status: TmStatus }) {
   const [host, setHost] = useState(status.host);
   const [csv, setCsv] = useState('');
   const [busy, setBusy] = useState('');
+  const [details, setDetails] = useState(false);
   const put = (s: TmStatus) => qc.setQueryData(tmKeys.status(channelId), s);
   const run = async (what: string, fn: () => Promise<void>) => {
     setBusy(what);
@@ -63,10 +64,10 @@ export function Settings({ status }: { status: TmStatus }) {
           {status.probe ? <Text variant="caption" tone="muted">{status.probe.running ? `Loading from TagMango… ${status.probe.imported.added} people so far. You can leave this page.` : status.probe.error ? `Stopped: ${status.probe.error}` : `Last load ${ago(status.probe.at)}: ${status.probe.imported.added} people added.`}</Text> : null}
           {status.probe ? (
             <View style={{ gap: 2 }}>
-              <Text variant="caption" weight="700" tone="muted">What TagMango answered</Text>
-              {status.probe.report.map((r) => (
+              <Pressable onPress={() => setDetails(!details)}><Text variant="caption" weight="700" style={{ color: TM.orangeDark }}>{details ? 'Hide details' : 'Show details (what TagMango answered)'}</Text></Pressable>
+              {details ? status.probe.report.map((r) => (
                 <Text key={r.path} variant="micro" tone="faint">{r.path.replace('/api/v1/external', '')} → {r.status || 'no answer'}{r.items ? ` · ${r.items} items` : ''}{r.keys.length ? ` · ${r.keys.join(', ')}` : ''}</Text>
-              ))}
+              )) : null}
             </View>
           ) : null}
         </Card>

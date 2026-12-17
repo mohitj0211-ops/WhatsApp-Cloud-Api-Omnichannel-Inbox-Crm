@@ -1,10 +1,10 @@
 /** "When this happens in TagMango, send this WhatsApp template." Plus the log of what went out. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Card, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
-import { TmButton as Button, TmChip as Chip } from './tm';
+import { Card, Input, Text } from '@/components/ui';
+import { TM, TmButton as Button, TmChip as Chip, TmLoading as Loading, TmDrawer as Sheet } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import {
@@ -14,6 +14,13 @@ import {
 import { TemplateBlock } from './Template';
 import { ago, PickField, Section, useTmChannel } from './ui';
 
+const RECIPES = [
+  { name: 'Zoom joining link', event: 'webinar.registered', delayMin: 0, hint: 'Someone registers for a Zoom session: send the joining link at once.' },
+  { name: 'Zoom reminder: 30 minutes before', event: 'webinar.reminder.30min', delayMin: 0, hint: 'Nudge registrants shortly before the session starts.' },
+  { name: 'Welcome after purchase', event: 'order.created.completed', delayMin: 0, hint: 'Thank new customers and tell them what happens next.' },
+  { name: 'Payment failed: try again', event: 'order.created.failed', delayMin: 60, hint: 'An hour later, send the checkout link again.' },
+  { name: 'Renewal reminder', event: 'subscription.expired', delayMin: 0, hint: 'When a subscription ends, invite them to renew.' },
+];
 const DELAYS = [{ v: 0, l: 'Right away' }, { v: 5, l: '5 min' }, { v: 60, l: '1 hour' }, { v: 1440, l: '1 day' }];
 const NEEDS_SERVICE = (e: string) => e.startsWith('order.') || e === 'subscription.expired' || e === 'account.free-mango-subscribed';
 const NEEDS_WEBINAR = (e: string) => e.startsWith('webinar.');
@@ -55,9 +62,20 @@ export function Automations({ seed }: { seed: Partial<Draft> | null }) {
   const failed = jl.filter((j) => j.status === 'failed').length;
   return (
     <View style={{ gap: 16 }}>
-      <Section title="Automations" right={<Button size="sm" title="New" onPress={() => setDraft(blank())} />}>
+      <Section title="Automations" right={list.length ? <Button size="sm" title="New automation" onPress={() => setDraft(blank())} /> : undefined}>
         {rules.isLoading ? <Loading /> : list.length === 0 ? (
-          <EmptyState title="No automations yet" body="Example: when someone registers for a Zoom session made in TagMango, send them the joining link on WhatsApp." action="Create the first one" onAction={() => setDraft({ ...blank(), event: 'webinar.registered' })} />
+          <View style={{ gap: 12 }}>
+            <Text tone="muted">Pick a ready-made automation to start from. You choose the approved template and turn it ON yourself; nothing is sent until you do.</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {RECIPES.map((r) => (
+                <Pressable key={r.name} onPress={() => setDraft({ ...blank(), name: r.name, event: r.event, delayMin: r.delayMin })} style={{ flexGrow: 1, flexBasis: 260, padding: 14, gap: 6, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(128,128,128,0.25)' }}>
+                  <Text weight="700">{r.name}</Text>
+                  <Text variant="caption" tone="muted">{r.hint}</Text>
+                  <Text variant="caption" weight="700" style={{ color: TM.orangeDark }}>Start from this →</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
         ) : list.map((r) => (
           <Card key={r.id} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

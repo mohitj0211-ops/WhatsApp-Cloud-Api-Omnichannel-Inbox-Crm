@@ -1,11 +1,11 @@
 /** Small shared pieces for the TagMango product screens. */
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { SearchField, Sheet, Text } from '@/components/ui';
-import { TM, TmButton, TmCheck, TmChip as Chip, TmDate, TmTabs } from './tm';
+import { SearchField, Text } from '@/components/ui';
+import { TM, TmButton, TmCheck, TmChip as Chip, TmDate, TmSeg, TmTabs, TmDrawer as Sheet } from './tm';
 import { tagmangoEnabled, tmFilters, tmKeys, tmStatus, tmWebinars, type TmFilter, type TmService } from '@/services/tagmango';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -88,24 +88,36 @@ export function PickField({ label, value, placeholder, options, onPick, clearLab
 function MultiList({ title, options, value, onChange, search, maxHeight = 200 }: { title: string; options: { value: string; label: string; hint?: string }[]; value: string[]; onChange: (v: string[]) => void; search?: boolean; maxHeight?: number }) {
   const { colors } = useTheme();
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
   const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q.toLowerCase()));
   const flip = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text weight="700" style={{ flex: 1 }}>{title}{value.length ? ` · ${value.length}` : ''}</Text>
-        {value.length ? <Pressable onPress={() => onChange([])}><Text variant="caption" style={{ color: TM.orange }} weight="600">Clear</Text></Pressable> : null}
-      </View>
-      {search ? <SearchField value={q} onChangeText={setQ} placeholder="Search" /> : null}
-      <ScrollView style={{ maxHeight, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }} nestedScrollEnabled>
-        {shown.length === 0 ? <Text tone="faint" style={{ padding: 12 }}>Nothing here yet</Text> : shown.map((o, i) => (
-          <Pressable key={o.value} onPress={() => flip(o.value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: colors.border }}>
-            <TmCheck on={value.includes(o.value)} onPress={() => flip(o.value)} size={18} />
-            <Text style={{ flex: 1 }} numberOfLines={2}>{o.label}</Text>
-            {o.hint ? <Text variant="micro" tone="muted">{o.hint}</Text> : null}
-          </Pressable>
-        ))}
-      </ScrollView>
+    <View style={{ gap: 8 }}>
+      <Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text weight="700" style={{ flex: 1 }}>{title}{value.length ? ` · ${value.length} picked` : ''}</Text>
+        {value.length ? <Pressable onPress={() => onChange([])} hitSlop={8}><Text variant="caption" style={{ color: TM.orangeDark }} weight="600">Clear</Text></Pressable> : null}
+        {open ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+      </Pressable>
+      {!open && value.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {value.slice(0, 4).map((v) => <Chip key={v} label={options.find((o) => o.value === v)?.label ?? v} tone="primary" small />)}
+          {value.length > 4 ? <Chip label={`+${value.length - 4} more`} small /> : null}
+        </View>
+      ) : null}
+      {open ? (
+        <>
+          {search ? <SearchField value={q} onChangeText={setQ} placeholder="Search" /> : null}
+          <ScrollView style={{ maxHeight, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }} nestedScrollEnabled>
+            {shown.length === 0 ? <Text tone="faint" style={{ padding: 12 }}>Nothing here yet</Text> : shown.map((o, i) => (
+              <Pressable key={o.value} onPress={() => flip(o.value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: colors.border }}>
+                <TmCheck on={value.includes(o.value)} onPress={() => flip(o.value)} size={18} />
+                <Text style={{ flex: 1 }} numberOfLines={2}>{o.label}</Text>
+                {o.hint ? <Text variant="micro" tone="muted">{o.hint}</Text> : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -160,16 +172,7 @@ export function FilterEditor({ value, onChange, compact }: { value: TmFilter; on
           <Text weight="600" style={{ color: chips.length ? TM.orangeDark : colors.text }}>Filters</Text>
           {chips.length ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: TM.orange, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text variant="micro" weight="700" style={{ color: '#fff' }}>{chips.length}</Text></View> : null}
         </Pressable>
-        <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 3 }}>
-          {(['all', 'customer', 'lead'] as const).map((k) => {
-            const on = (value.kind ?? 'all') === k;
-            return (
-              <Pressable key={k} onPress={() => set({ kind: k })} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: on ? colors.surface : 'transparent' }}>
-                <Text variant="caption" weight={on ? '700' : '500'} style={{ color: on ? TM.orangeDark : colors.textMuted }}>{k === 'all' ? 'Everyone' : k === 'customer' ? 'Customers' : 'Leads'}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <TmSeg value={value.kind ?? 'all'} options={[{ value: 'all', label: 'Everyone' }, { value: 'customer', label: 'Customers' }, { value: 'lead', label: 'Leads' }]} onChange={(kind) => set({ kind })} />
       </View>
       {chips.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -193,7 +196,7 @@ export function FilterEditor({ value, onChange, compact }: { value: TmFilter; on
               <TmDate label="To" value={d.to ?? ''} onChange={(to) => dset({ to })} min={d.from || undefined} />
             </View>
           </View>
-          <MultiList title="Services" search options={services.map((s) => ({ value: s.name, label: s.name, hint: `${s.active} active` }))} value={d.services ?? []} onChange={(services) => dset({ services, service: '' })} maxHeight={240} />
+          <MultiList title="Services" search options={services.map((s) => ({ value: s.name, label: s.name, hint: `${s.active} active` }))} value={d.services ?? []} onChange={(services) => dset({ services, service: '' })} maxHeight={260} />
           <View style={{ gap: 6 }}>
             <Text weight="700">Status of the service</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

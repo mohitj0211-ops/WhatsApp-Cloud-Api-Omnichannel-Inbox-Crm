@@ -1,10 +1,10 @@
 /** The TagMango CRM list: customers and leads, filtered, ticked, tagged and noted. Separate from the WhatsApp contacts. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
-import { Avatar, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
-import { TM, TmButton as Button, TmCheck, TmChip as Chip, TmPill, TmTable, TmTableHead } from './tm';
+import { Avatar, Input, Text } from '@/components/ui';
+import { TM, TmButton as Button, TmCheck, TmChip as Chip, TmPill, TmRow, TmTable, TmTableHead, TmLoading as Loading, TmEmpty as EmptyState, TmDrawer as Sheet } from './tm';
 import { confirmAction } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { tmBulkTag, tmKeys, tmNote, tmPeople, tmPerson, tmSaveSegment, tmTagPerson, type TmFilter, type TmPerson } from '@/services/tagmango';
@@ -23,9 +23,11 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
   const [tagAll, setTagAll] = useState<string | null>(null);
   const [sel, setSel] = useState<string[]>([]);
   const [everyone, setEveryone] = useState(false); // every match, not just the ticked ones
-  const key = { ...filter, page };
-  const q = useQuery({ queryKey: tmKeys.people(channelId, key), queryFn: () => tmPeople(channelId!, { ...filter, page, limit: SIZE }), enabled: !!channelId, placeholderData: (p) => p });
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: 'joined', dir: 'desc' });
+  const key = { ...filter, page, sort };
+  const q = useQuery({ queryKey: tmKeys.people(channelId, key), queryFn: () => tmPeople(channelId!, { ...filter, page, limit: SIZE, sort: sort.key, dir: sort.dir }), enabled: !!channelId, placeholderData: (p) => p });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['tm', channelId] });
+  const onSort = (k: string) => { setPage(1); setSort((x) => (x.key === k ? { key: k, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: k === 'name' ? 'asc' : 'desc' })); };
   const clear = () => { setSel([]); setEveryone(false); };
   const change = (f: TmFilter) => { setPage(1); clear(); setFilter(f); };
   const total = q.data?.total ?? 0;
@@ -72,13 +74,15 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
       </View>
 
       {count > 0 ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: 12, borderRadius: 14, backgroundColor: TM.orangeSoft, borderWidth: 1, borderColor: TM.orange }}>
-          <Text weight="700" style={{ color: TM.orangeDark, flex: 1, minWidth: 140 }}>{count.toLocaleString()} selected</Text>
-          {!everyone && total > count && pageAll ? <Pressable onPress={() => setEveryone(true)}><Text variant="caption" weight="700" style={{ color: TM.orangeDark }}>Select all {total.toLocaleString()} matching</Text></Pressable> : null}
-          <Button size="sm" title="Message" onPress={() => message(target)} />
-          <Button size="sm" variant="secondary" title="Add tag" onPress={() => setTagAll('')} />
-          <Button size="sm" variant="outline" title="Save filters as segment" onPress={() => setSegName('')} />
-          <Button size="sm" variant="ghost" title="Clear" onPress={clear} />
+        <View pointerEvents="box-none" style={Platform.OS === 'web' ? ({ position: 'fixed', left: 0, right: 0, bottom: 20, zIndex: 60, alignItems: 'center', paddingHorizontal: 12 } as object) : { alignItems: 'center' }}>
+          <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: '#17171A', maxWidth: '100%' }, Platform.OS === 'web' ? ({ boxShadow: '0 12px 40px rgba(0,0,0,0.28)' } as object) : null]}>
+            <View style={{ backgroundColor: TM.orange, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}><Text weight="700" style={{ color: '#fff' }}>{count.toLocaleString()} selected</Text></View>
+            {!everyone && total > count && pageAll ? <Pressable onPress={() => setEveryone(true)}><Text variant="caption" weight="700" style={{ color: '#FFB067' }}>Select all {total.toLocaleString()} matching</Text></Pressable> : null}
+            <Button size="sm" title="Message" onPress={() => message(target)} />
+            <Button size="sm" variant="light" title="Add tag" onPress={() => setTagAll('')} style={{ backgroundColor: '#fff' }} />
+            <Button size="sm" variant="ghost" title="Save segment" onPress={() => setSegName('')} />
+            <Pressable onPress={clear} hitSlop={8}><Text variant="caption" weight="600" style={{ color: '#fff' }}>Clear</Text></Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -86,7 +90,7 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
         <EmptyState title="Nobody here yet" body="People appear when TagMango reports a signup, a lead or a purchase. Change the filters, or bring in existing customers from Settings." />
       ) : (
         <TmTable>
-          {desktop ? <TmTableHead lead={<View style={{ width: 38 }}><TmCheck on={pageAll || everyone} partial={pageSome} onPress={flipPage} /></View>} cols={[{ label: 'Customer', flex: 2.2 }, { label: 'Contact', flex: 2.4 }, { label: 'Service', flex: 2.4 }, { label: 'Expires', flex: 1.3 }, { label: 'Status', flex: 1.1 }, { label: 'Tags', flex: 1.4 }]} /> : null}
+          {desktop ? <TmTableHead lead={<View style={{ width: 38 }}><TmCheck on={pageAll || everyone} partial={pageSome} onPress={flipPage} /></View>} sort={sort} onSort={onSort} cols={[{ label: 'Customer', flex: 2.3, key: 'name' }, { label: 'Contact', flex: 2.3 }, { label: 'Service', flex: 2.6 }, { label: 'Joined', flex: 1.2, key: 'joined' }, { label: 'Expires', flex: 1.2, key: 'expires' }, { label: 'Status', flex: 1.1, key: 'status' }]} /> : null}
           {rows.map((p, i) => <Row key={p.id} p={p} first={i === 0} wide={desktop} on={everyone || sel.includes(p.id)} onTick={() => flip(p.id)} onPress={() => setOpen(p.id)} />)}
         </TmTable>
       )}
@@ -122,31 +126,30 @@ function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: bool
   const base = { borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)', backgroundColor: on ? TM.orangeSoft + '88' : 'transparent' } as const;
   if (wide) {
     return (
-      <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }, base]}>
+      <TmRow onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }, base]}>
         <View style={{ width: 38 }}><TmCheck on={on} onPress={onTick} /></View>
-        <View style={{ flex: 2.2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 2.3, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Avatar name={p.name || p.phone} size={36} />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, gap: 2 }}>
             <Text weight="600" numberOfLines={1}>{p.name || 'No name'}</Text>
-            <Text variant="micro" tone="faint">{p.country || ''}{p.kind === 'lead' ? ' · Lead' : ''}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              <Text variant="micro" tone="faint">{p.country || ''}{p.kind === 'lead' ? ' · Lead' : ''}</Text>
+              {p.tags.slice(0, 2).map((t) => <Chip key={t} label={t} tone="accent" small />)}
+            </View>
           </View>
         </View>
-        <View style={{ flex: 2.4 }}>
+        <View style={{ flex: 2.3 }}>
           <Text variant="caption" numberOfLines={1}>{p.phone ? `+${p.phone}` : '—'}</Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>{p.email}</Text>
         </View>
-        <View style={{ flex: 2.4 }}>
+        <View style={{ flex: 2.6 }}>
           <Text variant="caption" weight="600" numberOfLines={2}>{live ? live.name : '—'}</Text>
-          {p.services.length > 1 ? <Text variant="micro" tone="faint">+{p.services.length - 1} more</Text> : null}
+          {p.services.length > 1 ? <Text variant="micro" tone="faint" numberOfLines={1}>also {p.services.slice(1, 3).map((x) => x.name).join(', ')}{p.services.length > 3 ? ` +${p.services.length - 3}` : ''}</Text> : null}
         </View>
-        <View style={{ flex: 1.3 }}>
-          <Expiry s={live} />
-        </View>
+        <View style={{ flex: 1.2 }}><Text variant="caption" tone="muted">{p.createdAt ? new Date(p.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</Text></View>
+        <View style={{ flex: 1.2 }}><Expiry s={live} /></View>
         <View style={{ flex: 1.1 }}>{pill}</View>
-        <View style={{ flex: 1.4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-          {p.tags.slice(0, 3).map((t) => <Chip key={t} label={t} tone="accent" small />)}
-        </View>
-      </Pressable>
+      </TmRow>
     );
   }
   return (

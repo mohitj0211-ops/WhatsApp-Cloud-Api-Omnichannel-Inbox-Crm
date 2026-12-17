@@ -1,13 +1,13 @@
 /** Message the people in a TagMango filter from your own WhatsApp number, with an approved template. */
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Card, Input, Text } from '@/components/ui';
-import { TmButton as Button } from './tm';
+import { TM, TmButton as Button } from './tm';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { tmBroadcast, tmBroadcastPreview, tmKeys, type TmFilter, type TmTemplateRef } from '@/services/tagmango';
+import { tmBroadcast, tmBroadcastPreview, tmKeys, tmPeople, type TmFilter, type TmTemplateRef } from '@/services/tagmango';
 import { TemplateBlock } from './Template';
 import { describeFilter, FilterEditor, Section, useTmChannel } from './ui';
 
@@ -19,6 +19,7 @@ export function Send({ filter, setFilter, done }: { filter: TmFilter; setFilter:
   type Prev = { recipients: number; optedOut: number; sample: string[]; preview: string[] };
   const [checked, setChecked] = useState<{ key: string; data: Prev } | null>(null);
   const [busy, setBusy] = useState(false);
+  const count = useQuery({ queryKey: tmKeys.people(channelId, { ...filter, count: 1 }), queryFn: () => tmPeople(channelId!, { ...filter, limit: 1 }), enabled: !!channelId, placeholderData: (p) => p });
   const fkey = `${JSON.stringify(filter)}|${JSON.stringify(tpl)}`;
   const prev = checked?.key === fkey ? checked.data : null;
 
@@ -52,13 +53,18 @@ export function Send({ filter, setFilter, done }: { filter: TmFilter; setFilter:
     <View style={{ gap: 16 }}>
       <Section title="1 · Who">
         <FilterEditor value={filter} onChange={setFilter} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: TM.orangeSoft }}>
+          <Text weight="700" style={{ color: TM.orangeDark }}>{(count.data?.total ?? 0).toLocaleString()} {count.data?.total === 1 ? 'person' : 'people'}</Text>
+          <Text variant="caption" style={{ color: TM.orangeDark, flex: 1 }} numberOfLines={2}>{describeFilter(filter)}</Text>
+        </View>
       </Section>
       <Section title="2 · What">
         <TemplateBlock channelId={channelId} value={tpl} onChange={setTpl} />
         <Input label="Name for your records (optional)" value={name} onChangeText={setName} placeholder="e.g. Brain Mastery webinar promo" />
       </Section>
       <Section title="3 · Check and send">
-        <Button variant="secondary" title="Check who will get it" onPress={check} loading={busy} disabled={!tpl} />
+        <Button title="Check who will get it" onPress={check} loading={busy} disabled={!tpl || !(count.data?.total ?? 0)} />
+        {!tpl ? <Text variant="caption" tone="muted">Choose a template in step 2 first.</Text> : null}
         {prev ? (
           <Card style={{ gap: 6 }}>
             <Text weight="700">{prev.recipients} people will get it{prev.optedOut ? ` · ${prev.optedOut} opted out, skipped` : ''}</Text>

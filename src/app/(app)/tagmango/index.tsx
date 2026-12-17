@@ -11,10 +11,10 @@ import { Segments } from '@/components/tagmango/Segments';
 import { Send } from '@/components/tagmango/Send';
 import { Services } from '@/components/tagmango/Services';
 import { Settings } from '@/components/tagmango/Settings';
-import { TmBanner, tmRoot, useTmFont } from '@/components/tagmango/tm';
+import { TmBanner, TmEmpty as EmptyState, TmLoading as Loading, tmRoot, useTmFont } from '@/components/tagmango/tm';
 import { Tabs, useTmStatus } from '@/components/tagmango/ui';
 import { Webinars } from '@/components/tagmango/Webinars';
-import { EmptyState, Loading, Screen, Text } from '@/components/ui';
+import { Screen } from '@/components/ui';
 import { tagmangoEnabled, type TmFilter } from '@/services/tagmango';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 
@@ -59,11 +59,10 @@ export default function TagMangoScreen() {
     );
   }
   return (
-    <Screen title="Tag Mango" subtitle={channelName ? `Sending from ${channelName}` : 'Your TagMango customers on WhatsApp'} hero back scroll maxWidth={1100} onRefresh={() => st.refetch()}>
+    <Screen title="Tag Mango" subtitle={channelName ? `Sending from ${channelName}` : 'Your TagMango customers on WhatsApp'} hero back scroll maxWidth={1360} onRefresh={() => st.refetch()}>
       <View style={{ gap: 14, marginTop: 8 }} {...tmRoot}>
-        <TmBanner title="TagMango CRM" subtitle={st.data?.connected ? `${st.data.counts.people} people · ${st.data.counts.upcoming} upcoming Zoom sessions · ${st.data.counts.rules} automations` : 'Customers, leads and Zoom sessions, messaged from your own WhatsApp number'} />
+        <TmBanner title="TagMango CRM" note="Separate from your WhatsApp contacts" chips={st.data?.connected ? [`${st.data.counts.people.toLocaleString()} people`, `${st.data.counts.upcoming} upcoming Zoom`, `${st.data.counts.rules} automations`] : undefined} />
         <ChannelSwitcher />
-        <Text variant="micro" tone="faint">This CRM is separate from your WhatsApp contacts.</Text>
         {body}
       </View>
     </Screen>

@@ -92,6 +92,7 @@ export const tmKeys = {
   people: (c: string | null, f: unknown) => ['tm', c, 'people', f] as const,
   filters: (c: string | null) => ['tm', c, 'filters'] as const,
   services: (c: string | null) => ['tm', c, 'services'] as const,
+  trend: (c: string | null) => ['tm', c, 'trend'] as const,
   segments: (c: string | null) => ['tm', c, 'segments'] as const,
   webinars: (c: string | null) => ['tm', c, 'webinars'] as const,
   webinar: (c: string | null, id: string) => ['tm', c, 'webinar', id] as const,
@@ -105,12 +106,13 @@ export const tmStatus = (c: string) => call<TmStatus>(base(c));
 export const tmConnect = (c: string, b: { apiKey: string; host?: string; bearerKey?: string; defaultDial?: string }) => call<TmStatus>(`${base(c)}/connect`, b);
 export const tmDisconnect = (c: string, wipe = false) => call<TmStatus>(`${base(c)}/disconnect`, { wipe });
 export const tmSettings = (c: string, b: { bearerKey?: string; host?: string; tz?: string; defaultDial?: string }) => call<TmStatus>(`${base(c)}/settings`, b);
-export const tmPeople = (c: string, f: TmFilter & { page?: number; limit?: number }) => call<{ total: number; page: number; rows: TmPerson[] }>(`${base(c)}/customers${qs(f)}`);
+export const tmPeople = (c: string, f: TmFilter & { page?: number; limit?: number; sort?: string; dir?: string }) => call<{ total: number; page: number; rows: TmPerson[] }>(`${base(c)}/customers${qs(f)}`);
 export const tmPerson = (c: string, id: string) => call<TmPersonDetail>(`${base(c)}/customers/${id}`);
 export const tmTagPerson = (c: string, id: string, b: { add?: string[]; remove?: string[] }) => call<TmPerson>(`${base(c)}/customers/${id}/tags`, b);
 export const tmNote = (c: string, id: string, b: { text?: string; remove?: string }) => call<{ notes: unknown[] }>(`${base(c)}/customers/${id}/note`, b);
 export const tmBulkTag = (c: string, filter: TmFilter, b: { add?: string[]; remove?: string[] }) => call<{ changed: number }>(`${base(c)}/bulk-tag`, { filter, ...b });
 export const tmFilters = (c: string) => call<{ services: { name: string; active: number; expired: number; pending: number; failed: number; refunded: number; total: number }[]; tags: Record<string, number>; countries: Record<string, number>; vars: string[]; events: string[] }>(`${base(c)}/filters`);
+export const tmTrend = (c: string) => call<{ days: { d: string; customers: number; leads: number }[] }>(`${base(c)}/trend`);
 export const tmServices = (c: string) => call<{ rows: { name: string; active: number; expired: number; pending: number; failed: number; refunded: number; revenue: number; currency: string }[] }>(`${base(c)}/services`);
 export const tmSegments = (c: string) => call<{ rows: TmSegment[] }>(`${base(c)}/segments`);
 export const tmSaveSegment = (c: string, b: { id?: string; name: string; filter: TmFilter }) => call<TmSegment>(`${base(c)}/segments`, b);
