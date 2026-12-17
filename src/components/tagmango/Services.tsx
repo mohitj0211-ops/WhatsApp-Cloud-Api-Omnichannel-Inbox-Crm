@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
 
 import { EmptyState, Loading, Text } from '@/components/ui';
-import { TmChip as Chip, TmPill, TmTable, TmTableHead } from './tm';
+import { TmButton as Button, TmChip as Chip, TmPill, TmTable, TmTableHead } from './tm';
 import { tmKeys, tmServices, type TmFilter } from '@/services/tagmango';
 import { useDesktop } from '@/hooks/useDesktop';
 import { money, useTmChannel } from './ui';
 
-export function Services({ open }: { open: (f: TmFilter) => void }) {
+export function Services({ open, message }: { open: (f: TmFilter) => void; message?: (f: TmFilter) => void }) {
   const channelId = useTmChannel();
   const desktop = useDesktop();
   const q = useQuery({ queryKey: tmKeys.services(channelId), queryFn: () => tmServices(channelId!), enabled: !!channelId, refetchInterval: 30000 });
@@ -18,9 +18,9 @@ export function Services({ open }: { open: (f: TmFilter) => void }) {
     <View style={{ gap: 10 }}>
       <Text variant="caption" tone="muted">Counted from the purchases TagMango has reported. Tap a service to see its people.</Text>
       <TmTable>
-        {desktop ? <TmTableHead cols={[{ label: 'Service', flex: 4 }, { label: 'Active', flex: 1 }, { label: 'Not paid', flex: 1 }, { label: 'Failed', flex: 1 }, { label: 'Expired', flex: 1 }, { label: 'Revenue', flex: 1.6, align: 'right' }]} /> : null}
+        {desktop ? <TmTableHead cols={[{ label: 'Service', flex: 4 }, { label: 'Active', flex: 1 }, { label: 'Not paid', flex: 1 }, { label: 'Failed', flex: 1 }, { label: 'Expired', flex: 1 }, { label: 'Revenue', flex: 1.4, align: 'right' }, { label: '', flex: 1.6 }]} /> : null}
         {rows.map((s, i) => (
-          <Pressable key={s.name} onPress={() => open({ service: s.name, kind: 'all' })} style={{ paddingHorizontal: 14, paddingVertical: 14, borderTopWidth: i === 0 ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)' }}>
+          <Pressable key={s.name} onPress={() => open({ services: [s.name], kind: 'all' })} style={{ paddingHorizontal: 14, paddingVertical: 14, borderTopWidth: i === 0 ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)' }}>
             {desktop ? (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text weight="700" style={{ flex: 4 }} numberOfLines={2}>{s.name}</Text>
@@ -28,7 +28,11 @@ export function Services({ open }: { open: (f: TmFilter) => void }) {
                 <Text style={{ flex: 1 }}>{s.pending || '—'}</Text>
                 <Text style={{ flex: 1 }}>{s.failed || '—'}</Text>
                 <Text style={{ flex: 1 }}>{s.expired || '—'}</Text>
-                <Text weight="700" style={{ flex: 1.6, textAlign: 'right' }}>{s.revenue ? money(s.revenue, s.currency) : '—'}</Text>
+                <Text weight="700" style={{ flex: 1.4, textAlign: 'right' }}>{s.revenue ? money(s.revenue, s.currency) : '—'}</Text>
+                <View style={{ flex: 1.6, flexDirection: 'row', gap: 6, justifyContent: 'flex-end' }}>
+                  <Button size="sm" variant="outline" title="People" onPress={() => open({ services: [s.name], kind: 'all' })} />
+                  {message ? <Button size="sm" title="Message" onPress={() => message({ services: [s.name], kind: 'all', status: 'active' })} /> : null}
+                </View>
               </View>
             ) : (
               <View style={{ gap: 8 }}>

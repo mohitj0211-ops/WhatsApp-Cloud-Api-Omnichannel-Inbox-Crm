@@ -1,11 +1,11 @@
 /** Small shared pieces for the TagMango product screens. */
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ChipRow, SearchField, Sheet, Text } from '@/components/ui';
-import { TmChip as Chip, TmTabs } from './tm';
+import { Input, SearchField, Sheet, Text } from '@/components/ui';
+import { TM, TmButton, TmCheck, TmChip as Chip, TmTabs } from './tm';
 import { tagmangoEnabled, tmFilters, tmKeys, tmStatus, tmWebinars, type TmFilter, type TmService } from '@/services/tagmango';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -84,43 +84,136 @@ export function PickField({ label, value, placeholder, options, onPick, clearLab
   );
 }
 
-/** The one filter every part of the product uses: who, by service, status, tag, country, webinar. */
+/** A searchable list of checkboxes, for picking several services, tags or countries. */
+function MultiList({ title, options, value, onChange, search, maxHeight = 200 }: { title: string; options: { value: string; label: string; hint?: string }[]; value: string[]; onChange: (v: string[]) => void; search?: boolean; maxHeight?: number }) {
+  const { colors } = useTheme();
+  const [q, setQ] = useState('');
+  const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q.toLowerCase()));
+  const flip = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text weight="700" style={{ flex: 1 }}>{title}{value.length ? ` · ${value.length}` : ''}</Text>
+        {value.length ? <Pressable onPress={() => onChange([])}><Text variant="caption" style={{ color: TM.orange }} weight="600">Clear</Text></Pressable> : null}
+      </View>
+      {search ? <SearchField value={q} onChangeText={setQ} placeholder="Search" /> : null}
+      <ScrollView style={{ maxHeight, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }} nestedScrollEnabled>
+        {shown.length === 0 ? <Text tone="faint" style={{ padding: 12 }}>Nothing here yet</Text> : shown.map((o, i) => (
+          <Pressable key={o.value} onPress={() => flip(o.value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: colors.border }}>
+            <TmCheck on={value.includes(o.value)} onPress={() => flip(o.value)} size={18} />
+            <Text style={{ flex: 1 }} numberOfLines={2}>{o.label}</Text>
+            {o.hint ? <Text variant="micro" tone="muted">{o.hint}</Text> : null}
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const STATUSES = ['all', 'active', 'expired', 'pending', 'failed', 'refunded'];
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** What is switched on, as removable pieces. */
+function pieces(f: TmFilter): { label: string; clear: Partial<TmFilter> }[] {
+  const out: { label: string; clear: Partial<TmFilter> }[] = [];
+  if (f.kind && f.kind !== 'all') out.push({ label: f.kind === 'customer' ? 'Customers' : 'Leads', clear: { kind: 'all' } });
+  if (f.service) out.push({ label: f.service, clear: { service: '' } });
+  for (const n of f.services ?? []) out.push({ label: n, clear: { services: (f.services ?? []).filter((x) => x !== n) } });
+  if (f.status && f.status !== 'all') out.push({ label: cap(f.status), clear: { status: 'all' } });
+  for (const n of f.exclude ?? []) out.push({ label: `Not in ${n}`, clear: { exclude: (f.exclude ?? []).filter((x) => x !== n) } });
+  if (f.webinar) out.push({ label: 'Zoom session', clear: { webinar: '' } });
+  if (f.tag) out.push({ label: `Tag ${f.tag}`, clear: { tag: '' } });
+  for (const n of f.tags ?? []) out.push({ label: `Tag ${n}`, clear: { tags: (f.tags ?? []).filter((x) => x !== n) } });
+  if (f.country) out.push({ label: f.country, clear: { country: '' } });
+  for (const n of f.countries ?? []) out.push({ label: n, clear: { countries: (f.countries ?? []).filter((x) => x !== n) } });
+  if (f.from || f.to) out.push({ label: `Joined ${f.from || '…'} → ${f.to || '…'}`, clear: { from: '', to: '' } });
+  if (f.noService) out.push({ label: 'Never purchased', clear: { noService: false } });
+  return out;
+}
+export const filterCount = (f: TmFilter) => pieces(f).length;
+
+/** The one filter every part of the product uses. A search bar, quick tabs and an "All filters" side panel like TagMango's. */
 export function FilterEditor({ value, onChange, compact }: { value: TmFilter; onChange: (f: TmFilter) => void; compact?: boolean }) {
+  const { colors } = useTheme();
   const channelId = useTmChannel();
   const fq = useQuery({ queryKey: tmKeys.filters(channelId), queryFn: () => tmFilters(channelId!), enabled: !!channelId, staleTime: 15000 });
   const wq = useQuery({ queryKey: tmKeys.webinars(channelId), queryFn: () => tmWebinars(channelId!), enabled: !!channelId, staleTime: 15000 });
+  const [open, setOpen] = useState(false);
+  const [d, setD] = useState<TmFilter>(value);
   const set = (p: Partial<TmFilter>) => onChange({ ...value, ...p });
-  const tags = Object.entries(fq.data?.tags ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 14);
-  const countries = Object.entries(fq.data?.countries ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const dset = (p: Partial<TmFilter>) => setD((x) => ({ ...x, ...p }));
+  const chips = pieces(value);
+  const services = fq.data?.services ?? [];
+  const tags = Object.entries(fq.data?.tags ?? {}).sort((a, b) => b[1] - a[1]);
+  const countries = Object.entries(fq.data?.countries ?? {}).sort((a, b) => b[1] - a[1]);
+  const apply = () => { onChange(d); setOpen(false); };
+  const startOver = () => { onChange({ kind: 'all', q: value.q }); setOpen(false); };
   return (
     <View style={{ gap: 10 }}>
-      {compact ? null : <SearchField value={value.q ?? ''} onChangeText={(q) => set({ q })} placeholder="Search name, phone or email" />}
-      <ChipRow>
-        {(['all', 'customer', 'lead'] as const).map((k) => <Chip key={k} label={k === 'all' ? 'Everyone' : k === 'customer' ? 'Customers' : 'Leads'} selected={(value.kind ?? 'all') === k} onPress={() => set({ kind: k })} />)}
-        <Chip label="Never purchased" selected={!!value.noService} onPress={() => set({ noService: !value.noService })} />
-      </ChipRow>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <PickField label="Service" value={value.service ?? ''} placeholder="Any service" clearLabel="Any service" options={(fq.data?.services ?? []).map((s) => ({ value: s.name, label: s.name, hint: `${s.active} active` }))} onPick={(service) => set({ service })} />
-        <PickField label="Zoom session" value={value.webinar ?? ''} placeholder="Any session" clearLabel="Any session" options={(wq.data?.rows ?? []).map((w) => ({ value: w.id, label: w.title || w.id, hint: `${w.registrants} registered` }))} onPick={(webinar) => set({ webinar })} />
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        {compact ? null : <View style={{ flex: 1, minWidth: 220 }}><SearchField value={value.q ?? ''} onChangeText={(q) => set({ q })} placeholder="Search name, phone or email" /></View>}
+        <Pressable onPress={() => { setD(value); setOpen(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: chips.length ? TM.orange : colors.border, backgroundColor: chips.length ? TM.orangeSoft : colors.surface }}>
+          <SlidersHorizontal size={16} color={chips.length ? TM.orangeDark : colors.text} />
+          <Text weight="600" style={{ color: chips.length ? TM.orangeDark : colors.text }}>Filters</Text>
+          {chips.length ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: TM.orange, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text variant="micro" weight="700" style={{ color: '#fff' }}>{chips.length}</Text></View> : null}
+        </Pressable>
+        <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 3 }}>
+          {(['all', 'customer', 'lead'] as const).map((k) => {
+            const on = (value.kind ?? 'all') === k;
+            return (
+              <Pressable key={k} onPress={() => set({ kind: k })} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: on ? colors.surface : 'transparent' }}>
+                <Text variant="caption" weight={on ? '700' : '500'} style={{ color: on ? TM.orangeDark : colors.textMuted }}>{k === 'all' ? 'Everyone' : k === 'customer' ? 'Customers' : 'Leads'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-      <ChipRow>
-        {['all', 'active', 'expired', 'pending', 'failed', 'refunded'].map((s) => <Chip key={s} label={s === 'all' ? 'Any status' : s[0].toUpperCase() + s.slice(1)} selected={(value.status ?? 'all') === s} onPress={() => set({ status: s })} small />)}
-      </ChipRow>
-      {tags.length ? <ChipRow>{tags.map(([t, n]) => <Chip key={t} label={`${t} · ${n}`} selected={value.tag === t} onPress={() => set({ tag: value.tag === t ? '' : t })} small tone="accent" />)}</ChipRow> : null}
-      {countries.length > 1 ? <ChipRow>{countries.map(([c, n]) => <Chip key={c} label={`${c} · ${n}`} selected={value.country === c} onPress={() => set({ country: value.country === c ? '' : c })} small />)}</ChipRow> : null}
+      {chips.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          {chips.map((c, i) => (
+            <Pressable key={c.label + i} onPress={() => set(c.clear)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 8, paddingVertical: 5, borderRadius: 999, backgroundColor: TM.orangeSoft }}>
+              <Text variant="caption" weight="600" style={{ color: TM.orangeDark }} numberOfLines={1}>{c.label}</Text>
+              <X size={13} color={TM.orangeDark} />
+            </Pressable>
+          ))}
+          <Pressable onPress={startOver}><Text variant="caption" weight="600" tone="muted"> Clear all</Text></Pressable>
+        </View>
+      ) : null}
+
+      <Sheet open={open} onClose={() => setOpen(false)} title="All filters" subtitle="Pick as many as you like, then apply."
+        footer={<View style={{ flexDirection: 'row', gap: 10 }}><TmButton variant="outline" title="Clear all" onPress={() => setD({ kind: 'all', q: value.q })} style={{ flex: 1 }} /><TmButton title="Apply filters" onPress={apply} style={{ flex: 2 }} /></View>}>
+        <View style={{ gap: 18 }}>
+          <View style={{ gap: 6 }}>
+            <Text weight="700">Joined between</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}><Input value={d.from ?? ''} onChangeText={(from) => dset({ from })} placeholder="From (2026-01-31)" /></View>
+              <View style={{ flex: 1 }}><Input value={d.to ?? ''} onChangeText={(to) => dset({ to })} placeholder="To (2026-12-31)" /></View>
+            </View>
+          </View>
+          <MultiList title="Services" search options={services.map((s) => ({ value: s.name, label: s.name, hint: `${s.active} active` }))} value={d.services ?? []} onChange={(services) => dset({ services, service: '' })} maxHeight={240} />
+          <View style={{ gap: 6 }}>
+            <Text weight="700">Status of the service</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {STATUSES.map((s) => <Chip key={s} label={s === 'all' ? 'Any' : cap(s)} selected={(d.status ?? 'all') === s} onPress={() => dset({ status: s })} small />)}
+            </View>
+          </View>
+          <MultiList title="Leave out people who own" search options={services.map((s) => ({ value: s.name, label: s.name }))} value={d.exclude ?? []} onChange={(exclude) => dset({ exclude })} maxHeight={180} />
+          <PickField label="Zoom session" value={d.webinar ?? ''} placeholder="Any session" clearLabel="Any session" options={(wq.data?.rows ?? []).map((w) => ({ value: w.id, label: w.title || w.id, hint: `${w.registrants} registered` }))} onPick={(webinar) => dset({ webinar })} />
+          <MultiList title="Countries" options={countries.map(([c, n]) => ({ value: c, label: c, hint: String(n) }))} value={d.countries ?? []} onChange={(c) => dset({ countries: c, country: '' })} maxHeight={160} />
+          {tags.length ? <MultiList title="Tags" options={tags.map(([t, n]) => ({ value: t, label: t, hint: String(n) }))} value={d.tags ?? []} onChange={(t) => dset({ tags: t, tag: '' })} maxHeight={160} /> : null}
+          <Pressable onPress={() => dset({ noService: !d.noService })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TmCheck on={!!d.noService} onPress={() => dset({ noService: !d.noService })} />
+            <Text style={{ flex: 1 }}>Only people who never purchased</Text>
+          </Pressable>
+        </View>
+      </Sheet>
     </View>
   );
 }
 
 export const describeFilter = (f: TmFilter) => {
-  const bits: string[] = [];
-  if (f.kind && f.kind !== 'all') bits.push(f.kind === 'customer' ? 'customers' : 'leads');
-  if (f.service) bits.push(f.service);
-  if (f.status && f.status !== 'all') bits.push(f.status);
-  if (f.webinar) bits.push('registered for a Zoom session');
-  if (f.tag) bits.push(`tag ${f.tag}`);
-  if (f.country) bits.push(f.country);
-  if (f.noService) bits.push('never purchased');
+  if (f.ids?.length) return `${f.ids.length} selected ${f.ids.length === 1 ? 'person' : 'people'}`;
+  const bits = pieces(f).map((p) => p.label);
   if (f.q) bits.push(`“${f.q}”`);
   return bits.length ? bits.join(' · ') : 'Everyone';
 };

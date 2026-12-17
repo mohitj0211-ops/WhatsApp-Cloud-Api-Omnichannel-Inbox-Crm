@@ -50,7 +50,7 @@ export default function TagMangoScreen() {
         {tab === 'overview' ? <Overview status={s} go={(t) => goTab(t as Tab)} /> : null}
         {tab === 'people' ? <People filter={filter} setFilter={setFilter} message={toSend} /> : null}
         {tab === 'segments' ? <Segments open={toPeople} message={toSend} /> : null}
-        {tab === 'services' ? <Services open={toPeople} /> : null}
+        {tab === 'services' ? <Services open={toPeople} message={toSend} /> : null}
         {tab === 'webinars' ? <Webinars message={toSend} automate={(webinar) => { setSeed({ event: 'webinar.registered', webinar }); setTab('automations'); }} /> : null}
         {tab === 'automations' ? <Automations seed={seed} /> : null}
         {tab === 'send' ? <Send filter={filter} setFilter={setFilter} done={() => goTab('automations')} /> : null}

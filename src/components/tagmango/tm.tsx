@@ -1,5 +1,6 @@
 /** TagMango look for the Tag Mango product: their orange, black buttons, Poppins, solid status pills, table lists. */
 import { useEffect, type ReactNode } from 'react';
+import { Check, Minus } from 'lucide-react-native';
 import { ActivityIndicator, Platform, Pressable, ScrollView, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/ui';
@@ -86,16 +87,30 @@ export function TmPill({ label, kind }: { label: string; kind: 'active' | 'pendi
   );
 }
 
-/** A big number with a label and a coloured edge. */
-export function TmStat({ label, value, color = TM.orange, onPress }: { label: string; value: string; color?: string; onPress?: () => void }) {
+/** A big number with a label, an icon and a soft tint. */
+export function TmStat({ label, value, color = TM.orange, icon, onPress }: { label: string; value: string; color?: string; icon?: ReactNode; onPress?: () => void }) {
   const { colors } = useTheme();
   const body = (
-    <View style={{ flexGrow: 1, flexBasis: 150, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, gap: 4, borderLeftWidth: 4, borderLeftColor: color }}>
-      <Text variant="caption" tone="muted">{label}</Text>
+    <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 10, ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(16,24,40,0.04), 0 4px 14px rgba(16,24,40,0.04)' } as object) : null) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: color + '1F', alignItems: 'center', justifyContent: 'center' }}>{icon ?? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />}</View>
+        <Text variant="caption" tone="muted" style={{ flex: 1 }}>{label}</Text>
+      </View>
       <Text variant="h2" weight="700" style={{ color }}>{value}</Text>
     </View>
   );
-  return onPress ? <Pressable onPress={onPress} style={{ flexGrow: 1, flexBasis: 150 }}>{body}</Pressable> : body;
+  return <View style={{ flexGrow: 1, flexBasis: 170 }}>{onPress ? <Pressable onPress={onPress}>{body}</Pressable> : body}</View>;
+}
+
+/** A round-cornered checkbox; `partial` shows a dash. */
+export function TmCheck({ on, partial, onPress, size = 20 }: { on: boolean; partial?: boolean; onPress: () => void; size?: number }) {
+  const { colors } = useTheme();
+  const filled = on || partial;
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ width: size, height: size, borderRadius: 6, borderWidth: 1.5, borderColor: filled ? TM.orange : colors.border, backgroundColor: filled ? TM.orange : colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+      {partial && !on ? <Minus size={size - 6} color="#fff" strokeWidth={3} /> : on ? <Check size={size - 6} color="#fff" strokeWidth={3} /> : null}
+    </Pressable>
+  );
 }
 
 /** Product tabs as an underlined strip, one scrolling line. */
@@ -119,16 +134,17 @@ export function TmTabs<T extends string>({ value, options, onChange }: { value: 
 
 /** The product banner at the top of the dashboard. */
 export function TmBanner({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+  const grad = Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(120deg, #F2681C 0%, #F78B3E 55%, #FFB067 100%)' } as object) : { backgroundColor: TM.orange };
   return (
-    <View style={{ backgroundColor: TM.orange, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', right: -30, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-      <View style={{ position: 'absolute', right: 60, bottom: -60, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(0,0,0,0.08)' }} />
-      <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={[{ borderRadius: 20, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, overflow: 'hidden' }, grad]}>
+      <View style={{ position: 'absolute', right: -40, top: -60, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255,255,255,0.14)' }} />
+      <View style={{ position: 'absolute', right: 90, bottom: -80, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.10)' }} />
+      <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
         <Text variant="h2" weight="700" style={{ color: TM.orange }}>T</Text>
       </View>
       <View style={{ flex: 1 }}>
         <Text variant="h3" weight="700" style={{ color: '#fff' }}>{title}</Text>
-        {subtitle ? <Text variant="caption" style={{ color: 'rgba(255,255,255,0.9)' }}>{subtitle}</Text> : null}
+        {subtitle ? <Text variant="caption" style={{ color: 'rgba(255,255,255,0.92)' }}>{subtitle}</Text> : null}
       </View>
       {right}
     </View>
@@ -136,15 +152,16 @@ export function TmBanner({ title, subtitle, right }: { title: string; subtitle?:
 }
 
 /** Header row of a table. */
-export function TmTableHead({ cols }: { cols: { label: string; flex: number; align?: 'left' | 'right' }[] }) {
+export function TmTableHead({ cols, lead }: { cols: { label: string; flex: number; align?: 'left' | 'right' }[]; lead?: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.surfaceAlt, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.surfaceAlt, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      {lead}
       {cols.map((c) => <Text key={c.label} variant="micro" weight="700" tone="muted" style={{ flex: c.flex, textAlign: c.align ?? 'left' }}>{c.label.toUpperCase()}</Text>)}
     </View>
   );
 }
 export function TmTable({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
-  return <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, overflow: 'hidden' }}>{children}</View>;
+  return <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.surface, overflow: 'hidden', ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(16,24,40,0.04), 0 6px 20px rgba(16,24,40,0.05)' } as object) : null) }}>{children}</View>;
 }

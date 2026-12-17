@@ -68,7 +68,7 @@ export type TmStatus = {
 };
 export type TmService = { name: string; status: 'active' | 'expired' | 'pending' | 'failed' | 'refunded'; amount: number; currency: string; orderId: string; at: number };
 export type TmPerson = { id: string; name: string; email: string; phone: string; country: string; kind: 'customer' | 'lead'; services: TmService[]; tags: string[]; createdAt: number; updatedAt: number; last: string; courses: Record<string, number>; notes: number };
-export type TmFilter = { q?: string; kind?: 'all' | 'customer' | 'lead'; service?: string; status?: string; tag?: string; country?: string; webinar?: string; from?: string; to?: string; noService?: boolean };
+export type TmFilter = { q?: string; kind?: 'all' | 'customer' | 'lead'; service?: string; status?: string; tag?: string; country?: string; webinar?: string; from?: string; to?: string; noService?: boolean; services?: string[]; exclude?: string[]; tags?: string[]; countries?: string[]; ids?: string[] };
 export type TmPersonDetail = TmPerson & { noteList: { id: string; text: string; at: number }[]; webinars: { id: string; title: string; from: string; attended: boolean }[]; history: { t: number; type: string; info?: string }[]; messages: { id: string; rule: string; status: string; at: number; err?: string }[] };
 export type TmTemplateRef = { name: string; language: string; params: string[]; buttonParams?: string[]; header?: { type: 'image' | 'video' | 'document'; url: string } | null; preview?: string; category?: string; paramNames?: string[] };
 export type TmRule = { id: string; name: string; on: boolean; event: string; match: { service: string; webinar: string; course: string }; delayMin: number; template: TmTemplateRef; stats?: { sent: number; queued: number; failed: number; skipped: number } };
@@ -79,7 +79,10 @@ export type TmJob = { id: string; rule: string; by: string; n: string; name: str
 
 const qs = (f: TmFilter & { page?: number; limit?: number }) => {
   const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '' && v !== false && v !== 'all') p.set(k, v === true ? '1' : String(v));
+  for (const [k, v] of Object.entries(f)) {
+    if (Array.isArray(v)) { if (v.length && k !== 'ids') p.set(k, v.join('|')); continue; }
+    if (v !== undefined && v !== '' && v !== false && v !== 'all') p.set(k, v === true ? '1' : String(v));
+  }
   const s = p.toString();
   return s ? `?${s}` : '';
 };

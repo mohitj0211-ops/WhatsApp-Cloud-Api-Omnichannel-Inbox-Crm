@@ -1,10 +1,10 @@
-/** The TagMango CRM list: customers and leads, filtered, tagged and noted. Separate from the WhatsApp contacts. */
+/** The TagMango CRM list: customers and leads, filtered, ticked, tagged and noted. Separate from the WhatsApp contacts. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, EmptyState, Input, Loading, Sheet, Text } from '@/components/ui';
-import { TmButton as Button, TmChip as Chip, TmPill, TmTable, TmTableHead } from './tm';
+import { TM, TmButton as Button, TmCheck, TmChip as Chip, TmPill, TmTable, TmTableHead } from './tm';
 import { confirmAction } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { tmBulkTag, tmKeys, tmNote, tmPeople, tmPerson, tmSaveSegment, tmTagPerson, type TmFilter, type TmPerson } from '@/services/tagmango';
@@ -21,48 +21,80 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
   const [open, setOpen] = useState<string | null>(null);
   const [segName, setSegName] = useState<string | null>(null);
   const [tagAll, setTagAll] = useState<string | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
+  const [everyone, setEveryone] = useState(false); // every match, not just the ticked ones
   const key = { ...filter, page };
   const q = useQuery({ queryKey: tmKeys.people(channelId, key), queryFn: () => tmPeople(channelId!, { ...filter, page, limit: SIZE }), enabled: !!channelId, placeholderData: (p) => p });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['tm', channelId] });
-  const change = (f: TmFilter) => { setPage(1); setFilter(f); };
+  const clear = () => { setSel([]); setEveryone(false); };
+  const change = (f: TmFilter) => { setPage(1); clear(); setFilter(f); };
   const total = q.data?.total ?? 0;
+  const rows = q.data?.rows ?? [];
+  const ids = rows.map((r) => r.id);
+  const pageAll = ids.length > 0 && ids.every((i) => sel.includes(i));
+  const pageSome = ids.some((i) => sel.includes(i));
+  const count = everyone ? total : sel.length;
+  // What an action runs on: every match, or exactly the ticked people.
+  const target: TmFilter = everyone ? filter : { kind: 'all', ids: sel };
+  const aim = everyone ? describeFilter(filter) : describeFilter(target);
+  const flip = (id: string) => { setEveryone(false); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
+  const flipPage = () => { setEveryone(false); setSel((s) => (pageAll ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])])); };
+  const scope = count > 0 ? target : filter;
+  const scopeN = count > 0 ? count : total;
 
   const saveSeg = async () => {
     if (!segName?.trim() || !channelId) return;
+    if (!everyone && sel.length) { toast('A saved segment keeps a filter, so it is saved from the current filters.'); }
     await tmSaveSegment(channelId, { name: segName.trim(), filter }).catch((e: Error) => toast(e.message));
     setSegName(null); toast('Segment saved'); refresh();
   };
   const doTagAll = async () => {
     const tag = tagAll?.trim();
     if (!tag || !channelId) return;
-    const ok = await confirmAction({ title: `Tag ${total} people?`, message: `Everyone matching “${describeFilter(filter)}” gets the tag ${tag}.`, confirmText: 'Add tag', cancelText: 'Cancel' });
+    const ok = await confirmAction({ title: `Tag ${scopeN} people?`, message: `${aim || describeFilter(scope)} get the tag ${tag}.`, confirmText: 'Add tag', cancelText: 'Cancel' });
     if (!ok) return;
-    const r = await tmBulkTag(channelId, filter, { add: [tag] }).catch((e: Error) => { toast(e.message); return null; });
+    const r = await tmBulkTag(channelId, scope, { add: [tag] }).catch((e: Error) => { toast(e.message); return null; });
     setTagAll(null); if (r) toast(`Tagged ${r.changed} people`); refresh();
   };
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 14 }}>
       <FilterEditor value={filter} onChange={change} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text weight="700" style={{ flex: 1 }}>{total} {total === 1 ? 'person' : 'people'}</Text>
-        <Button size="sm" variant="secondary" title="Save segment" onPress={() => setSegName('')} disabled={!total} />
-        <Button size="sm" variant="secondary" title="Tag all" onPress={() => setTagAll('')} disabled={!total} />
-        <Button size="sm" title="Message them" onPress={() => message(filter)} disabled={!total} />
+        <Text weight="700" style={{ flex: 1, fontSize: 16 }}>{total.toLocaleString()} {total === 1 ? 'person' : 'people'}</Text>
+        {count === 0 ? (
+          <>
+            <Button size="sm" variant="outline" title="Save as segment" onPress={() => setSegName('')} disabled={!total} />
+            <Button size="sm" variant="secondary" title="Tag all" onPress={() => setTagAll('')} disabled={!total} />
+            <Button size="sm" title="Message all" onPress={() => message(filter)} disabled={!total} />
+          </>
+        ) : null}
       </View>
+
+      {count > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: 12, borderRadius: 14, backgroundColor: TM.orangeSoft, borderWidth: 1, borderColor: TM.orange }}>
+          <Text weight="700" style={{ color: TM.orangeDark, flex: 1, minWidth: 140 }}>{count.toLocaleString()} selected</Text>
+          {!everyone && total > count && pageAll ? <Pressable onPress={() => setEveryone(true)}><Text variant="caption" weight="700" style={{ color: TM.orangeDark }}>Select all {total.toLocaleString()} matching</Text></Pressable> : null}
+          <Button size="sm" title="Message" onPress={() => message(target)} />
+          <Button size="sm" variant="secondary" title="Add tag" onPress={() => setTagAll('')} />
+          <Button size="sm" variant="outline" title="Save filters as segment" onPress={() => setSegName('')} />
+          <Button size="sm" variant="ghost" title="Clear" onPress={clear} />
+        </View>
+      ) : null}
+
       {q.isLoading ? <Loading /> : total === 0 ? (
         <EmptyState title="Nobody here yet" body="People appear when TagMango reports a signup, a lead or a purchase. Change the filters, or bring in existing customers from Settings." />
       ) : (
         <TmTable>
-          {desktop ? <TmTableHead cols={[{ label: 'Customer', flex: 2.2 }, { label: 'Contact', flex: 2.4 }, { label: 'Service', flex: 2.6 }, { label: 'Status', flex: 1.2 }, { label: 'Tags', flex: 1.6 }]} /> : null}
-          {(q.data?.rows ?? []).map((p, i) => <Row key={p.id} p={p} first={i === 0} wide={desktop} onPress={() => setOpen(p.id)} />)}
+          {desktop ? <TmTableHead lead={<View style={{ width: 38 }}><TmCheck on={pageAll || everyone} partial={pageSome} onPress={flipPage} /></View>} cols={[{ label: 'Customer', flex: 2.2 }, { label: 'Contact', flex: 2.4 }, { label: 'Service', flex: 2.6 }, { label: 'Status', flex: 1.2 }, { label: 'Tags', flex: 1.6 }]} /> : null}
+          {rows.map((p, i) => <Row key={p.id} p={p} first={i === 0} wide={desktop} on={everyone || sel.includes(p.id)} onTick={() => flip(p.id)} onPress={() => setOpen(p.id)} />)}
         </TmTable>
       )}
       {total > SIZE ? (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Button size="sm" variant="secondary" title="Previous" disabled={page <= 1} onPress={() => setPage(page - 1)} />
+          <Button size="sm" variant="outline" title="Previous" disabled={page <= 1} onPress={() => setPage(page - 1)} />
           <Text variant="caption" tone="muted">Page {page} of {Math.ceil(total / SIZE)}</Text>
-          <Button size="sm" variant="secondary" title="Next" disabled={page * SIZE >= total} onPress={() => setPage(page + 1)} />
+          <Button size="sm" variant="outline" title="Next" disabled={page * SIZE >= total} onPress={() => setPage(page + 1)} />
         </View>
       ) : null}
 
@@ -70,22 +102,23 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
       <Sheet open={segName !== null} onClose={() => setSegName(null)} title="Save as segment" subtitle={describeFilter(filter)} footer={<Button title="Save" onPress={saveSeg} disabled={!segName?.trim()} />}>
         <Input label="Segment name" value={segName ?? ''} onChangeText={setSegName} placeholder="e.g. Webinar buyers this month" autoFocus />
       </Sheet>
-      <Sheet open={tagAll !== null} onClose={() => setTagAll(null)} title={`Tag ${total} people`} subtitle={describeFilter(filter)} footer={<Button title="Add tag" onPress={doTagAll} disabled={!tagAll?.trim()} />}>
+      <Sheet open={tagAll !== null} onClose={() => setTagAll(null)} title={`Tag ${scopeN.toLocaleString()} people`} subtitle={describeFilter(scope)} footer={<Button title="Add tag" onPress={doTagAll} disabled={!tagAll?.trim()} />}>
         <Input label="Tag" value={tagAll ?? ''} onChangeText={setTagAll} placeholder="e.g. VIP" autoFocus />
       </Sheet>
     </View>
   );
 }
 
-function Row({ p, first, wide, onPress }: { p: TmPerson; first: boolean; wide: boolean; onPress: () => void }) {
+function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: boolean; wide: boolean; on: boolean; onTick: () => void; onPress: () => void }) {
   const live = p.services.find((s) => s.status === 'active') ?? p.services[0];
   const pill = live ? <TmPill label={live.status} kind={live.status} /> : <TmPill label={p.kind === 'customer' ? 'Customer' : 'Lead'} kind={p.kind === 'customer' ? 'active' : 'pending'} />;
-  const border = { borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)' } as const;
+  const base = { borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)', backgroundColor: on ? TM.orangeSoft + '88' : 'transparent' } as const;
   if (wide) {
     return (
-      <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }, border]}>
+      <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }, base]}>
+        <View style={{ width: 38 }}><TmCheck on={on} onPress={onTick} /></View>
         <View style={{ flex: 2.2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Avatar name={p.name || p.phone} size={34} />
+          <Avatar name={p.name || p.phone} size={36} />
           <View style={{ flex: 1 }}>
             <Text weight="600" numberOfLines={1}>{p.name || 'No name'}</Text>
             <Text variant="micro" tone="faint">{p.country || ''}{p.kind === 'lead' ? ' · Lead' : ''}</Text>
@@ -107,7 +140,8 @@ function Row({ p, first, wide, onPress }: { p: TmPerson; first: boolean; wide: b
     );
   }
   return (
-    <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, border]}>
+    <Pressable onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, base]}>
+      <TmCheck on={on} onPress={onTick} />
       <Avatar name={p.name || p.phone} size={38} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="700" numberOfLines={1}>{p.name || (p.phone ? `+${p.phone}` : p.email)}</Text>
