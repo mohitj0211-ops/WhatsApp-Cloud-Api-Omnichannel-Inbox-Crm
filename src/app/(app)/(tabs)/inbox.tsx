@@ -1165,7 +1165,7 @@ function InboxBody() {
               <Row gap={10} style={{ width: '100%' }}>
                 {(
                   [
-                    { f: 'needs', n: counts.needs, tone: colors.warning },
+                    { f: 'needs', n: counts.needs, tone: colors.signal },
                     { f: 'unread', n: counts.unread, tone: colors.primary },
                     { f: 'unassigned', n: counts.unassigned, tone: colors.textMuted },
                   ] as { f: Filter; n: number; tone: string }[]
@@ -1175,11 +1175,10 @@ function InboxBody() {
                     onPress={() => pickFilter(x.f)}
                     style={({ pressed }) => [
                       styles.paneTile,
-                      shadow.card,
                       { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: filter === x.f ? colors.primary : colors.border, opacity: pressed ? 0.8 : 1 },
                     ]}
                   >
-                    <Text style={{ fontSize: 26, fontWeight: '900', color: x.tone }}>{x.n.toLocaleString('en-IN')}</Text>
+                    <Text style={{ fontSize: 26, fontWeight: '800', color: x.tone, fontVariant: ['tabular-nums'] }}>{x.n.toLocaleString('en-IN')}</Text>
                     <Text variant="caption" tone="muted">
                       {t(viewLabel(x.f))}
                     </Text>
@@ -1237,7 +1236,7 @@ function InboxBody() {
           {t('inbox.title')}
         </Text>
         <Text variant="micro" tone={inbox.state === 'connected' ? 'faint' : 'warning'} style={{ letterSpacing: 0 }}>
-          {inbox.state === 'connected' ? '● Live' : ''}
+          {inbox.state === 'connected' ? `● ${t('inbox.live', { defaultValue: 'Live' })}` : ''}
         </Text>
       </Row>
       <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
