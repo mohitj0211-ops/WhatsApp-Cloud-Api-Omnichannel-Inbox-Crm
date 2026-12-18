@@ -453,10 +453,10 @@ export const uploadHeaderSample = async (channelId: string, f: PickedFile): Prom
   return data.h;
 };
 
-const kindOf = (format: MediaFormat) => (format === 'IMAGE' ? 'image' : format === 'VIDEO' ? 'video' : 'document');
+const kindOf = (format: MediaFormat | 'AUDIO') => (format === 'IMAGE' ? 'image' : format === 'VIDEO' ? 'video' : format === 'AUDIO' ? 'audio' : 'document');
 
 /** Uploads media for a send; returns a permanent public link. */
-export const uploadSendMedia = (format: MediaFormat, f: PickedFile): Promise<string> => uploadMedia(activeAccountId(), kindOf(format), f);
+export const uploadSendMedia = (format: MediaFormat | 'AUDIO', f: PickedFile): Promise<string> => uploadMedia(activeAccountId(), kindOf(format), f);
 
 // ---------- send ----------
 

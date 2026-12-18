@@ -172,7 +172,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           {it.kind === 'media' ? (
             <>
               <Chips value={it.media} options={[['image', 'Image'], ['video', 'Video'], ['document', 'File'], ['audio', 'Audio']]} onChange={(media) => set(i, { ...it, media: media as typeof it.media })} />
-              <Box value={it.url} placeholder="https://… link to the file" onChangeText={(url) => set(i, { ...it, url })} />
+              <MediaUpload key={it.media} format={it.media === 'image' ? 'IMAGE' : it.media === 'video' ? 'VIDEO' : it.media === 'audio' ? 'AUDIO' : 'DOCUMENT'} url={it.url} onChange={(url) => set(i, { ...it, url })} />
               {it.media !== 'audio' ? <TextWithFields value={it.caption ?? ''} placeholder="Caption (optional)" fields={fields} onChange={(caption) => set(i, { ...it, caption })} /> : null}
               {it.media === 'document' ? <Box value={it.filename ?? ''} placeholder="File name shown, e.g. Brochure.pdf" onChangeText={(filename) => set(i, { ...it, filename })} /> : null}
             </>
@@ -487,9 +487,9 @@ type Comp = { type?: string; format?: string; text?: string; buttons?: { type?: 
 const nice = (n?: string) => (n ?? '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const blanks = (t?: string) => Math.max(0, ...Array.from((t ?? '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)).map((m) => Number(m[1])));
 // Upload a picture, video or file from the phone or computer (or paste a link): used for template and carousel media.
-function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; url: string; onChange: (url: string) => void }) {
+function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'AUDIO'; url: string; onChange: (url: string) => void }) {
   const [busy, setBusy] = useState(false);
-  const kind = format === 'IMAGE' ? 'picture' : format === 'VIDEO' ? 'video' : 'file';
+  const kind = format === 'IMAGE' ? 'picture' : format === 'VIDEO' ? 'video' : format === 'AUDIO' ? 'audio clip' : 'file';
   const choose = async () => {
     const f = await pickForFormat(format);
     if (!f) return;

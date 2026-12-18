@@ -7,12 +7,13 @@ import * as ImagePicker from 'expo-image-picker';
 
 import type { PickedFile } from '@/services/crm/whatsapp';
 
-export type PickKind = 'image' | 'video' | 'document';
+export type PickKind = 'image' | 'video' | 'document' | 'audio';
 
 const ACCEPT: Record<PickKind, string[]> = {
   image: ['image/jpeg', 'image/png'],
   video: ['video/mp4', 'video/3gpp'],
   document: ['application/pdf', '*/*'],
+  audio: ['audio/mpeg', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/amr', 'audio/*'],
 };
 
 export const pickFromGallery = async (kind: 'image' | 'video'): Promise<PickedFile | null> => {
@@ -43,7 +44,7 @@ export const pickDocument = async (kind: PickKind = 'document'): Promise<PickedF
 };
 
 /** Gallery for photos and videos, document library for documents. */
-export const pickForFormat = (format: 'IMAGE' | 'VIDEO' | 'DOCUMENT') =>
-  format === 'DOCUMENT' ? pickDocument('document') : pickFromGallery(format === 'IMAGE' ? 'image' : 'video');
+export const pickForFormat = (format: 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'AUDIO') =>
+  format === 'DOCUMENT' ? pickDocument('document') : format === 'AUDIO' ? pickDocument('audio') : pickFromGallery(format === 'IMAGE' ? 'image' : 'video');
 
-export const MAX_BYTES: Record<'IMAGE' | 'VIDEO' | 'DOCUMENT', number> = { IMAGE: 5 * 1024 * 1024, VIDEO: 16 * 1024 * 1024, DOCUMENT: 100 * 1024 * 1024 };
+export const MAX_BYTES: Record<'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'AUDIO', number> = { IMAGE: 5 * 1024 * 1024, VIDEO: 16 * 1024 * 1024, DOCUMENT: 100 * 1024 * 1024, AUDIO: 16 * 1024 * 1024 };
