@@ -536,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "Move to…",
+    "moved": "{{name}} moved to {{stage}}",
+    "nowHere": "Now here",
+    "emptyHintWeb": "Drag a card here to move it.",
+    "emptyHintPhone": "Tap “Move to…” on a card to bring it here."
   },
   "inbox": {
     "title": "Inbox",

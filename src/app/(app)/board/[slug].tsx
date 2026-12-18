@@ -4,10 +4,10 @@
  */
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowRightLeft, MessageCircle } from 'lucide-react-native';
+import { ArrowRightLeft, GripVertical, MessageCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ContactChips } from '@/components/leads/ContactChips';
 import { useBoards, type Board } from '@/hooks/boards';
@@ -25,6 +25,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { openContact } from '@/stores/contactPanel';
 import { LeadTableHeader, LeadTableRow } from '@/components/leads/LeadTable';
 import { useDesktop } from '@/hooks/useDesktop';
+import { DragSource, DropTarget } from '@/components/ui/DragDrop';
+import { toast } from '@/lib/toast';
+import { iconButton } from '@/lib/a11y';
 
 export default function BoardView() {
   const { t } = useTranslation();
@@ -42,6 +45,39 @@ export default function BoardView() {
       <BoardColumns key={board.slug} board={board} />
     </Screen>
   );
+}
+
+/** Which column a value sits in, by the column's query key. */
+const columnKeyOf = (board: Board, value: string) => (!value ? '__none' : board.options.includes(value) ? `o:${value}` : '__other');
+
+/**
+ * Moves a contact to another stage. The card moves at once (both columns are updated in place),
+ * the change is saved, then the columns reload; if saving fails, they reload as they were.
+ */
+function useMoveLead(board: Board) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const update = useUpdateLead();
+  return async (lead: Lead, value: string) => {
+    const from = fieldText(lead, board.slug);
+    if (value === from) return true;
+    type Page = { leads: Lead[]; total: number };
+    const moved: Lead = { ...lead, fields: { ...lead.fields, [board.slug]: value } };
+    qc.setQueriesData<Page>({ queryKey: ['board', board.slug, columnKeyOf(board, from)] }, (d) =>
+      d ? { leads: d.leads.filter((l) => l.id !== lead.id), total: Math.max(0, d.total - 1) } : d,
+    );
+    qc.setQueriesData<Page>({ queryKey: ['board', board.slug, columnKeyOf(board, value)] }, (d) => (d ? { leads: [moved, ...d.leads], total: d.total + 1 } : d));
+    try {
+      await update.mutateAsync({ lead, input: { fields: { [board.slug]: value } } });
+      toast(t('board.moved', { name: lead.name, stage: value || t('board.notSet') }));
+      return true;
+    } catch (err) {
+      showAlert(t('common.couldNotSave'), describeCrmError(err));
+      return false;
+    } finally {
+      void qc.invalidateQueries({ queryKey: ['board', board.slug] });
+    }
+  };
 }
 
 function BoardColumns({ board }: { board: Board }) {
@@ -75,6 +111,13 @@ function BoardColumns({ board }: { board: Board }) {
   const [view, setView] = useState<'board' | 'list'>('board');
   const { colors } = useTheme();
   const optionColor = useOptionColor();
+  const moveLead = useMoveLead(board);
+  // Web: dropping a card on a column moves it there.
+  const leadById = (id: string) => results.flatMap((r) => r?.data?.leads ?? []).find((l) => l.id === id);
+  const drop = (value: string) => (id: string) => {
+    const l = leadById(id);
+    if (l && value !== '__other') void moveLead(l, value);
+  };
 
   // Desktop: a list grouped by column, as an alternative to the columns.
   const list =
@@ -129,6 +172,7 @@ function BoardColumns({ board }: { board: Board }) {
           {columns.map((c, i) => (
             <Column
               key={c.key}
+              onDropCard={c.key === '__other' ? undefined : drop(c.value)}
               width={colWidth}
               value={c.value}
               label={c.label}
@@ -143,12 +187,13 @@ function BoardColumns({ board }: { board: Board }) {
           ))}
         </ScrollView>
       )}
-      {moving ? <MoveSheet lead={moving} board={board} onClose={() => setMoving(null)} /> : null}
+      {moving ? <MoveSheet lead={moving} board={board} onMove={moveLead} onClose={() => setMoving(null)} /> : null}
     </>
   );
 }
 
 function Column({
+  onDropCard,
   width,
   value,
   label,
@@ -170,20 +215,27 @@ function Column({
   onMove: (l: Lead) => void;
   refreshing: boolean;
   onRefresh: () => void;
+  onDropCard?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const dot = useOptionColor()(value);
-  return (
-    <View style={[styles.column, { width, backgroundColor: colors.surfaceAlt, borderRadius: radius.lg }]}>
+  const body = (over: boolean) => (
+    <View
+      style={[
+        styles.column,
+        { width, backgroundColor: over ? colors.primarySoft : colors.surfaceAlt, borderRadius: radius.lg, borderWidth: 2, borderColor: over ? colors.primary : 'transparent' },
+      ]}
+      accessibilityLabel={`${label}: ${total}`}
+    >
       <Row gap={8} style={styles.colHead}>
         <View style={[styles.dot, { backgroundColor: dot }]} />
         <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
           {label}
         </Text>
         <View style={[styles.count, { backgroundColor: colors.surface }]}>
-          <Text variant="caption" tone="muted" style={{ fontWeight: '700' }}>
-            {total}
+          <Text variant="caption" tone="muted" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+            {total.toLocaleString('en-IN')}
           </Text>
         </View>
       </Row>
@@ -208,17 +260,26 @@ function Column({
         onRefresh={onRefresh}
         keyExtractor={(l) => l.id}
         contentContainerStyle={{ gap: 8, padding: 8, paddingBottom: 24 }}
-        renderItem={({ item }) => <BoardCard lead={item} onMove={() => onMove(item)} />}
+        renderItem={({ item }) => (
+          <DragSource payload={item.id}>
+            <BoardCard lead={item} onMove={() => onMove(item)} draggable={Platform.OS === 'web'} />
+          </DragSource>
+        )}
         ListEmptyComponent={
           !loading && !error ? (
-            <Text variant="caption" tone="faint" center style={{ padding: 16 }}>
-              {t('board.empty')}
-            </Text>
+            <View style={[styles.emptyCol, { borderColor: colors.borderStrong, borderRadius: radius.md }]}>
+              <Text variant="caption" tone="muted" center>
+                {t('board.empty')}
+              </Text>
+              <Text variant="caption" tone="faint" center>
+                {Platform.OS === 'web' ? t('board.emptyHintWeb') : t('board.emptyHintPhone')}
+              </Text>
+            </View>
           ) : undefined
         }
         ListFooterComponent={
           total > leads.length ? (
-            <Text variant="micro" tone="faint" center>
+            <Text variant="caption" tone="faint" center>
               {t('board.more', { count: total - leads.length })}
             </Text>
           ) : undefined
@@ -226,9 +287,10 @@ function Column({
       />
     </View>
   );
+  return onDropCard ? <DropTarget onDrop={onDropCard}>{body}</DropTarget> : body(false);
 }
 
-function BoardCard({ lead, onMove }: { lead: Lead; onMove: () => void }) {
+function BoardCard({ lead, onMove, draggable }: { lead: Lead; onMove: () => void; draggable?: boolean }) {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
   return (
@@ -243,9 +305,13 @@ function BoardCard({ lead, onMove }: { lead: Lead; onMove: () => void }) {
         pressed && { transform: [{ scale: 0.98 }] },
       ]}
     >
-      <Text variant="bodyStrong" numberOfLines={1}>
-        {lead.name}
-      </Text>
+      <Row gap={6}>
+        <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+          {lead.name}
+        </Text>
+        {/* Computer: a grip says the card can be dragged to another column. */}
+        {draggable ? <GripVertical size={16} color={colors.textFaint} {...({ style: { cursor: 'grab' } } as object)} /> : null}
+      </Row>
       {lead.phone ? (
         <Text variant="caption" tone="muted">
           {formatPhone(lead.phone)}
@@ -256,12 +322,12 @@ function BoardCard({ lead, onMove }: { lead: Lead; onMove: () => void }) {
       </View>
       <Row gap={8} style={{ marginTop: 8 }}>
         <CardBtn
-          icon={<MessageCircle size={15} color={colors.primary} />}
+          icon={<MessageCircle size={15} color={colors.primaryText} />}
           label={t('common.whatsapp')}
           bg={colors.whatsappSoft}
           onPress={() => (lead.phone ? messageOnWhatsApp({ phone: lead.phone, leadId: lead.id }) : undefined)}
         />
-        <CardBtn icon={<ArrowRightLeft size={15} color={colors.text} />} label={t('board.move')} bg={colors.surfaceAlt} onPress={onMove} />
+        <CardBtn icon={<ArrowRightLeft size={15} color={colors.text} />} label={t('board.moveTo')} bg={colors.surfaceAlt} onPress={onMove} />
       </Row>
     </Pressable>
   );
@@ -269,35 +335,28 @@ function BoardCard({ lead, onMove }: { lead: Lead; onMove: () => void }) {
 
 function CardBtn({ icon, label, bg, onPress }: { icon: React.ReactNode; label: string; bg: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} hitSlop={4} style={({ pressed }) => [styles.btn, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable onPress={onPress} hitSlop={4} {...iconButton(label)} style={({ pressed }) => [styles.btn, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
       {icon}
-      <Text variant="micro" style={{ fontWeight: '700' }} numberOfLines={1}>
+      <Text variant="caption" style={{ fontWeight: '700' }} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-function MoveSheet({ lead, board, onClose }: { lead: Lead; board: Board; onClose: () => void }) {
+function MoveSheet({ lead, board, onMove, onClose }: { lead: Lead; board: Board; onMove: (l: Lead, value: string) => Promise<boolean>; onClose: () => void }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
-  const qc = useQueryClient();
-  const update = useUpdateLead();
+  const optionColor = useOptionColor();
   const current = fieldText(lead, board.slug);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const move = async (value: string) => {
+  // The card moves on the board straight away, so the sheet closes without waiting for the save.
+  const move = (value: string) => {
     if (value === current) return onClose();
     setBusy(value);
-    try {
-      await update.mutateAsync({ lead, input: { fields: { [board.slug]: value } } });
-      await qc.invalidateQueries({ queryKey: ['board', board.slug] });
-      onClose();
-    } catch (err) {
-      showAlert(t('common.couldNotSave'), describeCrmError(err));
-    } finally {
-      setBusy(null);
-    }
+    void onMove(lead, value);
+    onClose();
   };
 
   return (
@@ -308,13 +367,22 @@ function MoveSheet({ lead, board, onClose }: { lead: Lead; board: Board; onClose
           return (
             <Pressable
               key={o || '__none'}
-              onPress={() => void move(o)}
-              style={[styles.option, { borderRadius: radius.md, backgroundColor: on ? colors.primarySoft : colors.surfaceAlt }]}
+              onPress={() => move(o)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [styles.option, { borderRadius: radius.md, backgroundColor: on ? colors.primarySoft : pressed ? colors.surfacePressed : colors.surfaceAlt }]}
             >
+              <View style={[styles.dot, { backgroundColor: o ? optionColor(o) : colors.borderStrong }]} />
               <Text variant="bodyStrong" style={{ flex: 1, color: on ? colors.primaryText : o ? colors.text : colors.textMuted }}>
                 {o || t('board.notSet')}
               </Text>
-              {busy === o ? <ActivityIndicator color={colors.primaryText} /> : on ? <Text tone="primary">✓</Text> : null}
+              {busy === o ? (
+                <ActivityIndicator color={colors.primaryText} />
+              ) : on ? (
+                <Text variant="caption" tone="primary" weight="600">
+                  {t('board.nowHere')}
+                </Text>
+              ) : null}
             </Pressable>
           );
         })}
@@ -330,6 +398,7 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
   count: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   card: { padding: 12, gap: 2 },
-  btn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 34, borderRadius: 10 },
-  option: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  btn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, borderRadius: 10 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, minHeight: 48 },
+  emptyCol: { margin: 4, padding: 16, gap: 4, borderWidth: 1, borderStyle: 'dashed' },
 });
