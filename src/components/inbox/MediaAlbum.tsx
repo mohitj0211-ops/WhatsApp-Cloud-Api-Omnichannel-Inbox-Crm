@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { Text } from '@/components/ui';
 import { isMine } from '@/services/inbox/albums';
 import { renderContent, type Rendered } from '@/services/inbox/render';
@@ -54,12 +55,12 @@ function MediaAlbumInner({
     sent && (onForward || onSave) ? (
       <View style={styles.actions}>
         {onForward ? (
-          <Pressable onPress={() => onForward(items)} hitSlop={6} style={styles.action} accessibilityLabel={t('inbox.forward')}>
+          <Pressable onPress={() => onForward(items)} hitSlop={6} style={styles.action} {...iconButton(t('inbox.forward'))}>
             <Forward size={16} color="#fff" />
           </Pressable>
         ) : null}
         {onSave ? (
-          <Pressable onPress={() => onSave(items)} hitSlop={6} style={styles.action} accessibilityLabel={t('inbox.saveToPhone')}>
+          <Pressable onPress={() => onSave(items)} hitSlop={6} style={styles.action} {...iconButton(t('inbox.saveToPhone'))}>
             <Download size={16} color="#fff" />
           </Pressable>
         ) : null}

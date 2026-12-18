@@ -14,6 +14,7 @@ import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, us
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
 
+import { iconButton } from '@/lib/a11y';
 import { Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
 import { saveMedia } from '@/services/inbox/download';
@@ -65,12 +66,12 @@ function Chrome({ title, onClose, link, save, children }: { title: string; onClo
           {title}
         </Text>
         {link && save ? (
-          <Pressable onPress={() => void download()} disabled={!!state} hitSlop={12} style={styles.btn} accessibilityLabel={t('inbox.saveToPhone')}>
+          <Pressable onPress={() => void download()} disabled={!!state} hitSlop={12} style={styles.btn} {...iconButton(t('inbox.saveToPhone'))}>
             {state === 'saving' ? <ActivityIndicator color="#fff" /> : state === 'saved' ? <Check size={20} color="#4ADE80" /> : <Download size={20} color="#fff" />}
           </Pressable>
         ) : null}
         {link ? (
-          <Pressable onPress={() => openExternal(link)} hitSlop={12} style={styles.btn}>
+          <Pressable onPress={() => openExternal(link)} hitSlop={12} style={styles.btn} {...iconButton(t('inbox.openOutside', { defaultValue: 'Open in a new tab' }))}>
             <ExternalLink size={20} color="#fff" />
           </Pressable>
         ) : null}

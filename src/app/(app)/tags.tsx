@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { Button, Card, EmptyState, Input, Row, Screen, SearchField, Text } from '@/components/ui';
 import { ListSkeleton } from '@/components/leads/ListSkeleton';
@@ -92,9 +93,9 @@ export default function TagsScreen() {
                   <Pressable
                     key={c}
                     onPress={() => setColor(c)}
+                    {...iconButton(t('tagsPage.colour', { defaultValue: 'Colour' }))}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
-                    accessibilityLabel={t('tagsPage.colour', { defaultValue: 'Colour' })}
                     hitSlop={4}
                     style={[styles.swatchRing, { borderColor: on ? c : 'transparent' }]}
                   >
@@ -172,8 +173,7 @@ export default function TagsScreen() {
                     <Pressable
                       onPress={() => void remove(tg.id, tg.name)}
                       hitSlop={6}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('tagsPage.delete', { name: tg.name, defaultValue: 'Delete {{name}}' })}
+                      {...iconButton(t('tagsPage.delete', { name: tg.name, defaultValue: 'Delete {{name}}' }))}
                       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.del, { backgroundColor: hovered ? colors.dangerSoft : 'transparent' }]}
                     >
                       <Trash2 size={16} color={colors.textMuted} />

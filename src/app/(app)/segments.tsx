@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { MatchCount, SegmentBuilder, useDescribeConditions, useMatchCount } from '@/components/leads/SegmentBuilder';
 import { Button, Card, EmptyState, Loading, Row, Screen, SearchField, Text } from '@/components/ui';
 import { ListSkeleton } from '@/components/leads/ListSkeleton';
@@ -69,7 +70,7 @@ function SegmentCard({ s, onEdit, onDelete, canEdit, canDelete, canCampaign }: {
         ) : null}
         {canEdit ? <Button size="sm" variant="ghost" title={t('common.edit')} icon={<Pencil size={15} color={colors.primary} />} onPress={onEdit} /> : null}
         {canDelete ? (
-          <Pressable onPress={onDelete} hitSlop={8} style={{ marginStart: 'auto', padding: 6 }} accessibilityRole="button" accessibilityLabel={t('common.delete')}>
+          <Pressable onPress={onDelete} hitSlop={8} style={{ marginStart: 'auto', padding: 6 }} {...iconButton(t('common.delete'))}>
             <Trash2 size={16} color={colors.danger} />
           </Pressable>
         ) : null}

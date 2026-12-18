@@ -37,6 +37,7 @@ import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleShe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 
+import { iconButton } from '@/lib/a11y';
 import { Composer } from '@/components/inbox/Composer';
 import { MediaViewer, type ViewerState } from '@/components/inbox/MediaViewer';
 import { ChatActionsSheet } from '@/components/inbox/ChatActionsSheet';
@@ -409,7 +410,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               }}
               hitSlop={8}
               style={styles.hbtn}
-              accessibilityLabel={t('inbox.reply')}
+              {...iconButton(t('inbox.reply'))}
             >
               <Reply size={20} color={colors.text} />
             </Pressable>
@@ -422,7 +423,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               }}
               hitSlop={8}
               style={styles.hbtn}
-              accessibilityLabel={t('common.copy')}
+              {...iconButton(t('common.copy'))}
             >
               <Copy size={20} color={colors.text} />
             </Pressable>
@@ -436,7 +437,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               }}
               hitSlop={8}
               style={styles.hbtn}
-              accessibilityLabel={t('inbox.saveToPhone')}
+              {...iconButton(t('inbox.saveToPhone'))}
             >
               <Download size={20} color={colors.text} />
             </Pressable>
@@ -449,13 +450,13 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               }}
               hitSlop={8}
               style={styles.hbtn}
-              accessibilityLabel={t('inbox.forward')}
+              {...iconButton(t('inbox.forward'))}
             >
               <Forward size={20} color={colors.text} />
             </Pressable>
           ) : null}
           {canDelete ? (
-            <Pressable onPress={() => void deleteSelected()} hitSlop={8} style={styles.hbtn} accessibilityLabel={t('common.delete')}>
+            <Pressable onPress={() => void deleteSelected()} hitSlop={8} style={styles.hbtn} {...iconButton(t('common.delete'))}>
               <Trash2 size={20} color={colors.danger} />
             </Pressable>
           ) : null}
@@ -468,7 +469,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               }}
               hitSlop={8}
               style={styles.hbtn}
-              accessibilityLabel={t('leads.moreActions')}
+              {...iconButton(t('leads.moreActions'))}
             >
               <EllipsisVertical size={20} color={colors.textMuted} />
             </Pressable>
@@ -477,7 +478,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
       ) : (
         <View style={[styles.header, narrow && { gap: 6, paddingHorizontal: 6 }, { paddingTop: embedded ? 12 : insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
           {embedded ? null : (
-            <Pressable onPress={() => goBack('/(app)/(tabs)/inbox')} hitSlop={10} style={styles.hbtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
+            <Pressable onPress={() => goBack('/(app)/(tabs)/inbox')} hitSlop={10} style={styles.hbtn} {...iconButton(t('common.back'))}>
               <ArrowLeft size={22} color={colors.text} style={rtlFlip()} />
             </Pressable>
           )}

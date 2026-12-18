@@ -7,6 +7,7 @@ import { Plus } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { Sheet, Text } from '@/components/ui';
 import { QUICK_REACTIONS, type Reaction } from '@/services/inbox/reactions';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -118,7 +119,7 @@ export function ReactionBar({ current, onReact, onMore }: { current: string; onR
           <Text style={{ fontSize: 24 }}>{e}</Text>
         </Pressable>
       ))}
-      <Pressable onPress={onMore} hitSlop={4} style={[styles.quick, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel={t('inbox.moreReactions')}>
+      <Pressable onPress={onMore} hitSlop={4} style={[styles.quick, { backgroundColor: colors.surfaceAlt }]} {...iconButton(t('inbox.moreReactions'))}>
         <Plus size={20} color={colors.textMuted} />
       </Pressable>
     </View>

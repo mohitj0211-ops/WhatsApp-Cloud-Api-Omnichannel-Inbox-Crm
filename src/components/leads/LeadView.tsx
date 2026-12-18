@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { iconButton } from '@/lib/a11y';
 import { goBack } from '@/lib/nav';
 import { ArrowLeft, Check, ChevronDown, Copy, FileText, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
@@ -291,7 +292,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
                 </Text>
               </Row>
               {can.update ? (
-                <Pressable onPress={() => setTagging(true)} hitSlop={8} accessibilityLabel={t('inbox.editTags')}>
+                <Pressable onPress={() => setTagging(true)} hitSlop={8} {...iconButton(t('inbox.editTags'))}>
                   <Plus size={18} color={colors.primary} />
                 </Pressable>
               ) : null}
@@ -560,7 +561,7 @@ function Notes({ lead, canEdit }: { lead: Lead; canEdit: boolean }) {
                 </Text>
               </View>
               {canEdit ? (
-                <Pressable onPress={() => void remove(n.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('common.delete')}>
+                <Pressable onPress={() => void remove(n.id)} hitSlop={8} {...iconButton(t('common.delete'))}>
                   <Trash2 size={16} color={colors.textFaint} />
                 </Pressable>
               ) : null}

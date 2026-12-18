@@ -11,6 +11,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
 import { tagLabel } from '@/components/leads/ContactChips';
 import { FilterSheet } from '@/components/leads/FilterSheet';
@@ -551,8 +552,7 @@ function LeadsScreen() {
               onPress={() => void deleteSelected()}
               hitSlop={8}
               style={{ padding: 6 }}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.delete')}
+              {...iconButton(t('common.delete'))}
             >
               <Trash2 size={18} color={colors.danger} />
             </Pressable>

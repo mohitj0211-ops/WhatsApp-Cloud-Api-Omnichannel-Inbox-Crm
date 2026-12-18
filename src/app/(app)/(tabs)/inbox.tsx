@@ -37,6 +37,7 @@ import {
   Tag as TagIcon,
 } from 'lucide-react-native';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { iconButton } from '@/lib/a11y';
 import { DateField } from '@/components/ui/DateField';
 import { BroadcastList, BroadcastThread } from '@/components/inbox/BroadcastThread';
 import { useTranslation } from 'react-i18next';
@@ -527,7 +528,7 @@ function InboxBody() {
     <View style={[styles.deskHead, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
       {/* Above the search box, so the ⋮ menu that drops over it is fully visible. */}
       <Row gap={6} style={{ alignItems: 'center', position: 'relative', zIndex: 5 }}>
-        <Pressable onPress={toggleRail} hitSlop={6} style={styles.iconBtn} accessibilityLabel={railOpen ? 'Hide filters' : 'Show filters'}>
+        <Pressable onPress={toggleRail} hitSlop={6} style={styles.iconBtn} {...iconButton(railOpen ? 'Hide filters' : 'Show filters')}>
           {railOpen ? <PanelLeftClose size={18} color={colors.textMuted} /> : <PanelLeftOpen size={18} color={colors.textMuted} />}
         </Pressable>
         <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontSize: 16 }}>
@@ -535,7 +536,7 @@ function InboxBody() {
           {viewN ? <Text tone="muted" style={{ fontSize: 14 }}>{`  ${viewN}`}</Text> : null}
         </Text>
         <View style={{ position: 'relative' }}>
-          <Pressable onPress={() => setSortOpen((o) => !o)} hitSlop={6} style={[styles.iconBtn, sort === 'waiting' && { backgroundColor: colors.primarySoft }]} accessibilityLabel="Sort">
+          <Pressable onPress={() => setSortOpen((o) => !o)} hitSlop={6} style={[styles.iconBtn, sort === 'waiting' && { backgroundColor: colors.primarySoft }]} {...iconButton('Sort')}>
             <ArrowDownUp size={17} color={sort === 'waiting' ? colors.primary : colors.textMuted} />
           </Pressable>
           {sortOpen ? (
@@ -566,7 +567,7 @@ function InboxBody() {
           ) : null}
         </View>
         <View style={{ position: 'relative' }}>
-          <Pressable onPress={() => setListMenu((o) => !o)} hitSlop={6} style={styles.iconBtn} accessibilityLabel="More">
+          <Pressable onPress={() => setListMenu((o) => !o)} hitSlop={6} style={styles.iconBtn} {...iconButton('More')}>
             <EllipsisVertical size={17} color={colors.textMuted} />
           </Pressable>
           {listMenu ? (
@@ -1042,7 +1043,7 @@ function InboxBody() {
             onPress={() => void bulkAction('markRead')}
             hitSlop={6}
             style={styles.bulkBtn}
-            accessibilityLabel={t('inbox.markRead')}
+            {...iconButton(t('inbox.markRead'))}
             disabled={bulkBusy}
           >
             <CheckCheck size={20} color={colors.text} />
@@ -1051,12 +1052,12 @@ function InboxBody() {
             onPress={() => void bulkAction(filter === 'archived' ? 'unarchive' : 'archive')}
             hitSlop={6}
             style={styles.bulkBtn}
-            accessibilityLabel={t(filter === 'archived' ? 'inbox.unarchive' : 'inbox.archive')}
+            {...iconButton(t(filter === 'archived' ? 'inbox.unarchive' : 'inbox.archive'))}
             disabled={bulkBusy}
           >
             {filter === 'archived' ? <ArchiveRestore size={20} color={colors.text} /> : <Archive size={20} color={colors.text} />}
           </Pressable>
-          <Pressable onPress={() => setBulkTransfer(true)} hitSlop={6} style={styles.bulkBtn} accessibilityLabel={t('inbox.transfer')} disabled={bulkBusy}>
+          <Pressable onPress={() => setBulkTransfer(true)} hitSlop={6} style={styles.bulkBtn} {...iconButton(t('inbox.transfer'))} disabled={bulkBusy}>
             <UserRoundCog size={20} color={colors.text} />
           </Pressable>
           <Pressable
@@ -1069,7 +1070,7 @@ function InboxBody() {
           >
             <TagIcon size={20} color={colors.primary} />
           </Pressable>
-          <Pressable onPress={() => setBulkEdit(true)} hitSlop={6} style={styles.bulkBtn} accessibilityLabel={t('bulk.edit')} disabled={bulkBusy}>
+          <Pressable onPress={() => setBulkEdit(true)} hitSlop={6} style={styles.bulkBtn} {...iconButton(t('bulk.edit'))} disabled={bulkBusy}>
             <PencilLine size={20} color={colors.primary} />
           </Pressable>
           {/* A campaign to the picked chats' contacts (a chat's id is its contact's), as on Contacts. */}
@@ -1082,14 +1083,14 @@ function InboxBody() {
               }}
               hitSlop={6}
               style={styles.bulkBtn}
-              accessibilityLabel={t('camp.short')}
+              {...iconButton(t('camp.short'))}
               disabled={bulkBusy}
             >
               <Megaphone size={20} color={colors.primary} />
             </Pressable>
           ) : null}
           {selected.size === 1 ? (
-            <Pressable onPress={() => setMenuFor([...selected.values()][0])} hitSlop={6} style={styles.bulkBtn} disabled={bulkBusy}>
+            <Pressable onPress={() => setMenuFor([...selected.values()][0])} hitSlop={6} style={styles.bulkBtn} disabled={bulkBusy} {...iconButton(t('leads.moreActions'))}>
               <EllipsisVertical size={20} color={colors.text} />
             </Pressable>
           ) : null}

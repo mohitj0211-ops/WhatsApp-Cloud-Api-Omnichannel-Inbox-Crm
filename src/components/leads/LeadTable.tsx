@@ -10,6 +10,7 @@ import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { ContactChips } from '@/components/leads/ContactChips';
 import { Avatar, Button, Row, Sheet, Text } from '@/components/ui';
 import { useFields, useTags } from '@/hooks/queries';
@@ -164,7 +165,7 @@ function ColumnPicker({ onClose }: { onClose: () => void }) {
 function Box({ checked, onPress }: { checked: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={[styles.box, { borderColor: checked ? colors.primary : colors.borderStrong, backgroundColor: checked ? colors.primary : 'transparent' }]}>
+    <Pressable onPress={onPress} hitSlop={8} {...iconButton(checked ? 'Selected' : 'Select')} accessibilityRole="checkbox" accessibilityState={{ checked }} style={[styles.box, { borderColor: checked ? colors.primary : colors.borderStrong, backgroundColor: checked ? colors.primary : 'transparent' }]}>
       {checked ? <Check size={12} color={colors.onPrimary} strokeWidth={3} /> : null}
     </Pressable>
   );

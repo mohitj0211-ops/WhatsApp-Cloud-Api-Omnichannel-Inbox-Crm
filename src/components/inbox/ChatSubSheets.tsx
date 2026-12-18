@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { Button, Chip, Input, Row, Sheet, Text } from '@/components/ui';
 import { useTags, useTeam, useWaChannels } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
@@ -95,7 +96,7 @@ export function ChatbotSheet({ acct, chat, onClose }: { acct: string; chat: Chat
                 {b.node ? `${b.id} · ${b.node}` : b.id}
               </Text>
             </Pressable>
-            <Pressable onPress={() => remove(acct, b.id)} hitSlop={8}>
+            <Pressable onPress={() => remove(acct, b.id)} hitSlop={8} {...iconButton(t('common.remove', { defaultValue: 'Remove' }))}>
               <Trash2 size={16} color={colors.textFaint} />
             </Pressable>
           </View>

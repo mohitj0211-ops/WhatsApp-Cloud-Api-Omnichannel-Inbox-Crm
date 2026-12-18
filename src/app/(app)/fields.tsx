@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { Button, Card, Chip, EmptyState, Input, Row, Screen, SearchField, Sheet, Skeleton, Switch, Text } from '@/components/ui';
 import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { keys, useFields } from '@/hooks/queries';
@@ -123,8 +124,7 @@ export default function FieldsScreen() {
                         <Pressable
                           onPress={() => setEditing(f)}
                           hitSlop={8}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t('common.edit')} ${fieldLabel(f)}`}
+                          {...iconButton(`${t('common.edit')} ${fieldLabel(f)}`)}
                           style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editBtn, { backgroundColor: hovered ? colors.surfacePressed : 'transparent' }]}
                         >
                           <Pencil size={16} color={colors.textMuted} />

@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { broadcastKeys } from '@/components/campaigns/Broadcast';
 import { Button, Row, Text } from '@/components/ui';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
@@ -93,7 +94,7 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/inbox'))}
             hitSlop={10}
-            accessibilityLabel={t('common.back')}
+            {...iconButton(t('common.back'))}
           >
             <ArrowLeft size={22} color={colors.text} />
           </Pressable>

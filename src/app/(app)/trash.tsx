@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { useTabBarInset } from '@/components/navigation/FloatingTabBar';
 import { Avatar, EmptyState, Screen, SearchField, Text } from '@/components/ui';
 import { ListSkeleton } from '@/components/leads/ListSkeleton';
@@ -109,7 +110,7 @@ export default function TrashScreen() {
                     {t('trash.restore')}
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => void destroy(l)} hitSlop={8} style={[styles.btn, { backgroundColor: colors.dangerSoft }]}>
+                <Pressable onPress={() => void destroy(l)} hitSlop={8} style={[styles.btn, { backgroundColor: colors.dangerSoft }]} {...iconButton(t('trash.deleteForever', { defaultValue: 'Delete forever' }))}>
                   <Trash2 size={16} color={colors.danger} />
                 </Pressable>
               </>

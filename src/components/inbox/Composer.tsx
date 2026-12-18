@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { Button, Sheet, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { pickCamera, pickFiles, pickGallery, prepareAll, type Prepared, type Rejected } from '@/services/inbox/media';
@@ -207,7 +208,7 @@ export function Composer({
           <Pressable
             onPress={() => void stopRecording(false)}
             style={[styles.round, { backgroundColor: colors.dangerSoft }]}
-            accessibilityLabel={t('inbox.cancelRecording')}
+            {...iconButton(t('inbox.cancelRecording'))}
           >
             <Trash2 size={20} color={colors.danger} />
           </Pressable>
@@ -221,7 +222,7 @@ export function Composer({
           <Pressable
             onPress={() => void stopRecording(true)}
             style={[styles.round, { backgroundColor: colors.primary }]}
-            accessibilityLabel={t('inbox.sendVoice')}
+            {...iconButton(t('inbox.sendVoice'))}
           >
             <Send size={20} color={colors.onPrimary} />
           </Pressable>
@@ -244,7 +245,7 @@ export function Composer({
           ) : null}
           <View style={[styles.inputBox, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
             {!disabled ? (
-              <Pressable nativeID="composer-emoji-btn" onPress={() => setEmojiOpen((o) => !o)} hitSlop={8} accessibilityLabel={t('inbox.emoji')}>
+              <Pressable nativeID="composer-emoji-btn" onPress={() => setEmojiOpen((o) => !o)} hitSlop={8} {...iconButton(t('inbox.emoji'))}>
                 <Smile size={20} color={emojiOpen ? colors.primary : colors.textMuted} />
               </Pressable>
             ) : null}
@@ -284,7 +285,7 @@ export function Composer({
               onLongPress={() => setScheduling('text')}
               delayLongPress={350}
               style={[styles.round, { backgroundColor: colors.primary }]}
-              accessibilityLabel={t('inbox.send')}
+              {...iconButton(t('inbox.send'))}
               accessibilityHint={t('inbox.longPressSchedule')}
             >
               <Send size={20} color={colors.onPrimary} />
@@ -307,7 +308,7 @@ export function Composer({
               onPress={() => (Platform.OS === 'web' ? showAlert(t('inbox.voiceOnPhone')) : void startRecording())}
               disabled={disabled}
               style={[styles.round, { backgroundColor: colors.primary, opacity: disabled ? 0.5 : 1 }]}
-              accessibilityLabel={t('inbox.recordVoice')}
+              {...iconButton(t('inbox.recordVoice'))}
             >
               <Mic size={20} color={colors.onPrimary} />
             </Pressable>

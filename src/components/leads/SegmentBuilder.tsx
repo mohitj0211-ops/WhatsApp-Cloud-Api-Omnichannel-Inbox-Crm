@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { Button, Chip, Input, Row, SegmentedControl, Sheet, Text } from '@/components/ui';
 import { keys, useFields, useTags } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -229,7 +230,7 @@ function ValueCombo({ field, value, onChange, numeric }: { field: CustomField; v
             setOpen(true);
             if (vals.data && Date.now() - vals.dataUpdatedAt > ON_OPEN) void vals.refetch();
           }}
-          accessibilityLabel={t('segBuilder.pickValue')} hitSlop={6} style={[styles.comboBtn, { borderLeftColor: colors.border }]}>
+          {...iconButton(t('segBuilder.pickValue'))} hitSlop={6} style={[styles.comboBtn, { borderLeftColor: colors.border }]}>
           <ChevronDown size={16} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -511,13 +512,13 @@ export function ConditionRows({ rows, setRows, emptyAllowed }: { rows: Cond[]; s
                 />
                 {wide ? valueEditor(r, def) : <View style={{ minHeight: 38 }}>{valueEditor(r, def)}</View>}
                 <Row gap={4} style={wide ? undefined : { justifyContent: 'flex-end' }}>
-                  <Pressable onPress={() => duplicate(r.key)} hitSlop={8} accessibilityLabel={t('segBuilder.duplicateRow')} style={styles.trash}>
+                  <Pressable onPress={() => duplicate(r.key)} hitSlop={8} {...iconButton(t('segBuilder.duplicateRow'))} style={styles.trash}>
                     <Copy size={16} color={colors.textMuted} />
                   </Pressable>
                   <Pressable
                     onPress={() => setRows((rs) => (rs.length > 1 || emptyAllowed ? rs.filter((x) => x.key !== r.key) : [blankCond()]))}
                     hitSlop={8}
-                    accessibilityLabel={t('segBuilder.removeRow')}
+                    {...iconButton(t('segBuilder.removeRow'))}
                     style={styles.trash}
                   >
                     <Trash2 size={16} color={colors.danger} />

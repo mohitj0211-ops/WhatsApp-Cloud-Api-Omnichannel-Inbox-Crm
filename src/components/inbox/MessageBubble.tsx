@@ -15,6 +15,7 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { iconButton } from '@/lib/a11y';
 import { ChannelIcon } from '@/components/channels/ChannelBits';
 import { Text } from '@/components/ui';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
@@ -116,6 +117,7 @@ function AudioChip({ link, tint }: { link: string; tint: string }) {
   return (
     <View style={styles.audio}>
       <Pressable
+        {...iconButton(status.playing ? 'Pause' : 'Play voice note')}
         onPress={() => {
           if (status.playing) player.pause();
           else {
@@ -200,6 +202,7 @@ function Body({
               onLongPress={onLongPress}
               delayLongPress={250}
               onPress={() => (onOpen ? onOpen(r) : open(r.link))}
+              {...iconButton('Play video')}
               style={[styles.image, styles.videoTile, { borderRadius: radius.sm }]}
             >
               {uploading ? (
