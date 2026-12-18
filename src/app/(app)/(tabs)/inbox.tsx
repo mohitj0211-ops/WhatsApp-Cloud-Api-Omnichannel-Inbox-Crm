@@ -3,6 +3,7 @@
  * the CPaaS socket. Other signed-in accounts stay connected in the
  * background, so switching here never loses their messages.
  */
+import { GetStarted } from '@/components/GetStarted';
 import type { Chat, ChatListFilter } from '@ab-ecosystem/cpaas';
 import { Redirect, router } from 'expo-router';
 import {
@@ -678,6 +679,7 @@ function InboxBody() {
                 overlap={<SearchField value={search} onChangeText={(q) => void runSearch(q)} placeholder={t('inbox.search')} elevated />}
               />
               )}
+              <View style={{ paddingHorizontal: 12, paddingTop: 8 }}><GetStarted /></View>
               <PushPrompt />
               {/* Four tabs with counts; everything rarer is behind Filters. Desktop: the filter column. */}
               {desktop ? null : (
