@@ -313,6 +313,7 @@ export default function BotStudio() {
               key={sel.id}
               step={sel}
               flow={flow}
+              botId={id}
               onChange={(s) => putStep(s, `panel:${s.id}`)}
               onDelete={() => void deleteStep(sel.id)}
               onDuplicate={() => duplicateStep(sel.id)}
@@ -471,6 +472,7 @@ export default function BotStudio() {
         flow={flow}
         exclude={menu?.stepId}
         actions={[
+          { label: 'Only continue if…', icon: <GitBranch size={16} color={colors.primary} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'filter'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
           { label: 'Insert a condition here', icon: <GitBranch size={16} color={colors.primary} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'condition'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
           { label: 'Show that step', icon: <LocateFixed size={16} color={colors.primary} />, onPress: () => { if (menu?.out?.next) { setSelected(menu.out.next); setTab('edit'); } } },
           { label: 'Disconnect', icon: <Link2Off size={16} color={colors.danger} />, danger: true, onPress: () => menu?.out && connect({ stepId: menu.stepId, out: menu.out }, null) },

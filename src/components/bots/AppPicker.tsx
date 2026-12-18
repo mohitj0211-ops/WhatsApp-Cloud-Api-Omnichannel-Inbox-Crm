@@ -18,7 +18,7 @@ type Tile = { id: string; name: string; sub: string; color: string; Icon: Compon
 const idOf = (i: Item) => ('kind' in i ? i.kind : i.key);
 
 /** Which app an item belongs to (others stay in their own group). */
-const APP_OF: Record<string, string> = { sheet_row: 'google', sheets: 'google', ctwa: 'meta', meta_event: 'meta', ai_reply: 'ai', ai_router: 'ai', ai_agent: 'ai', webhook: 'webhook' };
+const APP_OF: Record<string, string> = { sheet_row: 'google', sheets: 'google', ctwa: 'meta', meta_event: 'meta', ai_reply: 'ai', ai_intent: 'ai', ai_language: 'ai', ai_extract: 'ai', ai_router: 'ai', ai_agent: 'ai', webhook: 'webhook' };
 const APPS: Record<string, Omit<Tile, 'items' | 'id'>> = {
   google: { name: 'Google Sheets', sub: 'Rows in and out', color: '#16A34A', Icon: FileSpreadsheet, conn: 'google' },
   meta: { name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', Icon: Megaphone, conn: 'meta' },

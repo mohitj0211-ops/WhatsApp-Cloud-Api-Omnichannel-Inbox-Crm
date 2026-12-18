@@ -64,7 +64,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
         <View style={[styles.icon, { backgroundColor: '#0596691A' }]}>{Icon ? <Icon size={18} color="#059669" /> : null}</View>
         <View style={{ flex: 1 }}>
           <Text variant="micro" weight="700" style={{ color: '#059669' }}>STARTS WHEN</Text>
-          <Text variant="h3">{def?.label ?? t.kind}</Text>
+          <Text variant="h3">{t.title ?? def?.label ?? t.kind}</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
       </View>
@@ -168,6 +168,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Hint>Checked every 2 minutes. Each new row starts the bot for that row’s number (10-digit numbers get +91); rows already in the sheet are skipped. Every other column is saved as a field (“City” → {'{{city}}'}). These people haven’t messaged you, so start with an approved template.</Hint>
         </Section>
       ) : null}
+      {t.kind === 'phone_received' ? <Section title="How it works"><Hint>Starts when the customer types a phone number in the chat (10 to 13 digits) and no keyword matched. The number is saved as {'{{phone_found}}'}. A bot that is waiting for an answer to a question gets the number as the answer instead.</Hint></Section> : null}
       {t.kind === 'template_button' ? (
         <Section title="Which buttons">
           <Box value={raw} placeholder="Any button (or titles: Yes I'm in, Interested)" onChangeText={(v) => { setRaw(v); onChange({ ...t, buttons: list(v) }); }} />
@@ -186,6 +187,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <View style={[styles.code, { backgroundColor: colors.surfaceAlt }]}>
             <Text variant="micro" selectable style={{ fontFamily: 'monospace', color: colors.text }}>{'{\n  "number": "919876543210",\n  "name": "Priya",\n  "fields": { "course": "Parenting 101" }\n}'}</Text>
           </View>
+          {t.preset ? <Hint>{`For a payment, send these fields: amount, status and ref (the payment or order id). They become {{amount}}, {{status}} and {{ref}} in the steps after this. In Razorpay or Pabbly, point the ${t.preset === 'payment_received' ? 'payment captured' : 'payment failed'} event at this link.`}</Hint> : null}
           <Hint>The fields are saved on the contact and can be used as {'{{course}}'} in messages. It works once the bot is published{published ? '' : ' (publish to activate this link)'}, and only for test numbers while the bot is in Test. WhatsApp allows free messages only within 24 hours of the customer’s last message.</Hint>
         </Section>
       ) : null}

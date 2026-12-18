@@ -468,6 +468,12 @@ function StepCard({
                     {it.preview ? <Text variant="caption" numberOfLines={4}>{it.preview}</Text> : null}
                   </View>
                 ) : null}
+                {it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' || it.kind === 'location' || it.kind === 'contact' ? (
+                  <View style={[styles.bubble, { backgroundColor: bubble }]}>
+                    <Text variant="micro" tone="primary" weight="700">{it.kind === 'product' ? 'PRODUCT' : it.kind === 'products' ? 'PRODUCTS' : it.kind === 'catalog' ? 'CATALOGUE' : it.kind === 'location' ? 'LOCATION' : 'CONTACT CARD'}</Text>
+                    <Text variant="caption" numberOfLines={2}>{it.kind === 'location' ? it.name || `${it.lat}, ${it.lng}` : it.kind === 'contact' ? `${it.name} · ${it.phone}` : it.text || 'Add the ids in the panel →'}</Text>
+                  </View>
+                ) : null}
                 {it.kind === 'cta' ? (
                   <View style={[styles.cta, { borderColor: colors.border }]}>
                     <Link2 size={13} color={colors.primary} />
@@ -580,7 +586,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
       </View>
       <View style={[styles.head, { borderBottomColor: colors.border }]}>
         <View style={[styles.icon, { backgroundColor: '#0596691A' }]}><Icon size={15} color="#059669" /></View>
-        <Text variant="caption" weight="700" style={{ flex: 1 }} numberOfLines={1}>{def?.label ?? t.kind}</Text>
+        <Text variant="caption" weight="700" style={{ flex: 1 }} numberOfLines={1}>{t.title ?? def?.label ?? t.kind}</Text>
         {count !== undefined ? (
           <View style={[styles.badge, { backgroundColor: '#059669' }]}><Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{count}</Text></View>
         ) : null}

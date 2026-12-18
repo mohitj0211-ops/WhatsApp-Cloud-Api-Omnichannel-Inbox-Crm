@@ -1,17 +1,18 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
 import { ConnectNotice } from './ConnectDrawer';
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { FIELD_LABEL, OPS, STEP_META, fieldsIn, opLabel, uid } from '@/lib/botFlow';
+import { FIELD_LABEL, OPS, STEP_META, availableData, fieldsIn, opLabel, uid, type DataItem } from '@/lib/botFlow';
 import type { ActionItem, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
 import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
-import { googleStatus, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { googleStatus, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { router } from 'expo-router';
 import { SheetPicker } from './SheetPicker';
 import { useQuery } from '@tanstack/react-query';
 import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
@@ -19,14 +20,17 @@ import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 
-type Props = { step: Step; flow: Flow; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onClose: () => void };
+type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onClose: () => void };
 
-export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMakeStart, onClose }: Props) {
+export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate, onMakeStart, onClose }: Props) {
   const { colors } = useTheme();
   const meta = STEP_META[step.type];
   const Icon = STEP_ICON[step.type];
+  const data = useMemo(() => availableData(flow, step.id), [flow, step.id]);
   const fields = ['first_name', 'name', 'number', ...fieldsIn(flow)];
+  const upstream = [...new Set(data.filter((d) => d.group !== 'contact' && d.field).map((d) => d.field))];
   return (
+    <DataContext.Provider value={data}>
     <View style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={[styles.icon, { backgroundColor: meta.color + '1A' }]}><Icon size={18} color={meta.color} /></View>
@@ -39,7 +43,7 @@ export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMake
 
       {step.type === 'message' ? <MessageEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'question' ? <QuestionEditor step={step} fields={fields} onChange={onChange} /> : null}
-      {step.type === 'condition' ? <ConditionEditor step={step} fields={fieldsIn(flow)} onChange={onChange} /> : null}
+      {step.type === 'condition' ? <ConditionEditor step={step} fields={upstream} onChange={onChange} /> : null}
       {step.type === 'action' ? <ActionEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'delay' ? <DelayEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'split' ? (
@@ -67,6 +71,8 @@ export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMake
         </Section>
       ) : null}
 
+      {botId ? <StepRuns botId={botId} stepId={step.id} /> : null}
+
       <Section title="Note">
         <Box value={step.note ?? ''} multiline placeholder="A note for your team about this step (never sent to customers)" onChangeText={(note) => onChange({ ...step, note })} />
       </Section>
@@ -77,6 +83,7 @@ export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMake
         <FootBtn icon={<Trash2 size={15} color={colors.danger} />} label="Delete step" onPress={onDelete} danger />
       </View>
     </View>
+    </DataContext.Provider>
   );
 }
 
@@ -128,7 +135,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
       {step.items.map((it, i) => (
         <Section
           key={it.id}
-          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.media[0].toUpperCase() + it.media.slice(1)}
+          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.media[0].toUpperCase() + it.media.slice(1)}
           right={
             <Row>
               {step.items.length > 1 ? <IconBtn onPress={() => move(i, -1)}><ArrowUp size={15} color={colors.textMuted} /></IconBtn> : null}
@@ -155,6 +162,16 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               <Box value={it.name ?? ''} placeholder="Place name (optional)" onChangeText={(name) => set(i, { ...it, name })} />
               <Box value={it.address ?? ''} placeholder="Address (optional)" onChangeText={(address) => set(i, { ...it, address })} />
               <Hint>Tip: in Google Maps, long-press the place and copy the two numbers shown.</Hint>
+            </>
+          ) : it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' ? (
+            <>
+              {it.kind !== 'catalog' ? <Box value={it.catalogId} placeholder="Catalogue id (from WhatsApp Manager → Catalogue)" onChangeText={(catalogId) => set(i, { ...it, catalogId } as MessageItem)} /> : null}
+              {it.kind === 'product' ? <Box value={it.productId} placeholder="Product id (the “content id” / retailer id)" onChangeText={(productId) => set(i, { ...it, productId })} /> : null}
+              {it.kind === 'products' ? <Box value={it.productIds} placeholder="Product ids, separated by commas" onChangeText={(productIds) => set(i, { ...it, productIds })} /> : null}
+              {it.kind === 'products' ? <Box value={it.title ?? ''} placeholder="Heading shown on top, e.g. Our best sellers" maxLength={60} onChangeText={(title) => set(i, { ...it, title })} /> : null}
+              {it.kind === 'catalog' ? <Box value={it.thumbnailId ?? ''} placeholder="Product id shown as the picture (optional)" onChangeText={(thumbnailId) => set(i, { ...it, thumbnailId })} /> : null}
+              <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
+              <Hint>Needs a catalogue connected to this WhatsApp number in Meta Commerce Manager. The ids come from that catalogue. Customers see the products inside WhatsApp.</Hint>
             </>
           ) : it.kind === 'contact' ? (
             <>
@@ -198,6 +215,9 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           <SmallBtn label="+ Contact" onPress={() => add({ id: uid('i'), kind: 'contact', name: '', phone: '' })} />
           <SmallBtn label="+ List" onPress={() => add({ id: uid('i'), kind: 'list', text: '', button: 'View options', rows: [{ id: uid('c'), title: '', next: null }] })} />
           <SmallBtn label="+ Link button" onPress={() => add({ id: uid('i'), kind: 'cta', text: '', title: '', url: '' })} />
+          <SmallBtn label="+ Product" onPress={() => add({ id: uid('i'), kind: 'product', catalogId: '', productId: '', text: '' })} />
+          <SmallBtn label="+ Products" onPress={() => add({ id: uid('i'), kind: 'products', catalogId: '', productIds: '', text: '' })} />
+          <SmallBtn label="+ Catalogue" onPress={() => add({ id: uid('i'), kind: 'catalog', text: '' })} />
         </View>
       </View>
       {(step.items.some((it) => (it.kind === 'text' && (it.buttons ?? []).length) || it.kind === 'list')) ? <Hint>The bot waits for a tap. “Typed something else” lets you handle people who type instead.</Hint> : null}
@@ -334,6 +354,7 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
   ['human', 'Talk to a human'], ['webhook', 'Webhook / API'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
+  ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
 ];
 export const newActionItem = (k: ActionItem['kind']): ActionItem => {
   const id = uid('a');
@@ -352,6 +373,10 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'typing': return { id, kind: k, seconds: 2 };
     case 'meta_event': return { id, kind: k, event: 'LeadSubmitted' };
     case 'ai_reply': return { id, kind: k, prompt: '' };
+    case 'ai_intent': return { id, kind: k, intents: [], saveTo: 'intent' };
+    case 'ai_language': return { id, kind: k, saveTo: 'language' };
+    case 'ai_extract': return { id, kind: k, fields: [] };
+    case 'stay': return { id, kind: k, minutes: 30 };
     default: return { id, kind: 'webhook', url: '', method: 'POST' };
   }
 };
@@ -596,17 +621,43 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 
 const META_EVENTS: [string, string][] = [['LeadSubmitted', 'Lead'], ['QualifiedLead', 'Qualified lead'], ['Purchase', 'Purchase'], ['AddToCart', 'Add to cart'], ['InitiateCheckout', 'Checkout'], ['ViewContent', 'Viewed']];
 function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields: string[]; own: string[]; onChange: (a: ActionItem) => void }) {
+  const { colors } = useTheme();
   const { channelId } = useWhatsAppConfig();
   const [testing, setTesting] = useState(false);
   const [cols, setCols] = useState<string[]>([]);
   const gq = useQuery({ queryKey: ['bots', 'google', channelId], queryFn: () => googleStatus(channelId!), enabled: a.kind === 'sheets' && !!channelId });
   const [info, setInfo] = useState<SheetInfo | null>(null);
-  const [wtest, setWtest] = useState<{ ok: boolean; status?: number; response?: string; saved?: Record<string, string> | null; error?: string } | null>(null);
+  const [wtest, setWtest] = useState<{ ok: boolean; status?: number; response?: string; raw?: string; saved?: Record<string, string> | null; error?: string } | null>(null);
   const runWebhookTest = async () => {
-    if (!channelId) return;
+    if (!channelId || a.kind !== 'webhook') return;
     setTesting(true);
     setWtest(null);
-    try { setWtest(await testStep(channelId, a)); } catch (e) { setWtest({ ok: false, error: e instanceof Error ? e.message : 'Could not run the test.' }); }
+    try {
+      const res = await testStep(channelId, a);
+      setWtest(res);
+      // Keep the examples of already-saved values up to date with the real reply.
+      if (res.ok && res.raw) {
+        try {
+          const rows = flattenJson(JSON.parse(res.raw));
+          const samples = { ...(a.samples ?? {}) };
+          for (const m of a.responseMap ?? []) { const hit = rows.find((r) => r.path === m.path); if (hit && m.field) samples[m.field] = hit.value.slice(0, 200); }
+          onChange({ ...a, samples });
+        } catch { /* not JSON */ }
+      }
+    } catch (e) { setWtest({ ok: false, error: e instanceof Error ? e.message : 'Could not run the test.' }); }
+    setTesting(false);
+  };
+  const [stest, setStest] = useState<{ ok: boolean; found?: boolean; saved?: Record<string, string> | null; error?: string } | null>(null);
+  const [sampleNum, setSampleNum] = useState('');
+  const runSheetTest = async () => {
+    if (!channelId || a.kind !== 'sheets') return;
+    setTesting(true);
+    setStest(null);
+    try {
+      const res = await testStep(channelId, a, sampleNum.trim() ? { number: sampleNum.trim().replace(/\D/g, '') } : undefined);
+      setStest(res);
+      if (res.ok && res.saved) onChange({ ...a, saveRow: true, samples: res.saved });
+    } catch (e) { setStest({ ok: false, error: e instanceof Error ? e.message : 'Could not run the test.' }); }
     setTesting(false);
   };
   const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
@@ -622,7 +673,28 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
           <View style={[styles.dataBox, { borderColor: wtest.ok ? '#05966955' : '#DC262655', backgroundColor: wtest.ok ? '#05966910' : '#DC262610' }]}>
             <Text variant="caption" weight="700">{wtest.ok ? `It worked (status ${wtest.status})` : 'It did not work'}</Text>
             {wtest.error ? <Text variant="micro">{wtest.error}</Text> : null}
-            {wtest.response ? <Text variant="micro" tone="muted" numberOfLines={8}>{wtest.response}</Text> : null}
+            {wtest.ok && wtest.raw && a.kind === 'webhook' ? (() => {
+              let rows: { path: string; value: string }[] = [];
+              try { rows = flattenJson(JSON.parse(wtest.raw)); } catch { /* not JSON */ }
+              if (!rows.length) return <Text variant="micro" tone="muted" numberOfLines={8}>{wtest.response}</Text>;
+              return (
+                <View style={{ gap: 4 }}>
+                  <Text variant="micro" weight="700" tone="muted">TAP A VALUE TO SAVE IT AS A FIELD</Text>
+                  {rows.map((r) => {
+                    const mapped = (a.responseMap ?? []).find((m) => m.path === r.path);
+                    return (
+                      <Pressable key={r.path} disabled={!!mapped} onPress={() => { const field = fieldFromPath(r.path); onChange({ ...a, responseMap: [...(a.responseMap ?? []), { path: r.path, field }], samples: { ...(a.samples ?? {}), [field]: r.value.slice(0, 200) } }); setMore(true); }} style={[styles.dataRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                        <View style={{ flex: 1 }}>
+                          <Text variant="caption" weight="700" numberOfLines={1}>{r.path}</Text>
+                          <Text variant="micro" tone="muted" numberOfLines={1}>{r.value}</Text>
+                        </View>
+                        <Text variant="micro" weight="700" tone={mapped ? 'faint' : 'primary'}>{mapped ? `{{${mapped.field}}}` : 'Save'}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              );
+            })() : wtest.response ? <Text variant="micro" tone="muted" numberOfLines={8}>{wtest.response}</Text> : null}
             {wtest.saved ? <Text variant="micro" tone="muted">{`Saved: ${Object.entries(wtest.saved).map(([k, v]) => `${k} = ${v}`).join(', ')}`}</Text> : null}
             <Text variant="micro" tone="faint">Sent with sample contact data (Sample Contact, 919999999999). Nothing was sent to any customer.</Text>
           </View>
@@ -710,6 +782,18 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
           <>
             <Chips value={a.saveRow ? 'y' : 'n'} options={[['y', 'Save every column to fields'], ['n', 'Only check it exists']]} onChange={(v) => onChange({ ...a, saveRow: v === 'y' })} />
             <Hint>Columns are saved as fields named like the column (“Full Name” → {'{{full_name}}'}). Use a Condition on them next.</Hint>
+            <Box value={sampleNum} placeholder="Try with a phone number from your sheet (optional)" onChangeText={setSampleNum} />
+            <Pressable onPress={runSheetTest} disabled={testing} style={[styles.testBtn, { opacity: testing ? 0.5 : 1 }]}>
+              <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : 'Test this step'}</Text>
+            </Pressable>
+            {stest ? (
+              <View style={[styles.dataBox, { borderColor: stest.ok && stest.found !== false ? '#05966955' : '#DC262655', backgroundColor: stest.ok && stest.found !== false ? '#05966910' : '#DC262610' }]}>
+                <Text variant="caption" weight="700">{!stest.ok ? 'It did not work' : stest.found === false ? 'No row matched' : 'Row found'}</Text>
+                {stest.error ? <Text variant="micro">{stest.error}</Text> : null}
+                {stest.saved ? Object.entries(stest.saved).slice(0, 12).map(([k, v]) => <Text key={k} variant="micro" tone="muted" numberOfLines={1}>{`${k} = ${v}`}</Text>) : null}
+                {stest.ok && stest.saved ? <Text variant="micro" tone="faint">These columns now show up, with these examples, in the “Insert data” list of later steps. Nothing in your sheet was changed.</Text> : null}
+              </View>
+            ) : null}
           </>
         ) : (
           <>
@@ -758,6 +842,42 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
       <>
         <Chips value={String(a.seconds ?? 2)} options={[['1', '1 s'], ['2', '2 s'], ['3', '3 s'], ['5', '5 s']]} onChange={(v) => onChange({ ...a, seconds: Number(v) })} />
         <Hint>Marks their message as read and shows “typing…” before the next message, so the bot feels human.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'ai_intent') {
+    return (
+      <>
+        <ConnectNotice app="ai" text="Choose a provider and paste your key once in Connections." />
+        <Box value={(a.intents ?? []).join(', ')} placeholder="What could they want? e.g. pricing, demo, complaint, other" onChangeText={(v) => onChange({ ...a, intents: v.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12) })} />
+        <FieldInput value={a.saveTo ?? 'intent'} fields={own} placeholder="Save the intent to field (default: intent)" onChange={(saveTo) => onChange({ ...a, saveTo })} />
+        <Hint>The AI reads their last message and saves the closest intent (or “other”). Then add a Condition or Router on that field to send each intent down its own path. It does not send anything.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'ai_language') {
+    return (
+      <>
+        <ConnectNotice app="ai" text="Choose a provider and paste your key once in Connections." />
+        <FieldInput value={a.saveTo ?? 'language'} fields={own} placeholder="Save the language to field (default: language)" onChange={(saveTo) => onChange({ ...a, saveTo })} />
+        <Hint>Saves the language of their last message (English, Hindi, Marathi, Hinglish…). Use it in a Condition to reply in the right language.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'ai_extract') {
+    return (
+      <>
+        <ConnectNotice app="ai" text="Choose a provider and paste your key once in Connections." />
+        <Box value={(a.fields ?? []).join(', ')} placeholder="Details to find, e.g. name, city, budget" onChangeText={(v) => onChange({ ...a, fields: v.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12) })} />
+        <Hint>The AI reads their last message (“I’m Priya from Pune, budget 5000”) and fills only the details it finds, as fields you can use later. Use Ask steps for anything it missed.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'stay') {
+    return (
+      <>
+        <Chips value={String(a.minutes ?? 30)} options={[['15', '15 min'], ['30', '30 min'], ['60', '1 hour'], ['240', '4 hours']]} onChange={(v) => onChange({ ...a, minutes: Number(v) })} />
+        <Hint>For this long, keywords of other bots will not take this contact away from this bot. Keywords of this same bot still work.</Hint>
       </>
     );
   }
@@ -816,44 +936,25 @@ export function Box({ value, onChangeText, placeholder, multiline, keyboard, max
     />
   );
 }
-const KNOWN_DATA: Record<string, [string, string]> = {
-  first_name: ['First name', 'Rahul'],
-  name: ['Full name', 'Rahul Sharma'],
-  number: ['Phone number', '919876543210'],
-  last_message: ['Their last message', 'Hi, I want details'],
-  now: ['Date and time now', '18 Dec, 2:09 pm'],
-  today: ['Today’s date', '18 Dec 2026'],
-};
-const prettyField = (f: string) => f.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-/** A text box with an "Insert data" picker: friendly names with a sample value, grouped, searchable. */
+/** What the step being edited can use: set by StepEditor from the steps that come before it. */
+const DataContext = createContext<DataItem[] | null>(null);
+/** A text box with an "Insert data" picker: only data that exists at this point, grouped by where it comes from, with examples. */
 function TextWithFields({ value, placeholder, fields, onChange }: { value: string; placeholder: string; fields: string[]; onChange: (v: string) => void }) {
   const { colors } = useTheme();
+  const ctx = useContext(DataContext);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const all = [...new Set([...fields, 'last_message'])];
-  const contact = all.filter((f) => f in KNOWN_DATA);
-  const saved = all.filter((f) => !(f in KNOWN_DATA));
+  const items: DataItem[] = ctx ?? fields.map((f) => ({ field: f, label: f, group: 'step' as const, source: 'This bot' }));
   const needle = q.trim().toLowerCase();
-  const match = (f: string) => !needle || f.includes(needle) || (KNOWN_DATA[f]?.[0] ?? prettyField(f)).toLowerCase().includes(needle);
-  const insert = (f: string) => { onChange(`${value}${value && !value.endsWith(' ') && !value.endsWith('\n') ? ' ' : ''}{{${f}}}`); setOpen(false); setQ(''); };
-  const group = (title: string, list: string[]) => {
-    const rows = list.filter(match);
-    if (!rows.length) return null;
-    return (
-      <View style={{ gap: 4 }}>
-        <Text variant="micro" weight="700" tone="muted">{title}</Text>
-        {rows.map((f) => (
-          <Pressable key={f} onPress={() => insert(f)} style={[styles.dataRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-            <View style={{ flex: 1 }}>
-              <Text variant="caption" weight="700">{KNOWN_DATA[f]?.[0] ?? prettyField(f)}</Text>
-              <Text variant="micro" tone="muted" numberOfLines={1}>{KNOWN_DATA[f] ? `e.g. ${KNOWN_DATA[f][1]}` : 'Saved earlier in this bot'}</Text>
-            </View>
-            <Text variant="micro" tone="faint">{`{{${f}}}`}</Text>
-          </Pressable>
-        ))}
-      </View>
-    );
-  };
+  const shown = items.filter((d) => !needle || `${d.field} ${d.label} ${d.source}`.toLowerCase().includes(needle));
+  const groups: { title: string; rows: DataItem[] }[] = [];
+  for (const d of shown) {
+    const title = d.group === 'contact' ? 'ABOUT THE CONTACT' : d.group === 'trigger' ? `FROM THE TRIGGER · ${d.source.toUpperCase()}` : `FROM STEP · ${d.source.toUpperCase()}`;
+    const g = groups.find((x) => x.title === title);
+    if (g) g.rows.push(d); else groups.push({ title, rows: [d] });
+  }
+  const insert = (f: string) => { if (!f) return; onChange(`${value}${value && !value.endsWith(' ') && !value.endsWith('\n') ? ' ' : ''}{{${f}}}`); setOpen(false); setQ(''); };
+  const hasSteps = items.some((d) => d.group !== 'contact');
   return (
     <View style={{ gap: 6 }}>
       <Box value={value} placeholder={placeholder} multiline onChangeText={onChange} />
@@ -863,10 +964,23 @@ function TextWithFields({ value, placeholder, fields, onChange }: { value: strin
       </Pressable>
       {open ? (
         <View style={[styles.dataBox, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-          {all.length > 6 ? <Box value={q} placeholder="Search data" onChangeText={setQ} /> : null}
-          {group('ABOUT THE CONTACT', contact)}
-          {group('SAVED EARLIER IN THIS BOT', saved)}
-          {!saved.length && !needle ? <Text variant="micro" tone="faint">Answers you collect with “Ask” steps appear here, ready to use.</Text> : null}
+          {items.length > 8 ? <Box value={q} placeholder="Search data" onChangeText={setQ} /> : null}
+          {groups.map((g) => (
+            <View key={g.title} style={{ gap: 4 }}>
+              <Text variant="micro" weight="700" tone="muted">{g.title}</Text>
+              {g.rows.map((d) => (
+                <Pressable key={`${d.stepId ?? 'c'}:${d.field}:${d.label}`} onPress={() => insert(d.field)} disabled={!d.field} style={[styles.dataRow, { borderColor: colors.border, backgroundColor: colors.surface, opacity: d.field ? 1 : 0.6 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="caption" weight="700">{d.label}</Text>
+                    <Text variant="micro" tone="muted" numberOfLines={1}>{d.sample ? `e.g. ${d.sample}` : d.field ? 'Saved by an earlier step' : 'Run a test on that step'}</Text>
+                  </View>
+                  {d.field ? <Text variant="micro" tone="faint">{`{{${d.field}}}`}</Text> : null}
+                </Pressable>
+              ))}
+            </View>
+          ))}
+          {!hasSteps && !needle ? <Text variant="micro" tone="faint">Answers from earlier steps appear here. Connect this step after an “Ask” step, a webhook or a Sheet lookup to use their values.</Text> : null}
+          <Text variant="micro" tone="faint">Only data that exists at this point is listed. Values saved by steps that come after this one can’t be used here.</Text>
         </View>
       ) : null}
     </View>
@@ -932,3 +1046,39 @@ const styles = StyleSheet.create({
   cond: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 8 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 2 },
 });
+
+/** Flatten a JSON reply into pickable `path = value` rows (first 40, arrays: first 3 items). */
+function flattenJson(v: unknown, prefix = '', out: { path: string; value: string }[] = [], depth = 0): { path: string; value: string }[] {
+  if (out.length >= 40 || depth > 4) return out;
+  if (Array.isArray(v)) v.slice(0, 3).forEach((x, i) => flattenJson(x, prefix ? `${prefix}.${i}` : String(i), out, depth + 1));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>)) flattenJson(x, prefix ? `${prefix}.${k}` : k, out, depth + 1);
+  else if (prefix) out.push({ path: prefix, value: String(v ?? '') });
+  return out;
+}
+const RESERVED = new Set(['name', 'first_name', 'number', 'phone', 'now', 'today', 'last_message']);
+const fieldFromPath = (path: string) => {
+  const f = path.split('.').filter((x) => !/^\d+$/.test(x)).slice(-2).join('_').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'value';
+  return RESERVED.has(f) ? `reply_${f}` : f;
+};
+
+/** What happened the last times this step ran, so an empty value can be traced. */
+function StepRuns({ botId, stepId }: { botId: string; stepId: string }) {
+  const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
+  const f = { bot: botId, step: stepId, limit: 5 };
+  const q = useQuery({ queryKey: runKeys.list(channelId, f), queryFn: () => listRuns(channelId!, f), enabled: !!channelId, staleTime: 15000 });
+  const rows = q.data?.rows ?? [];
+  const tone = (s: string) => (s === 'success' ? '#059669' : s === 'failed' ? '#DC2626' : s === 'partial' ? '#D97706' : colors.textMuted);
+  return (
+    <Section title="Recent runs of this step" right={<Pressable onPress={() => router.push(`/(app)/bots/runs?bot=${botId}&step=${stepId}`)}><Text variant="micro" tone="primary" weight="700">See all</Text></Pressable>}>
+      {q.isLoading ? <Text variant="micro" tone="muted">Loading…</Text> : rows.length ? rows.map((r) => (
+        <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone(r.status) }} />
+          <Text variant="caption" weight="600" style={{ flex: 1 }} numberOfLines={1}>{r.name || `+${r.n}`}</Text>
+          <Text variant="micro" tone="muted">{new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+        </View>
+      )) : <Text variant="micro" tone="muted">This step hasn’t run yet. Once it has, its latest runs show here, and “See all” opens exactly what it sent and received for each contact.</Text>}
+      {rows.find((r) => r.error) ? <Text variant="micro" style={{ color: '#DC2626' }}>{rows.find((r) => r.error)?.error}</Text> : null}
+    </Section>
+  );
+}

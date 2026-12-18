@@ -21,6 +21,9 @@ export type MessageItem =
   | { id: string; kind: 'cta'; text: string; title: string; url: string; header?: MsgHeader; footer?: string }
   | { id: string; kind: 'location'; lat: string; lng: string; name?: string; address?: string }
   | { id: string; kind: 'contact'; name: string; phone: string; email?: string }
+  | { id: string; kind: 'product'; catalogId: string; productId: string; text: string; footer?: string }
+  | { id: string; kind: 'products'; catalogId: string; productIds: string; title?: string; text: string; sectionTitle?: string; footer?: string }
+  | { id: string; kind: 'catalog'; text: string; thumbnailId?: string; footer?: string }
   | {
       id: string;
       kind: 'template';
@@ -55,6 +58,8 @@ export type ActionItem =
       body?: string;
       /** Save parts of a JSON answer into fields: path like `data.id` or `slots`. */
       responseMap?: { path: string; field: string }[];
+      /** Real values seen when the step was tested, shown as examples in later steps. */
+      samples?: Record<string, string>;
     }
   | {
       id: string;
@@ -71,12 +76,17 @@ export type ActionItem =
       mode?: 'google' | 'script';
       spreadsheetId?: string;
       sheetTitle?: string;
+      samples?: Record<string, string>;
     }
   | { id: string; kind: 'format'; input: string; op: 'upper' | 'lower' | 'title' | 'trim' | 'first_word' | 'digits' | 'replace' | 'number' | 'date'; from?: string; to?: string; pattern?: string; addDays?: number; saveTo: string }
   | { id: string; kind: 'typing'; seconds?: number }
   | { id: string; kind: 'meta_event'; event: string; value?: string; currency?: string }
   | { id: string; kind: 'optout' }
   | { id: string; kind: 'ai_reply'; prompt: string; saveTo?: string; send?: boolean }
+  | { id: string; kind: 'ai_intent'; intents: string[]; saveTo?: string; source?: string }
+  | { id: string; kind: 'ai_language'; saveTo?: string; source?: string }
+  | { id: string; kind: 'ai_extract'; fields: string[]; source?: string }
+  | { id: string; kind: 'stay'; minutes?: number }
   | { id: string; kind: 'notify'; to: string[]; text: string }
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[] }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
@@ -117,12 +127,15 @@ export type Step =
   | (Base & { type: 'goto'; target?: string | null });
 
 export type TriggerKind =
-  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook'
+  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed'
   // not running yet (shown locked in the Triggers column)
   | 'template_delivered' | 'sheet_row' | 'order' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'missed_call' | 'incoming_call';
 export type Trigger = {
   id: string;
   kind: TriggerKind;
+  /** Own name shown on the card (e.g. Payment received); `preset` marks a ready-made webhook. */
+  title?: string;
+  preset?: 'payment_received' | 'payment_failed';
   next?: string | null;
   /** More steps this trigger runs, one after another (fan-out). */
   more?: string[];
@@ -311,4 +324,4 @@ export const aiGet = (c: string) => call<AiSettings>(`${base(c)}/botai`);
 export const aiSave = (c: string, body: Partial<Omit<AiSettings, 'hasKey' | 'defaults'>> & { key?: string; clearKey?: boolean }) => call<AiSettings>(`${base(c)}/botai`, body);
 export const aiTest = (c: string, question: string) => call<{ ok: boolean; reply: string }>(`${base(c)}/botai/test`, { question });
 
-export const testStep = (c: string, action: unknown) => call<{ ok: boolean; status?: number; response?: string; saved?: Record<string, string> | null; error?: string }>(`${base(c)}/bots/test-step`, { action });
+export const testStep = (c: string, action: unknown, sample?: Record<string, string>) => call<{ ok: boolean; status?: number; response?: string; raw?: string; found?: boolean; saved?: Record<string, string> | null; error?: string }>(`${base(c)}/bots/test-step`, { action, sample });

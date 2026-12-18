@@ -229,6 +229,7 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
       }
     if (s.type === 'delay' && !s.until) wait += s.minutes;
     if (s.type === 'delay' && s.until && !(s.until.field || s.until.date)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the date to wait for.` });
+    if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: add the catalogue id and product id(s).` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });
     if (s.type === 'goto' && !s.target) out.push({ step: s.id, level: 'error', text: `“${nm}” doesn't say where to jump.` });
     if (s.type === 'split' && s.branches.reduce((a, b) => a + b.pct, 0) !== 100) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the paths don't add up to 100%.` });
@@ -309,6 +310,7 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
   if (it.kind === 'location') return [{ id, from: 'bot', text: `📍 ${it.name || 'Location'}${it.address ? ` · ${it.address}` : ''}`, step }];
   if (it.kind === 'contact') return [{ id, from: 'bot', text: `👤 ${fillVars(it.name, vars) || 'Contact'} · +${fillVars(it.phone, vars).replace(/\D/g, '')}`, step }];
   if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
+  if (it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog') return [{ id, from: 'bot', text: `🛍️ ${it.kind === 'catalog' ? 'Catalogue' : it.kind === 'product' ? 'Product' : 'Products'}${it.text ? ` · ${fillVars(it.text, vars)}` : ''}`, step }];
   const bt = (it.buttons ?? []).map((b) => b.title);
   if (bt.length > 3) return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: 'Choose', rows: bt }, step }];
   return [{ id, from: 'bot', text: fillVars(it.text, vars), buttons: bt.length ? bt : undefined, step }];
@@ -524,4 +526,82 @@ export function setTriggerOut(t: Trigger, key: string, to: string | null): Trigg
   const more = [...(t.more ?? [])];
   if (to) more[i] = to; else more.splice(i, 1);
   return { ...t, more };
+}
+
+
+// ---------- data a step can use: only what earlier steps (and the trigger) have produced ----------
+export type DataItem = { field: string; label: string; sample?: string; group: 'contact' | 'trigger' | 'step'; source: string; stepId?: string };
+const slugField = (c: string) => c.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+export const CONTACT_DATA: DataItem[] = [
+  { field: 'first_name', label: 'First name', sample: 'Rahul', group: 'contact', source: 'The contact' },
+  { field: 'name', label: 'Full name', sample: 'Rahul Sharma', group: 'contact', source: 'The contact' },
+  { field: 'number', label: 'Phone number', sample: '919876543210', group: 'contact', source: 'The contact' },
+  { field: 'last_message', label: 'Their last message', sample: 'Hi, I want details', group: 'contact', source: 'The contact' },
+  { field: 'now', label: 'Date and time now', sample: '18 Dec, 2:09 pm', group: 'contact', source: 'The contact' },
+  { field: 'today', label: 'Today’s date', sample: '18 Dec 2026', group: 'contact', source: 'The contact' },
+];
+const QUESTION_SAMPLE: Record<string, string> = { email: 'rahul@example.com', phone: '919876543210', number: '25', date: '25 Dec 2026', text: 'Their answer', location: '19.8762,75.3433', media: 'file link', choice: 'The option they tap' };
+/** What one step puts into the contact's fields (name shown, sample value). */
+export function producedBy(s: Step): { field: string; label: string; sample?: string }[] {
+  const out: { field: string; label: string; sample?: string }[] = [];
+  if (s.type === 'question' && s.saveTo) {
+    const q = (s.text || '').replace(/\s+/g, ' ').slice(0, 36);
+    out.push({ field: s.saveTo, label: q ? `Answer to “${q}”` : prettyName(s.saveTo), sample: QUESTION_SAMPLE[s.kind] ?? 'Their answer' });
+    if (s.kind === 'location') out.push({ field: `${s.saveTo}_address`, label: 'Address of the location', sample: 'Chhatrapati Sambhajinagar' });
+  }
+  if (s.type === 'action')
+    for (const a of s.items) {
+      if (a.kind === 'set_field' && a.key) out.push({ field: a.key, label: prettyName(a.key), sample: a.value && !a.value.includes('{{') ? a.value : undefined });
+      if (a.kind === 'format' && a.saveTo) out.push({ field: a.saveTo, label: `${prettyName(a.saveTo)} (formatted)` });
+      if (a.kind === 'webhook') {
+        if (a.saveTo) out.push({ field: a.saveTo, label: 'Whole reply from the webhook' });
+        for (const m of a.responseMap ?? []) if (m.field) out.push({ field: m.field, label: prettyName(m.field), sample: a.samples?.[m.field] });
+      }
+      if (a.kind === 'sheets' && a.op === 'lookup' && a.saveRow) {
+        const seen = Object.entries(a.samples ?? {});
+        if (seen.length) for (const [f, v] of seen) out.push({ field: f, label: `${prettyName(f)} (from the sheet row)`, sample: v });
+        else out.push({ field: '', label: 'Columns of the sheet appear here after you test this step' });
+      }
+      if (a.kind === 'ai_reply' && a.saveTo) out.push({ field: a.saveTo, label: 'The AI’s answer' });
+      if (a.kind === 'ai_intent') out.push({ field: a.saveTo || 'intent', label: 'What they want (intent)', sample: a.intents?.[0] });
+      if (a.kind === 'ai_language') out.push({ field: a.saveTo || 'language', label: 'Their language', sample: 'Hindi' });
+      if (a.kind === 'ai_extract') for (const f of a.fields ?? []) if (f) out.push({ field: slugField(f), label: `${prettyName(f)} (found by AI)` });
+    }
+  return out;
+}
+const prettyName = (f: string) => f.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+function triggerData(t: Trigger): DataItem[] {
+  const src = t.title ?? TRIGGER_DATA_SRC[t.kind] ?? 'The trigger';
+  const mk = (field: string, label: string, sample?: string): DataItem => ({ field, label, sample, group: 'trigger', source: src, stepId: t.id });
+  if (t.kind === 'ctwa') return [mk('ad_headline', 'Headline of the ad they clicked', 'Genius Baby Masterclass'), mk('ad_id', 'Ad id', '1200000000000'), mk('ad_url', 'Link of the ad', 'https://fb.me/…'), mk('ad_source', 'Where it was clicked (ad or post)', 'ad')];
+  if (t.kind === 'phone_received') return [mk('phone_found', 'The phone number they sent', '919876543210')];
+  if (t.preset) return [mk('amount', 'Amount paid', '999'), mk('status', 'Payment status', t.preset === 'payment_failed' ? 'failed' : 'paid'), mk('ref', 'Payment or order reference', 'pay_ABC123')];
+  return [];
+}
+const TRIGGER_DATA_SRC: Record<string, string> = { ctwa: 'Click-to-WhatsApp ad', phone_received: 'Phone number received', webhook: 'Inbound webhook' };
+/** Everything the step `stepId` can use: contact basics, data from the trigger that leads here, and answers from steps before it. */
+export function availableData(flow: Flow, stepId: string): DataItem[] {
+  const pred = new Map<string, string[]>();
+  const link = (from: string, to?: string | null) => { if (to) { const l = pred.get(to) ?? []; l.push(from); pred.set(to, l); } };
+  for (const t of flow.triggers ?? []) for (const x of triggerTargets(t)) link(t.id, x.next);
+  for (const s of Object.values(flow.steps)) for (const o of outputsOf(s)) link(s.id, o.next);
+  const dist = new Map<string, number>();
+  const q: string[] = [stepId];
+  dist.set(stepId, 0);
+  while (q.length) {
+    const id = q.shift()!;
+    for (const p of pred.get(id) ?? []) if (!dist.has(p)) { dist.set(p, dist.get(id)! + 1); q.push(p); }
+  }
+  dist.delete(stepId);
+  const ids = [...dist.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const out: DataItem[] = [...CONTACT_DATA];
+  for (const id of ids) {
+    const t = flow.triggers?.find((x) => x.id === id);
+    if (t) { out.push(...triggerData(t)); continue; }
+    const s = flow.steps[id];
+    if (!s) continue;
+    const name = s.name || STEP_META[s.type].label;
+    for (const p of producedBy(s)) out.push({ ...p, group: 'step', source: name, stepId: id });
+  }
+  return out;
 }

@@ -12,6 +12,8 @@ import {
 import { newStep, uid } from '@/lib/botFlow';
 import type { Flow, Step, Trigger, TriggerKind } from '@/services/bots';
 
+const rule = () => ({ id: uid('g'), match: 'all' as const, conds: [{ field: 'var:', op: 'is' as const, value: '' }], next: null });
+
 export type TriggerDef = { kind: TriggerKind; label: string; hint: string; Icon: LucideIcon; color: string; soon?: boolean };
 export type TriggerGroup = { title: string; items: TriggerDef[] };
 
@@ -26,6 +28,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'no_match', label: 'No keyword matched', hint: 'Default reply when nothing else matched', Icon: MessageSquareX, color: G },
       { kind: 'first_daily', label: 'First message of the day', hint: 'The contact’s first message each day', Icon: Sun, color: G },
       { kind: 'new_contact', label: 'New contact', hint: 'Someone writes for the first time', Icon: UserPlus, color: G },
+      { kind: 'phone_received', label: 'Phone number received', hint: 'They type a phone number in the chat', Icon: PhoneCall, color: G },
       { kind: 'optout', label: 'Opt-out (STOP)', hint: 'The contact sends STOP or unsubscribe', Icon: LogOut, color: G },
     ],
   },
@@ -42,6 +45,8 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
     items: [
       { kind: 'webhook', label: 'Inbound webhook', hint: 'Another app (Pabbly, a form) starts the bot', Icon: Webhook, color: P },
       { kind: 'sheet_row', label: 'New Google Sheet row', hint: 'Message people as rows are added to a sheet', Icon: FileSpreadsheet, color: P },
+      { kind: 'payment_received', label: 'Payment received', hint: 'Razorpay, Pabbly or your server reports a paid order', Icon: ShoppingBag, color: P },
+      { kind: 'payment_failed', label: 'Payment failed', hint: 'A payment did not go through', Icon: XCircle, color: P },
       { kind: 'order', label: 'New order or payment', hint: 'Shop order, payment done or failed', Icon: ShoppingBag, color: P, soon: true },
     ],
   },
@@ -76,6 +81,7 @@ export function newTrigger(kind: TriggerKind): Trigger {
   if (kind === 'ctwa') return { ...base, adIds: [] };
   if (kind === 'template_button') return { ...base, buttons: [] };
   if (kind === 'webhook') return { ...base, secret: hex(24) };
+  if (kind === 'payment_received' || kind === 'payment_failed') return { ...base, kind: 'webhook', secret: hex(24), preset: kind, title: kind === 'payment_received' ? 'Payment received' : 'Payment failed' };
   return base;
 }
 
@@ -101,7 +107,9 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'template', label: 'Send template', hint: 'An approved template, works after 24 h', Icon: Send, color: B, make: (f) => msg(f, { kind: 'template', name: '', language: 'en', params: [] }, 'Template') },
       { key: 'location', label: 'Location pin', hint: 'Send your shop or venue on the map', Icon: MapPin, color: B, make: (f) => msg(f, { kind: 'location', lat: '', lng: '' }, 'Location') },
       { key: 'contact', label: 'Contact card', hint: 'Share a number they can save', Icon: Contact, color: B, make: (f) => msg(f, { kind: 'contact', name: '', phone: '' }, 'Contact card') },
-      { key: 'catalog', label: 'Catalogue / product', hint: 'Products from your WhatsApp catalogue', Icon: ShoppingBag, color: B, soon: true },
+      { key: 'product', label: 'Single product', hint: 'One product from your WhatsApp catalogue', Icon: ShoppingBag, color: B, make: (f) => msg(f, { kind: 'product', catalogId: '', productId: '', text: '' }, 'Product') },
+      { key: 'products', label: 'Several products', hint: 'Up to 30 products in one message', Icon: ShoppingBag, color: B, make: (f) => msg(f, { kind: 'products', catalogId: '', productIds: '', text: '' }, 'Products') },
+      { key: 'catalog', label: 'Catalogue', hint: 'A button that opens your whole catalogue', Icon: ShoppingBag, color: B, make: (f) => msg(f, { kind: 'catalog', text: '' }, 'Catalogue') },
     ],
   },
   {
@@ -127,6 +135,9 @@ export const ACTION_GROUPS: ActionGroup[] = [
         key: 'hours', label: 'Working hours', hint: 'Open (Mon–Sat 10–7) or closed', Icon: Clock, color: T,
         make: (f) => ({ ...(newStep('condition', f) as object), name: 'Working hours', groups: [{ id: uid('g'), match: 'all', conds: [{ field: 'time.hour', op: 'between', value: '10-19' }, { field: 'time.weekday', op: 'is_not', value: 'sun' }], next: null }], otherwise: null } as Step),
       },
+      { key: 'router', label: 'Router (several paths)', hint: 'A different path for each value, e.g. each intent', Icon: GitFork, color: T, make: (f) => ({ ...(newStep('condition', f) as object), name: 'Router', groups: [rule(), rule()], otherwise: null } as Step) },
+      { key: 'filter', label: 'Only continue if…', hint: 'Stops here unless a rule is true', Icon: GitBranch, color: T, make: (f) => ({ ...(newStep('condition', f) as object), name: 'Only continue if', groups: [rule()], otherwise: null } as Step) },
+      { key: 'stay', label: 'Stay in this bot', hint: 'Other bots’ keywords can’t pull them away for a while', Icon: Hand, color: T, make: (f) => act(f, { kind: 'stay', minutes: 30 }, 'Stay in this bot') },
       { key: 'split', label: 'A/B split', hint: 'Send people down random paths', Icon: GitFork, color: T, make: (f) => newStep('split', f) },
       { key: 'delay', label: 'Wait', hint: 'Pause for minutes or hours', Icon: Hourglass, color: T, make: (f) => newStep('delay', f) },
       { key: 'typing', label: 'Typing…', hint: 'Show “typing” for a moment', Icon: MoreHorizontal, color: T, make: (f) => act(f, { kind: 'typing', seconds: 2 }, 'Typing') },
@@ -141,6 +152,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'set_field', label: 'Save a field', hint: 'Store a value on the contact', Icon: Save, color: O, make: (f) => act(f, { kind: 'set_field', key: '', value: '' }, 'Save field') },
       { key: 'crm_field_add', label: 'Save to CRM field', hint: 'Fill or create a CRM contact field', Icon: Database, color: O, make: (f) => act(f, { kind: 'crm_field', key: '', value: '' }, 'CRM field') },
       { key: 'clear_field', label: 'Clear a field', hint: 'Empty a saved value', Icon: Trash2, color: O, make: (f) => act(f, { kind: 'clear_field', key: '' }, 'Clear field') },
+      { key: 'pause', label: 'Pause automation', hint: 'Stop all bots for this contact for a while', Icon: CircleSlash, color: O, make: (f) => act(f, { kind: 'human', hours: 24 }, 'Pause automation') },
       { key: 'human', label: 'Talk to a human', hint: 'Bot goes quiet, your team replies', Icon: Hand, color: O, make: (f) => act(f, { kind: 'human', hours: 12 }, 'Hand over') },
       { key: 'tag', label: 'Add / remove tag', hint: 'Tag the contact in the CRM', Icon: Tag, color: O, make: (f) => act(f, { kind: 'tag', op: 'add', tags: [] }, 'Tag') },
       { key: 'assign', label: 'Assign to agent', hint: 'Give the chat to a teammate', Icon: Headphones, color: O, make: (f) => act(f, { kind: 'assign', member: '' }, 'Assign') },
@@ -161,7 +173,9 @@ export const ACTION_GROUPS: ActionGroup[] = [
     title: 'AI & team',
     items: [
       { key: 'ai_reply', label: 'AI reply', hint: 'Answers from your own knowledge', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_reply', prompt: '' }, 'AI reply') },
-      { key: 'ai_router', label: 'AI intent router', hint: 'Understands what they mean', Icon: Brain, color: S, soon: true },
+      { key: 'ai_intent', label: 'AI: what do they want?', hint: 'Names their intent so you can route it', Icon: Brain, color: S, make: (f) => act(f, { kind: 'ai_intent', intents: [], saveTo: 'intent' }, 'AI intent') },
+      { key: 'ai_language', label: 'AI: their language', hint: 'Detects Hindi, English, Marathi…', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_language', saveTo: 'language' }, 'AI language') },
+      { key: 'ai_extract', label: 'AI: fill details', hint: 'Pulls name, city, budget out of what they wrote', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_extract', fields: [] }, 'AI details') },
       { key: 'notify', label: 'Notify the team', hint: 'WhatsApp alert to team numbers', Icon: BellRing, color: S, make: (f) => act(f, { kind: 'notify', to: [], text: 'New lead: {{name}} (+{{number}})' }, 'Alert team') },
       { key: 'ai_agent', label: 'AI agent', hint: 'A full AI conversation with tools', Icon: Bot, color: S, soon: true },
     ],
