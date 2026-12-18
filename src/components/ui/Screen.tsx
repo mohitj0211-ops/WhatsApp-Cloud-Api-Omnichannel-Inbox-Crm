@@ -12,6 +12,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Hero } from '@/components/ui/Hero';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
+import { KeyboardFooter } from './KeyboardFooter';
 import { PageActions, type PageAction } from './PageHeader';
 import { rtlFlip } from '@/lib/rtl';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -168,21 +169,23 @@ export function Screen({
         body
       )}
       {footer ? (
-        <View
-          style={[
-            styles.footer,
-            {
-              paddingBottom: clear ? clear + 8 : Math.max(insets.bottom, 12),
-              backgroundColor: colors.surface,
-              borderTopColor: colors.border,
-            },
-          ]}
-        >
-          {/* Desktop: an action bar, its buttons at the end at a normal width, not across the page. */}
-          <View style={[cap, desktop && styles.footerDesktop]}>
-            <View style={desktop ? [styles.footerActions, footerWidth ? { width: footerWidth } : null] : undefined}>{footer}</View>
+        <KeyboardFooter bottomInset={clear ? 0 : insets.bottom}>
+          <View
+            style={[
+              styles.footer,
+              {
+                paddingBottom: clear ? clear + 8 : Math.max(insets.bottom, 12),
+                backgroundColor: colors.surface,
+                borderTopColor: colors.border,
+              },
+            ]}
+          >
+            {/* Desktop: an action bar, its buttons at the end at a normal width, not across the page. */}
+            <View style={[cap, desktop && styles.footerDesktop]}>
+              <View style={desktop ? [styles.footerActions, footerWidth ? { width: footerWidth } : null] : undefined}>{footer}</View>
+            </View>
           </View>
-        </View>
+        </KeyboardFooter>
       ) : null}
     </View>
   );
