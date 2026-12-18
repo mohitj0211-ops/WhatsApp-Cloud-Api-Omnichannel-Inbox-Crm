@@ -234,11 +234,28 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (ch.some((c) => !c.title.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}” has a button without a title.` });
         if (it.kind === 'text' && ch.length <= 3 && ch.some((c) => c.title.length > WA_BUTTON_MAX)) out.push({ step: s.id, level: 'warn', text: `“${nm}”: WhatsApp shows only ${WA_BUTTON_MAX} characters on a button.` });
         if (ch.length > 10) out.push({ step: s.id, level: 'error', text: `“${nm}”: WhatsApp allows up to 10 options.` });
+        const titles = ch.map((c) => c.title.trim().toLowerCase()).filter(Boolean);
+        if (new Set(titles).size < titles.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: two buttons have the same title. WhatsApp needs each one to be different.` });
+        if ((it.kind === 'list' || ch.length > 3) && ch.some((c) => c.title.length > 24)) out.push({ step: s.id, level: 'warn', text: `“${nm}”: WhatsApp shows only 24 characters of a list option. Shorten the longer ones.` });
+        const body = it.kind === 'text' || it.kind === 'list' || it.kind === 'cta' ? it.text : '';
+        if (body.length > (ch.length || it.kind !== 'text' ? 1024 : 4096)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the message is too long for WhatsApp (${body.length} characters; the most is ${ch.length || it.kind !== 'text' ? 1024 : 4096}).` });
+        if ('footer' in it && it.footer && it.footer.length > 60) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the small text at the bottom can be at most 60 characters.` });
+        if (ch.length && ch.some((c) => !c.next) && !(s.next || s.otherwise)) out.push({ step: s.id, level: 'warn', text: `“${nm}”: ${ch.filter((c) => !c.next).length === 1 ? 'one button leads' : 'some buttons lead'} nowhere, so the bot stops when tapped. Connect ${ch.filter((c) => !c.next).length === 1 ? 'it' : 'them'} with the “+” dot.` });
       }
     }
     if (s.type === 'question') {
       if (!s.text.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}” has no question text.` });
       if (s.kind === 'choice' && !(s.choices ?? []).length) out.push({ step: s.id, level: 'error', text: `“${nm}” has no choices.` });
+      if (s.kind === 'choice' && !s.dynamic?.field) {
+        const cs = s.choices ?? [];
+        const lim = (s.display === 'list' || cs.length > 3) ? 24 : WA_BUTTON_MAX;
+        if (cs.some((c) => c.title.length > lim)) out.push({ step: s.id, level: 'warn', text: `“${nm}”: WhatsApp shows only ${lim} characters of each choice.` });
+        const ts = cs.map((c) => c.title.trim().toLowerCase()).filter(Boolean);
+        if (new Set(ts).size < ts.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: two choices have the same title. WhatsApp needs each one to be different.` });
+        if (cs.length > 10) out.push({ step: s.id, level: 'error', text: `“${nm}”: WhatsApp allows up to 10 choices.` });
+        if (cs.some((c) => !c.next) && !s.next) out.push({ step: s.id, level: 'warn', text: `“${nm}”: some choices lead nowhere, so the bot stops after them. Connect them with the “+” dot.` });
+      }
+      if (s.text.length > 1024) out.push({ step: s.id, level: 'error', text: `“${nm}”: the question is too long for WhatsApp (${s.text.length} characters; the most is 1024).` });
       if (s.kind === 'regex' && (() => { try { new RegExp(s.pattern || '.+', 'i'); return false; } catch { return true; } })()) out.push({ step: s.id, level: 'error', text: `“${nm}”: the answer pattern is not valid, so every answer would be accepted. Fix or clear it.` });
       missing(s.id, nm, s.crmField);
       for (const f of s.fields ?? []) missing(s.id, nm, f.crmField);
