@@ -1,0 +1,183 @@
+/** What the agent may do besides talking: each skill is a switch with a plain explanation. */
+import { useQuery } from '@tanstack/react-query';
+import { Plus, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { Button, Card, Row, Text } from '@/components/ui';
+import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { botKeys, googleStatus, listBots, razorpayGet } from '@/services/bots';
+import { TOOL_INFO, type AgentSkills } from '@/services/agents';
+import { useTheme } from '@/theme/ThemeProvider';
+
+import { Field, Lines, Pills, ToggleCard } from './parts';
+
+type Props = { channelId: string; skills: AgentSkills; onChange: (s: AgentSkills) => void };
+
+export function SkillsPanel({ channelId, skills, onChange }: Props) {
+  const set = <K extends keyof AgentSkills>(k: K, v: AgentSkills[K]) => onChange({ ...skills, [k]: v });
+  const fields = useFields();
+  const tags = useTags();
+  const team = useTeam();
+  const tpl = useTemplates(channelId, 'approved');
+  const bots = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId) });
+  const rzp = useQuery({ queryKey: ['agents', channelId, 'rzp'], queryFn: () => razorpayGet(channelId) });
+  const google = useQuery({ queryKey: ['agents', channelId, 'google'], queryFn: () => googleStatus(channelId) });
+
+  const crm = skills.crm ?? {};
+  const tg = skills.tags ?? {};
+  const ho = skills.handover ?? {};
+  const tp = skills.template ?? {};
+  const md = skills.media ?? {};
+  const pay = skills.payment ?? {};
+  const sh = skills.sheet ?? {};
+  const wh = skills.webhook ?? {};
+  const sb = skills.startBot ?? {};
+  const ec = skills.endChat ?? {};
+
+  const fieldOpts = (fields.data ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug }));
+  const tagList = (tags.data ?? []) as { id: string; name: string }[];
+
+  return (
+    <View style={{ gap: 12 }}>
+      <Text variant="caption" tone="muted">
+        Switch on only what this agent needs. It can never do anything that is off here, and it checks every step against the limits you set.
+      </Text>
+
+      <ToggleCard title={TOOL_INFO.handover.title} body={TOOL_INFO.handover.body} on={ho.on !== false} onChange={(on) => set('handover', { ...ho, on })}>
+        <Field label="When should it hand over?" hint="In your words. It also hands over when a customer asks for a person." value={ho.rules ?? ''} onChange={(rules) => set('handover', { ...ho, rules })} lines={3} placeholder="When someone wants to book a call, complains, or asks about a refund." />
+        <Text variant="bodyStrong">Give the chat to</Text>
+        <Pills
+          options={[{ value: '', label: 'Nobody in particular' }, ...(team.data ?? []).map((m) => ({ value: m.email, label: m.name || m.email }))]}
+          value={[ho.memberEmail ?? '']}
+          onChange={([email]) => {
+            const m = (team.data ?? []).find((x) => x.email === email);
+            set('handover', { ...ho, memberEmail: email || undefined, member: m?.userId, memberName: m?.name });
+          }}
+        />
+        <Text variant="bodyStrong">Stay quiet for</Text>
+        <Pills
+          options={[{ value: '2', label: '2 hours' }, { value: '12', label: '12 hours' }, { value: '24', label: '1 day' }, { value: '72', label: '3 days' }]}
+          value={[String(ho.hours ?? 12)]}
+          onChange={([h]) => set('handover', { ...ho, hours: Number(h) })}
+        />
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.save_field.title} body={TOOL_INFO.save_field.body} on={!!crm.on} onChange={(on) => set('crm', { ...crm, on })}>
+        <Text variant="bodyStrong">Details it may save</Text>
+        {fieldOpts.length ? (
+          <Pills
+            multi
+            options={fieldOpts}
+            value={(crm.fields ?? []).map((f) => f.key)}
+            onChange={(keys) => set('crm', { ...crm, fields: keys.map((k) => ({ key: k, label: fieldOpts.find((o) => o.value === k)?.label ?? k, crm: true })) })}
+          />
+        ) : (
+          <Text variant="caption" tone="muted">You have no contact fields yet. Add them in Contacts → Fields, or leave this empty to let it save any detail for this chat only.</Text>
+        )}
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.tag.title} body={TOOL_INFO.tag.body} on={!!tg.on} onChange={(on) => set('tags', { ...tg, on })} note={tg.on && !(tg.allowed ?? []).length ? 'Choose at least one tag it may use.' : undefined}>
+        <Text variant="bodyStrong">Tags it may use</Text>
+        <Pills
+          multi
+          options={tagList.map((t) => ({ value: t.name, label: t.name }))}
+          value={tg.allowed ?? []}
+          onChange={(allowed) => set('tags', { ...tg, allowed, ids: Object.fromEntries(allowed.map((n) => [n, tagList.find((t) => t.name === n)?.id ?? ''])) })}
+        />
+        <Field label="When to use them (optional)" value={tg.rules ?? ''} onChange={(rules) => set('tags', { ...tg, rules })} lines={2} placeholder="“Hot lead” when they want to join this month." />
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.send_template.title} body={TOOL_INFO.send_template.body} on={!!tp.on} onChange={(on) => set('template', { ...tp, on })} note={tp.on && !(tp.items ?? []).length ? 'Choose the templates it may send.' : undefined}>
+        <Pills
+          multi
+          options={(tpl.data ?? []).map((t) => ({ value: `${t.name}|${t.language}`, label: `${t.name.replace(/_/g, ' ')} (${t.language})` }))}
+          value={(tp.items ?? []).map((i) => `${i.name}|${i.lang ?? 'en'}`)}
+          onChange={(vals) => set('template', { ...tp, items: vals.map((v) => { const [name, lang] = v.split('|'); const old = (tp.items ?? []).find((i) => i.name === name); return { name, lang, when: old?.when, params: old?.params }; }) })}
+        />
+        {(tp.items ?? []).map((it, i) => (
+          <Field key={it.name} label={`When to send ${it.name.replace(/_/g, ' ')}`} value={it.when ?? ''} onChange={(when) => set('template', { ...tp, items: (tp.items ?? []).map((x, j) => (j === i ? { ...x, when } : x)) })} placeholder="When they ask for the brochure" />
+        ))}
+        <Text variant="caption" tone="muted">Templates with blanks get the customer’s name and details filled in where possible.</Text>
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.send_media.title} body={TOOL_INFO.send_media.body} on={!!md.on} onChange={(on) => set('media', { ...md, on })} note={md.on && !(md.items ?? []).length ? 'Add at least one file or picture.' : undefined}>
+        <MediaList items={md.items ?? []} onChange={(items) => set('media', { ...md, items })} />
+      </ToggleCard>
+
+      <ToggleCard
+        title={TOOL_INFO.payment_link.title}
+        body={TOOL_INFO.payment_link.body}
+        on={!!pay.on}
+        onChange={(on) => set('payment', { ...pay, on })}
+        note={pay.on && rzp.data && !rzp.data.connected ? 'Razorpay is not connected yet. Connect it in Bots → Connections.' : undefined}
+      >
+        <Field label="Largest amount it may ask for (₹)" hint="It never makes a link above this, and only uses prices from its knowledge." value={pay.maxAmount ? String(pay.maxAmount) : ''} onChange={(v) => set('payment', { ...pay, maxAmount: Number(v.replace(/[^0-9]/g, '')) || undefined })} keyboard="numeric" placeholder="5000" />
+      </ToggleCard>
+
+      <ToggleCard
+        title={TOOL_INFO.add_to_sheet.title}
+        body={TOOL_INFO.add_to_sheet.body}
+        on={!!sh.on}
+        onChange={(on) => set('sheet', { ...sh, on })}
+        note={sh.on && google.data && !google.data.connected ? 'Google is not connected yet. Connect it in Bots → Connections.' : undefined}
+      >
+        <Field label="Google Sheet link" value={sh.sheet ?? ''} onChange={(sheet) => set('sheet', { ...sh, sheet })} keyboard="url" placeholder="https://docs.google.com/spreadsheets/d/…" />
+        <Field label="Tab name (optional)" value={sh.tab ?? ''} onChange={(tab) => set('sheet', { ...sh, tab })} placeholder="Sheet1" />
+        <Lines label="Columns to fill" hint="The headings in your sheet. New ones are added if missing." items={sh.columns ?? []} onChange={(columns) => set('sheet', { ...sh, columns })} placeholder="Name" max={20} />
+        <Field label="When to add a row" value={sh.when ?? ''} onChange={(when) => set('sheet', { ...sh, when })} placeholder="Once you have their name, city and preferred batch" />
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.webhook.title} body={TOOL_INFO.webhook.body} on={!!wh.on} onChange={(on) => set('webhook', { ...wh, on })} note={wh.on && !/^https:\/\//.test(wh.url ?? '') ? 'Add an address that starts with https://' : undefined}>
+        <Field label="Address to send to" value={wh.url ?? ''} onChange={(url) => set('webhook', { ...wh, url })} keyboard="url" placeholder="https://connect.pabbly.com/workflow/…" />
+        <Field label="When to send" value={wh.when ?? ''} onChange={(when) => set('webhook', { ...wh, when })} placeholder="When they confirm a booking" />
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.start_bot.title} body={TOOL_INFO.start_bot.body} on={!!sb.on} onChange={(on) => set('startBot', { ...sb, on })} note={sb.on && !(sb.bots ?? []).length ? 'Choose the bots it may hand back to.' : undefined}>
+        <Pills
+          multi
+          options={(bots.data?.rows ?? []).map((b) => ({ value: b.id, label: b.name }))}
+          value={(sb.bots ?? []).map((b) => b.id)}
+          onChange={(ids) => set('startBot', { ...sb, bots: ids.map((id) => { const old = (sb.bots ?? []).find((b) => b.id === id); return { id, name: bots.data?.rows.find((b) => b.id === id)?.name ?? old?.name ?? id, when: old?.when }; }) })}
+        />
+        {(sb.bots ?? []).map((b, i) => (
+          <Field key={b.id} label={`When to start “${b.name}”`} value={b.when ?? ''} onChange={(when) => set('startBot', { ...sb, bots: (sb.bots ?? []).map((x, j) => (j === i ? { ...x, when } : x)) })} placeholder="When they want to see the menu again" />
+        ))}
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.end_chat.title} body={TOOL_INFO.end_chat.body} on={!!ec.on} onChange={(on) => set('endChat', { on })} />
+    </View>
+  );
+}
+
+type Media = NonNullable<NonNullable<AgentSkills['media']>['items']>[number];
+function MediaList({ items, onChange }: { items: Media[]; onChange: (v: Media[]) => void }) {
+  const { colors } = useTheme();
+  const [d, setD] = useState<Media>({ title: '', url: '', kind: 'document', caption: '', when: '' });
+  const ok = d.title.trim() && /^https:\/\/\S+/.test(d.url.trim()) && !items.some((x) => x.title === d.title.trim());
+  return (
+    <View style={{ gap: 10 }}>
+      {items.map((m, i) => (
+        <Row key={m.title} style={{ alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">{m.title}</Text>
+            <Text variant="micro" tone="muted" numberOfLines={1}>{m.kind === 'image' ? 'Picture' : m.kind === 'video' ? 'Video' : 'File'} · {m.when || 'when it fits'}</Text>
+          </View>
+          <Pressable hitSlop={8} onPress={() => onChange(items.filter((_, j) => j !== i))} accessibilityLabel={`Remove ${m.title}`}>
+            <X size={16} color={colors.textMuted} />
+          </Pressable>
+        </Row>
+      ))}
+      {items.length < 20 ? (
+        <Card elevated={false} style={{ backgroundColor: colors.surfaceAlt, gap: 10 }}>
+          <Field label="Name" value={d.title} onChange={(title) => setD({ ...d, title })} placeholder="Price list" />
+          <Pills options={[{ value: 'document', label: 'File (PDF…)' }, { value: 'image', label: 'Picture' }, { value: 'video', label: 'Video' }]} value={[d.kind]} onChange={([kind]) => setD({ ...d, kind: kind as Media['kind'] })} />
+          <Field label="Link to the file" hint="A public https link (for example from Google Drive set to “anyone with the link”, or your website)." value={d.url} onChange={(url) => setD({ ...d, url })} keyboard="url" placeholder="https://…" />
+          <Field label="Message with it (optional)" value={d.caption ?? ''} onChange={(caption) => setD({ ...d, caption })} />
+          <Field label="When to send it" value={d.when ?? ''} onChange={(when) => setD({ ...d, when })} placeholder="When they ask for prices" />
+          <Button size="sm" variant="secondary" icon={<Plus size={16} color={colors.primaryText} />} title="Add" disabled={!ok} onPress={() => { onChange([...items, { ...d, title: d.title.trim(), url: d.url.trim() }]); setD({ title: '', url: '', kind: 'document', caption: '', when: '' }); }} />
+        </Card>
+      ) : null}
+    </View>
+  );
+}
