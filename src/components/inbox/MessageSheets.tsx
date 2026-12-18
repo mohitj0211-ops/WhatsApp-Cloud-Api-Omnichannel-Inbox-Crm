@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar, SearchField, Sheet, Text } from '@/components/ui';
+import { toast } from '@/lib/toast';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { formatPhone } from '@/lib/phone';
 import { describeCrmError } from '@/services/crm/client';
@@ -57,7 +58,7 @@ export const saveMessagesMedia = async (messages: ChatMessage[], t: (k: string, 
           ? await saveMedia(pics[0].link, pics[0].media, pics[0].filename, pics[0].mime)
           : await saveAllMedia(pics.map((f) => ({ link: f.link, kind: f.media, filename: f.filename })));
       if (n === 'denied') return showAlert(t('inbox.saveDenied'));
-      showAlert(t('inbox.savedToPhone', { count: pics.length }));
+      toast(t('inbox.savedToPhone', { count: pics.length }));
     }
   } catch (e) {
     showAlert(t('inbox.saveFailed'), e instanceof Error ? e.message : '');
@@ -255,7 +256,7 @@ export function ForwardSheet({ acct, messages, onClose }: { acct: string; messag
         return false;
       },
     );
-    if (ok) showAlert(t('inbox.forwarded', { name: nameOf(to) }));
+    if (ok) toast(t('inbox.forwarded', { name: nameOf(to) }));
   };
 
   return (

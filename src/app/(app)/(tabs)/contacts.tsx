@@ -29,6 +29,7 @@ import { countActiveFilters, type LeadFilter } from '@/lib/filters';
 import { P } from '@/lib/permissions';
 import { trashLead, type Lead } from '@/services/crm/leads';
 import { describeCrmError } from '@/services/crm/client';
+import { toast } from '@/lib/toast';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useCan, useCanAny } from '@/stores/auth';
@@ -576,7 +577,7 @@ function LeadsScreen() {
         onClose={() => setSaveSegOpen(false)}
         onApply={() => {
           setSaveSegOpen(false);
-          showAlert(t('segments.saved'));
+          toast(t('segments.saved'));
         }}
       />
       <FilterSheet

@@ -29,6 +29,7 @@ import { useTeam } from '@/hooks/queries';
 import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 import type { Teammate } from '@/services/sso/client';
+import { toast } from '@/lib/toast';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { describeCrmError } from '@/services/crm/client';
 import { automationState, chatAction, markDone, transferChat, type ChatAction } from '@/services/inbox/manager';
@@ -83,7 +84,7 @@ export function ChatActionsSheet({
   const transfer = async (m: Teammate) => {
     onClose();
     await transferChat(acct, chat, m.userId)
-      .then(() => showAlert(t('inbox.transferred', { name: m.name })))
+      .then(() => toast(t('inbox.transferred', { name: m.name })))
       .catch((e: unknown) => showAlert(t('inbox.actionFailed'), describeCrmError(e)));
   };
 

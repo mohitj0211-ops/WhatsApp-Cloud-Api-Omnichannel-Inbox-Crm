@@ -12,6 +12,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } fr
 
 import { Button, Chip, Input, Row, Sheet, Text } from '@/components/ui';
 import { useTags, useTeam, useWaChannels } from '@/hooks/queries';
+import { toast } from '@/lib/toast';
 import { showAlert } from '@/lib/dialog';
 import { formatPhone } from '@/lib/phone';
 import { crm, describeCrmError } from '@/services/crm/client';
@@ -39,7 +40,7 @@ export function AutomationSheet({ acct, chat, onClose }: { acct: string; chat: C
     // One tap covers everything: the chat's own automation and the bots built in the bot builder.
     const bots = channel && num ? (action === 'resume' ? resumeBots(channel, num) : pauseBots(channel, num, seconds)).catch(() => undefined) : Promise.resolve();
     void Promise.all([setAutomation(acct, chat, action, seconds), bots])
-      .then(() => showAlert(action === 'resume' ? t('inbox.autoResumed') : t('inbox.autoPaused')))
+      .then(() => toast(action === 'resume' ? t('inbox.autoResumed') : t('inbox.autoPaused')))
       .catch(fail(t));
   };
   return (
@@ -78,7 +79,7 @@ export function ChatbotSheet({ acct, chat, onClose }: { acct: string; chat: Chat
   const start = (bot: { id: string; node: string; name: string }) => {
     onClose();
     void startChatbot(acct, chat, channel, bot.id, bot.node)
-      .then(() => showAlert(t('inbox.botStarted', { name: bot.name || bot.id })))
+      .then(() => toast(t('inbox.botStarted', { name: bot.name || bot.id })))
       .catch(fail(t));
   };
 
