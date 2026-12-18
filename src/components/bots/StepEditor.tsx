@@ -1,4 +1,5 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
+import { ConnectNotice } from './ConnectDrawer';
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -645,6 +646,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     };
     return (
       <>
+        {google ? <ConnectNotice app="google" text="Sign in with Google once; then pick any of your sheets right here." /> : null}
         <Chips value={a.op} options={[['append', 'Add a row'], ['update', 'Update row (or add)'], ['lookup', 'Find a row']]} onChange={(op) => onChange({ ...a, op: op as 'append' })} />
         {google ? (
           <>
@@ -737,6 +739,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   if (a.kind === 'ai_reply') {
     return (
       <>
+        <ConnectNotice app="ai" text="Choose OpenAI, Gemini or Claude and paste your key once. Then add your business knowledge." />
         <Hint>Answers the customer’s last message using your AI settings and business knowledge (Bots › Connections › AI assistant). If it is not sure, or they ask for a person, it tells them a teammate will reply and pauses the bot.</Hint>
         <TextWithFields value={a.prompt} placeholder="Extra instructions for this step (optional), e.g. Only talk about the Genius Baby Masterclass" fields={fields} onChange={(prompt) => onChange({ ...a, prompt })} />
         <Box value={a.saveTo ?? ''} placeholder="Save the answer to a field (optional)" onChangeText={(saveTo) => onChange({ ...a, saveTo })} />
@@ -746,6 +749,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   if (a.kind === 'meta_event') {
     return (
       <>
+        <ConnectNotice app="meta" text="Connect your ad account (and a dataset id) so leads and sales can be reported back to Meta." />
         <Chips value={a.event} options={META_EVENTS} onChange={(event) => onChange({ ...a, event })} />
         {a.event === 'Purchase' ? <Row><Box value={a.value ?? ''} placeholder="Value, e.g. 999 or {{amount}}" style={{ flex: 1 }} onChangeText={(value) => onChange({ ...a, value })} /><Box value={a.currency ?? 'INR'} placeholder="INR" style={{ width: 70 }} onChangeText={(currency) => onChange({ ...a, currency: currency.toUpperCase().slice(0, 3) })} /></Row> : null}
         <Hint>Reports this to Meta for people who came from a Click-to-WhatsApp ad, so your ads learn who becomes a real lead. Needs Meta Ads connected with a dataset id (Bots → Meta Ads). Others are skipped.</Hint>

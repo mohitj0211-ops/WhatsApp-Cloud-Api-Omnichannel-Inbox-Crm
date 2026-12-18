@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Canvas } from '@/components/bots/Canvas';
 import { BotSettings } from '@/components/bots/BotSettings';
+import { AppsButton } from '@/components/bots/ConnectDrawer';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
 import { StepPicker } from '@/components/bots/StepPicker';
@@ -364,6 +365,7 @@ export default function BotStudio() {
           {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : 'Draft saved'}
         </Text>
         <View style={{ flex: 1 }} />
+        <AppsButton />
         <TopBtn onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>

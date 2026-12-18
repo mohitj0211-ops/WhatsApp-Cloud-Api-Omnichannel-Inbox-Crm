@@ -1,4 +1,5 @@
 /** Side panel for a trigger card: how it starts the bot, and its settings. */
+import { ConnectNotice } from './ConnectDrawer';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Trash2, X } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -94,12 +95,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Hint>Nothing picked = every ad. Pick a campaign to cover all its ad sets and ads, or open it (▸) to pick single ad sets or ads. Ad names and campaigns are saved to {'{{ad_name}}'} and {'{{ad_campaign}}'}.</Hint>
         </Section>
       ) : null}
-      {t.kind === 'ctwa' && meta.data && !meta.data.connected ? (
-        <Section title="Pick by campaign or ad set">
-          <Hint>Connect your Meta ad account to choose campaigns, ad sets and ads by name (like DoubleTick).</Hint>
-          <Pressable onPress={() => router.push('/(app)/bots/meta')}><Text variant="caption" tone="primary" weight="700">Connect Meta Ads →</Text></Pressable>
-        </Section>
-      ) : null}
+      {t.kind === 'ctwa' && meta.data && !meta.data.connected ? <ConnectNotice app="meta" text="Connect your Meta ad account to choose campaigns, ad sets and ads by name." /> : null}
       {t.kind === 'ctwa' && !meta.data?.connected ? (
         <Section title="Which ads">
           <Box value={raw} placeholder="Any ad (or ad ids, separated by commas)" onChangeText={(v) => { setRaw(v); onChange({ ...t, adIds: list(v) }); }} />
@@ -138,6 +134,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       ) : null}
       {t.kind === 'sheet_row' ? (
         <Section title="Which Google Sheet">
+          <ConnectNotice app="google" text="Sign in with Google once; then pick the sheet here." />
           <SheetPicker channelId={channelId} value={{ spreadsheetId: t.spreadsheetId, sheetTitle: t.sheetTitle, sheet: t.sheet }} onChange={(v) => onChange({ ...t, ...v })} onInfo={setSheetInfo} />
           {sheetInfo?.columns.length ? (
             <>
