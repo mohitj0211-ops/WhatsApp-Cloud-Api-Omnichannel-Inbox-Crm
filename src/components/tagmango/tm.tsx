@@ -89,7 +89,7 @@ export function TmButton({ title, variant = 'primary', size = 'md', loading, sty
 export function TmChip({ label, selected, tone = 'neutral', onPress, small, style }: { label: string; selected?: boolean; tone?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'accent'; onPress?: () => void; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const A = useTmAccent();
   const { colors } = useTheme();
-  const t = { neutral: [colors.surfaceAlt, colors.textMuted], primary: [A.orangeSoft, A.orangeDark], success: ['#DCF5E4', '#17783A'], warning: ['#FDEFD3', '#9A5B00'], danger: ['#FDE3E0', '#B42318'], accent: ['#EDE7FD', '#5B21B6'] }[tone];
+  const t = { neutral: [colors.surfaceAlt, colors.textMuted], primary: [A.orangeSoft, A.orangeDark], success: [colors.successSoft, colors.success], warning: [colors.warningSoft, colors.warning], danger: [colors.dangerSoft, colors.danger], accent: [colors.accentSoft, colors.accent] }[tone];
   const bg = selected ? A.orange : t[0]; const fg = selected ? A.onOrange : t[1];
   const body = (
     <View style={[{ paddingHorizontal: small ? 9 : 13, paddingVertical: small ? 3 : 6, borderRadius: 999, backgroundColor: bg }, style]}>
