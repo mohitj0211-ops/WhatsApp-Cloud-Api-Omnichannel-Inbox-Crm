@@ -21,7 +21,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** Hidden for the rest of this visit once closed (comes back next time the app opens). */
 let closedFor: string | null = null;
 
-export function LowWalletBanner() {
+/** `floating`: the phone version, a rounded card over the top of the screen (below the status bar). */
+export function LowWalletBanner({ floating }: { floating?: boolean } = {}) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const { channelId } = useWhatsAppConfig();
@@ -46,7 +47,11 @@ export function LowWalletBanner() {
   return (
     <View
       accessibilityRole="alert"
-      style={[styles.bar, { backgroundColor: empty ? colors.dangerSoft : colors.signalSoft, borderBottomColor: empty ? colors.danger : colors.signal }]}
+      style={[
+        styles.bar,
+        { backgroundColor: empty ? colors.dangerSoft : colors.signalSoft, borderBottomColor: empty ? colors.danger : colors.signal },
+        floating ? [styles.float, { borderRadius: radius.lg, borderColor: empty ? colors.danger : colors.signal }] : null,
+      ]}
     >
       <Wallet size={18} color={empty ? colors.danger : colors.text} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -71,5 +76,6 @@ export function LowWalletBanner() {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
+  float: { borderWidth: 1, paddingHorizontal: 12, gap: 10, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

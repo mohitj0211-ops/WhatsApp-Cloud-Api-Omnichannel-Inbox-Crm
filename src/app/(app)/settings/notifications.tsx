@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Bell, CircleCheck, Smartphone } from 'lucide-react-native';
+import { Bell, CircleCheck, Globe, Smartphone } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform, View } from 'react-native';
 
-import { Button, Card, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, Row, Screen, SectionHeader, Text } from '@/components/ui';
 import { crm, describeCrmError } from '@/services/crm/client';
 import { showAlert } from '@/lib/dialog';
 import { ensureNotificationPermission, hasNotificationPermission, registerPushDevice } from '@/services/notifications';
@@ -64,8 +64,9 @@ export default function NotificationsScreen() {
   }, []);
 
   return (
-    <Screen title={t('settings.notifications')} back scroll>
-      <View style={{ gap: 14, marginTop: 8 }}>
+    <Screen title={t('settings.notifications')} back scroll maxWidth={640}>
+      <View style={{ gap: 10, marginTop: 8 }}>
+        <SectionHeader title={t('notif.onThisDevice', { defaultValue: 'On this device' })} />
         <Card style={{ gap: 8 }}>
           <Row gap={8}>
             <Bell size={18} color={colors.warning} />
@@ -76,6 +77,7 @@ export default function NotificationsScreen() {
           </Text>
           {!granted ? <Button title={t('notif.allow')} onPress={() => void allow()} /> : null}
         </Card>
+        <SectionHeader title={t('notif.whereAlerts', { defaultValue: 'Where new-message alerts go' })} style={{ marginTop: 6 }} />
         <Card style={{ gap: 8 }}>
           <Row gap={8}>
             <Smartphone size={18} color={colors.primary} />
@@ -93,11 +95,21 @@ export default function NotificationsScreen() {
               {t('notif.noDevices', { defaultValue: 'No phone or browser is registered for your messages yet. Tap "Register this device" below.' })}
             </Text>
           ) : (
-            (devices.data?.data ?? []).map((d) => (
-              <Text key={d.id} variant="caption">
-                {d.label || t('notif.thisDevice')} · {d.platform} · {t('notif.seen', { date: new Date(d.lastSeenAt).toLocaleDateString() })}
-              </Text>
-            ))
+            (devices.data?.data ?? []).map((d) => {
+              const web = String(d.platform || '').toLowerCase() === 'web';
+              const Icon = web ? Globe : Smartphone;
+              return (
+                <Row key={d.id} gap={10} style={{ paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
+                  <Icon size={16} color={colors.textMuted} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="bodyStrong" numberOfLines={1}>{d.label || t('notif.thisDevice')}</Text>
+                    <Text variant="caption" tone="muted" numberOfLines={1}>
+                      {web ? t('notif.browser', { defaultValue: 'Browser' }) : t('notif.phone', { defaultValue: 'Phone' })} · {t('notif.seen', { date: new Date(d.lastSeenAt).toLocaleDateString() })}
+                    </Text>
+                  </View>
+                </Row>
+              );
+            })
           )}
           {registered ? (
             <Row gap={6}>

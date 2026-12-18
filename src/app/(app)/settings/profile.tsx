@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Avatar, Button, Card, Chip, Row, Screen, Text } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Row, Screen, SectionHeader, Text } from '@/components/ui';
+import { toast } from '@/lib/toast';
 import { CountryPicker } from '@/components/ui/CountryPicker';
 import { countryByCode } from '@/lib/countries';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -27,28 +28,39 @@ export default function ProfileScreen() {
   const [picking, setPicking] = useState(false);
   const { colors, radius } = useTheme();
   const current = countryByCode(country);
+  const owner = context?.isOwner !== false;
+  const roleTitle = owner ? t('profile.owner', { defaultValue: 'Owner' }) : context?.role?.title || t('profile.member', { defaultValue: 'Team member' });
+  const roleHint = owner
+    ? t('profile.ownerHint', { defaultValue: 'You can see and change everything in this workspace.' })
+    : t('profile.memberHint', { defaultValue: 'You see the chats and pages your owner has given you. Ask them if something is missing.' });
 
   return (
-    <Screen title={t('settings.profile')} back scroll>
-      <View style={{ gap: 14, marginTop: 8 }}>
+    <Screen title={t('settings.profile')} back scroll maxWidth={640}>
+      <View style={{ gap: 10, marginTop: 8 }}>
+        <SectionHeader title={t('profile.you', { defaultValue: 'You' })} />
         <Card style={{ alignItems: 'center', gap: 8 }}>
           <Avatar name={name} uri={profile?.avatarUrl} size={72} />
-          <Text variant="h2">{name}</Text>
-          <Text tone="muted">{profile?.email}</Text>
-          <Row gap={6}>
-            <Chip label={context?.accountName || 'My workspace'} tone="primary" small />
-            <Chip label={context?.isOwner === false ? context.role?.title || 'Member' : 'Owner'} small />
+          <Text variant="h2" numberOfLines={1}>{name}</Text>
+          {profile?.email ? <Text tone="muted" numberOfLines={1}>{profile.email}</Text> : null}
+          <Row gap={6} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Chip label={context?.accountName || t('profile.myWorkspace', { defaultValue: 'My workspace' })} tone="primary" small />
+            <Chip label={roleTitle} small />
           </Row>
-          <Text variant="micro" tone="faint">
-            Edit your name, password and 2FA from the web console.
+          <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>{roleHint}</Text>
+          <Text variant="micro" tone="faint" style={{ textAlign: 'center' }}>
+            {t('profile.editElsewhere', { defaultValue: 'To change your name, password or two-step sign-in, ask your WA Starbuz team.' })}
           </Text>
         </Card>
+
+        <SectionHeader title={t('profile.numbers', { defaultValue: 'Phone numbers' })} style={{ marginTop: 6 }} />
         <Card style={{ gap: 8 }}>
-          <Text variant="h3">Default country for numbers</Text>
+          <Text variant="h3">{t('profile.countryTitle', { defaultValue: 'Your country' })}</Text>
           <Text variant="caption" tone="muted">
-            Numbers typed without a country code are read in this region.
+            {t('profile.countryHint', { defaultValue: 'When someone types a number without +91 or another country code, we read it as a number from this country.' })}
           </Text>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.changeCountry', { defaultValue: 'Change country' })}
             onPress={() => setPicking(true)}
             style={({ pressed }) => [styles.select, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, opacity: pressed ? 0.8 : 1 }]}
           >
@@ -69,19 +81,26 @@ export default function ProfileScreen() {
             onSelect={(c) => {
               setCountry(c.code);
               setPicking(false);
+              toast(t('profile.countrySaved', { defaultValue: 'Saved. Numbers now default to {{name}}.', name: c.name }), { tone: 'success' });
             }}
           />
         </Card>
-        <Button
-          title="Sign out"
-          variant="danger"
-          loading={busy}
-          onPress={() => {
-            setBusy(true);
-            void signOut();
-          }}
-          style={{ alignSelf: 'center' }}
-        />
+
+        <SectionHeader title={t('profile.session', { defaultValue: 'This device' })} style={{ marginTop: 6 }} />
+        <Card style={{ gap: 8 }}>
+          <Text variant="caption" tone="muted">
+            {t('profile.signOutHint', { defaultValue: 'Signing out removes your login from this device only. Your chats and contacts stay safe.' })}
+          </Text>
+          <Button
+            title={t('profile.signOut', { defaultValue: 'Sign out' })}
+            variant="danger"
+            loading={busy}
+            onPress={() => {
+              setBusy(true);
+              void signOut();
+            }}
+          />
+        </Card>
       </View>
     </Screen>
   );

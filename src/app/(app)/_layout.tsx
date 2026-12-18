@@ -5,6 +5,8 @@ import { useOptOutSync } from '@/hooks/useOptOutSync';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { usePhoneContactsSync } from '@/hooks/usePhoneContactsSync';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LowWalletBanner } from '@/components/channels/LowWalletBanner';
 
 import { AppLockGate } from '@/components/accounts/AppLock';
 import { FloatingTabBar } from '@/components/navigation/FloatingTabBar';
@@ -13,6 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** Every signed-in screen, with the bottom bar drawn over all of them. */
 export default function AppLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const guard = useAppGuard();
   useEndAddingOutsideAuth();
   useDefaultChannelSync();
@@ -34,6 +37,9 @@ export default function AppLayout() {
         >
           <Stack.Screen name="(tabs)" />
         </Stack>
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 6, left: 10, right: 10 }}>
+          <LowWalletBanner floating />
+        </View>
         <FloatingTabBar />
         <ToastHost />
       </AppLockGate>

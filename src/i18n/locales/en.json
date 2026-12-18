@@ -1309,7 +1309,11 @@
     "needPermission": "Allow notifications first, then try again.",
     "noToken": "This device couldn't be set up for alerts. Open the installed WA Starbuz app on your phone (not a test version) and try again.",
     "registerAgain": "Register again",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "On this device",
+    "whereAlerts": "Where new-message alerts go",
+    "browser": "Browser",
+    "phone": "Phone"
   },
   "lock": {
     "title": "PIN lock",
@@ -2128,16 +2132,48 @@
     "title": "Get started",
     "progress": "{{done}} of {{total}} done",
     "hide": "Hide this checklist",
-    "number": { "title": "Connect your WhatsApp number", "hint": "Messages to and from customers arrive here once a number is connected." },
-    "contacts": { "title": "Bring in your contacts", "hint": "Import a file or add people, so you can message and tag them." },
-    "template": { "title": "Get a template approved", "hint": "WhatsApp needs an approved template to message people who have not written in the last day." },
-    "bot": { "title": "Make your first bot", "hint": "Answer common questions and collect details automatically." },
-    "campaign": { "title": "Send your first campaign", "hint": "Message many contacts at once with an approved template." }
+    "number": {
+      "title": "Connect your WhatsApp number",
+      "hint": "Messages to and from customers arrive here once a number is connected."
+    },
+    "contacts": {
+      "title": "Bring in your contacts",
+      "hint": "Import a file or add people, so you can message and tag them."
+    },
+    "template": {
+      "title": "Get a template approved",
+      "hint": "WhatsApp needs an approved template to message people who have not written in the last day."
+    },
+    "bot": {
+      "title": "Make your first bot",
+      "hint": "Answer common questions and collect details automatically."
+    },
+    "campaign": {
+      "title": "Send your first campaign",
+      "hint": "Message many contacts at once with an approved template."
+    }
   },
   "lowWallet": {
     "title": "Wallet balance is low: {{amount}}",
     "body": "Messages stop sending when it runs out. Top up to keep campaigns and bots going.",
     "action": "Top up",
     "dismiss": "Hide for now"
+  },
+  "profile": {
+    "you": "You",
+    "owner": "Owner",
+    "member": "Team member",
+    "ownerHint": "You can see and change everything in this workspace.",
+    "memberHint": "You see the chats and pages your owner has given you. Ask them if something is missing.",
+    "myWorkspace": "My workspace",
+    "editElsewhere": "To change your name, password or two-step sign-in, ask your WA Starbuz team.",
+    "numbers": "Phone numbers",
+    "countryTitle": "Your country",
+    "countryHint": "When someone types a number without +91 or another country code, we read it as a number from this country.",
+    "changeCountry": "Change country",
+    "countrySaved": "Saved. Numbers now default to {{name}}.",
+    "session": "This device",
+    "signOutHint": "Signing out removes your login from this device only. Your chats and contacts stay safe.",
+    "signOut": "Sign out"
   }
 }
