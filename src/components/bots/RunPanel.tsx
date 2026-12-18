@@ -12,8 +12,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { STEP_META } from '@/lib/botFlow';
-import { getRun, rerunRun, resumeBots, runKeys, stopRun, type RunError, type RunStatus, type RunStep } from '@/services/bots';
+import { STEP_META, actionSummary } from '@/lib/botFlow';
+import { getRun, rerunRun, resumeBots, runKeys, stopRun, type ActionItem, type RunError, type RunStatus, type RunStep } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 import { TRIGGER_DEF } from './catalog';
@@ -292,7 +292,23 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
   }[step.status];
   const data = tab === 'in' ? step.in : step.out;
   // Messages and their delivery are shown as badges above, so keep them out of the plain table.
-  const shown = useMemo(() => (tab === 'out' && data && typeof data === 'object' && !Array.isArray(data) && sentOf(step).length ? Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([k]) => k !== 'sent')) : data), [tab, data, step]);
+  const checks = useMemo(() => actionChecklist(step), [step]);
+  // Messages, their delivery and the action checklist are shown above, so keep them out of the plain table.
+  const shown = useMemo(() => {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
+    const hide = new Set<string>();
+    if (tab === 'out' && sentOf(step).length) hide.add('sent');
+    if (checks.length) hide.add(tab === 'out' ? 'results' : 'actions');
+    const rest: Record<string, unknown> = hide.size ? Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([k]) => !hide.has(k))) : { ...(data as Record<string, unknown>) };
+    // What an action returned beyond "done" (rows written to a sheet, a reply from another app) stays visible, under the action's own words.
+    if (tab === 'out' && checks.length && Array.isArray((data as { results?: unknown }).results)) {
+      ((data as { results: Record<string, unknown>[] }).results).forEach((r, i) => {
+        const extra = Object.fromEntries(Object.entries(r ?? {}).filter(([k]) => !['action', 'ok', 'crm', 'queued', 'item', 'note'].includes(k)));
+        if (Object.keys(extra).length) rest[checks[i]?.text ?? `Action ${i + 1}`] = extra;
+      });
+    }
+    return rest;
+  }, [tab, data, step, checks]);
   const rows = useMemo(() => flatten(shown).filter(([k, v]) => !find || `${k} ${v}`.toLowerCase().includes(find.toLowerCase())), [shown, find]);
   return (
     <View style={[styles.step, { backgroundColor: colors.surface, borderColor: step.status === 'failed' ? colors.danger + '88' : open ? colors.primary + '66' : colors.border }]}>
@@ -349,6 +365,7 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
             : null}
           {tab === 'out' && step.err ? <ErrorBox err={step.err} /> : null}
           {tab === 'out' ? <DeliveryList step={step} /> : null}
+          {checks.length && !raw ? <ActionChecklist checks={checks} withStatus={tab === 'out'} /> : null}
           {tab === 'in' ? (
             <Banner tone="success" icon={<CheckCircle2 size={14} color={colors.success} />} small>
               {step.type === 'message' || step.type === 'question' ? 'What the bot sent to WhatsApp' : step.type === 'condition' ? 'The rules it checked, with the contact’s actual values' : step.type === 'action' ? 'The actions it ran' : 'What this step started with'}
@@ -376,7 +393,7 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
                   ))}
                 </View>
               ) : (
-                tab === 'out' && sentOf(step).length ? null : <Text variant="micro" tone="faint">{step.status === 'waiting' ? 'Waiting for the customer…' : 'Nothing here.'}</Text>
+                (tab === 'out' && sentOf(step).length) || checks.length ? null : <Text variant="micro" tone="faint">{step.status === 'waiting' ? 'Waiting for the customer…' : 'Nothing here.'}</Text>
               )}
             </>
           )}
@@ -420,13 +437,79 @@ function MenuItem({ label, sub, onPress }: { label: string; sub: string; onPress
   );
 }
 
+/** Internal ids and codes: shown only in Raw data. */
+const HIDDEN_KEYS = /^(id|ids|item|items?Id|tagIds|member|memberEmail|wamid|messageId|msgId|sid|chatId|chat_id|contactId|runId|secret|token)$/i;
+const INTERNAL_VALUE = /^(q_|a_|s_|c_|run_|wamid\.)[A-Za-z0-9._=-]{6,}$|^[0-9a-f]{24}$/;
+
+type Check = { text: string; status?: { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' } };
+/** What each action of an action step did, in plain words, with how it went. */
+export function actionChecklist(step: RunStep): Check[] {
+  const inn = (step.in ?? {}) as { actions?: ActionItem[] };
+  const out = (step.out ?? {}) as { results?: Record<string, unknown>[] };
+  const actions = Array.isArray(inn.actions) ? inn.actions : [];
+  const results = Array.isArray(out.results) ? out.results : [];
+  if (!actions.length && !results.length) return [];
+  const n = Math.max(actions.length, results.length);
+  const list: Check[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = actions[i];
+    const r = results[i];
+    const text = a ? doneText(a) : r?.action === 'crm_field' ? 'Saved the answer to the CRM' : String(r?.action ?? 'Action').replace(/_/g, ' ');
+    list.push({ text, status: resultStatus(r, step, i < results.length) });
+  }
+  return list;
+}
+function doneText(a: ActionItem): string {
+  switch (a.kind) {
+    case 'tag': return `${a.op === 'remove' ? 'Removed' : 'Added'} tag${a.tags.length > 1 ? 's' : ''} ${a.tags.join(', ') || '(none chosen)'}`;
+    case 'crm_field': return `Set ${a.key || 'a field'} to ${a.value === '' ? '(empty)' : a.value}`;
+    case 'set_field': return `Saved ${a.key || 'a field'} as ${a.value === '' ? '(empty)' : a.value}`;
+    case 'clear_field': return `Cleared ${a.key || 'a field'}`;
+    case 'assign': return `Assigned to ${a.memberName || 'a teammate'}`;
+    case 'close': return 'Closed the chat';
+    case 'human': return 'Handed over to the team';
+    case 'optout': return 'Opted the contact out';
+    default: return actionSummary(a);
+  }
+}
+function resultStatus(r: Record<string, unknown> | undefined, step: RunStep, ran: boolean): Check['status'] {
+  if (!ran || !r) return step.status === 'running' || step.status === 'waiting' ? { label: 'Waiting', tone: 'muted' } : step.status === 'failed' ? { label: 'Not run (an earlier action failed)', tone: 'muted' } : undefined;
+  const crm = typeof r.crm === 'string' ? r.crm : '';
+  if (r.ok === false) return { label: `Failed${step.err?.title ? `: ${step.err.title}` : ''}`, tone: 'danger' };
+  if (/^failed/i.test(crm)) return { label: `Failed: ${crm.replace(/^failed:?\s*/i, '') || 'the CRM refused it'}`, tone: 'danger' };
+  if (crm === 'applied') return { label: 'Saved', tone: 'success' };
+  if (crm) return { label: crm.charAt(0).toUpperCase() + crm.slice(1), tone: 'warning' };
+  if (r.queued) return { label: 'Saving…', tone: 'warning' };
+  return { label: 'Done', tone: 'success' };
+}
+function ActionChecklist({ checks, withStatus }: { checks: Check[]; withStatus: boolean }) {
+  const { colors } = useTheme();
+  const tone = useToneColor();
+  return (
+    <View style={[styles.table, { borderColor: colors.border }]}>
+      {checks.map((c, i) => {
+        const st = withStatus ? c.status : undefined;
+        const Icon = !st ? null : st.tone === 'success' ? CheckCircle2 : st.tone === 'danger' ? XCircle : Clock;
+        return (
+          <View key={i} style={[styles.tr, { alignItems: 'center', borderTopColor: colors.border, borderTopWidth: i ? StyleSheet.hairlineWidth : 0 }]}>
+            {Icon && st ? <Icon size={14} color={tone(st.tone)} /> : <Text variant="micro" tone="muted" style={{ width: 14, textAlign: 'center' }}>{i + 1}</Text>}
+            <Text variant="caption" selectable style={{ flex: 1, color: colors.text }}>{c.text}</Text>
+            {st ? <Text variant="micro" weight="600" style={{ color: tone(st.tone), maxWidth: '45%', textAlign: 'right' }}>{st.label}</Text> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Nested data as readable rows: "Messages 1 › Text › Body" → value. */
 export function flatten(data: unknown, prefix = '', out: [string, string][] = []): [string, string][] {
-  const label = (k: string) => (/^\d+$/.test(k) ? String(Number(k) + 1) : k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()));
+  // Only code-style keys (firstName, saved_to) are turned into words; anything else (a tag or field name) keeps its case.
+  const label = (k: string) => (/^\d+$/.test(k) ? String(Number(k) + 1) : /^[A-Za-z][A-Za-z0-9_]*$/.test(k) && !/\s/.test(k) && /[a-z]/.test(k) ? k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()) : k);
   if (data === null || data === undefined) return out;
   if (typeof data !== 'object') { out.push([prefix || 'Value', String(data)]); return out; }
   for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
-    if (v === undefined) continue;
+    if (v === undefined || HIDDEN_KEYS.test(k) || (typeof v === 'string' && INTERNAL_VALUE.test(v))) continue;
     const key = prefix ? `${prefix} › ${label(k)}` : label(k);
     if (v && typeof v === 'object') {
       if (Array.isArray(v) && v.length === 0) out.push([key, '(none)']);
