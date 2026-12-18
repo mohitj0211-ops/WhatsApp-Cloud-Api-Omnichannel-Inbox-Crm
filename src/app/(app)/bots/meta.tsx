@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { AiSettingsCard } from '@/components/bots/AiSettingsCard';
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
@@ -65,6 +66,7 @@ export default function MetaAdsPage() {
     <Screen title="Connections" subtitle="Meta Ads for Click-to-WhatsApp bots, Google for Sheets" hero scroll maxWidth={820}
       right={<Button size="sm" variant="secondary" title="Back to bots" onPress={() => router.push('/(app)/bots')} />}>
       <View style={{ gap: 14 }}>
+        {channelId ? <AiSettingsCard channelId={channelId} /> : null}
         <Card>
           <View style={{ gap: 8 }}>
             <Text variant="micro" weight="700" tone="muted">GOOGLE SHEETS</Text>

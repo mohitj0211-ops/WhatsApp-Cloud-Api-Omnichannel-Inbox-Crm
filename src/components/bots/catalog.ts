@@ -164,7 +164,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     title: 'AI & team',
     items: [
-      { key: 'ai_reply', label: 'AI reply', hint: 'Answers from your own knowledge', Icon: Sparkles, color: S, soon: true, from: 'DoubleTick · uChat' },
+      { key: 'ai_reply', label: 'AI reply', hint: 'Answers from your own knowledge', Icon: Sparkles, color: S, from: 'DoubleTick · uChat', make: (f) => act(f, { kind: 'ai_reply', prompt: '' }, 'AI reply') },
       { key: 'ai_router', label: 'AI intent router', hint: 'Understands what they mean', Icon: Brain, color: S, soon: true, from: 'WA Starbuz · uChat' },
       { key: 'notify', label: 'Notify the team', hint: 'WhatsApp alert to team numbers', Icon: BellRing, color: S, from: 'uChat', make: (f) => act(f, { kind: 'notify', to: [], text: 'New lead: {{name}} (+{{number}})' }, 'Alert team') },
       { key: 'ai_agent', label: 'AI agent', hint: 'A full AI conversation with tools', Icon: Bot, color: S, soon: true, from: 'DoubleTick · uChat' },

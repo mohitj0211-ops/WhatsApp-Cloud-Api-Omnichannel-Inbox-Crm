@@ -76,6 +76,7 @@ export type ActionItem =
   | { id: string; kind: 'typing'; seconds?: number }
   | { id: string; kind: 'meta_event'; event: string; value?: string; currency?: string }
   | { id: string; kind: 'optout' }
+  | { id: string; kind: 'ai_reply'; prompt: string; saveTo?: string; send?: boolean }
   | { id: string; kind: 'notify'; to: string[]; text: string }
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[] }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
@@ -298,3 +299,8 @@ export const googleOauth = (c: string, code: string, redirectUri: string) => cal
 export const googleDisconnect = (c: string) => call<GoogleStatus>(`${base(c)}/google/disconnect`, {});
 export const googleSheet = (c: string, url: string, tab?: string) => call<SheetInfo>(`${base(c)}/google/sheet`, { url, tab });
 export const googleToken = (c: string) => call<{ token: string }>(`${base(c)}/google/token`).then((r) => r.token);
+
+export type AiSettings = { provider: '' | 'anthropic' | 'openai' | 'gemini'; model: string; hasKey: boolean; system: string; knowledge: string; fallback: string; maxPerDay: number; defaults: Record<string, string> };
+export const aiGet = (c: string) => call<AiSettings>(`${base(c)}/botai`);
+export const aiSave = (c: string, body: Partial<Omit<AiSettings, 'hasKey' | 'defaults'>> & { key?: string; clearKey?: boolean }) => call<AiSettings>(`${base(c)}/botai`, body);
+export const aiTest = (c: string, question: string) => call<{ ok: boolean; reply: string }>(`${base(c)}/botai/test`, { question });

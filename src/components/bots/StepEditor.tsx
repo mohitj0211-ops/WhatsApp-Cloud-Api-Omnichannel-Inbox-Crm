@@ -327,7 +327,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
-  ['human', 'Talk to a human'], ['webhook', 'Webhook / API'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'],
+  ['human', 'Talk to a human'], ['webhook', 'Webhook / API'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
 ];
 export const newActionItem = (k: ActionItem['kind']): ActionItem => {
   const id = uid('a');
@@ -345,6 +345,7 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'format': return { id, kind: k, input: '', op: 'title', saveTo: '' };
     case 'typing': return { id, kind: k, seconds: 2 };
     case 'meta_event': return { id, kind: k, event: 'LeadSubmitted' };
+    case 'ai_reply': return { id, kind: k, prompt: '' };
     default: return { id, kind: 'webhook', url: '', method: 'POST' };
   }
 };
@@ -730,6 +731,15 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
       <>
         <Chips value={String(a.seconds ?? 2)} options={[['1', '1 s'], ['2', '2 s'], ['3', '3 s'], ['5', '5 s']]} onChange={(v) => onChange({ ...a, seconds: Number(v) })} />
         <Hint>Marks their message as read and shows “typing…” before the next message, so the bot feels human.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'ai_reply') {
+    return (
+      <>
+        <Hint>Answers the customer's last message using your AI settings and business knowledge (Bots › Connections › AI assistant). If it is not sure, or they ask for a person, it tells them a teammate will reply and pauses the bot.</Hint>
+        <TextWithFields value={a.prompt} placeholder="Extra instructions for this step (optional), e.g. Only talk about the Genius Baby Masterclass" fields={fields} onChange={(prompt) => onChange({ ...a, prompt })} />
+        <Box value={a.saveTo ?? ''} placeholder="Save the answer to a field (optional)" onChangeText={(saveTo) => onChange({ ...a, saveTo })} />
       </>
     );
   }
