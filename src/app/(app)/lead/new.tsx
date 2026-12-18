@@ -1,12 +1,12 @@
 /** Create or edit a contact. `?id=` edits; `?phone=` prefills a new one. */
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/nav';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { showAlert } from '@/lib/dialog';
-import { Button, Card, Chip, EmptyState, Input, Loading, Row, Screen, SectionHeader, Switch, Text } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, Input, Loading, Row, Screen, SearchField, SectionHeader, Switch, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { useCreateLead, useFields, useLead, useTags, useUpdateLead } from '@/hooks/queries';
@@ -53,6 +53,9 @@ function LeadForm({ lead, phone }: { lead: Lead | null; phone?: string }) {
   const [tagIds, setTagIds] = useState<string[]>(() => lead?.tags.map((tg) => tg.id) ?? []);
   const [values, setValues] = useState<Record<string, unknown>>(() => ({ ...(lead?.fields ?? {}) }));
   const busy = create.isPending || update.isPending;
+  // Which fields already held a value when the form opened. Fixed for the life of the form so a field
+  // doesn't jump between groups while it is being typed into.
+  const [filledAtOpen] = useState<Set<string>>(() => new Set(Object.entries(lead?.fields ?? {}).filter(([, v]) => hasValue(v)).map(([k]) => k)));
 
   /**
    * Only the fields that changed (or, for a new contact, that have a value), in the shape
@@ -136,14 +139,88 @@ function LeadForm({ lead, phone }: { lead: Lead | null; phone?: string }) {
         </FormSection>
         {fields.isLoading ? <Loading /> : null}
         {fields.data?.length ? (
-          <FormSection title={t('leads.sectionFields')}>
-            {fields.data.map((f) => (
-              <FieldInput key={f.slug} field={f} value={values[f.slug]} onChange={(v) => setValues((cur) => ({ ...cur, [f.slug]: v }))} />
-            ))}
-          </FormSection>
+          <FieldsSection fields={fields.data} filled={filledAtOpen} values={values} onChange={(slug, v) => setValues((cur) => ({ ...cur, [slug]: v }))} />
         ) : null}
       </View>
     </Screen>
+  );
+}
+
+const hasValue = (v: unknown) => !(v == null || v === '' || (Array.isArray(v) && v.length === 0));
+
+const SEARCH_FROM = 8;
+
+/**
+ * The workspace's fields, split so the form stays readable when there are dozens: the ones this
+ * contact already has come first; the empty ones sit behind "Show empty fields". A search box
+ * appears once there are enough fields to need one, and searching looks through both groups.
+ */
+function FieldsSection({
+  fields,
+  filled,
+  values,
+  onChange,
+}: {
+  fields: CustomField[];
+  filled: Set<string>;
+  values: Record<string, unknown>;
+  onChange: (slug: string, v: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const [showEmpty, setShowEmpty] = useState(false);
+  const q = query.trim().toLowerCase();
+  const match = (f: CustomField) => !q || fieldLabel(f).toLowerCase().includes(q) || f.slug.toLowerCase().includes(q);
+  const { withValue, empty } = useMemo(() => {
+    const withValue: CustomField[] = [];
+    const empty: CustomField[] = [];
+    for (const f of fields) (filled.has(f.slug) ? withValue : empty).push(f);
+    return { withValue, empty };
+  }, [fields, filled]);
+  const shownFilled = withValue.filter(match);
+  const shownEmpty = empty.filter(match);
+  // A new contact has nothing filled yet: show every field straight away.
+  const allEmpty = withValue.length === 0;
+  const openEmpty = allEmpty || showEmpty || !!q;
+  const render = (f: CustomField) => <FieldInput key={f.slug} field={f} value={values[f.slug]} onChange={(v) => onChange(f.slug, v)} />;
+
+  return (
+    <View style={{ gap: 8 }}>
+      <SectionHeader title={t('leads.sectionFields')} style={{ paddingHorizontal: 4 }} />
+      {fields.length >= SEARCH_FROM ? (
+        <SearchField value={query} onChangeText={setQuery} placeholder={t('leads.findField', { defaultValue: 'Find a field' })} />
+      ) : null}
+      {shownFilled.length ? <Card style={{ gap: 14 }}>{shownFilled.map(render)}</Card> : null}
+      {empty.length ? (
+        openEmpty ? (
+          shownEmpty.length ? (
+            <View style={{ gap: 8 }}>
+              {!allEmpty ? (
+                <Row style={{ justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 4 }}>
+                  <Text variant="caption" tone="muted">
+                    {t('leads.emptyFields', { count: shownEmpty.length, defaultValue: 'Not filled in yet ({{count}})' })}
+                  </Text>
+                  {!q ? <Button title={t('leads.hideEmpty', { defaultValue: 'Hide' })} variant="ghost" size="sm" onPress={() => setShowEmpty(false)} /> : null}
+                </Row>
+              ) : null}
+              <Card style={{ gap: 14 }}>{shownEmpty.map(render)}</Card>
+            </View>
+          ) : null
+        ) : (
+          <Button
+            title={t('leads.showEmpty', { count: empty.length, defaultValue: 'Show {{count}} empty fields' })}
+            variant="secondary"
+            full
+            onPress={() => setShowEmpty(true)}
+          />
+        )
+      ) : null}
+      {q && !shownFilled.length && !shownEmpty.length ? (
+        <Text tone="muted" style={{ paddingHorizontal: 4 }}>
+          {t('leads.noFieldMatch', { query, defaultValue: 'No field called "{{query}}".' })}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

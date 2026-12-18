@@ -137,7 +137,12 @@
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "Opt-in"
+    "optIn": "Opt-in",
+    "findField": "Find a field",
+    "emptyFields": "Not filled in yet ({{count}})",
+    "hideEmpty": "Hide",
+    "showEmpty": "Show {{count}} empty fields",
+    "noFieldMatch": "No field called \"{{query}}\"."
   },
   "filter": {
     "title": "Filter contacts",
