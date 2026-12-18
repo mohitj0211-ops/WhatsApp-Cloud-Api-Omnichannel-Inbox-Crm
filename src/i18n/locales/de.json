@@ -1309,7 +1309,11 @@
     "needPermission": "Erlaube zuerst Benachrichtigungen und versuche es erneut.",
     "noToken": "Benachrichtigungen konnten auf diesem Gerät nicht eingerichtet werden. Öffne die installierte WA Starbuz-App auf deinem Handy (keine Testversion) und versuche es erneut.",
     "registerAgain": "Erneut registrieren",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "Auf diesem Gerät",
+    "whereAlerts": "Wohin Hinweise zu neuen Nachrichten gehen",
+    "browser": "Browser",
+    "phone": "Telefon"
   },
   "lock": {
     "title": "PIN-Sperre",
@@ -2154,5 +2158,22 @@
     "body": "Wenn es aufgebraucht ist, werden keine Nachrichten mehr gesendet. Lade auf, damit Kampagnen und Bots weiterlaufen.",
     "action": "Aufladen",
     "dismiss": "Vorerst ausblenden"
+  },
+  "profile": {
+    "you": "Du",
+    "owner": "Inhaber",
+    "member": "Teammitglied",
+    "ownerHint": "Du kannst in diesem Arbeitsbereich alles sehen und ändern.",
+    "memberHint": "Du siehst die Chats und Seiten, die dein Inhaber dir freigegeben hat. Frag ihn, wenn etwas fehlt.",
+    "myWorkspace": "Mein Arbeitsbereich",
+    "editElsewhere": "Um Name, Passwort oder Anmeldung in zwei Schritten zu ändern, frag dein WA Starbuz Team.",
+    "numbers": "Telefonnummern",
+    "countryTitle": "Dein Land",
+    "countryHint": "Wird eine Nummer ohne +91 oder andere Ländervorwahl eingegeben, gilt sie als Nummer aus diesem Land.",
+    "changeCountry": "Land ändern",
+    "countrySaved": "Gespeichert. Nummern gelten jetzt standardmäßig als {{name}}.",
+    "session": "Dieses Gerät",
+    "signOutHint": "Abmelden entfernt deine Anmeldung nur auf diesem Gerät. Deine Chats und Kontakte bleiben sicher.",
+    "signOut": "Abmelden"
   }
 }

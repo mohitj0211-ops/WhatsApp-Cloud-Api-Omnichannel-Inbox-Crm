@@ -1309,7 +1309,11 @@
     "needPermission": "Permita as notificações e tente novamente.",
     "noToken": "Não foi possível configurar alertas neste aparelho. Abra o app WA Starbuz instalado no seu celular (não uma versão de teste) e tente de novo.",
     "registerAgain": "Registrar novamente",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "Neste aparelho",
+    "whereAlerts": "Para onde vão os avisos de novas mensagens",
+    "browser": "Navegador",
+    "phone": "Celular"
   },
   "lock": {
     "title": "Bloqueio por PIN",
@@ -2154,5 +2158,22 @@
     "body": "As mensagens param de sair quando o saldo acaba. Recarregue para manter campanhas e bots funcionando.",
     "action": "Recarregar",
     "dismiss": "Ocultar por agora"
+  },
+  "profile": {
+    "you": "Você",
+    "owner": "Proprietário",
+    "member": "Membro da equipe",
+    "ownerHint": "Você pode ver e mudar tudo neste espaço de trabalho.",
+    "memberHint": "Você vê as conversas e páginas que o proprietário liberou. Peça a ele se faltar algo.",
+    "myWorkspace": "Meu espaço de trabalho",
+    "editElsewhere": "Para mudar seu nome, senha ou login em duas etapas, peça à sua equipe WA Starbuz.",
+    "numbers": "Números de telefone",
+    "countryTitle": "Seu país",
+    "countryHint": "Quando alguém digita um número sem +91 ou outro código de país, consideramos como número deste país.",
+    "changeCountry": "Mudar país",
+    "countrySaved": "Salvo. Os números agora são de {{name}} por padrão.",
+    "session": "Este aparelho",
+    "signOutHint": "Sair remove seu login só deste aparelho. Suas conversas e contatos continuam seguros.",
+    "signOut": "Sair"
   }
 }

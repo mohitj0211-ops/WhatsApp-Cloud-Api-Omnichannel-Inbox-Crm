@@ -1309,7 +1309,11 @@
     "needPermission": "Permite las notificaciones y vuelve a intentarlo.",
     "noToken": "No se pudieron configurar las alertas en este dispositivo. Abre la app WA Starbuz instalada en tu teléfono (no una versión de prueba) e inténtalo de nuevo.",
     "registerAgain": "Registrar de nuevo",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "En este dispositivo",
+    "whereAlerts": "Dónde llegan los avisos de mensajes nuevos",
+    "browser": "Navegador",
+    "phone": "Teléfono"
   },
   "lock": {
     "title": "Bloqueo con PIN",
@@ -2154,5 +2158,22 @@
     "body": "Los mensajes dejan de enviarse cuando se acaba. Recarga para que campañas y bots sigan funcionando.",
     "action": "Recargar",
     "dismiss": "Ocultar por ahora"
+  },
+  "profile": {
+    "you": "Tú",
+    "owner": "Propietario",
+    "member": "Miembro del equipo",
+    "ownerHint": "Puedes ver y cambiar todo en este espacio de trabajo.",
+    "memberHint": "Ves los chats y páginas que te dio el propietario. Pídele si falta algo.",
+    "myWorkspace": "Mi espacio de trabajo",
+    "editElsewhere": "Para cambiar tu nombre, contraseña o inicio de sesión en dos pasos, pídelo a tu equipo de WA Starbuz.",
+    "numbers": "Números de teléfono",
+    "countryTitle": "Tu país",
+    "countryHint": "Si alguien escribe un número sin +91 u otro código de país, lo tomamos como número de este país.",
+    "changeCountry": "Cambiar país",
+    "countrySaved": "Guardado. Los números ahora son de {{name}} por defecto.",
+    "session": "Este dispositivo",
+    "signOutHint": "Cerrar sesión solo quita tu acceso en este dispositivo. Tus chats y contactos siguen a salvo.",
+    "signOut": "Cerrar sesión"
   }
 }

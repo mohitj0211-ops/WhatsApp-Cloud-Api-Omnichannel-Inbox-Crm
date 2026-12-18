@@ -1309,7 +1309,11 @@
     "needPermission": "پہلے نوٹیفکیشن کی اجازت دیں، پھر دوبارہ کوشش کریں۔",
     "noToken": "اس ڈیوائس پر الرٹس سیٹ نہیں ہو سکے۔ اپنے فون پر انسٹال شدہ WA Starbuz ایپ کھولیں (ٹیسٹ ورژن نہیں) اور دوبارہ کوشش کریں۔",
     "registerAgain": "دوبارہ رجسٹر کریں",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "اس ڈیوائس پر",
+    "whereAlerts": "نئے میسج کی اطلاع کہاں جائے",
+    "browser": "براؤزر",
+    "phone": "فون"
   },
   "lock": {
     "title": "PIN لاک",
@@ -2154,5 +2158,22 @@
     "body": "بیلنس ختم ہونے پر پیغام جانا بند ہو جاتے ہیں۔ کیمپین اور بوٹ چالو رکھنے کے لیے ٹاپ اپ کریں۔",
     "action": "ٹاپ اپ کریں",
     "dismiss": "ابھی چھپائیں"
+  },
+  "profile": {
+    "you": "آپ",
+    "owner": "مالک",
+    "member": "ٹیم ممبر",
+    "ownerHint": "آپ اس ورک اسپیس میں سب کچھ دیکھ اور بدل سکتے ہیں۔",
+    "memberHint": "آپ کو وہی چیٹ اور صفحات دکھتے ہیں جو آپ کے مالک نے دیے ہیں۔ کچھ کم ہو تو ان سے پوچھیں۔",
+    "myWorkspace": "میرا ورک اسپیس",
+    "editElsewhere": "اپنا نام، پاس ورڈ یا دو مرحلہ سائن ان بدلنے کے لیے اپنی WA Starbuz ٹیم سے کہیں۔",
+    "numbers": "فون نمبر",
+    "countryTitle": "آپ کا ملک",
+    "countryHint": "جب کوئی +91 یا کسی اور ملک کے کوڈ کے بغیر نمبر لکھے، ہم اسے اس ملک کا نمبر مانتے ہیں۔",
+    "changeCountry": "ملک بدلیں",
+    "countrySaved": "محفوظ ہو گیا۔ اب نمبر {{name}} کے مانے جائیں گے۔",
+    "session": "یہ ڈیوائس",
+    "signOutHint": "سائن آؤٹ کرنے سے صرف اس ڈیوائس سے لاگ ان ہٹتا ہے۔ آپ کی چیٹ اور رابطے محفوظ رہتے ہیں۔",
+    "signOut": "سائن آؤٹ"
   }
 }

@@ -1309,7 +1309,11 @@
     "needPermission": "اسمح بالإشعارات أولاً ثم حاول مرة أخرى.",
     "noToken": "تعذّر إعداد التنبيهات على هذا الجهاز. افتح تطبيق WA Starbuz المثبّت على هاتفك (وليس نسخة تجريبية) وحاول مرة أخرى.",
     "registerAgain": "إعادة التسجيل",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "على هذا الجهاز",
+    "whereAlerts": "أين تذهب تنبيهات الرسائل الجديدة",
+    "browser": "المتصفح",
+    "phone": "الهاتف"
   },
   "lock": {
     "title": "قفل PIN",
@@ -2154,5 +2158,22 @@
     "body": "تتوقف الرسائل عند نفاد الرصيد. اشحن ليستمر عمل الحملات والبوتات.",
     "action": "اشحن الرصيد",
     "dismiss": "إخفاء الآن"
+  },
+  "profile": {
+    "you": "أنت",
+    "owner": "المالك",
+    "member": "عضو في الفريق",
+    "ownerHint": "يمكنك رؤية وتغيير كل شيء في مساحة العمل هذه.",
+    "memberHint": "ترى المحادثات والصفحات التي منحك إياها المالك. اسأله إن كان شيء ناقصًا.",
+    "myWorkspace": "مساحة عملي",
+    "editElsewhere": "لتغيير اسمك أو كلمة المرور أو تسجيل الدخول بخطوتين، اطلب من فريق WA Starbuz.",
+    "numbers": "أرقام الهاتف",
+    "countryTitle": "بلدك",
+    "countryHint": "عندما يكتب أحد رقمًا بدون +91 أو رمز بلد آخر، نعتبره رقمًا من هذا البلد.",
+    "changeCountry": "تغيير البلد",
+    "countrySaved": "تم الحفظ. الأرقام الآن من {{name}} افتراضيًا.",
+    "session": "هذا الجهاز",
+    "signOutHint": "تسجيل الخروج يزيل دخولك من هذا الجهاز فقط. محادثاتك وجهات اتصالك تبقى آمنة.",
+    "signOut": "تسجيل الخروج"
   }
 }

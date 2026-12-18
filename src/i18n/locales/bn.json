@@ -1309,7 +1309,11 @@
     "needPermission": "আগে নোটিফিকেশনের অনুমতি দিন, তারপর আবার চেষ্টা করুন।",
     "noToken": "এই ডিভাইসে অ্যালার্ট সেট করা যায়নি। আপনার ফোনে ইনস্টল করা WA Starbuz অ্যাপ খুলুন (টেস্ট ভার্সন নয়) এবং আবার চেষ্টা করুন।",
     "registerAgain": "আবার নিবন্ধন করুন",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "এই ডিভাইসে",
+    "whereAlerts": "নতুন মেসেজের নোটিফিকেশন কোথায় যাবে",
+    "browser": "ব্রাউজার",
+    "phone": "ফোন"
   },
   "lock": {
     "title": "PIN লক",
@@ -2154,5 +2158,22 @@
     "body": "ব্যালান্স শেষ হলে মেসেজ যাওয়া বন্ধ হয়ে যায়। ক্যাম্পেন আর বট চালু রাখতে টপ আপ করুন।",
     "action": "টপ আপ করুন",
     "dismiss": "এখন লুকান"
+  },
+  "profile": {
+    "you": "আপনি",
+    "owner": "মালিক",
+    "member": "টিম সদস্য",
+    "ownerHint": "আপনি এই ওয়ার্কস্পেসের সবকিছু দেখতে ও বদলাতে পারেন।",
+    "memberHint": "আপনার মালিক যে চ্যাট ও পেজ দিয়েছেন সেগুলোই আপনি দেখেন। কিছু না থাকলে তাঁকে জিজ্ঞেস করুন।",
+    "myWorkspace": "আমার ওয়ার্কস্পেস",
+    "editElsewhere": "নাম, পাসওয়ার্ড বা দুই-ধাপ সাইন-ইন বদলাতে আপনার WA Starbuz টিমকে বলুন।",
+    "numbers": "ফোন নম্বর",
+    "countryTitle": "আপনার দেশ",
+    "countryHint": "কেউ +91 বা অন্য দেশের কোড ছাড়া নম্বর লিখলে, আমরা সেটিকে এই দেশের নম্বর ধরি।",
+    "changeCountry": "দেশ বদলান",
+    "countrySaved": "সেভ হয়েছে। এখন নম্বর {{name}}-এর ধরা হবে।",
+    "session": "এই ডিভাইস",
+    "signOutHint": "সাইন আউট করলে শুধু এই ডিভাইস থেকে লগইন সরে যায়। আপনার চ্যাট ও কন্টাক্ট নিরাপদ থাকে।",
+    "signOut": "সাইন আউট"
   }
 }

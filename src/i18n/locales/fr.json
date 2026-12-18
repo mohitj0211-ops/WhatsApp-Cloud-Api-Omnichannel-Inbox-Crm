@@ -1309,7 +1309,11 @@
     "needPermission": "Autorisez les notifications, puis réessayez.",
     "noToken": "Impossible de configurer les alertes sur cet appareil. Ouvrez l'application WA Starbuz installée sur votre téléphone (pas une version de test) et réessayez.",
     "registerAgain": "Réenregistrer",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "Sur cet appareil",
+    "whereAlerts": "Où arrivent les alertes de nouveaux messages",
+    "browser": "Navigateur",
+    "phone": "Téléphone"
   },
   "lock": {
     "title": "Verrouillage par code",
@@ -2154,5 +2158,22 @@
     "body": "Les messages s’arrêtent quand il est vide. Rechargez pour garder campagnes et bots actifs.",
     "action": "Recharger",
     "dismiss": "Masquer pour l’instant"
+  },
+  "profile": {
+    "you": "Vous",
+    "owner": "Propriétaire",
+    "member": "Membre de l'équipe",
+    "ownerHint": "Vous pouvez tout voir et tout modifier dans cet espace.",
+    "memberHint": "Vous voyez les discussions et pages que le propriétaire vous a ouvertes. Demandez-lui s'il manque quelque chose.",
+    "myWorkspace": "Mon espace",
+    "editElsewhere": "Pour changer votre nom, mot de passe ou connexion en deux étapes, demandez à votre équipe WA Starbuz.",
+    "numbers": "Numéros de téléphone",
+    "countryTitle": "Votre pays",
+    "countryHint": "Quand un numéro est saisi sans +91 ou autre indicatif, nous le considérons comme un numéro de ce pays.",
+    "changeCountry": "Changer de pays",
+    "countrySaved": "Enregistré. Les numéros sont maintenant de {{name}} par défaut.",
+    "session": "Cet appareil",
+    "signOutHint": "Se déconnecter retire votre connexion de cet appareil seulement. Vos discussions et contacts restent en sécurité.",
+    "signOut": "Se déconnecter"
   }
 }

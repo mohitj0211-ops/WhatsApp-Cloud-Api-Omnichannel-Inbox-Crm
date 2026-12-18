@@ -1309,7 +1309,11 @@
     "needPermission": "请先允许通知，然后重试。",
     "noToken": "无法在这台设备上设置提醒。请在手机上打开已安装的 WA Starbuz 应用（不是测试版）后重试。",
     "registerAgain": "重新注册",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "在此设备上",
+    "whereAlerts": "新消息提醒发到哪里",
+    "browser": "浏览器",
+    "phone": "手机"
   },
   "lock": {
     "title": "PIN 锁",
@@ -2154,5 +2158,22 @@
     "body": "余额用完后消息将停止发送。请充值，保持群发和机器人正常运行。",
     "action": "充值",
     "dismiss": "暂时隐藏"
+  },
+  "profile": {
+    "you": "你",
+    "owner": "所有者",
+    "member": "团队成员",
+    "ownerHint": "你可以查看和修改此工作区的所有内容。",
+    "memberHint": "你能看到所有者给你开放的聊天和页面。缺少什么请问所有者。",
+    "myWorkspace": "我的工作区",
+    "editElsewhere": "要修改名字、密码或两步登录，请联系你的 WA Starbuz 团队。",
+    "numbers": "电话号码",
+    "countryTitle": "你的国家",
+    "countryHint": "输入号码时如果没有 +91 或其他国家代码，我们会按此国家的号码处理。",
+    "changeCountry": "更改国家",
+    "countrySaved": "已保存。号码现在默认按 {{name}} 处理。",
+    "session": "此设备",
+    "signOutHint": "退出只会移除此设备上的登录。你的聊天和联系人都安全保留。",
+    "signOut": "退出登录"
   }
 }

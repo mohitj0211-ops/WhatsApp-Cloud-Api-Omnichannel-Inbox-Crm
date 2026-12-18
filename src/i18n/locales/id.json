@@ -1309,7 +1309,11 @@
     "needPermission": "Izinkan notifikasi dulu, lalu coba lagi.",
     "noToken": "Notifikasi tidak bisa disiapkan di perangkat ini. Buka aplikasi WA Starbuz yang terpasang di ponsel Anda (bukan versi uji coba) lalu coba lagi.",
     "registerAgain": "Daftarkan lagi",
-    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
+    "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below.",
+    "onThisDevice": "Di perangkat ini",
+    "whereAlerts": "Ke mana notifikasi pesan baru dikirim",
+    "browser": "Browser",
+    "phone": "Ponsel"
   },
   "lock": {
     "title": "Kunci PIN",
@@ -2154,5 +2158,22 @@
     "body": "Pesan berhenti terkirim saat saldo habis. Isi ulang agar kampanye dan bot tetap jalan.",
     "action": "Isi ulang",
     "dismiss": "Sembunyikan dulu"
+  },
+  "profile": {
+    "you": "Anda",
+    "owner": "Pemilik",
+    "member": "Anggota tim",
+    "ownerHint": "Anda bisa melihat dan mengubah semua hal di ruang kerja ini.",
+    "memberHint": "Anda melihat chat dan halaman yang diberikan pemilik. Tanyakan padanya jika ada yang kurang.",
+    "myWorkspace": "Ruang kerja saya",
+    "editElsewhere": "Untuk mengubah nama, kata sandi, atau login dua langkah, minta ke tim WA Starbuz Anda.",
+    "numbers": "Nomor telepon",
+    "countryTitle": "Negara Anda",
+    "countryHint": "Jika seseorang mengetik nomor tanpa +91 atau kode negara lain, kami anggap nomor dari negara ini.",
+    "changeCountry": "Ganti negara",
+    "countrySaved": "Tersimpan. Nomor sekarang dianggap dari {{name}}.",
+    "session": "Perangkat ini",
+    "signOutHint": "Keluar hanya menghapus login di perangkat ini. Chat dan kontak Anda tetap aman.",
+    "signOut": "Keluar"
   }
 }
