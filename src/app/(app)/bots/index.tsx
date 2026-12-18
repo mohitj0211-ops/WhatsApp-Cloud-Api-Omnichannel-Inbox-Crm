@@ -5,7 +5,8 @@ import { Bot as BotIcon, Copy, MoreHorizontal, Plus, Power, Sparkles, Trash2, X 
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Screen, Text } from '@/components/ui';
+import { Button, Screen, Skeleton, Text } from '@/components/ui';
+import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
@@ -71,7 +72,7 @@ export default function BotsScreen() {
         ) : null}
         <View style={styles.grid}>
           <Pressable onPress={() => setNewOpen(true)} style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft }]}>
-            <View style={[styles.ic, { backgroundColor: colors.primary }]}><Plus size={20} color="#fff" /></View>
+            <View style={[styles.ic, { backgroundColor: colors.primary }]}><Plus size={20} color={colors.onPrimary} /></View>
             <Text variant="h3" tone="primary">New bot</Text>
             <Text variant="caption" tone="muted" center>Start from a template or a blank canvas</Text>
           </Pressable>
@@ -95,13 +96,9 @@ export default function BotsScreen() {
                 <View style={styles.words}>
                   {words.length ? words.slice(0, 6).map((w, i) => (
                     <View key={i} style={[styles.word, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="600">{w}</Text></View>
-                  )) : <Text variant="micro" tone="faint">{b.triggers.fallback ? 'Default reply' : b.triggers.anyMessage ? 'Any message' : 'No keyword yet'}</Text>}
+                  )) : <Text variant="micro" tone="muted">{startsWith(b)}</Text>}
                 </View>
-                <View style={{ flexDirection: 'row', gap: 18 }}>
-                  <Stat n={b.started} l="started" />
-                  <Stat n={Math.min(b.finished, b.started)} l="finished" />
-                  <Stat n={b.started ? Math.min(100, Math.round((Math.min(b.finished, b.started) / b.started) * 100)) : 0} l="% completed" />
-                </View>
+                <Progress started={b.started} finished={b.finished} />
               </Pressable>
             );
           })}
@@ -112,7 +109,23 @@ export default function BotsScreen() {
             <Text variant="caption" weight="600" tone={q.data.off ? 'success' : 'danger'}>{q.data.off ? 'Resume all bots' : 'Pause all bots on this channel'}</Text>
           </Pressable>
         ) : null}
-        {q.error ? <Text tone="danger">{(q.error as Error).message}</Text> : null}
+        {q.isLoading ? (
+          <View style={styles.grid}>
+            {[0, 1].map((k) => (
+              <View key={k} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Skeleton h={40} w={40} r={12} /><View style={{ flex: 1, gap: 6 }}><Skeleton h={16} w="60%" /><Skeleton h={11} w="40%" /></View></View>
+                <Skeleton h={22} w="50%" r={11} />
+                <Skeleton h={8} r={4} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {q.error ? (
+          <View style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
+            <Text variant="caption" tone="danger" style={{ flex: 1 }}>Could not load your bots. {(q.error as Error).message}</Text>
+            <Button size="sm" variant="secondary" title="Try again" onPress={() => void q.refetch()} />
+          </View>
+        ) : null}
       </View>
 
       <NewBot open={newOpen} onClose={() => setNewOpen(false)} channelId={channelId} onCreated={(id) => { refresh(); router.push(`/(app)/bots/${id}`); }} />
@@ -165,7 +178,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
             <Pressable onPress={onClose}><X size={20} color={colors.textMuted} /></Pressable>
           </View>
           <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
-          <Text variant="caption" weight="700" tone="muted">START FROM</Text>
+          <Text variant="caption" weight="700" tone="muted">Start from</Text>
           <View style={styles.starters}>
             {STARTERS.map((s) => (
               <Pressable key={s.key} onPress={() => setPick(s.key)} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>
@@ -183,11 +196,30 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
   );
 }
 
-function Stat({ n, l }: { n: number; l: string }) {
+/** What starts a bot that has no keywords: its other triggers in plain words. */
+function startsWith(b: BotSummary): string {
+  if (b.triggers.fallback) return 'Starts when nothing else matches';
+  if (b.triggers.anyMessage) return 'Starts on any message';
+  const kinds = (b.triggers.kinds ?? []).filter((k) => k !== 'keyword');
+  if (kinds.length) return `Starts when: ${kinds.map((k) => TRIGGER_DEF[k]?.label ?? k).join(', ')}`;
+  return 'No trigger yet: open the bot to choose when it starts';
+}
+
+/** Started and finished, with a thin bar for how many finished. */
+function Progress({ started, finished }: { started: number; finished: number }) {
+  const { colors } = useTheme();
+  const done = Math.min(finished, started);
+  const pct = started ? Math.round((done / started) * 100) : 0;
   return (
-    <View>
-      <Text variant="h3">{n}</Text>
-      <Text variant="micro" tone="muted">{l}</Text>
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <Text variant="h3" style={{ fontVariant: ['tabular-nums'] }}>{started}</Text>
+        <Text variant="caption" tone="muted" style={{ flex: 1 }}>{started === 1 ? 'conversation' : 'conversations'}, {done} finished</Text>
+        {started ? <Text variant="caption" weight="700" style={{ fontVariant: ['tabular-nums'] }}>{pct}%</Text> : null}
+      </View>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+        <View style={{ height: 6, width: `${pct}%`, backgroundColor: colors.primary, borderRadius: 3 }} />
+      </View>
     </View>
   );
 }
@@ -203,7 +235,7 @@ function MenuRow({ icon, label, onPress, danger }: { icon: React.ReactNode; labe
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  card: { flexGrow: 1, flexBasis: 320, maxWidth: 520, borderWidth: 1, borderRadius: 18, padding: 16, gap: 12 },
+  card: { flexGrow: 1, flexBasis: 320, maxWidth: 520, borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
   newCard: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderWidth: 2, minHeight: 170 },
   ic: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
