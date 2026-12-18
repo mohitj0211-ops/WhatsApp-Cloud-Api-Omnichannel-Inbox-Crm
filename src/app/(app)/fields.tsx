@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, EmptyState, IconButton, Input, Loading, Row, Screen, Sheet, Switch, Text } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, Input, Row, Screen, SearchField, Sheet, Skeleton, Switch, Text } from '@/components/ui';
 import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { keys, useFields } from '@/hooks/queries';
 import { ON_OPEN, useFieldValues, useWarmFieldValues } from '@/hooks/useFieldValues';
@@ -43,6 +43,11 @@ export default function FieldsScreen() {
   const [open, setOpen] = useState<string | null>(null);
   const all = fields.data ?? [];
   useWarmFieldValues(all);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = q ? all.filter((f) => fieldLabel(f).toLowerCase().includes(q) || f.slug.toLowerCase().includes(q)) : all;
+  const mine = shown.filter((f) => f.type !== 'system');
+  const builtIn = shown.filter((f) => f.type === 'system');
 
   return (
     <Screen
@@ -55,11 +60,7 @@ export default function FieldsScreen() {
       onRefresh={() => fields.refetch()}
       // New field at the top, not under a long list.
       right={
-        canCreate ? (
-          <IconButton tone="primary" label={t('fields.add')} onPress={() => setAdding(true)}>
-            <Plus size={20} color={colors.primary} />
-          </IconButton>
-        ) : undefined
+        canCreate ? <Button size="sm" title={t('fields.add')} icon={<Plus size={16} color={colors.onPrimary} />} onPress={() => setAdding(true)} /> : undefined
       }
     >
       <View style={{ gap: 14, marginTop: 8 }}>
@@ -75,34 +76,70 @@ export default function FieldsScreen() {
             onAction={canCreate ? () => setAdding(true) : undefined}
           />
         ) : null}
-        {all.length ? (
-          <Card padded={false}>
-            {all.map((f, i) => (
-              <View key={f.slug} style={i > 0 ? styles.divider : undefined}>
-                <Pressable onPress={() => setOpen(open === f.slug ? null : f.slug)} style={styles.fieldRow}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text variant="bodyStrong">{fieldLabel(f)}</Text>
-                    <Text variant="caption" tone="muted">
-                      {[
-                        t(`fields.type.${f.dataType}`, { defaultValue: f.dataType }),
-                        hasOptions(f.dataType) ? `${dropdownOptions(f).length} ${t('fields.options')}` : '',
-                        f.showAsLabel ? t('fields.label') : '',
-                        f.type === 'system' ? t('fields.builtIn') : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                  {open === f.slug ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
-                  <Pressable onPress={() => setEditing(f)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.edit')} style={{ padding: 4 }}>
-                    <Pencil size={16} color={colors.textMuted} />
-                  </Pressable>
-                </Pressable>
-                {open === f.slug ? <FieldValues field={f} /> : null}
-              </View>
-            ))}
-          </Card>
+        {all.length >= 8 ? <SearchField value={query} onChangeText={setQuery} placeholder={t('fields.find', { defaultValue: 'Find a field' })} /> : null}
+        {all.length && !mine.length && !builtIn.length ? (
+          <Text tone="muted" style={{ paddingHorizontal: 4 }}>
+            {t('leads.noFieldMatch', { query, defaultValue: 'No field called "{{query}}".' })}
+          </Text>
         ) : null}
+        {[
+          { key: 'mine', title: t('fields.yours', { defaultValue: 'Your fields' }), list: mine },
+          { key: 'system', title: t('fields.builtInGroup', { defaultValue: 'Built-in fields' }), list: builtIn },
+        ].map((g) =>
+          g.list.length ? (
+            <View key={g.key} style={{ gap: 8 }}>
+              <Row style={{ paddingHorizontal: 4, alignItems: 'baseline' }}>
+                <Text variant="caption" weight="600" tone="muted" style={{ flex: 1 }}>
+                  {g.title}
+                </Text>
+                <Text variant="caption" tone="faint" style={{ fontVariant: ['tabular-nums'] }}>
+                  {g.list.length}
+                </Text>
+              </Row>
+              <Card padded={false}>
+                {g.list.map((f, i) => {
+                  const isOpen = open === f.slug;
+                  return (
+                    <View key={f.slug} style={i > 0 ? [styles.divider, { borderTopColor: colors.border }] : undefined}>
+                      <Pressable
+                        onPress={() => setOpen(isOpen ? null : f.slug)}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: isOpen }}
+                        accessibilityHint={t('fields.showValuesHint', { defaultValue: 'Shows how many contacts have each value' })}
+                        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                          styles.fieldRow,
+                          { backgroundColor: isOpen ? colors.surfaceAlt : pressed || hovered ? colors.surfaceAlt : 'transparent' },
+                        ]}
+                      >
+                        <View style={{ flex: 1, gap: 6 }}>
+                          <Text variant="bodyStrong" numberOfLines={1}>
+                            {fieldLabel(f)}
+                          </Text>
+                          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                            <Meta text={t(`fields.type.${f.dataType}`, { defaultValue: f.dataType })} />
+                            {hasOptions(f.dataType) ? <Meta text={`${dropdownOptions(f).length} ${t('fields.options')}`} /> : null}
+                            {f.showAsLabel ? <Meta text={t('fields.label')} tone="primary" /> : null}
+                          </Row>
+                        </View>
+                        {isOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+                        <Pressable
+                          onPress={() => setEditing(f)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${t('common.edit')} ${fieldLabel(f)}`}
+                          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editBtn, { backgroundColor: hovered ? colors.surfacePressed : 'transparent' }]}
+                        >
+                          <Pencil size={16} color={colors.textMuted} />
+                        </Pressable>
+                      </Pressable>
+                      {isOpen ? <FieldValues field={f} /> : null}
+                    </View>
+                  );
+                })}
+              </Card>
+            </View>
+          ) : null,
+        )}
       </View>
       {adding ? <AddFieldSheet taken={all.map((f) => f.slug)} onClose={() => setAdding(false)} /> : null}
       {editing ? <EditFieldSheet field={editing} onClose={() => setEditing(null)} /> : null}
@@ -122,12 +159,26 @@ function FieldValues({ field }: { field: CustomField }) {
     if (data && Date.now() - dataUpdatedAt > ON_OPEN) void refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the field opens
   }, []);
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading)
+    return (
+      <View style={[styles.values, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel="Counting values">
+        {[0, 1, 2].map((i) => (
+          <Row key={i} style={styles.valueRow}>
+            <Skeleton w={`${30 + i * 15}%` as `${number}%`} h={12} />
+            <View style={{ flex: 1 }} />
+            <Skeleton w={30} h={12} />
+          </Row>
+        ))}
+      </View>
+    );
   if (q.isError && !q.data)
     return (
-      <Text tone="danger" style={{ padding: 14 }}>
-        {describeCrmError(q.error)}
-      </Text>
+      <Row gap={10} style={{ padding: 14, alignItems: 'center' }}>
+        <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+          {t('fieldVals.failed', { defaultValue: 'The counts could not be loaded.' })}
+        </Text>
+        <Button size="sm" variant="secondary" title={t('common.retry')} onPress={() => void refetch()} />
+      </Row>
     );
   const d = q.data!;
   if (!d.values.length)
@@ -140,12 +191,20 @@ function FieldValues({ field }: { field: CustomField }) {
   return (
     <View style={[styles.values, { backgroundColor: colors.surfaceAlt }]}>
       {shown.map((v) => (
-        <Row key={v.value} style={styles.valueRow}>
-          <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
-            {v.value}
-          </Text>
-          <Text variant="bodyStrong">{v.count.toLocaleString()}</Text>
-        </Row>
+        <View key={v.value} style={styles.valueRow}>
+          <Row gap={12}>
+            <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+              {v.value}
+            </Text>
+            <Text variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
+              {v.count.toLocaleString('en-IN')}
+            </Text>
+          </Row>
+          {/* Share of all contacts with a value: a quiet bar so the common answers stand out at a glance. */}
+          <View style={[styles.bar, { backgroundColor: colors.border }]}>
+            <View style={[styles.barFill, { backgroundColor: colors.primary, width: `${Math.max(2, Math.round((v.count / Math.max(1, d.total)) * 100))}%` }]} />
+          </View>
+        </View>
       ))}
       {(all || d.values.length <= 10) && d.other ? (
         <Row style={styles.valueRow}>
@@ -165,12 +224,21 @@ function FieldValues({ field }: { field: CustomField }) {
         </Pressable>
       ) : null}
       <Row gap={6} style={{ alignItems: 'center' }}>
-        <Text variant="micro" tone="faint" style={{ flex: 1 }}>
-          {t('fieldVals.total', { count: d.total })} ·{' '}
-          {t('fieldVals.updated', { when: new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
+        <Text variant="caption" tone="faint" style={{ flex: 1 }}>
+          {t('fieldVals.total', { count: d.total })}. {t('fieldVals.updated', { when: new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
         </Text>
         {q.isFetching ? <ActivityIndicator size="small" color={colors.textFaint} /> : null}
       </Row>
+    </View>
+  );
+}
+
+/** A small grey (or brand-tinted) tag under a field's name: its type, option count, "label". */
+function Meta({ text, tone }: { text: string; tone?: 'primary' }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.meta, { backgroundColor: tone === 'primary' ? colors.primarySoft : colors.surfaceAlt }]}>
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: tone === 'primary' ? colors.primary : colors.textMuted }}>{text}</Text>
     </View>
   );
 }
@@ -360,8 +428,12 @@ function EditFieldSheet({ field, onClose }: { field: CustomField; onClose: () =>
 
 const styles = StyleSheet.create({
   values: { paddingHorizontal: 14, paddingVertical: 8, gap: 2 },
-  valueRow: { paddingVertical: 7, gap: 12, alignItems: 'center' },
+  valueRow: { paddingVertical: 7, gap: 6 },
+  bar: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  barFill: { height: 4, borderRadius: 2 },
+  meta: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  editBtn: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   addBtn: { width: 48, paddingHorizontal: 0 },
-  fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(128,128,128,0.25)' },
+  fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingStart: 16, paddingEnd: 8, minHeight: 56 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
 });
