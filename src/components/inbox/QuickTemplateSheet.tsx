@@ -8,9 +8,10 @@ import type { Template } from '@ab-ecosystem/cpaas';
 import { ChevronLeft, Paperclip, Send } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Loading, Row, SearchField, Sheet, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, Row, SearchField, Sheet, Text } from '@/components/ui';
+import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { CategoryBadge, ReadableBody, useCategoryColor } from '@/components/whatsapp/TemplatePicker';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { VariableMapper } from '@/components/whatsapp/VariableMapper';
@@ -56,17 +57,47 @@ function PickStep({ channelId, onPick }: { channelId: string; onPick: (t: Templa
   const tone = useCategoryColor();
   const templates = useTemplates(channelId, 'approved');
   const [q, setQ] = useState('');
+  const [cat, setCat] = useState<string>('');
+  const all = templates.data ?? [];
+  // Only the categories this number actually has, each with its count.
+  const cats = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of all) if (x.category) m.set(x.category, (m.get(x.category) ?? 0) + 1);
+    return [...m.entries()];
+  }, [all]);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const all = templates.data ?? [];
-    return s ? all.filter((x) => x.name.toLowerCase().includes(s) || parseTemplate(x.components).body.toLowerCase().includes(s)) : all;
-  }, [templates.data, q]);
+    return all.filter(
+      (x) => (!cat || x.category === cat) && (!s || x.name.replace(/_/g, ' ').toLowerCase().includes(s) || parseTemplate(x.components).body.toLowerCase().includes(s)),
+    );
+  }, [all, q, cat]);
 
   return (
     <View style={{ gap: 10 }}>
-      <SearchField value={q} onChangeText={setQ} placeholder={t('qt.search')} />
-      {templates.isLoading ? <Loading /> : null}
-      {!templates.isLoading && !list.length ? (
+      <SearchField value={q} onChangeText={setQ} placeholder={t('qt.search')} autoFocus={Platform.OS === 'web'} />
+      {cats.length > 1 ? (
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Chip small label={`${t('qt.allCats', { defaultValue: 'All' })} (${all.length})`} selected={!cat} onPress={() => setCat('')} />
+          {cats.map(([c, n]) => (
+            <Chip key={c} small label={`${t(`whatsapp.category.${c}`, { defaultValue: c })} (${n})`} selected={cat === c} onPress={() => setCat(cat === c ? '' : c)} />
+          ))}
+        </Row>
+      ) : null}
+      {templates.isLoading ? <ListSkeleton rows={4} label="Loading templates" /> : null}
+      {templates.isError && !all.length ? (
+        <EmptyState
+          title={t('qt.loadFailed', { defaultValue: 'Templates could not be loaded' })}
+          body={describeCrmError(templates.error)}
+          action={t('common.retry')}
+          onAction={() => void templates.refetch()}
+        />
+      ) : null}
+      {!templates.isLoading && !templates.isError && !all.length ? (
+        <Text tone="muted" center style={{ padding: 16 }}>
+          {t('qt.noneApproved', { defaultValue: 'This number has no approved templates yet. Create one under Templates; WhatsApp usually approves it within minutes.' })}
+        </Text>
+      ) : null}
+      {all.length && !list.length ? (
         <Text tone="muted" center style={{ padding: 16 }}>
           {t('qt.none')}
         </Text>
@@ -180,7 +211,7 @@ function SendStep({
       footer={
         <Button
           title={missing.length ? t('qt.fillN', { count: missing.length }) : needsFile ? t('qt.addFile') : t('wa.sendNow')}
-          icon={<Send size={18} color="#fff" />}
+          icon={<Send size={18} color={colors.onPrimary} />}
           loading={sending}
           disabled={!lead.data || !!missing.length || needsFile}
           onPress={() => void send()}
@@ -189,15 +220,18 @@ function SendStep({
     >
       <View style={{ gap: 12 }}>
         <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityRole="button">
-          <ChevronLeft size={16} color={colors.primary} style={rtlFlip()} />
+          <ChevronLeft size={16} color={colors.primaryText} style={rtlFlip()} />
           <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
             {t('qt.other')}
           </Text>
         </Pressable>
+        <Text variant="caption" weight="600" tone="muted">
+          {t('qt.previewLabel', { defaultValue: 'What they will see' })}
+        </Text>
         <TemplatePreview template={parsed} values={byName('body')} headerValues={byName('header')} mediaUri={file?.uri} mediaName={file?.name} />
         {mediaFormat ? (
-          <Pressable onPress={() => void pick()} style={[styles.drop, { borderColor: file ? colors.success : colors.borderStrong, borderRadius: radius.md }]}>
-            <Paperclip size={18} color={file ? colors.success : colors.primary} />
+          <Pressable onPress={() => void pick()} accessibilityRole="button" style={[styles.drop, { borderColor: file ? colors.success : colors.borderStrong, borderRadius: radius.md }]}>
+            <Paperclip size={18} color={file ? colors.success : colors.primaryText} />
             <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
               {file
                 ? file.name
@@ -206,6 +240,13 @@ function SendStep({
                   : t('wa.pickMedia', { kind: t(`wa.headerType.${mediaFormat}`).toLowerCase() })}
             </Text>
           </Pressable>
+        ) : null}
+        {slots.length ? (
+          <Text variant="caption" weight="600" tone="muted">
+            {missing.length
+              ? t('qt.fillBlanks', { count: missing.length, defaultValue: 'Fill in the blanks ({{count}} left). Each one can come from the contact or be typed in.' })
+              : t('qt.blanksDone', { defaultValue: 'All blanks filled. Check the preview above, then send.' })}
+          </Text>
         ) : null}
         {slots.length ? (
           <VariableMapper slots={slots} mapping={mapping} onChange={setLocal} resolve={(s) => values[s.key] ?? ''} samples={slotSamples(template)} />
