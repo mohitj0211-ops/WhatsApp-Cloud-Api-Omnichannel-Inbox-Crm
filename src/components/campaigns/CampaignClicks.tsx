@@ -2,11 +2,12 @@
  * Link clicks for a campaign whose template has tracked link buttons: how many
  * people tapped, which link, who and when. Tapping a person opens their chat.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { MousePointerClick } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Row, Text } from '@/components/ui';
 import { formatPhone } from '@/lib/phone';
@@ -79,7 +80,7 @@ export function CampaignClicks({ channelId, campaignId, delivered }: { channelId
           </Text>
         ) : null}
       </Row>
-      {q.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+      {q.isLoading ? <ListSkeleton rows={3} icon={false} /> : null}
       {q.error ? (
         <Text variant="caption" tone="danger">
           {(q.error as Error).message}

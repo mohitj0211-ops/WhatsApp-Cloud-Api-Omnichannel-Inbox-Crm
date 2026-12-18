@@ -5,12 +5,13 @@
  * tabs filter the list; search narrows what is loaded; Export saves a CSV of
  * the whole tab. Tapping a person opens their chat.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { AlertTriangle, CheckCheck, Download, MessageCircleReply, Search, Send, Users, XCircle } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
 import { formatPhone, phoneKey } from '@/lib/phone';
@@ -249,7 +250,7 @@ export function CampaignRecipients({
 
       {/* The people. */}
       <View>
-        {q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 20 }} /> : null}
+        {q.isLoading ? <ListSkeleton /> : null}
         {q.error && !(tab === 'replied' && replyCount) ? (
           <View style={[styles.note, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
             <Text variant="caption" style={{ fontWeight: '700' }}>

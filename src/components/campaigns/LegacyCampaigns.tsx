@@ -4,6 +4,7 @@
  * went (or goes) out and to how many; tapping one opens its delivery report:
  * sent, delivered, read, replied, failed, and the counts of each button reply.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { CalendarClock, CheckCheck, ChevronDown, ChevronUp, History, IndianRupee, MessageCircleReply, MousePointerClick, Send, Users, XCircle } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -102,7 +103,7 @@ export function LegacyCampaigns({ search }: { search: string }) {
           </Row>
         </Card>
       ) : null}
-      {q.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 24 }} /> : null}
+      {q.isLoading ? <ListSkeleton /> : null}
       {q.error ? <EmptyState title={t('common.errorTitle')} body={(q.error as Error).message} action={t('common.retry')} onAction={() => void q.refetch()} /> : null}
       {!q.isLoading && !q.error && !rows.length ? <EmptyState title={term ? t('camp.noMatch') : t('legacy.empty')} /> : null}
       {rows.map((c, i) => (

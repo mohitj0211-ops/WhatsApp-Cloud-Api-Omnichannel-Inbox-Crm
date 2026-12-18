@@ -1,7 +1,8 @@
 /** Search the CRM and pick one lead (used for a campaign's test send). */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar, Button, SearchField, Sheet, Text } from '@/components/ui';
 import { useLeads } from '@/hooks/queries';
@@ -20,7 +21,7 @@ export function LeadPickerSheet({ title, onClose, onPick }: { title: string; onC
     <Sheet open onClose={onClose} title={title}>
       <View style={{ gap: 10 }}>
         <SearchField value={search} onChangeText={setSearch} placeholder={t('camp.searchLeads')} />
-        {leads.isLoading ? <ActivityIndicator color={colors.primary} style={{ padding: 16 }} /> : null}
+        {leads.isLoading ? <ListSkeleton /> : null}
         {!leads.isLoading && !items.length ? (
           <Text variant="caption" tone="faint" style={{ padding: 8 }}>
             {t('camp.noLeadsFound')}

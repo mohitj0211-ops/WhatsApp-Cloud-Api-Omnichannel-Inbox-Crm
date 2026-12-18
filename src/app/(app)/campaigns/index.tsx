@@ -6,6 +6,7 @@
  * created / scheduled / processed / completed times. Tabs filter by status;
  * the search box filters by name or template.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import type { Campaign } from '@ab-ecosystem/cpaas';
 import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -315,7 +316,7 @@ function CampaignsScreen() {
           </Row>
         ) : null}
 
-        {loading && !rows.length ? <ActivityIndicator color={colors.primary} style={{ padding: 24 }} /> : null}
+        {loading && !rows.length ? <ListSkeleton /> : null}
         {!loading && !rows.length ? (
           <EmptyState
             icon={<Megaphone size={26} color="#fff" />}

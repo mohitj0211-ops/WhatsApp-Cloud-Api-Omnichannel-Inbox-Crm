@@ -6,6 +6,7 @@
  * `?new=1` (the "/" popup's "New reply"), the editor starts open and closing it
  * goes straight back to where the user was typing.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { ArrowDown, ArrowUp, FileText, Image as ImageIcon, MessagesSquare, Paperclip, Plus, Trash2, Type, Video, Zap } from 'lucide-react-native';
@@ -70,7 +71,7 @@ export default function QuickRepliesScreen() {
     >
       <View style={{ gap: 12, marginTop: 8 }}>
         <SearchField value={search} onChangeText={setSearch} placeholder={t('quick.search')} />
-        {replies.isLoading && !replies.data ? <ActivityIndicator color={colors.primary} /> : null}
+        {replies.isLoading && !replies.data ? <ListSkeleton rows={3} /> : null}
         {replies.data && !list.length ? (
           <EmptyState
             icon={<Zap size={26} color="#fff" />}

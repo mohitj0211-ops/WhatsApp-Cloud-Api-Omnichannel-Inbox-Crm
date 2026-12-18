@@ -5,6 +5,7 @@
  * the provider's error), and one-tap re-targets of the people who did not
  * read, did not reply or failed.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import type { CampaignMessageStatus } from '@ab-ecosystem/cpaas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -415,7 +416,7 @@ function CampaignScreen() {
                 />
               ))}
             </Row>
-            {rows.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+            {rows.isLoading ? <ListSkeleton icon={false} /> : null}
             {rows.data && !rows.data.data.length ? (
               <Text variant="caption" tone="faint">
                 {t('camp.noRows')}

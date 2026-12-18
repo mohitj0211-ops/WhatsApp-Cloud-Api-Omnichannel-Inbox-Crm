@@ -9,6 +9,7 @@
  * Folders live on each template (`extra.folder`, see services/crm/whatsapp),
  * so every device and team member sees the same ones.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import type { Template, TemplateCategory } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -702,7 +703,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
           </Text>
         </Row>
       ) : null}
-      {templates.isLoading ? <ActivityIndicator style={{ padding: 24 }} color={colors.primary} /> : null}
+      {templates.isLoading ? <ListSkeleton /> : null}
       {templates.error ? (
         <Text tone="danger" style={{ padding: 14 }}>
           {describeCrmError(templates.error)}
@@ -796,7 +797,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
 
   const cards = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {templates.isLoading ? <ActivityIndicator style={{ padding: 24 }} color={colors.primary} /> : null}
+      {templates.isLoading ? <ListSkeleton /> : null}
       {!templates.isLoading && !list.length ? (
         <Card style={{ flex: 1 }}>
           <EmptyState icon={<MessageSquareText size={26} color="#fff" />} title={t('whatsapp.noTemplates')} body={scope === 'tm' ? 'Your TagMango templates appear here once they are synced. Tap Resync.' : t('whatsapp.noTemplatesBody')} />

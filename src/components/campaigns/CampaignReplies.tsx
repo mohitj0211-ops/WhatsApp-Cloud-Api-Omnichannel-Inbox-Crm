@@ -3,11 +3,12 @@
  * the next campaign, at most 48 hours), with what they said. Tapping a reply opens
  * that chat.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { MessageCircleReply, MousePointerClick } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Row, Text } from '@/components/ui';
 import { formatPhone } from '@/lib/phone';
@@ -52,7 +53,7 @@ export function CampaignReplies({ channelId, from, until }: { channelId: string;
         {t('replies.title')}
         {q.data?.total ? ` · ${q.data.total}` : ''}
       </Text>
-      {q.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+      {q.isLoading ? <ListSkeleton rows={3} /> : null}
       {q.error ? (
         <Text variant="caption" tone="danger">
           {(q.error as Error).message}
