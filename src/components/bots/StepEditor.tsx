@@ -276,6 +276,17 @@ function ChoicesEditor({ label, choices, max, hint, withDesc, onChange }: { labe
 
 // ---------- question ----------
 const KINDS: [QuestionKind, string][] = [['collect', 'AI collects details'], ['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern']];
+const RETRY_BY: Partial<Record<QuestionKind, string>> = {
+  text: "Sorry, I didn't get that. Please try again.",
+  number: 'Please reply with a number only.',
+  email: 'That doesn’t look like an email. Please try again.',
+  phone: 'That doesn’t look like a phone number. Please send it with the country code, e.g. 919876543210.',
+  date: 'Please send a valid date, e.g. 25/12/2026.',
+  choice: 'Please tap one of the options.',
+  location: 'Please share your location using the button.',
+  media: 'Please send a photo or a file.',
+};
+const isDefaultRetry = (r?: string) => !r || Object.values(RETRY_BY).includes(r) || /^Please type your /.test(r);
 function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'question' }>; fields: string[]; onChange: (s: Step) => void }) {
   return (
     <>
@@ -283,7 +294,7 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
         <TextWithFields value={step.text} placeholder="What do you want to ask?" fields={fields} onChange={(text) => onChange({ ...step, text })} />
       </Section>
       <Section title="Answer type">
-        <Chips value={step.kind} options={KINDS} onChange={(kind) => onChange({ ...step, kind: kind as QuestionKind, choices: kind === 'choice' ? step.choices?.length ? step.choices : [{ id: uid('c'), title: '', next: null }, { id: uid('c'), title: '', next: null }] : step.choices })} />
+        <Chips value={step.kind} options={KINDS} onChange={(kind) => onChange({ ...step, kind: kind as QuestionKind, ...(isDefaultRetry(step.retry) && RETRY_BY[kind as QuestionKind] ? { retry: RETRY_BY[kind as QuestionKind] } : {}), choices: kind === 'choice' ? step.choices?.length ? step.choices : [{ id: uid('c'), title: '', next: null }, { id: uid('c'), title: '', next: null }] : step.choices })} />
         {step.kind === 'collect' ? (
           <CollectEditor step={step} fields={fields} onChange={onChange} />
         ) : step.kind === 'choice' ? (

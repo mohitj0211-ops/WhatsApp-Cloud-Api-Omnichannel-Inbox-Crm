@@ -272,12 +272,22 @@ export function fieldsIn(flow: Flow): string[] {
 // ---------- simulator (phone preview) ----------
 export type SimBubble = { id: string; from: 'bot' | 'me' | 'note'; text: string; buttons?: string[]; list?: { button: string; rows: string[] }; media?: { kind: string; url: string }; cta?: { title: string; url: string }; step?: string };
 export type SimState = { step: string | null; wait: null | { kind: 'choice' | 'question'; tries: number }; vars: Record<string, string>; ended: boolean };
+const validDate = (x: string) => {
+  const t = x.trim();
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(t);
+  if (m) {
+    const d = +m[1], mo = +m[2], y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+  return !/^\d+$/.test(t) && !Number.isNaN(Date.parse(t));
+};
 const VALID: Record<string, (x: string) => boolean> = {
   text: (x) => x.trim().length > 0,
   number: (x) => /^-?\d+([.,]\d+)?$/.test(x.trim()),
   email: (x) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x.trim()),
   phone: (x) => x.replace(/\D/g, '').length >= 10 && x.replace(/\D/g, '').length <= 15,
-  date: (x) => !Number.isNaN(Date.parse(x.trim())) || /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(x.trim()),
+  date: validDate,
 };
 const norm = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
