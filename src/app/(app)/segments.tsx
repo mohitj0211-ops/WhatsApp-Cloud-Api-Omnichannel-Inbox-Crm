@@ -124,7 +124,7 @@ export default function SegmentsScreen() {
         ) : null}
         {segments.data && !segments.data.length ? (
           <EmptyState
-            icon={<Layers size={26} color="#fff" />}
+            icon={<Layers size={26} color={colors.primaryText} />}
             title={t('segments.empty')}
             body={t('segPage.emptyBody')}
             action={can.create ? t('segments.new') : undefined}

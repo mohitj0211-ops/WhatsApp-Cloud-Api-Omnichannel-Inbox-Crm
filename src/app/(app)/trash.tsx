@@ -124,7 +124,7 @@ export default function TrashScreen() {
               <ListSkeleton avatar label="Loading deleted contacts" />
             </View>
           ) : (
-            <EmptyState icon={<Trash2 size={26} color="#fff" />} title={t('trash.empty')} body={t('trash.emptyBody')} />
+            <EmptyState icon={<Trash2 size={26} color={colors.primaryText} />} title={t('trash.empty')} body={t('trash.emptyBody')} />
           )
         }
         ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={{ padding: 16 }} color={colors.primary} /> : undefined}

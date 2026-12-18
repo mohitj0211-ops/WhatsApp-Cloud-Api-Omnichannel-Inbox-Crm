@@ -165,7 +165,7 @@ export default function SearchScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48, gap: 20 }} keyboardShouldPersistTaps="handled">
         {!ready ? (
           <EmptyState
-            icon={<Search size={26} color="#fff" />}
+            icon={<Search size={26} color={colors.primaryText} />}
             title={t('searchPage.hintTitleAll', { defaultValue: 'Find anyone, any chat' })}
             body={t('searchPage.hintBodyAll', { defaultValue: 'Type at least two letters: a name, part of a phone number, or words someone wrote.' })}
           />

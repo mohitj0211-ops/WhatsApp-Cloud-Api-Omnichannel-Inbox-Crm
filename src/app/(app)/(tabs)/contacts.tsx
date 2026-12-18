@@ -502,7 +502,7 @@ function LeadsScreen() {
             />
           ) : (
             <EmptyState
-              icon={<Users size={30} color="#fff" />}
+              icon={<Users size={30} color={colors.primaryText} />}
               title={narrowed ? (search.trim() && !activeCount ? t('searchPage.noMatches', { q: search.trim() }) : t('leads.noMatchTitle')) : t('leads.emptyTitle')}
               body={narrowed ? (search.trim() && !activeCount ? t('leads.noMatchSearchBody') : t('leads.noMatchBody')) : t('leads.emptyBody')}
               action={narrowed ? t('leads.clearFilters') : can.create ? t('leads.addLead') : undefined}

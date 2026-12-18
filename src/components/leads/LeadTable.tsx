@@ -93,9 +93,12 @@ function ColumnPicker({ onClose }: { onClose: () => void }) {
       key={key}
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked, disabled: !!disabled }}
+      accessibilityLabel={label}
       style={({ pressed }) => [styles.pickRow, { borderRadius: radius.sm, backgroundColor: pressed ? colors.surfaceAlt : 'transparent', opacity: disabled ? 0.45 : 1 }]}
     >
-      <Box checked={checked} onPress={onPress} />
+      <Box checked={checked} />
       <Text style={{ flex: 1, fontWeight: checked ? '600' : '400' }} numberOfLines={1}>
         {label}
       </Text>
@@ -162,11 +165,15 @@ function ColumnPicker({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Box({ checked, onPress }: { checked: boolean; onPress: () => void }) {
+/** A tick box. Without onPress it only shows the state (its row is the button), so there is no button inside a button. */
+function Box({ checked, onPress }: { checked: boolean; onPress?: () => void }) {
   const { colors } = useTheme();
+  const look = [styles.box, { borderColor: checked ? colors.primary : colors.borderStrong, backgroundColor: checked ? colors.primary : 'transparent' }];
+  const tick = checked ? <Check size={12} color={colors.onPrimary} strokeWidth={3} /> : null;
+  if (!onPress) return <View style={look}>{tick}</View>;
   return (
-    <Pressable onPress={onPress} hitSlop={8} {...iconButton(checked ? 'Selected' : 'Select')} accessibilityRole="checkbox" accessibilityState={{ checked }} style={[styles.box, { borderColor: checked ? colors.primary : colors.borderStrong, backgroundColor: checked ? colors.primary : 'transparent' }]}>
-      {checked ? <Check size={12} color={colors.onPrimary} strokeWidth={3} /> : null}
+    <Pressable onPress={onPress} hitSlop={8} {...iconButton(checked ? 'Selected' : 'Select')} accessibilityRole="checkbox" accessibilityState={{ checked }} style={look}>
+      {tick}
     </Pressable>
   );
 }

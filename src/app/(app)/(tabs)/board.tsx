@@ -77,7 +77,7 @@ function BoardsScreen() {
         {!isLoading && !boards.length ? (
           <View style={{ gap: 12 }}>
             <EmptyState
-              icon={<Columns3 size={28} color="#fff" />}
+              icon={<Columns3 size={28} color={colors.primaryText} />}
               title={t('board.noneTitle')}
               body={t('board.noneBodySimple')}
               action={canCreate ? t('board.quickStart') : undefined}

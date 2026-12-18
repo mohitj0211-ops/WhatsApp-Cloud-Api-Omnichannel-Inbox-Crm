@@ -827,7 +827,7 @@ function InboxBody() {
               <View style={[{ margin: 16 }, shadow.card]}>
                 {filter === 'needs' && !results ? (
                   <EmptyState
-                    icon={<CheckCheck size={26} color="#fff" />}
+                    icon={<CheckCheck size={26} color={colors.primaryText} />}
                     title={t('inbox.caughtUpTitle')}
                     body={t('inbox.caughtUpBody')}
                     action={t('inbox.seeAll')}
@@ -835,7 +835,7 @@ function InboxBody() {
                   />
                 ) : (
                   <EmptyState
-                    icon={<MessageCircle size={26} color="#fff" />}
+                    icon={<MessageCircle size={26} color={colors.primaryText} />}
                     title={results ? t('inbox.noResults') : t('inbox.empty')}
                     body={results ? undefined : t('inbox.emptyBody')}
                   />
