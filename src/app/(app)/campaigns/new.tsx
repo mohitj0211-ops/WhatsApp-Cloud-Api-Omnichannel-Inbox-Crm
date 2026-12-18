@@ -1252,6 +1252,17 @@ function NewCampaign() {
       {cur.key === 'review' ? (
         <View style={{ gap: 16 }}>
           <StepIntro title={t('wiz.reviewTitle')} hint={t('wiz.reviewHint')} />
+          <View style={[styles.plain, { backgroundColor: colors.primarySoft, borderRadius: radius.lg }]}>
+            <Text variant="bodyStrong" style={{ lineHeight: 22 }}>
+              {t('wiz.plainSummary', {
+                defaultValue: 'You are sending “{{template}}” to {{who}}, {{when}}.',
+                template: template?.name ?? t('wiz.template'),
+                who: [audienceLabel, countLabel].filter(Boolean).join(', ') || t('wiz.who'),
+                when: (whenLabel || '').charAt(0).toLowerCase() + (whenLabel || '').slice(1),
+              })}
+            </Text>
+            <Text variant="caption" tone="muted">{t('wiz.plainSummaryHint', { defaultValue: 'Check the preview. Tap any line below to change it.' })}</Text>
+          </View>
           {overview}
           {blocker ? (
             <Row gap={8} style={[styles.warn, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
@@ -1320,7 +1331,7 @@ function NewCampaign() {
         {last ? (
           <Button
             title={busy ?? (when === 'draft' ? t('camp.saveDraft') : broadcastsEnabled() && repeat === 'off' ? t('bc.setUp') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'))}
-            icon={<Send size={18} color="#fff" />}
+            icon={<Send size={18} color={colors.onPrimary} />}
             loading={!!busy}
             disabled={!!busy || !!blocker}
             onPress={() => void submit()}
@@ -1369,9 +1380,7 @@ function NewCampaign() {
             <Card style={{ flex: 1, minWidth: 0, gap: 16, padding: 24 }}>{content}</Card>
             {cur.key === 'message' || cur.key === 'review' ? (
               <View style={[styles.side, Platform.OS === 'web' ? ({ position: 'sticky', top: 12 } as object) : null]}>
-                <Text variant="micro" tone="faint">
-                  {t('wiz.livePreview')}
-                </Text>
+                <Text variant="bodyStrong">{t('wiz.livePreview')}</Text>
                 {previewCard}
                 <Card style={{ gap: 4, paddingVertical: 8 }}>{summary}</Card>
               </View>
@@ -1478,12 +1487,10 @@ function StepRail({
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
-  const icons = [Megaphone, Users, MessageSquareText, Save];
   return (
     <View style={[{ width: 230, gap: 10 }, sticky ? ({ position: 'sticky', top: 12 } as object) : null]}>
       <View style={{ gap: 4 }}>
         {steps.map((st, i) => {
-          const Icon = icons[i] ?? FileText;
           const on = i === current;
           const can = reachable(i);
           return (
@@ -1496,20 +1503,23 @@ function StepRail({
                 { borderRadius: radius.md, backgroundColor: on ? colors.primarySoft : (p as { hovered?: boolean }).hovered && can ? colors.surfaceAlt : 'transparent', opacity: can || on ? 1 : 0.5 },
               ]}
             >
-              <Icon size={18} color={on ? colors.primary : colors.textMuted} />
-              <Text variant="body" style={{ flex: 1, fontWeight: on ? '800' : '600', color: on ? colors.primary : colors.text }} numberOfLines={1}>
+              <View style={[styles.railNum, { backgroundColor: st.ok && i < current ? colors.success : on ? colors.primary : colors.surfaceAlt }]}>
+                {st.ok && i < current ? <Check size={14} color={colors.onPrimary} strokeWidth={3} /> : <Text variant="caption" weight="700" style={{ color: on ? colors.onPrimary : colors.textMuted }}>{i + 1}</Text>}
+              </View>
+              <Text variant="body" style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primaryText : colors.text }} numberOfLines={1}>
                 {st.label}
               </Text>
-              {st.ok && i < current ? <Check size={15} color={colors.success} strokeWidth={3} /> : null}
             </Pressable>
           );
         })}
       </View>
-      <View style={[styles.receivers, { borderRadius: radius.md, backgroundColor: colors.text }]}>
-        <Text variant="micro" style={{ color: colors.background, opacity: 0.7 }}>
-          {t('wiz.totalReceivers')}
-        </Text>
-        <Text style={{ color: colors.background, fontSize: 24, fontWeight: '900' }}>{receivers ?? '—'}</Text>
+      <View style={[styles.receivers, { borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}>
+        <Row gap={6}>
+          <Users size={15} color={colors.textMuted} />
+          <Text variant="caption" tone="muted">{t('wiz.totalReceivers')}</Text>
+        </Row>
+        <Text variant="h1" style={{ fontVariant: ['tabular-nums'] }}>{receivers ?? '—'}</Text>
+        {receivers == null ? <Text variant="micro" tone="faint">{t('wiz.receiversHint', { defaultValue: 'Shows once you choose who gets it.' })}</Text> : null}
       </View>
     </View>
   );
@@ -1638,7 +1648,9 @@ const AUDIENCE_ICON: Record<Tile, typeof Users> = {
 
 const styles = StyleSheet.create({
   railItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 },
-  receivers: { padding: 14, gap: 2 },
+  receivers: { padding: 14, gap: 4 },
+  railNum: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  plain: { padding: 14, gap: 6 },
   allWarn: { padding: 12, gap: 4, borderWidth: 1 },
   optOut: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
