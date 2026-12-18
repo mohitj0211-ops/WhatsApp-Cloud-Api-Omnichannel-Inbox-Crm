@@ -117,7 +117,7 @@ export function FloatingTabBar() {
                 <Icon size={22} color={focused ? colors.primary : colors.textMuted} strokeWidth={focused ? 2.3 : 1.9} />
                 {name === 'inbox' && unread > 0 ? (
                   <View style={[styles.badge, { backgroundColor: colors.signal, borderColor: colors.tabBar }]}>
-                    <Text style={{ color: '#1F1300', fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>
+                    <Text style={{ color: colors.onSignal, fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>
                   </View>
                 ) : null}
               </View>

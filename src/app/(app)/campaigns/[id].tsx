@@ -258,7 +258,7 @@ function CampaignScreen() {
           ) : null}
           {camp.status === 'pending' && can.send ? (
             <View style={{ gap: 8, marginTop: 4 }}>
-              <Button title={t('camp.sendNow')} icon={<Send size={18} color="#fff" />} loading={busy === 'send'} onPress={() => void sendNow()} />
+              <Button title={t('camp.sendNow')} icon={<Send size={18} color={colors.onPrimary} />} loading={busy === 'send'} onPress={() => void sendNow()} />
               <Button
                 variant="secondary"
                 title={camp.scheduledAt ? t('camp.reschedule') : t('camp.schedule')}

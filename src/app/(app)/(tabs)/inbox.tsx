@@ -981,7 +981,7 @@ function InboxBody() {
                     {x.hint}
                   </Text>
                 </View>
-                {x.n ? <Chip small label={String(x.n)} selected onPress={x.on} /> : null}
+                {x.n ? <Chip small label={String(x.n)} selected /> : null}
               </Pressable>
             ))}
             {advCount || MORE_VIEWS.includes(filter) || range !== 'all' || chans.length ? (

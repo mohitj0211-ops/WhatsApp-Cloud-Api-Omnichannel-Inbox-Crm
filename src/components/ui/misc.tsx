@@ -46,7 +46,7 @@ export function EmptyState({
 }) {
   const { colors } = useTheme();
   // A calm tile in the soft main colour; the icon takes the main colour whatever the caller passed.
-  const tinted = isValidElement(icon) ? cloneElement(icon as ReactElement<{ color?: string; size?: number }>, { color: colors.primary, size: 28 }) : icon;
+  const tinted = isValidElement(icon) ? cloneElement(icon as ReactElement<{ color?: string; size?: number }>, { color: colors.primaryText, size: 28 }) : icon;
   return (
     <View style={styles.empty}>
       {icon ? <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>{tinted}</View> : null}

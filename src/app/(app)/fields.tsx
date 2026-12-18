@@ -100,36 +100,39 @@ export default function FieldsScreen() {
                   const isOpen = open === f.slug;
                   return (
                     <View key={f.slug} style={i > 0 ? [styles.divider, { borderTopColor: colors.border }] : undefined}>
-                      <Pressable
-                        onPress={() => setOpen(isOpen ? null : f.slug)}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: isOpen }}
-                        accessibilityHint={t('fields.showValuesHint', { defaultValue: 'Shows how many contacts have each value' })}
-                        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-                          styles.fieldRow,
-                          { backgroundColor: isOpen ? colors.surfaceAlt : pressed || hovered ? colors.surfaceAlt : 'transparent' },
-                        ]}
-                      >
-                        <View style={{ flex: 1, gap: 6 }}>
-                          <Text variant="bodyStrong" numberOfLines={1}>
-                            {fieldLabel(f)}
-                          </Text>
-                          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                            <Meta text={t(`fields.type.${f.dataType}`, { defaultValue: f.dataType })} />
-                            {hasOptions(f.dataType) ? <Meta text={`${dropdownOptions(f).length} ${t('fields.options')}`} /> : null}
-                            {f.showAsLabel ? <Meta text={t('fields.label')} tone="primary" /> : null}
-                          </Row>
-                        </View>
-                        {isOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Pressable
+                          onPress={() => setOpen(isOpen ? null : f.slug)}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: isOpen }}
+                          accessibilityHint={t('fields.showValuesHint', { defaultValue: 'Shows how many contacts have each value' })}
+                          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                            styles.fieldRow,
+                            { flex: 1 },
+                            { backgroundColor: isOpen ? colors.surfaceAlt : pressed || hovered ? colors.surfaceAlt : 'transparent' },
+                          ]}
+                        >
+                          <View style={{ flex: 1, gap: 6 }}>
+                            <Text variant="bodyStrong" numberOfLines={1}>
+                              {fieldLabel(f)}
+                            </Text>
+                            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                              <Meta text={t(`fields.type.${f.dataType}`, { defaultValue: f.dataType })} />
+                              {hasOptions(f.dataType) ? <Meta text={`${dropdownOptions(f).length} ${t('fields.options')}`} /> : null}
+                              {f.showAsLabel ? <Meta text={t('fields.label')} tone="primary" /> : null}
+                            </Row>
+                          </View>
+                          {isOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+                        </Pressable>
                         <Pressable
                           onPress={() => setEditing(f)}
                           hitSlop={8}
                           {...iconButton(`${t('common.edit')} ${fieldLabel(f)}`)}
-                          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editBtn, { backgroundColor: hovered ? colors.surfacePressed : 'transparent' }]}
+                          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editBtn, { marginEnd: 8 }, { backgroundColor: hovered ? colors.surfacePressed : 'transparent' }]}
                         >
                           <Pencil size={16} color={colors.textMuted} />
                         </Pressable>
-                      </Pressable>
+                      </View>
                       {isOpen ? <FieldValues field={f} /> : null}
                     </View>
                   );
