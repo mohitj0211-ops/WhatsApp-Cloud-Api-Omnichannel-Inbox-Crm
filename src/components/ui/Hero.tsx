@@ -154,13 +154,13 @@ export function HeroButton({
         showText && styles.heroBtnText,
         // Desktop's flat header: dark buttons (their icons are white), the main one white with a border.
         desktop
-          ? { backgroundColor: primary ? colors.surface : '#24324F', borderWidth: primary ? 1 : 0, borderColor: colors.primary, height: 34, opacity: pressed ? 0.7 : 1 }
+          ? { backgroundColor: primary ? colors.surface : colors.primaryStrong, borderWidth: primary ? 1 : 0, borderColor: colors.primaryText, height: 34, opacity: pressed ? 0.7 : 1 }
           : { backgroundColor: primary ? '#FFFFFF' : colors.heroGlass, opacity: pressed ? 0.7 : 1 },
       ]}
     >
       {children}
       {showText ? (
-        <Text variant="caption" style={{ color: primary ? colors.primary : '#FFFFFF', fontWeight: '800' }} numberOfLines={1}>
+        <Text variant="caption" style={{ color: primary ? (desktop ? colors.primaryText : colors.primary) : colors.onHero, fontWeight: '800' }} numberOfLines={1}>
           {label}
         </Text>
       ) : null}

@@ -135,3 +135,6 @@ Proposed Settings → Team page (plain words):
 4. Remove a teammate = switch them Off first (keeps their chat history); full delete behind a confirm.
 5. Skip the magic sign-in link in the app (safety: it signs in as that person).
 Open questions for Mohit: (a) copied temporary password OK? (b) which ready-made roles to offer? (c) owner-only page, or managers too?
+
+### Dark-mode shell contrast check (19 Dec, lead)
+Checked against WCAG AA in dark mode: page/card text 16.9 and 8.6, rail labels 9.0 (6.9 on the active item), header white 12.5 and muted 6.3, toast 15.3, low-wallet strip (marigold on soft) 8.0 / danger 5.6, tab-bar labels 8.6, inverted badge 9.8. Fixed: faint text lifted to #80928B (4.8 on raised cards, was 4.1); toast status icons now sit on a page-coloured disc (danger icon was 2.8 on white); tab bar's open-section icon and the desktop header's main button text use primaryText; desktop header's secondary buttons use primaryStrong instead of an off-palette navy; Get started ticks use onStatus (white on the light dark-mode green was 1.9).

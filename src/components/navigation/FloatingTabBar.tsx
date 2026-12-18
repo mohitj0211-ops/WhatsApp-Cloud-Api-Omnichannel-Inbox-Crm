@@ -114,7 +114,7 @@ export function FloatingTabBar() {
             >
               {/* The open section sits on a soft pill, so it is clear at a glance where you are. */}
               <View style={[styles.pill, focused ? { backgroundColor: colors.primarySoft } : null]}>
-                <Icon size={22} color={focused ? colors.primary : colors.textMuted} strokeWidth={focused ? 2.3 : 1.9} />
+                <Icon size={22} color={focused ? colors.primaryText : colors.textMuted} strokeWidth={focused ? 2.3 : 1.9} />
                 {name === 'inbox' && unread > 0 ? (
                   <View style={[styles.badge, { backgroundColor: colors.signal, borderColor: colors.tabBar }]}>
                     <Text style={{ color: colors.onSignal, fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>

@@ -59,7 +59,7 @@ export const buildColors = (scheme: ColorScheme) => {
     text: dark ? '#EEF4F1' : '#0F1F1B',
     textMuted: dark ? '#A9BAB3' : '#4F625C',
     /** Hints and timestamps: still at least 4.5:1 on cards and the canvas. */
-    textFaint: dark ? '#74867F' : '#62736D',
+    textFaint: dark ? '#80928B' : '#62736D',
     /**
      * Pine: the main action colour (an account colour replaces it). It is a fill first:
      * white text on it is at least 4.5:1 in both themes. For small text and links on

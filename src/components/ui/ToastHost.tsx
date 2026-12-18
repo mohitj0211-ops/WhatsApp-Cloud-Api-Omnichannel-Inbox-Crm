@@ -30,7 +30,8 @@ export function ToastHost() {
 
   if (!text) return null;
   const Icon = tone === 'success' ? CheckCircle2 : tone === 'danger' ? XCircle : Info;
-  const iconColor = tone === 'success' ? colors.primary : tone === 'danger' ? colors.danger : colors.onToast;
+  // The toast is an inverted surface; its icon sits on a small page-coloured disc so status colours keep their contrast in both themes.
+  const iconColor = tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : colors.onToast;
   return (
     <View pointerEvents="box-none" style={styles.wrap}>
       <Animated.View
@@ -43,7 +44,7 @@ export function ToastHost() {
           accessibilityHint="Tap to close"
           style={[styles.toast, shadow.floating, { backgroundColor: colors.toast }]}
         >
-          <View style={[styles.icon, { backgroundColor: tone === 'info' ? 'transparent' : '#FFFFFF' }]}>
+          <View style={[styles.icon, { backgroundColor: tone === 'info' ? 'transparent' : colors.surface }]}>
             <Icon size={18} color={tone === 'info' ? colors.onToast : iconColor} strokeWidth={2.25} />
           </View>
           <View style={{ flexShrink: 1 }}>

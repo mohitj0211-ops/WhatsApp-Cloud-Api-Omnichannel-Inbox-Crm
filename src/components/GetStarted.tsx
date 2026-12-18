@@ -73,7 +73,7 @@ export function GetStarted() {
             style={({ pressed }) => [styles.row, { borderTopColor: colors.border, borderTopWidth: k ? StyleSheet.hairlineWidth : 0, borderRadius: radius.sm }, pressed && { backgroundColor: colors.surfaceAlt }]}
           >
             <View style={[styles.tick, i.done ? { backgroundColor: colors.success, borderColor: colors.success } : { borderColor: colors.borderStrong }]}>
-              {i.done ? <Check size={13} color={colors.onPrimary} strokeWidth={3} /> : null}
+              {i.done ? <Check size={13} color={colors.onStatus} strokeWidth={3} /> : null}
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <Text variant="bodyStrong" tone={i.done ? 'muted' : 'default'} style={i.done ? { textDecorationLine: 'line-through' } : null}>
