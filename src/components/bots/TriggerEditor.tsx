@@ -157,7 +157,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           {t.repeat === 'monthly' ? <Box value={String(t.dom ?? 1)} placeholder="Day of the month (1 to 28)" onChangeText={(v) => onChange({ ...t, dom: Math.max(1, Math.min(28, parseInt(v.replace(/\D/g, ''), 10) || 1)) })} /> : null}
           {t.repeat === 'once' ? <Box value={t.date ?? ''} placeholder="Date, e.g. 2026-12-25" onChangeText={(v) => onChange({ ...t, date: v.trim() })} /> : null}
           <Box value={t.time ?? '10:00'} placeholder="Time of day, e.g. 10:00 (India time)" onChangeText={(v) => onChange({ ...t, time: v.trim() })} />
-          <Text variant="micro" weight="700" tone="muted">WHO GETS IT</Text>
+          <Text variant="micro" weight="700" tone="muted">Who gets it</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {([['numbers', 'These numbers'], ['field', 'Contacts with a saved field'], ['recent', 'Wrote in the last 24 hours']] as const).map(([x, l]) => <Pill key={x} on={(t.audience ?? 'numbers') === x} label={l} onPress={() => onChange({ ...t, audience: x })} />)}
           </View>

@@ -808,7 +808,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
               if (!rows.length) return <Text variant="micro" tone="muted" numberOfLines={8}>{wtest.response}</Text>;
               return (
                 <View style={{ gap: 4 }}>
-                  <Text variant="micro" weight="700" tone="muted">TAP A VALUE TO SAVE IT AS A FIELD</Text>
+                  <Text variant="micro" weight="700" tone="muted">Tap a value to save it as a field</Text>
                   {rows.map((r) => {
                     const mapped = (a.responseMap ?? []).find((m) => m.path === r.path);
                     return (
@@ -830,7 +830,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
         ) : null}
         {!more ? <><Hint>Sends the contact’s number, name and every saved field as JSON. Connect “If it failed” to handle errors.</Hint><AddLink label="Headers, custom body, save the reply" onPress={() => setMore(true)} /></> : (
           <>
-            <Text variant="caption" weight="700" tone="muted">HEADERS</Text>
+            <Text variant="caption" weight="700" tone="muted">Headers</Text>
             {(a.headers ?? []).map((h, i) => (
               <Row key={i}>
                 <Box value={h.k} placeholder="Name, e.g. Authorization" style={{ flex: 1 }} onChangeText={(k) => onChange({ ...a, headers: (a.headers ?? []).map((x, j) => (j === i ? { ...x, k } : x)) })} />
@@ -842,7 +842,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
             <Text variant="caption" weight="700" tone="muted">BODY</Text>
             <Chips value={a.bodyMode ?? 'all'} options={[['all', 'All fields (automatic)'], ['custom', 'Custom JSON']]} onChange={(m) => onChange({ ...a, bodyMode: m as 'all', body: a.body ?? '{\n  "phone": "{{number}}",\n  "name": "{{name}}"\n}' })} />
             {a.bodyMode === 'custom' ? <TextWithFields value={a.body ?? ''} placeholder='{"phone": "{{number}}"}' fields={fields} onChange={(body) => onChange({ ...a, body })} /> : null}
-            <Text variant="caption" weight="700" tone="muted">SAVE FROM THE REPLY</Text>
+            <Text variant="caption" weight="700" tone="muted">Save from the reply</Text>
             {(a.responseMap ?? []).map((m, i) => (
               <Row key={i}>
                 <Box value={m.path} placeholder="Reply path, e.g. data.id" style={{ flex: 1 }} onChangeText={(path) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, path } : x)) })} />
@@ -926,7 +926,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
           </>
         ) : (
           <>
-            <Text variant="caption" weight="700" tone="muted">COLUMNS</Text>
+            <Text variant="caption" weight="700" tone="muted">Columns</Text>
             {a.columns.map((c, i) => (
               <Row key={i}>
                 <Box value={c.col} placeholder="Column" style={{ width: 110 }} onChangeText={(col) => onChange({ ...a, columns: a.columns.map((x, j) => (j === i ? { ...x, col } : x)) })} />
@@ -1048,7 +1048,7 @@ function Section({ title, right, children }: { title: string; right?: ReactNode;
   return (
     <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Row>
-        <Text variant="caption" weight="700" style={{ flex: 1, textTransform: 'uppercase', letterSpacing: 0.4, color: colors.textMuted }}>{title}</Text>
+        <Text variant="caption" weight="700" style={{ flex: 1, color: colors.textMuted }}>{title}</Text>
         {right}
       </Row>
       {children}
@@ -1088,7 +1088,7 @@ export function TextWithFields({ value, placeholder, fields, onChange }: { value
   const shown = items.filter((d) => !needle || `${d.field} ${d.label} ${d.source}`.toLowerCase().includes(needle));
   const groups: { title: string; rows: DataItem[] }[] = [];
   for (const d of shown) {
-    const title = d.group === 'contact' ? 'ABOUT THE CONTACT' : d.group === 'trigger' ? `FROM THE TRIGGER · ${d.source.toUpperCase()}` : `FROM STEP · ${d.source.toUpperCase()}`;
+    const title = d.group === 'contact' ? 'About the contact' : d.group === 'trigger' ? `From the trigger: ${d.source}` : `From step: ${d.source}`;
     const g = groups.find((x) => x.title === title);
     if (g) g.rows.push(d); else groups.push({ title, rows: [d] });
   }

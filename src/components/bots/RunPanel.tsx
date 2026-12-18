@@ -123,9 +123,9 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
             </View>
             <View>
               <Pressable disabled={busy || !q.data?.botExists} onPress={() => setMenu((m) => !m)} style={[styles.btn, { backgroundColor: colors.primary, opacity: busy || !q.data?.botExists ? 0.5 : 1 }]}>
-                <RotateCcw size={14} color="#fff" />
-                <Text variant="caption" weight="700" style={{ color: '#fff' }}>{busy ? 'Re-running…' : 'Re-run'}</Text>
-                <ChevronDown size={14} color="#fff" />
+                <RotateCcw size={14} color={colors.onPrimary} />
+                <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Re-running…' : 'Re-run'}</Text>
+                <ChevronDown size={14} color={colors.onPrimary} />
               </Pressable>
               {menu ? (
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>

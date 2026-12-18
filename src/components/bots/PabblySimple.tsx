@@ -151,7 +151,7 @@ export function PabblyAction({ a, fields, onChange, testing, onTest, result }: {
             <Hint>Tap anything to send it. Data from earlier steps shows up here once those steps are connected before this one.</Hint>
             {groups.map((g) => (
               <View key={g.title} style={{ gap: 4 }}>
-                <Text variant="micro" weight="700" tone="muted" style={{ textTransform: 'uppercase' }}>{g.title}</Text>
+                <Text variant="micro" weight="700" tone="muted">{g.title}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {g.rows.map((d) => <Pill key={d.source + d.field} label={d.sample ? `${d.label} · ${d.sample.slice(0, 18)}` : d.label} onPress={() => addData(d.field, d.label)} />)}
                 </View>

@@ -42,7 +42,7 @@ export function AiSettingsCard({ channelId }: { channelId: string }) {
   return (
     <Card>
       <View style={{ gap: 8 }}>
-        <Text variant="micro" weight="700" tone="muted">AI ASSISTANT</Text>
+        <Text variant="micro" weight="700" tone="muted">AI assistant</Text>
         <Text variant="caption" tone="muted">Used by the “AI reply” step in a bot. Pick a provider and paste its API key once. The key is stored on the server and is never shown again.</Text>
         <Chips value={f.provider ?? ''} options={PROVIDERS} onChange={(provider) => setF({ ...f, provider: provider as AiSettings['provider'] })} />
         <TextInput value={f.model ?? ''} onChangeText={(model) => setF({ ...f, model })} placeholder={`Model (leave empty for ${d?.defaults?.[f.provider ?? ''] ?? 'the default'})`} placeholderTextColor={colors.textFaint} style={style} autoCapitalize="none" autoComplete="off" />

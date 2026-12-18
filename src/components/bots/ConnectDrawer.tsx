@@ -71,7 +71,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
             <ChevronLeft size={16} color={colors.primary} /><Text variant="caption" tone="primary" weight="700">All apps</Text>
           </Pressable>
           <View style={[styles.box, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-            <Text variant="micro" weight="700" tone="muted">WHAT YOU CAN DO WITH IT</Text>
+            <Text variant="micro" weight="700" tone="muted">What you can do with it</Text>
             {app.events.map((e) => (
               <View key={e.label} style={{ gap: 1 }}>
                 <Text variant="caption" weight="700">{e.label}</Text>

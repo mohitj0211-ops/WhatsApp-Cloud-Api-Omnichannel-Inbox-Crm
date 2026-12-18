@@ -66,7 +66,7 @@ export function StepPicker({
             ) : null}
             {onExisting && Object.keys(flow.steps).length > 1 ? (
               <View style={{ gap: 6 }}>
-                <Text variant="caption" weight="700" tone="muted">OR CONNECT TO AN EXISTING STEP</Text>
+                <Text variant="caption" weight="700" tone="muted">Or connect to an existing step</Text>
                 <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                   <Search size={15} color={colors.textMuted} />
                   <TextInput value={q} onChangeText={setQ} placeholder="Search steps" placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, paddingVertical: 8, fontSize: 14 }} />
