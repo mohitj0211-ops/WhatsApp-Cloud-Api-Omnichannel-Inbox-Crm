@@ -46,44 +46,55 @@ export const buildColors = (scheme: ColorScheme) => {
   const dark = scheme === 'dark';
   return {
     scheme,
-    /** App canvas: a quiet neutral, never pure white; in dark, a deep navy so cards stand out. */
-    background: dark ? '#0B1020' : '#F6F6F8',
+    /** App canvas: a cool, faintly green-tinted neutral; in dark, deep pine-black. See docs/design-direction.md. */
+    background: dark ? '#0A1311' : '#F4F6F5',
     /** Cards, sheets, inputs. */
-    surface: dark ? '#141B2D' : '#FFFFFF',
+    surface: dark ? '#111C19' : '#FFFFFF',
     /** Inset fill: inputs, chips, secondary buttons. */
-    surfaceAlt: dark ? '#1C2438' : '#F1F1F4',
+    surfaceAlt: dark ? '#18251F' : '#EDF1EF',
     /** Pressed / hover fill. */
-    surfacePressed: dark ? '#26304A' : '#E8E8EC',
-    border: dark ? '#2C3652' : '#E7E7EC',
-    borderStrong: dark ? '#3D4A6B' : '#D4D4DB',
-    text: dark ? '#F3F6FC' : '#0E0E11',
-    textMuted: dark ? '#B4BED3' : '#5F5F6B',
-    textFaint: dark ? '#8E99B2' : '#9A9AA6',
-    primary: dark ? '#3F7DF5' : '#0050C8',
-    primaryStrong: dark ? '#2C66D9' : '#003C9E',
-    primarySoft: dark ? '#17284D' : '#E8F0FF',
+    surfacePressed: dark ? '#213129' : '#E2E8E5',
+    border: dark ? '#22312C' : '#E1E7E4',
+    borderStrong: dark ? '#33463F' : '#C9D3CE',
+    text: dark ? '#EEF4F1' : '#0F1F1B',
+    textMuted: dark ? '#A9BAB3' : '#4F625C',
+    textFaint: dark ? '#74867F' : '#8A9A94',
+    /** Pine: the main action colour (an account colour replaces it). */
+    primary: dark ? '#2BB38C' : '#0B7A5E',
+    primaryStrong: dark ? '#4CCBA4' : '#075C47',
+    primarySoft: dark ? '#0F2C24' : '#E3F3EC',
     onPrimary: '#FFFFFF',
-    success: dark ? '#3DDC97' : '#059669',
-    successSoft: dark ? '#103126' : '#E8F7F0',
-    warning: dark ? '#FBBF24' : '#D97706',
-    warningSoft: dark ? '#33280F' : '#FEF5E6',
-    danger: dark ? '#F87171' : '#DC2626',
-    dangerSoft: dark ? '#3A1C22' : '#FDEDED',
-    accent: dark ? '#B99BFF' : '#9333EA',
-    accentSoft: dark ? '#261D45' : '#F5EDFE',
+    /** Marigold: only for "needs you" (unread, waiting, low balance). Never a button. */
+    signal: dark ? '#F5B23D' : '#E8920C',
+    signalSoft: dark ? '#33260C' : '#FFF3DD',
+    success: dark ? '#3DD68C' : '#0E8A4F',
+    successSoft: dark ? '#0F2D1E' : '#E4F5EA',
+    warning: dark ? '#FBBF24' : '#B45309',
+    warningSoft: dark ? '#33280F' : '#FEF4E2',
+    danger: dark ? '#F87171' : '#D92D20',
+    dangerSoft: dark ? '#3A1C1F' : '#FDECEA',
+    accent: dark ? '#B99BFF' : '#7C3AED',
+    accentSoft: dark ? '#261D45' : '#F3EEFE',
     whatsapp: '#25D366',
     whatsappSoft: dark ? '#103126' : '#E8F8EE',
     sms: dark ? '#2DD4BF' : '#0D9488',
     smsSoft: dark ? '#0F2F33' : '#E6F6F4',
-    overlay: dark ? 'rgba(2,6,18,0.72)' : 'rgba(10,10,15,0.45)',
-    skeleton: dark ? '#1C2438' : '#EDEDF1',
-    tabBar: dark ? '#141B2D' : '#FFFFFF',
-    /** Header: the WA Starbuz night sky, deep ink into royal blue. High contrast for white text. */
-    heroFrom: dark ? '#020B24' : '#03102E',
-    heroTo: dark ? '#062A72' : '#073488',
+    overlay: dark ? 'rgba(2,8,6,0.72)' : 'rgba(8,20,16,0.42)',
+    skeleton: dark ? '#18251F' : '#E9EEEC',
+    tabBar: dark ? '#111C19' : '#FFFFFF',
+    /** Desktop menu rail: deep pine ink. */
+    rail: dark ? '#07130F' : '#0C2A23',
+    railText: 'rgba(255,255,255,0.68)',
+    railActive: 'rgba(255,255,255,0.14)',
+    /** Header: deep pine into green. High contrast for white text. */
+    heroFrom: dark ? '#05110D' : '#0A2620',
+    heroTo: dark ? '#0B3B2F' : '#0E5A46',
     onHero: '#FFFFFF',
-    onHeroMuted: 'rgba(255,255,255,0.64)',
+    onHeroMuted: 'rgba(255,255,255,0.66)',
     heroGlass: 'rgba(255,255,255,0.10)',
+    /** Toasts: an inverted surface so they read over any page. */
+    toast: dark ? '#EEF4F1' : '#10231E',
+    onToast: dark ? '#0F1F1B' : '#FFFFFF',
   } as const;
 };
 
@@ -103,6 +114,7 @@ export const spacing = {
   huge: 48,
 } as const;
 
+/** Radius has hierarchy: controls 12, cards 16, sheets 22, chips and badges pill. */
 export const radius = {
   xs: 6,
   sm: 10,
@@ -113,17 +125,17 @@ export const radius = {
 } as const;
 
 /**
- * Inter, loaded in the root layout. Android picks the face by family name, not
+ * Figtree, loaded in the root layout: friendly, very legible at small sizes, clear numerals. Android picks the face by family name, not
  * by `fontWeight`, so `Text` maps each weight to its family.
  */
 export const fonts = {
-  light: 'Inter_300Light',
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-  extrabold: 'Inter_800ExtraBold',
-  black: 'Inter_900Black',
+  light: 'Figtree_300Light',
+  regular: 'Figtree_400Regular',
+  medium: 'Figtree_500Medium',
+  semibold: 'Figtree_600SemiBold',
+  bold: 'Figtree_700Bold',
+  extrabold: 'Figtree_800ExtraBold',
+  black: 'Figtree_900Black',
 } as const;
 
 export const fontForWeight = (w?: string | number): string => {
@@ -132,31 +144,33 @@ export const fontForWeight = (w?: string | number): string => {
 };
 
 export const typography = {
-  display: { fontSize: 32, lineHeight: 38, fontWeight: '700' as const, letterSpacing: -0.9 },
-  h1: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const, letterSpacing: -0.6 },
-  h2: { fontSize: 19, lineHeight: 25, fontWeight: '600' as const, letterSpacing: -0.3 },
-  h3: { fontSize: 16, lineHeight: 22, fontWeight: '600' as const, letterSpacing: -0.15 },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const, letterSpacing: -0.1 },
-  bodyStrong: { fontSize: 15, lineHeight: 22, fontWeight: '500' as const, letterSpacing: -0.1 },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' as const },
-  micro: { fontSize: 11, lineHeight: 14, fontWeight: '600' as const, letterSpacing: 0.4 },
-  mono: { fontSize: 15, lineHeight: 20, fontWeight: '500' as const, fontVariant: ['tabular-nums'] as const },
+  display: { fontSize: 30, lineHeight: 36, fontWeight: '800' as const, letterSpacing: -0.8 },
+  h1: { fontSize: 24, lineHeight: 30, fontWeight: '700' as const, letterSpacing: -0.5 },
+  h2: { fontSize: 18, lineHeight: 24, fontWeight: '700' as const, letterSpacing: -0.25 },
+  h3: { fontSize: 16, lineHeight: 22, fontWeight: '600' as const, letterSpacing: -0.1 },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const, letterSpacing: 0 },
+  bodyStrong: { fontSize: 15, lineHeight: 22, fontWeight: '600' as const, letterSpacing: 0 },
+  caption: { fontSize: 13, lineHeight: 18, fontWeight: '500' as const, letterSpacing: 0 },
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: '600' as const, letterSpacing: 0.1 },
+  mono: { fontSize: 15, lineHeight: 20, fontWeight: '600' as const, fontVariant: ['tabular-nums'] as const },
 } as const;
 
 export const shadow = {
+  /** Cards are flat with a hairline border; this is a whisper, not a drop shadow. */
   card: {
-    shadowColor: '#0A0A14',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowColor: '#0B2A22',
+    shadowOpacity: 0.035,
+    shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    elevation: 0,
   },
+  /** Only for things that float: menus, sheets, toasts, the open rail. */
   floating: {
-    shadowColor: '#0A0A14',
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    shadowColor: '#0B2A22',
+    shadowOpacity: 0.16,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
   },
 } as const;
 

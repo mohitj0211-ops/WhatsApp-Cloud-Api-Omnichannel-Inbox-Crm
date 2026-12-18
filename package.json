@@ -13,6 +13,7 @@
   "dependencies": {
     "@ab-ecosystem/cpaas": "^1.1.1",
     "@ab-ecosystem/sso": "^0.3.2",
+    "@expo-google-fonts/figtree": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.2",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-firebase/app": "^27.1.0",

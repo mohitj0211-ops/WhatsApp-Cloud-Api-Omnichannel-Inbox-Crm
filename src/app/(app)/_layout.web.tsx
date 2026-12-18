@@ -115,7 +115,7 @@ export default function AppLayoutWeb() {
     const active = isActive(pathname, i.match) && !(i === settings && claimed);
     return (
       <RailButton key={i.label} label={i.label} active={active} badge={i.match[0] === '/inbox' ? waiting : undefined} onPress={() => router.navigate(i.href)}>
-        <i.Icon size={20} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.66)'} />
+        <i.Icon size={20} strokeWidth={active ? 2.25 : 2} color={active ? '#FFFFFF' : colors.railText} />
       </RailButton>
     );
   };
@@ -163,8 +163,8 @@ export default function AppLayoutWeb() {
                     <View>
                       <i.Icon size={22} color={active ? colors.primary : colors.textMuted} />
                       {i.match[0] === '/inbox' && waiting > 0 ? (
-                        <View style={[styles.badge, { backgroundColor: colors.danger, borderColor: colors.surface }]}>
-                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{waiting > 99 ? '99+' : waiting}</Text>
+                        <View style={[styles.badge, { backgroundColor: colors.signal, borderColor: colors.surface }]}>
+                          <Text style={{ color: '#1F1300', fontSize: 10, fontWeight: '800' }}>{waiting > 99 ? '99+' : waiting}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -188,7 +188,7 @@ export default function AppLayoutWeb() {
         <View style={styles.railSlot}>
         <RailExpanded.Provider value={railOpen}>
         <View
-          style={[styles.rail, railOpen ? styles.railOpen : null]}
+          style={[styles.rail, { backgroundColor: colors.rail }, railOpen ? styles.railOpen : null]}
           {...({ onPointerEnter: () => railHover(true), onPointerLeave: () => railHover(false) } as object)}
         >
           <View style={{ alignItems: railOpen ? 'stretch' : 'center', gap: 8, paddingTop: 12, paddingHorizontal: railOpen ? 10 : 0 }}>
@@ -203,7 +203,7 @@ export default function AppLayoutWeb() {
             <AccountRailButton />
             {can.contacts ? (
               <RailButton label={t('common.search')} onPress={() => router.navigate('/(app)/search')}>
-                <Search size={20} color="rgba(255,255,255,0.66)" />
+                <Search size={20} color={colors.railText} />
               </RailButton>
             ) : null}
           </View>
@@ -213,7 +213,7 @@ export default function AppLayoutWeb() {
             {railGroup(marketing)}
             {railGroup([...setup, products])}
           </ScrollView>
-          <View style={[styles.railFooter, railOpen ? { alignItems: 'stretch', paddingHorizontal: 10 } : null]}>
+          <View style={[styles.railFooter, { backgroundColor: colors.rail }, railOpen ? { alignItems: 'stretch', paddingHorizontal: 10 } : null]}>
             {can.channels ? <RailWallet /> : null}
             {errorLog.data ? (
               <RailButton label="Errors" hint={errorsOpen ? `${errorsOpen} open` : 'All clear'} active={pathname === '/errors'} badge={errorsOpen} onPress={() => router.navigate('/(app)/errors' as Href)}>
@@ -251,15 +251,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     start: 0,
     width: 64,
-    backgroundColor: '#03164A',
     overflow: 'visible' as never,
     transitionProperty: 'width, box-shadow',
     transitionDuration: '160ms',
   } as never,
-  railOpen: { width: 232, boxShadow: '6px 0 24px rgba(3,22,74,0.35)' } as never,
+  railOpen: { width: 232, boxShadow: '8px 0 28px rgba(4,20,15,0.32)' } as never,
   railRule: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 6 },
   // Opaque and above the list: the list scrolls under it (its overflow stays visible for the hover tips).
-  railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, backgroundColor: '#03164A', zIndex: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
+  railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, zIndex: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   brand: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },
   search: {
     flexDirection: 'row',

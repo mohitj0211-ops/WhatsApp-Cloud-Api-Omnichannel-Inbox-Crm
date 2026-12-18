@@ -28,7 +28,7 @@ export function Chip({ label, selected, tone = 'neutral', icon, onPress, style, 
     warning: { bg: colors.warningSoft, fg: colors.warning },
     danger: { bg: colors.dangerSoft, fg: colors.danger },
     accent: { bg: colors.accentSoft, fg: colors.accent },
-    whatsapp: { bg: colors.whatsappSoft, fg: '#128C7E' },
+    whatsapp: { bg: colors.whatsappSoft, fg: colors.scheme === 'dark' ? '#4ADE80' : '#0E6B4F' },
   };
   let { bg, fg } = tones[tone];
   if (color) {
@@ -56,16 +56,17 @@ export function Chip({ label, selected, tone = 'neutral', icon, onPress, style, 
         {
           backgroundColor: bg,
           borderColor: border,
-          borderRadius: small ? 8 : radius.sm,
-          paddingVertical: small ? 4 : 7,
-          paddingHorizontal: small ? 8 : 12,
-          opacity: pressed ? 0.8 : 1,
+          borderRadius: radius.pill,
+          paddingVertical: small ? 3 : 7,
+          paddingHorizontal: small ? 9 : 13,
+          opacity: pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.97 : 1 }],
         },
         style,
       ]}
     >
       {icon}
-      <Text variant={small ? 'micro' : 'caption'} style={{ color: fg, fontWeight: '500', letterSpacing: 0 }}>
+      <Text variant={small ? 'micro' : 'caption'} style={{ color: fg, fontWeight: selected ? '700' : '600', letterSpacing: 0 }}>
         {label}
       </Text>
     </Pressable>

@@ -17,7 +17,7 @@ export type Theme = {
 
 const ThemeContext = createContext<Theme | null>(null);
 
-/** Swaps the indigo accent for an account colour, tuned for light or dark. */
+/** Swaps the pine accent for an account colour, tuned for light or dark. */
 const themed = (base: Colors, scheme: ColorScheme, accent?: string): Colors => {
   if (!accent) return base;
   const dark = scheme === 'dark';
@@ -33,6 +33,8 @@ const themed = (base: Colors, scheme: ColorScheme, accent?: string): Colors => {
     surfaceAlt: dark ? shade(accent, 0.86) : shade(accent, -0.93),
     surfacePressed: dark ? shade(accent, 0.8) : shade(accent, -0.88),
     tabBar: dark ? shade(accent, 0.91) : base.tabBar,
+    // The desktop menu rail is the account colour at its deepest.
+    rail: dark ? shade(accent, 0.9) : shade(accent, 0.78),
     skeleton: dark ? shade(accent, 0.86) : shade(accent, -0.92),
   };
 };

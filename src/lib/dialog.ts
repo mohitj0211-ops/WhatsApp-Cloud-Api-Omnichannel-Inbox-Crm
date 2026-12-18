@@ -6,6 +6,8 @@
  */
 import { create } from 'zustand';
 
+import { toast, useToast } from './toast';
+
 export type DialogButton = { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void };
 export type DialogTone = 'info' | 'success' | 'warning' | 'danger';
 export type DialogRequest = { id: number; title: string; message?: string; buttons: DialogButton[]; tone: DialogTone; onDismiss?: () => void };
@@ -24,12 +26,25 @@ export const useDialogStore = create<DialogState>()((set) => ({
 const guessTone = (title: string): DialogTone =>
   /fail|error|could ?n.t|couldn|not |unable|invalid|denied|refused/i.test(title)
     ? 'danger'
-    : /sent|saved|done|added|scheduled|synced|success|cancelled|deleted|created/i.test(title)
+    : /sent|saved|done|added|scheduled|synced|success|cancelled|deleted|created|transferred|assigned|copied|updated|published|removed|archived|restored|connected/i.test(title)
       ? 'success'
       : 'info';
 
-export const showAlert = (title: string, message?: string, tone?: DialogTone): void =>
-  useDialogStore.getState().push({ title, message, tone: tone ?? guessTone(title), buttons: [{ text: 'OK' }] });
+/**
+ * A note for the person. Good news and short information ("Transferred to
+ * Pooja") become a toast that does not block the screen; problems, warnings and
+ * long explanations stay a card that needs an OK.
+ */
+export const showAlert = (title: string, message?: string, tone?: DialogTone): void => {
+  const t = tone ?? guessTone(title);
+  const short = !message || message.length <= 140;
+  const quiet = t === 'success' || (t === 'info' && !message);
+  if (quiet && short && useToast.getState().hosts > 0) {
+    toast(title, { tone: t === 'success' ? 'success' : 'info', detail: message });
+    return;
+  }
+  useDialogStore.getState().push({ title, message, tone: t, buttons: [{ text: 'OK' }] });
+};
 
 export type ConfirmOptions = {
   title: string;

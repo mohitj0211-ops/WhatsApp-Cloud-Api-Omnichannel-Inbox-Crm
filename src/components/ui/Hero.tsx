@@ -48,7 +48,7 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
               {left}
               <View style={{ flex: 1 }}>
                 {title ? (
-                  <Text variant="h2" style={{ color: colors.text, fontSize: 20 }} numberOfLines={1}>
+                  <Text variant="h1" style={{ color: colors.text, fontSize: 22, lineHeight: 28 }} numberOfLines={1}>
                     {title}
                   </Text>
                 ) : null}

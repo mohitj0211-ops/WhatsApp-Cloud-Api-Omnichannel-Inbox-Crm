@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from './Button';
@@ -47,11 +47,11 @@ export function EmptyState({
           <GradientDisc size={76}>{icon}</GradientDisc>
         </View>
       ) : null}
-      <Text variant="h3" center>
+      <Text variant="h2" center style={{ maxWidth: 360 }}>
         {title}
       </Text>
       {body ? (
-        <Text tone="muted" center style={{ maxWidth: 280 }}>
+        <Text tone="muted" center style={{ maxWidth: 340 }}>
           {body}
         </Text>
       ) : null}
@@ -74,16 +74,50 @@ export function Loading({ label }: { label?: string }) {
   );
 }
 
+/** One shared, gentle pulse for every placeholder on screen, so they breathe together. */
+const pulse = new Animated.Value(1);
+let pulsing = 0;
+let loop: Animated.CompositeAnimation | null = null;
+const startPulse = () => {
+  pulsing += 1;
+  if (loop) return;
+  loop = Animated.loop(
+    Animated.sequence([
+      Animated.timing(pulse, { toValue: 0.55, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]),
+  );
+  // Respect "reduce motion": placeholders then stay still.
+  void AccessibilityInfo.isReduceMotionEnabled()
+    .then((reduce) => {
+      if (!reduce && loop && pulsing > 0) loop.start();
+    })
+    .catch(() => loop?.start());
+};
+const stopPulse = () => {
+  pulsing = Math.max(0, pulsing - 1);
+  if (pulsing === 0 && loop) {
+    loop.stop();
+    loop = null;
+    pulse.setValue(1);
+  }
+};
+
 export function Skeleton({ h = 16, w = '100%', r = 8, style }: { h?: number; w?: number | `${number}%`; r?: number; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
+  useEffect(() => {
+    startPulse();
+    return stopPulse;
+  }, []);
   return (
-    <View
+    <Animated.View
       style={[
         {
           height: h,
           width: w,
           borderRadius: r,
           backgroundColor: colors.skeleton,
+          opacity: pulse,
         },
         style,
       ]}
@@ -141,10 +175,11 @@ export function IconButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: bg,
+          backgroundColor: pressed && tone === 'neutral' ? colors.surfacePressed : bg,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: pressed ? 0.7 : 1,
+          opacity: pressed && tone !== 'neutral' ? 0.75 : 1,
+          transform: [{ scale: pressed ? 0.95 : 1 }],
         },
         style,
       ]}
@@ -208,7 +243,7 @@ export function SegmentedControl<T extends string>({
               active && styles.segmentActive,
             ]}
           >
-            <Text variant="caption" tone={active ? 'default' : 'muted'}>
+            <Text variant="caption" tone={active ? 'default' : 'muted'} weight={active ? '700' : '500'}>
               {o.label}
             </Text>
           </Pressable>
@@ -243,8 +278,8 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', padding: 3 },
   segmentItem: { flex: 1, paddingVertical: 8, alignItems: 'center' },
   segmentActive: {
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
+    shadowColor: '#0B2A22',
+    shadowOpacity: 0.1,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,

@@ -84,7 +84,7 @@ export function Screen({
   // Desktop web: pages keep a readable width, centred (`wide` pages such as boards use it all).
   const cap = desktop && !wide ? [styles.cap, maxWidth ? { maxWidth } : null] : null;
   const body = (
-    <View style={[padded && styles.padded, styles.body, cap, style, !scroll && !footer && clear ? { paddingBottom: clear } : null]}>{children}</View>
+    <View style={[padded && styles.padded, padded && desktop && styles.paddedDesktop, styles.body, cap, style, !scroll && !footer && clear ? { paddingBottom: clear } : null]}>{children}</View>
   );
   return (
     <View
@@ -100,7 +100,7 @@ export function Screen({
       {hero && title ? (
         <Hero title={title} subtitle={subtitle} right={right} />
       ) : title || showBack || right ? (
-        <View style={[styles.header, cap]}>
+        <View style={[styles.header, desktop && styles.headerDesktop, cap]}>
           {showBack ? (
             <Pressable
               onPress={() => goBack()}
@@ -157,7 +157,7 @@ export function Screen({
             styles.footer,
             {
               paddingBottom: clear ? clear + 8 : Math.max(insets.bottom, 12),
-              backgroundColor: colors.background,
+              backgroundColor: colors.surface,
               borderTopColor: colors.border,
             },
           ]}
@@ -183,6 +183,8 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 14,
   },
+  headerDesktop: { paddingHorizontal: 24, paddingTop: 22, paddingBottom: 18 },
+  paddedDesktop: { paddingHorizontal: 24 },
   backBtnDesktop: { width: 36, height: 36, borderRadius: 10 },
   backBtn: {
     width: 40,

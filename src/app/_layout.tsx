@@ -1,7 +1,7 @@
 import { installGlobalErrorReporting, reportCrash, setReportContext } from '@/services/errorReport';
 import '@/polyfills';
 
-import { Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, Inter_900Black, useFonts } from '@expo-google-fonts/inter';
+import { Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold, Figtree_900Black, useFonts } from '@expo-google-fonts/figtree';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import * as Network from 'expo-network';
 import * as Notifications from 'expo-notifications';
@@ -216,7 +216,7 @@ export default function RootLayout() {
 
 function Root() {
   const { colors, scheme } = useTheme();
-  const [fontsReady, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, Inter_900Black });
+  const [fontsReady, fontError] = useFonts({ Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold, Figtree_900Black });
   const fontsDone = fontsReady || !!fontError;
   const status = useAuthStore((s) => s.status);
   const activeId = useAccountsStore((s) => s.activeId);
