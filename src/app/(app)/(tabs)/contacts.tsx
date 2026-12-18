@@ -28,6 +28,7 @@ import { allLeadsFor } from '@/services/crm/campaigns';
 import { countActiveFilters, type LeadFilter } from '@/lib/filters';
 import { P } from '@/lib/permissions';
 import { trashLead, type Lead } from '@/services/crm/leads';
+import { describeCrmError } from '@/services/crm/client';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useCan, useCanAny } from '@/stores/auth';
@@ -491,15 +492,15 @@ function LeadsScreen() {
           ) : leads.isError ? (
             <EmptyState
               title={t('leads.loadFailed')}
-              body={String((leads.error as Error)?.message ?? '')}
+              body={describeCrmError(leads.error)}
               action={t('common.retry')}
               onAction={() => void leads.refetch()}
             />
           ) : (
             <EmptyState
               icon={<Users size={30} color="#fff" />}
-              title={narrowed ? t('leads.noMatchTitle') : t('leads.emptyTitle')}
-              body={narrowed ? t('leads.noMatchBody') : t('leads.emptyBody')}
+              title={narrowed ? (search.trim() && !activeCount ? t('searchPage.noMatches', { q: search.trim() }) : t('leads.noMatchTitle')) : t('leads.emptyTitle')}
+              body={narrowed ? (search.trim() && !activeCount ? t('leads.noMatchSearchBody') : t('leads.noMatchBody')) : t('leads.emptyBody')}
               action={narrowed ? t('leads.clearFilters') : can.create ? t('leads.addLead') : undefined}
               onAction={() => {
                 if (narrowed) {

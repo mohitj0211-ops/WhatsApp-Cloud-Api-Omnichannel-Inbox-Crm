@@ -101,6 +101,7 @@
     "addedToday": "Added today",
     "noMatchTitle": "No contacts match",
     "noMatchBody": "Try fewer filters.",
+    "noMatchSearchBody": "Check the spelling, or type part of the name or number.",
     "emptyTitle": "No contacts yet",
     "emptyBody": "Import a sheet or add contacts one by one. People who message you on WhatsApp appear here too.",
     "clearFilters": "Clear filters",
