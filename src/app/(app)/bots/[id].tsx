@@ -287,7 +287,7 @@ export default function BotStudio() {
   const addFromPalette = (def: ActionDef) => {
     if (selTrigger && !selTrigger.next) return addAction(def, { stepId: selTrigger.id, out: { key: 'next', label: 'Then', next: null } });
     const free = sel ? outputsOf(sel).filter((x) => !x.next) : [];
-    const o = free.find((x) => x.tone !== 'warn' && x.tone !== 'muted') ?? free[0] ?? null;
+    const o = free.find((x) => x.tone !== 'warn' && x.tone !== 'muted') ?? null;
     addAction(def, sel && o ? { stepId: sel.id, out: o } : undefined);
   };
 
