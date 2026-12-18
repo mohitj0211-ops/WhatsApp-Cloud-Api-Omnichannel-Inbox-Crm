@@ -47,7 +47,7 @@ export default function NotificationsScreen() {
       if (res.ok) {
         setRegistered(true);
         void devices.refetch();
-        showAlert(t('notif.registered'), t('notif.registeredBody'));
+        showAlert(t('notif.registered'), t('notif.registeredBody'), 'success');
       } else if (res.reason === 'permission') showAlert(t('notif.failed'), t('notif.needPermission'));
       else if (res.reason === 'token')
         showAlert(t('notif.failed'), [t('notif.noToken'), res.error instanceof Error ? res.error.message : res.error ? String(res.error) : ''].filter(Boolean).join('\n\n'));

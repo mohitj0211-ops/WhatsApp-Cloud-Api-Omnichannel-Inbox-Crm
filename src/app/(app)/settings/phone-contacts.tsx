@@ -74,7 +74,7 @@ function PhoneContactsScreen() {
     void qc.invalidateQueries({ queryKey: ['leads'] });
     setSettings(readSyncSettings(acct));
     if (r.error) return showAlert(t('phoneSync.failedTitle'), describeCrmError(r.error));
-    showAlert(t('phoneSync.doneTitle'), t('phoneSync.doneBody', { added: r.added, existing: r.existing, failed: r.failed }));
+    showAlert(t('phoneSync.doneTitle'), t('phoneSync.doneBody', { added: r.added, existing: r.existing, failed: r.failed }), r.failed ? undefined : 'success');
   };
 
   const run = async (list: DeviceContact[]) => {
@@ -167,7 +167,7 @@ function PhoneContactsScreen() {
               onPress={() => void load().then(run).catch((e: unknown) => showAlert(t('phoneSync.failedTitle'), e instanceof Error ? e.message : ''))}
             />
           ) : settings.mode === 'manual' ? (
-            <Button title={t('phoneSync.choose')} icon={<UserPlus size={16} color="#fff" />} onPress={() => void openPicker('sync')} />
+            <Button title={t('phoneSync.choose')} icon={<UserPlus size={16} color={colors.onPrimary} />} onPress={() => void openPicker('sync')} />
           ) : null}
         </Card>
 
