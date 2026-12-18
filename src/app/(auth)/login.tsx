@@ -174,18 +174,20 @@ export default function LoginScreen() {
       />
       <Row gap={8} style={{ marginTop: -4, alignItems: 'center' }}>
         {canRemember ? (
-          <Pressable
-            onPress={() => setRemember((v) => !v)}
-            style={styles.remember}
-            hitSlop={6}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: remember }}
-          >
-            <Switch value={remember} onValueChange={setRemember} trackColor={{ true: colors.primary }} style={styles.switch} />
-            <Text variant="caption" tone="muted">
-              {t('auth.rememberPassword')}
-            </Text>
-          </Pressable>
+          <View style={styles.remember}>
+            <Switch
+              value={remember}
+              onValueChange={setRemember}
+              trackColor={{ true: colors.primary }}
+              style={styles.switch}
+              accessibilityLabel={t('auth.rememberPassword')}
+            />
+            <Pressable onPress={() => setRemember((v) => !v)} hitSlop={6} importantForAccessibility="no" accessibilityElementsHidden>
+              <Text variant="caption" tone="muted">
+                {t('auth.rememberPassword')}
+              </Text>
+            </Pressable>
+          </View>
         ) : (
           <View style={{ flex: 1 }} />
         )}
