@@ -79,12 +79,33 @@ Only in answer to the person: sheets slide, toasts rise, the rail widens on hove
 - Loading: skeleton rows the shape of the real content (not spinners) for lists; a spinner only inside a button that is working.
 - Empty: one plain sentence saying what will appear here, and one button for the next action. No sad illustrations.
 - Error: say what happened and what to do, in plain words, with a "Try again" button. Never show codes, JSON or stack traces.
-- Success: a toast at the bottom ("Chat transferred to Pooja"), never a blocking "OK" dialog.
+- Success: a toast at the bottom ("Chat transferred to Pooja"), shown 3.5 to 6 seconds, closed with a tap. Never a blocking "OK" dialog.
+- Failures and anything that asks the person to act always use a dialog with OK, even when a screen calls `toast()`.
 - Confirm dialogs only for things that cannot be undone, with the action named on the button ("Delete contact").
 
 ## Components (shared, in `src/components/ui`)
 
 Button (primary, secondary, ghost, danger; sm, md, lg), Input, Card, Chip, Badge, Avatar, Sheet, Dialog, Toast, Skeleton, EmptyState, Screen + page header, Tabs/segmented. Screens compose these; they do not restyle them locally.
+
+## Page header
+
+Every page header has the same shape: title (h1), an optional one-line subtitle, then actions on the right.
+
+- At most one main action, as a solid button with a verb ("New campaign"). Pass it as `action` to `Screen`.
+- Other actions are quiet icon buttons with a label for hover and screen readers. Pass them as `actions`.
+- On phones the main action keeps its icon only when it has one, so the title has room.
+
+```tsx
+<Screen title="Campaigns" subtitle="12 sent this month" action={{ label: 'New campaign', icon: <Plus size={18} color={colors.onPrimary} />, onPress: create }}
+  actions={[{ label: 'Export', icon: <Download size={18} color={colors.text} />, onPress: exportCsv }]} />
+```
+
+## Colour roles for text
+
+- `primary` is a fill (buttons, selected pills); white text on it always reads. For small text and links on cards use `primaryText` (Text `tone="primary"` already does).
+- Marigold: `signal` is a fill with `onSignal` text; marigold words or numbers on cards use `signalText`.
+- Text on success or danger fills uses `onStatus`.
+- Contrast: every pair above is at least 4.5:1 in light and dark (checked with WCAG formulas).
 
 ## Words
 

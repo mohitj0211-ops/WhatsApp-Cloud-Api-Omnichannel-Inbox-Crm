@@ -12,6 +12,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Hero } from '@/components/ui/Hero';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
+import { PageActions, type PageAction } from './PageHeader';
 import { rtlFlip } from '@/lib/rtl';
 import { useDesktop } from '@/hooks/useDesktop';
 
@@ -38,6 +39,10 @@ type Props = PropsWithChildren<{
   edges?: ('top' | 'bottom')[];
   /** A main list page: the gradient header the other main pages (Inbox, Contacts…) have. */
   hero?: boolean;
+  /** The page's one main action, shown as a solid button in the header. */
+  action?: PageAction;
+  /** Quieter header actions (icon buttons). */
+  actions?: PageAction[];
 }>;
 
 /** Set by a layout that already offers the way out (the desktop settings menu): pages under it drop their back button. */
@@ -64,6 +69,8 @@ export function Screen({
   edges = ['top'],
   onRefresh,
   hero = false,
+  action,
+  actions,
 }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -72,6 +79,15 @@ export function Screen({
   const roots = useContext(SidebarRootsContext);
   const pathname = usePathname();
   const desktop = useDesktop();
+  const headerActions =
+    action || actions?.length ? (
+      <>
+        <PageActions action={action} actions={actions} onHero={hero && !desktop} />
+        {right}
+      </>
+    ) : (
+      right
+    );
   const showBack = back && !hideBack && !(desktop && roots.includes(pathname));
   const pull = usePullRefresh(onRefresh ?? (() => undefined));
   const scroller = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null);
@@ -98,8 +114,8 @@ export function Screen({
       ]}
     >
       {hero && title ? (
-        <Hero title={title} subtitle={subtitle} right={right} />
-      ) : title || showBack || right ? (
+        <Hero title={title} subtitle={subtitle} right={headerActions} />
+      ) : title || showBack || headerActions ? (
         <View style={[styles.header, desktop && styles.headerDesktop, cap]}>
           {showBack ? (
             <Pressable
@@ -129,7 +145,7 @@ export function Screen({
               </Text>
             ) : null}
           </View>
-          {right}
+          {headerActions}
           {/* Phones switch theme from More → Appearance. */}
           {title && desktop ? <ThemeToggle /> : null}
         </View>

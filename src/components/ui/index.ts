@@ -4,6 +4,7 @@ export { Card } from './Card';
 export { Chip } from './Chip';
 export { Input } from './Input';
 export { Screen } from './Screen';
+export { PageActions, type PageAction } from './PageHeader';
 export { Sheet } from './Sheet';
 export { Text } from './Text';
 export { Divider, EmptyState, IconButton, Loading, Row, SectionTitle, SegmentedControl, Skeleton, Spacer, Stat } from './misc';
