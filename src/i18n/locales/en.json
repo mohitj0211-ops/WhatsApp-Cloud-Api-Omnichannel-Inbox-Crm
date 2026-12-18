@@ -805,7 +805,7 @@
     "resolved": "Resolved",
     "assign": "Assign",
     "windowUntil": "You can reply freely until {{time}}",
-    "typeMessageHint": "Message · type / for quick replies",
+    "typeMessageHint": "Message",
     "sortBy": "Sort by",
     "sortNewest": "Newest message first",
     "sortWaiting": "Waiting longest for reply",

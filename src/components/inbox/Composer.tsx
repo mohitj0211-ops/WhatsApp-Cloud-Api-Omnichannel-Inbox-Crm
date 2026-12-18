@@ -9,7 +9,7 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, use
 import { Image } from 'expo-image';
 import { CalendarClock, Camera, ChevronUp, Smile, FileText, LayoutTemplate, Images, Mic, Paperclip, Send, Sticker, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -59,6 +59,8 @@ export function Composer({
   const [text, setText] = useState('');
   const [menu, setMenu] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [stickers, setStickers] = useState(false);
   // Web: the emoji palette closes on Escape or a click anywhere outside it (and its smiley).
   useEffect(() => {
@@ -250,8 +252,11 @@ export function Composer({
               </Pressable>
             ) : null}
             <TextInput
+              ref={inputRef}
               value={text}
               onChangeText={setText}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               editable={!disabled}
               placeholder={disabled ? t('inbox.sessionExpiredShort') : t('inbox.typeMessageHint')}
               placeholderTextColor={colors.textFaint}
@@ -315,6 +320,27 @@ export function Composer({
           )}
         </View>
       )}
+      {/* While typing a fresh message: how to reach saved answers, one tap away. */}
+      {focused && !text && !disabled && !rec.isRecording ? (
+        <View style={styles.tipRow}>
+          <Text variant="caption" tone="muted">
+            {t('quick.tip', { defaultValue: 'Type / for quick replies' })}
+          </Text>
+          <Pressable
+            // Mouse down, so the box keeps focus and the list opens straight away.
+            onPressIn={() => {
+              setText('/');
+              setTimeout(() => inputRef.current?.focus(), 0);
+            }}
+            hitSlop={6}
+            accessibilityRole="button"
+          >
+            <Text variant="caption" tone="primary" weight="600">
+              {t('quick.browse', { defaultValue: 'Show quick replies' })}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={t('inbox.attach')}>
         <View style={styles.menu}>
@@ -528,6 +554,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   emojiPad: { position: 'absolute', bottom: 54, start: 0, width: 330, flexDirection: 'row', flexWrap: 'wrap', padding: 8, borderWidth: 1, zIndex: 20 },
   emojiBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  tipRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, paddingBottom: 2 },
   menuIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   inputBox: { flex: 1, borderWidth: 1, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
