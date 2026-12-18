@@ -13,7 +13,7 @@ import { Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { STEP_META } from '@/lib/botFlow';
-import { getRun, rerunRun, runKeys, stopRun, type RunError, type RunStatus, type RunStep } from '@/services/bots';
+import { getRun, rerunRun, resumeBots, runKeys, stopRun, type RunError, type RunStatus, type RunStep } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 
@@ -114,6 +114,11 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
                 </View>
               ) : null}
             </View>
+            {r.status === 'handed_over' ? (
+              <Pressable onPress={() => { void resumeBots(channelId, r.n).then(() => toast('Done. The bots will answer this contact again.')).catch((e) => showAlert('Could not do that', (e as Error).message)); }} style={[styles.btn, { borderWidth: 1, borderColor: colors.primary }]}>
+                <Text variant="caption" weight="700" tone="primary">Let the bot answer again</Text>
+              </Pressable>
+            ) : null}
             {live ? (
               <Pressable onPress={() => void stop()} style={[styles.btn, { borderWidth: 1, borderColor: colors.danger }]}>
                 <Square size={13} color={colors.danger} />
