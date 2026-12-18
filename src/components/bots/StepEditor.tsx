@@ -2,7 +2,7 @@
 import { ConnectNotice } from './ConnectDrawer';
 import { PabblyAction } from './PabblySimple';
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
@@ -13,16 +13,13 @@ import * as Clipboard from 'expo-clipboard';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { createCrmField, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
 import { SheetPicker } from './SheetPicker';
 import { useQuery } from '@tanstack/react-query';
-import { fieldLabel } from '@/services/crm/fields';
-
-/** Where custom fields are created, so they exist everywhere (CRM, contacts, bots). */
-const CRM_NEW_FIELD_URL = 'https://wa.starbuz.co/products/crmv2/super-field/new';
+import { fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
@@ -653,30 +650,31 @@ function HeaderFooter({ value, allowMedia, fields, onChange }: { value: { header
 // ---------- CRM field picker (choose an existing field, or create one) ----------
 function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: string) => void }) {
   const fq = useFields();
+  const { channelId } = useWhatsAppConfig();
   const [q, setQ] = useState('');
-  const [waiting, setWaiting] = useState<string[] | null>(null); // field names when the CRM page was opened
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [making, setMaking] = useState(false);
+  const [type, setType] = useState<UserFieldType>('text');
   const all = fq.data ?? [];
   const cur = all.find((f) => f.slug === value);
   const list = all.filter((f) => !q || fieldLabel(f).toLowerCase().includes(q.toLowerCase()) || f.slug.includes(q.toLowerCase())).slice(0, 12);
   const gone = !!value && !fq.isLoading && !cur;
-
-  // While the CRM page is open in another tab, look for the new field every few seconds and pick it when it shows up.
-  useEffect(() => {
-    if (!waiting) return;
-    const t0 = Date.now();
-    const id = setInterval(() => {
-      if (Date.now() - t0 > 5 * 60_000) { setWaiting(null); return; }
-      void fq.refetch().then((r) => {
-        const fresh = (r.data ?? []).find((f) => !waiting.includes(f.slug));
-        if (fresh) { onChange(fresh.slug); setWaiting(null); toast(`Custom field “${fieldLabel(fresh)}” found and selected`); }
-      });
-    }, 4000);
-    return () => clearInterval(id);
-  }, [waiting]);
-
-  const openCrm = () => {
-    setWaiting(all.map((f) => f.slug));
-    void Linking.openURL(CRM_NEW_FIELD_URL);
+  const make = async () => {
+    const nm = name.trim();
+    if (!nm) return;
+    if (all.some((x) => fieldLabel(x).toLowerCase() === nm.toLowerCase())) return toast('You already have a field with that name. Pick it from the list.');
+    setMaking(true);
+    try {
+      const r = await createCrmField(channelId ?? '', nm, type);
+      const f = (r.field ?? {}) as { id?: string; field_id?: string; slug?: string };
+      for (let i = 0; i < 4; i += 1) { const got = await fq.refetch(); if ((got.data ?? []).some((x) => fieldLabel(x).toLowerCase() === nm.toLowerCase())) break; await new Promise((ok) => setTimeout(ok, 1500)); }
+      onChange(f.field_id ?? f.slug ?? f.id ?? nm.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+      setName('');
+      setOpen(false);
+      toast(`Custom field “${nm}” created and selected`);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not create the field'); }
+    finally { setMaking(false); }
   };
   return (
     <View style={{ gap: 6 }}>
@@ -686,10 +684,17 @@ function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: s
       <View style={styles.wrap}>{list.filter((f) => f.slug !== value).map((f) => <Pill key={f.slug} label={fieldLabel(f)} onPress={() => { onChange(f.slug); setQ(''); }} />)}</View>
       {!fq.isLoading && !list.length ? <Hint>No field matches. Create it with the button below.</Hint> : null}
       <Row>
-        <SmallBtn label="+ Create a new custom field" onPress={openCrm} />
+        <SmallBtn label={open ? 'Cancel' : '+ Create a new custom field'} onPress={() => setOpen((x) => !x)} />
         <SmallBtn label={fq.isFetching ? 'Refreshing…' : 'Refresh list'} onPress={() => void fq.refetch()} />
       </Row>
-      {waiting ? <Hint>Create the field in the CRM page that just opened. This list updates by itself and picks your new field as soon as it is saved.</Hint> : null}
+      {open ? (
+        <View style={{ gap: 6 }}>
+          <Box value={name} placeholder="Name of the new field, for example Lead status" onChangeText={setName} />
+          <Chips value={type} options={USER_FIELD_TYPES.filter((t) => !['dropdown', 'multi_select', 'checkbox'].includes(t)).map((t) => [t, t.replace('_', ' ')] as [string, string])} onChange={(t) => setType(t as UserFieldType)} />
+          <SmallBtn label={making ? 'Creating…' : 'Create and use this field'} onPress={() => void make()} />
+          <Hint>The new field appears in your CRM, in Contacts and in filters. The bot fills it in whenever it runs.</Hint>
+        </View>
+      ) : null}
     </View>
   );
 }

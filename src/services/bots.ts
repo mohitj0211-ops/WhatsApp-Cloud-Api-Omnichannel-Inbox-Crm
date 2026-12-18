@@ -223,6 +223,9 @@ const ERRORS: Record<string, string> = {
   sign_in_required: 'Please sign in again.',
   no_access_to_channel: "This login can't open that channel.",
   not_found: 'This bot no longer exists.',
+  refused: 'The CRM would not accept the new field. Please try again in a moment.',
+  no_crm_key: 'This channel has no CRM link yet.',
+  name_required: 'Type a name for the field first.',
   no_start: 'Add a first step before publishing.',
   not_published: 'Publish the bot before switching it on.',
   too_large: 'This bot is too big to save.',
@@ -258,6 +261,8 @@ export const botKeys = {
   stats: (c: string | null, id: string) => ['bots', c, id, 'stats'] as const,
 };
 
+/** Creates a custom field in the CRM's own store, so it shows in the CRM, Contacts and bots. */
+export const createCrmField = (c: string, name: string, type: string) => call<{ ok: true; field?: unknown }>(`${base(c)}/crmfield`, { name, type });
 export const listBots = (c: string) => call<{ off: boolean; number: string; rows: BotSummary[] }>(`${base(c)}/bots`);
 export const getBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}`).then((r) => r.bot);
 export const createBot = (c: string, b: { name: string; draft: Flow; triggers: Triggers; testNumbers: string[] }) =>
