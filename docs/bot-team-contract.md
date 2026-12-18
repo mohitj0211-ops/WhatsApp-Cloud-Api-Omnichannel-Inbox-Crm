@@ -61,3 +61,31 @@ Behaviour:
 Builder side notes:
 - C1 is already in the Triggers column as a locked card ("No reply from the team").
 - C2 and C3 UI will be added behind "coming soon" until marked done.
+
+## C4. More keyword match types, status: requested
+
+Keyword trigger `match` gains: `"ends"`, `"not_contains"`, `"regex"` (besides `is`, `contains`, `starts`).
+`regex` is case-insensitive; an invalid pattern never matches (builder validates it before saving).
+
+## C5. Trigger "They send a photo, file or voice note" (`media_received`), status: requested
+
+```json
+{ "id": "t_x", "kind": "media_received", "mediaTypes": ["image", "document", "audio", "video", "location"], "next": "s_y" }
+```
+Starts when an incoming message is one of `mediaTypes` (empty = any of them) and no keyword
+trigger matched it. Saves `media_url`, `media_type`, `media_caption` (and `location`, `location_address`
+for a location) so later steps can use them. Run history: `Photo received`.
+
+## C6. Lock a bot (`locked`), status: requested
+
+`PATCH /bots/:id { "locked": true|false }` stored on the bot and returned in the list and the bot.
+While locked the connector refuses draft saves and publishes with
+`{ error: "locked", message: "This bot is locked. Unlock it to edit." }`. Switching Off/Test/Live
+still works (so a live bot can always be stopped).
+
+## C7. Copy a bot to another channel, status: requested
+
+`POST /legacy/channels/:channelId/bots/:id/copy { "toChannelId": "..." }` (only channels of the same
+owner). Creates a new bot on the target channel from the source draft: Off, same test numbers,
+`name + " (copy)"`, webhook trigger secrets regenerated, Google Sheet / Razorpay / Pabbly connections
+cleared (the target must connect its own). Returns the new bot summary.
