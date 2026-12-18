@@ -1,5 +1,6 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
 import { ConnectNotice } from './ConnectDrawer';
+import { PabblyAction } from './PabblySimple';
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -719,6 +720,9 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     setTesting(false);
   };
   const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
+  if (a.kind === 'webhook' && a.provider === 'pabbly') {
+    return <PabblyAction a={a} fields={fields} onChange={onChange} testing={testing} onTest={() => void runWebhookTest()} result={wtest} />;
+  }
   if (a.kind === 'webhook') {
     return (
       <>
@@ -1006,7 +1010,7 @@ export function Box({ value, onChangeText, placeholder, multiline, keyboard, max
 /** What the step being edited can use: set by StepEditor from the steps that come before it. */
 const DataContext = createContext<DataItem[] | null>(null);
 /** A text box with an "Insert data" picker: only data that exists at this point, grouped by where it comes from, with examples. */
-function TextWithFields({ value, placeholder, fields, onChange }: { value: string; placeholder: string; fields: string[]; onChange: (v: string) => void }) {
+export function TextWithFields({ value, placeholder, fields, onChange }: { value: string; placeholder: string; fields: string[]; onChange: (v: string) => void }) {
   const { colors } = useTheme();
   const ctx = useContext(DataContext);
   const [open, setOpen] = useState(false);

@@ -62,6 +62,10 @@ export type ActionItem =
       saveTo?: string;
       headers?: { k: string; v: string }[];
       bodyMode?: 'all' | 'custom';
+      /** Pabbly: the simple setup (flat body, no JSON). */
+      provider?: 'pabbly';
+      send?: { phone?: boolean; name?: boolean; all?: boolean };
+      extra?: { k: string; v: string }[];
       body?: string;
       /** Save parts of a JSON answer into fields: path like `data.id` or `slots`. */
       responseMap?: { path: string; field: string }[];
@@ -152,6 +156,8 @@ export type Trigger = {
   dom?: number;
   date?: string;
   audience?: 'numbers' | 'field' | 'recent';
+  /** Pabbly trigger: the extra details the person said they will send. */
+  wantFields?: string[];
   /** Schedule audience by field: only contacts whose field equals this (optional). */
   value?: string;
   numbers?: string[];
