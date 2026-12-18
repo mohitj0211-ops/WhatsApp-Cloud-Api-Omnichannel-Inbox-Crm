@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
 import { Avatar, Input, Text } from '@/components/ui';
-import { TM, TmButton as Button, TmCheck, TmChip as Chip, TmPill, TmRow, TmTable, TmTableHead, TmLoading as Loading, TmEmpty as EmptyState, TmDrawer as Sheet } from './tm';
+import { TM, TmButton as Button, TmCheck, TmChip as Chip, TmPill, TmRow, TmTable, TmTableHead, TmLoading as Loading, TmEmpty as EmptyState, TmDrawer as Sheet, useTmAccent } from './tm';
 import { confirmAction } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { tmBulkTag, tmKeys, tmNote, tmPeople, tmPerson, tmSaveSegment, tmTagPerson, type TmFilter, type TmPerson } from '@/services/tagmango';
@@ -14,6 +14,7 @@ import { dateOf, describeFilter, FilterEditor, useTmChannel } from './ui';
 const SIZE = 40;
 
 export function People({ filter, setFilter, message }: { filter: TmFilter; setFilter: (f: TmFilter) => void; message: (f: TmFilter) => void }) {
+  const A = useTmAccent();
   const channelId = useTmChannel();
   const qc = useQueryClient();
   const desktop = useDesktop();
@@ -76,7 +77,7 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
       {count > 0 ? (
         <View pointerEvents="box-none" style={Platform.OS === 'web' ? ({ position: 'fixed', left: 0, right: 0, bottom: 20, zIndex: 60, alignItems: 'center', paddingHorizontal: 12 } as object) : { alignItems: 'center' }}>
           <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: '#17171A', maxWidth: '100%' }, Platform.OS === 'web' ? ({ boxShadow: '0 12px 40px rgba(0,0,0,0.28)' } as object) : null]}>
-            <View style={{ backgroundColor: TM.orange, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}><Text weight="700" style={{ color: '#fff' }}>{count.toLocaleString()} selected</Text></View>
+            <View style={{ backgroundColor: A.orange, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}><Text weight="700" style={{ color: A.onOrange }}>{count.toLocaleString()} selected</Text></View>
             {!everyone && total > count && pageAll ? <Pressable onPress={() => setEveryone(true)}><Text variant="caption" weight="700" style={{ color: '#FFB067' }}>Select all {total.toLocaleString()} matching</Text></Pressable> : null}
             <Button size="sm" title="Message" onPress={() => message(target)} />
             <Button size="sm" variant="light" title="Add tag" onPress={() => setTagAll('')} style={{ backgroundColor: '#fff' }} />
@@ -121,9 +122,10 @@ function Expiry({ s }: { s?: TmPerson['services'][number] }) {
 }
 
 function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: boolean; wide: boolean; on: boolean; onTick: () => void; onPress: () => void }) {
+  const A = useTmAccent();
   const live = p.services.find((s) => s.status === 'active') ?? p.services[0];
   const pill = live ? <TmPill label={live.status} kind={live.status} /> : <TmPill label={p.kind === 'customer' ? 'Customer' : 'Lead'} kind={p.kind === 'customer' ? 'active' : 'pending'} />;
-  const base = { borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)', backgroundColor: on ? TM.orangeSoft + '88' : 'transparent' } as const;
+  const base = { borderTopWidth: first ? 0 : 1, borderColor: 'rgba(128,128,128,0.15)', backgroundColor: on ? A.orangeSoft + '88' : 'transparent' } as const;
   if (wide) {
     return (
       <TmRow onPress={onPress} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }, base]}>

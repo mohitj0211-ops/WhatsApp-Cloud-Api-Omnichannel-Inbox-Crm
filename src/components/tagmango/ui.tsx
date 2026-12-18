@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { SearchField, Text } from '@/components/ui';
-import { TM, TmButton, TmCheck, TmChip as Chip, TmDate, TmSeg, TmTabs, TmDrawer as Sheet } from './tm';
+import { TM, TmButton, TmCheck, TmChip as Chip, TmDate, TmSeg, TmTabs, TmDrawer as Sheet, useTmAccent } from './tm';
 import { tagmangoEnabled, tmFilters, tmKeys, tmStatus, tmWebinars, type TmFilter, type TmService } from '@/services/tagmango';
 import { useAccountsStore } from '@/stores/accounts';
 import { useWhatsAppConfig, useWhatsAppStore } from '@/stores/whatsapp';
@@ -93,6 +93,7 @@ export function PickField({ label, value, placeholder, options, onPick, clearLab
 
 /** A searchable list of checkboxes, for picking several services, tags or countries. */
 function MultiList({ title, options, value, onChange, search, maxHeight = 200 }: { title: string; options: { value: string; label: string; hint?: string }[]; value: string[]; onChange: (v: string[]) => void; search?: boolean; maxHeight?: number }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -102,7 +103,7 @@ function MultiList({ title, options, value, onChange, search, maxHeight = 200 }:
     <View style={{ gap: 8 }}>
       <Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text weight="700" style={{ flex: 1 }}>{title}{value.length ? ` · ${value.length} picked` : ''}</Text>
-        {value.length ? <Pressable onPress={() => onChange([])} hitSlop={8}><Text variant="caption" style={{ color: TM.orangeDark }} weight="600">Clear</Text></Pressable> : null}
+        {value.length ? <Pressable onPress={() => onChange([])} hitSlop={8}><Text variant="caption" style={{ color: A.orangeDark }} weight="600">Clear</Text></Pressable> : null}
         {open ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
       </Pressable>
       {!open && value.length ? (
@@ -156,6 +157,7 @@ export const filterCount = (f: TmFilter) => pieces(f).length;
 
 /** The one filter every part of the product uses. A search bar, quick tabs and an "All filters" side panel like TagMango's. */
 export function FilterEditor({ value, onChange, compact }: { value: TmFilter; onChange: (f: TmFilter) => void; compact?: boolean }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   const channelId = useTmChannel();
   const fq = useQuery({ queryKey: tmKeys.filters(channelId), queryFn: () => tmFilters(channelId!), enabled: !!channelId, staleTime: 15000 });
@@ -174,19 +176,19 @@ export function FilterEditor({ value, onChange, compact }: { value: TmFilter; on
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         {compact ? null : <View style={{ flex: 1, minWidth: 220 }}><SearchField value={value.q ?? ''} onChangeText={(q) => set({ q })} placeholder="Search name, phone or email" /></View>}
-        <Pressable onPress={() => { setD(value); setOpen(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: chips.length ? TM.orange : colors.border, backgroundColor: chips.length ? TM.orangeSoft : colors.surface }}>
-          <SlidersHorizontal size={16} color={chips.length ? TM.orangeDark : colors.text} />
-          <Text weight="600" style={{ color: chips.length ? TM.orangeDark : colors.text }}>Filters</Text>
-          {chips.length ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: TM.orange, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text variant="micro" weight="700" style={{ color: '#fff' }}>{chips.length}</Text></View> : null}
+        <Pressable onPress={() => { setD(value); setOpen(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: chips.length ? A.orange : colors.border, backgroundColor: chips.length ? A.orangeSoft : colors.surface }}>
+          <SlidersHorizontal size={16} color={chips.length ? A.orangeDark : colors.text} />
+          <Text weight="600" style={{ color: chips.length ? A.orangeDark : colors.text }}>Filters</Text>
+          {chips.length ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: A.orange, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text variant="micro" weight="700" style={{ color: '#fff' }}>{chips.length}</Text></View> : null}
         </Pressable>
         <TmSeg value={value.kind ?? 'all'} options={[{ value: 'all', label: 'Everyone' }, { value: 'customer', label: 'Customers' }, { value: 'lead', label: 'Leads' }]} onChange={(kind) => set({ kind })} />
       </View>
       {chips.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           {chips.map((c, i) => (
-            <Pressable key={c.label + i} onPress={() => set(c.clear)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 8, paddingVertical: 5, borderRadius: 999, backgroundColor: TM.orangeSoft }}>
-              <Text variant="caption" weight="600" style={{ color: TM.orangeDark }} numberOfLines={1}>{c.label}</Text>
-              <X size={13} color={TM.orangeDark} />
+            <Pressable key={c.label + i} onPress={() => set(c.clear)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 8, paddingVertical: 5, borderRadius: 999, backgroundColor: A.orangeSoft }}>
+              <Text variant="caption" weight="600" style={{ color: A.orangeDark }} numberOfLines={1}>{c.label}</Text>
+              <X size={13} color={A.orangeDark} />
             </Pressable>
           ))}
           <Pressable onPress={startOver}><Text variant="caption" weight="600" tone="muted"> Clear all</Text></Pressable>

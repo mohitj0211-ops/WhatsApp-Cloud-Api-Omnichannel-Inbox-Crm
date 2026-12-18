@@ -1,5 +1,5 @@
 /** TagMango look for the Tag Mango product: their orange, black buttons, Poppins, solid status pills, table lists. */
-import { createElement, useEffect, useState, type ReactNode } from 'react';
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp, Minus, X } from 'lucide-react-native';
 import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -18,6 +18,22 @@ export const TM = {
   violet: '#7C3AED',
   blue: '#0B8EE0',
 };
+
+/**
+ * When TagMango lists are shown inside the app's own pages (the Contacts tab), they take the app's
+ * colour instead of TagMango orange, so the page reads as one product. The TagMango page keeps orange.
+ */
+const PlainCtx = createContext(false);
+export function TmPlain({ children }: { children: ReactNode }) {
+  return <PlainCtx.Provider value>{children}</PlainCtx.Provider>;
+}
+export function useTmAccent() {
+  const plain = useContext(PlainCtx);
+  const { colors } = useTheme();
+  return plain
+    ? { orange: colors.primary, orangeDark: colors.primary, orangeSoft: colors.primarySoft, onOrange: colors.onPrimary }
+    : { orange: TM.orange, orangeDark: TM.orangeDark, orangeSoft: TM.orangeSoft, onOrange: '#fff' };
+}
 
 /** Loads Poppins for the whole page while the Tag Mango screens are open (web only). */
 export function useTmFont() {
@@ -43,15 +59,16 @@ type BtnProps = Omit<PressableProps, 'style' | 'children'> & {
 };
 /** Orange primary, black secondary, like TagMango's own dashboard. Same props as the app Button. */
 export function TmButton({ title, variant = 'primary', size = 'md', loading, style, disabled, onPress, full, children, ...rest }: BtnProps) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   const h = size === 'sm' ? 34 : size === 'lg' ? 48 : 40;
   const look = (() => {
     switch (variant) {
-      case 'primary': case 'success': case 'whatsapp': return { bg: TM.orange, fg: '#fff', border: TM.orange };
+      case 'primary': case 'success': case 'whatsapp': return { bg: A.orange, fg: A.onOrange, border: A.orange };
       case 'secondary': return { bg: colors.text, fg: colors.background, border: colors.text };
       case 'danger': return { bg: TM.red, fg: '#fff', border: TM.red };
       case 'outline': case 'light': return { bg: 'transparent', fg: colors.text, border: colors.border };
-      default: return { bg: 'transparent', fg: TM.orange, border: 'transparent' };
+      default: return { bg: 'transparent', fg: A.orange, border: 'transparent' };
     }
   })();
   const off = disabled || loading;
@@ -70,9 +87,10 @@ export function TmButton({ title, variant = 'primary', size = 'md', loading, sty
 
 /** Small filter / status chip: orange when selected. Same props as the app Chip. */
 export function TmChip({ label, selected, tone = 'neutral', onPress, small, style }: { label: string; selected?: boolean; tone?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'accent'; onPress?: () => void; small?: boolean; style?: StyleProp<ViewStyle> }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
-  const t = { neutral: [colors.surfaceAlt, colors.textMuted], primary: [TM.orangeSoft, TM.orangeDark], success: ['#DCF5E4', '#17783A'], warning: ['#FDEFD3', '#9A5B00'], danger: ['#FDE3E0', '#B42318'], accent: ['#EDE7FD', '#5B21B6'] }[tone];
-  const bg = selected ? TM.orange : t[0]; const fg = selected ? '#fff' : t[1];
+  const t = { neutral: [colors.surfaceAlt, colors.textMuted], primary: [A.orangeSoft, A.orangeDark], success: ['#DCF5E4', '#17783A'], warning: ['#FDEFD3', '#9A5B00'], danger: ['#FDE3E0', '#B42318'], accent: ['#EDE7FD', '#5B21B6'] }[tone];
+  const bg = selected ? A.orange : t[0]; const fg = selected ? A.onOrange : t[1];
   const body = (
     <View style={[{ paddingHorizontal: small ? 9 : 13, paddingVertical: small ? 3 : 6, borderRadius: 999, backgroundColor: bg }, style]}>
       <Text variant={small ? 'micro' : 'caption'} weight="600" style={{ color: fg }}>{label}</Text>
@@ -111,10 +129,11 @@ export function TmStat({ label, value, sub, color = TM.orange, icon, onPress }: 
 
 /** A round-cornered checkbox; `partial` shows a dash. */
 export function TmCheck({ on, partial, onPress, size = 22 }: { on: boolean; partial?: boolean; onPress: () => void; size?: number }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   const filled = on || partial;
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ width: size, height: size, borderRadius: 6, borderWidth: 1.5, borderColor: filled ? TM.orange : colors.border, backgroundColor: filled ? TM.orange : colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ width: size, height: size, borderRadius: 6, borderWidth: 1.5, borderColor: filled ? A.orange : colors.border, backgroundColor: filled ? A.orange : colors.surface, alignItems: 'center', justifyContent: 'center' }}>
       {partial && !on ? <Minus size={size - 6} color="#fff" strokeWidth={3} /> : on ? <Check size={size - 6} color="#fff" strokeWidth={3} /> : null}
     </Pressable>
   );
@@ -122,6 +141,7 @@ export function TmCheck({ on, partial, onPress, size = 22 }: { on: boolean; part
 
 /** Product tabs as an underlined strip, one scrolling line. */
 export function TmTabs<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   const desktop = useDesktop();
   const fade = Platform.OS === 'web' ? ({ backgroundImage: `linear-gradient(to right, transparent, ${colors.background})` } as object) : { backgroundColor: 'transparent' };
@@ -131,8 +151,8 @@ export function TmTabs<T extends string>({ value, options, onChange }: { value: 
         {options.map((o) => {
           const on = o.value === value;
           return (
-            <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: on ? TM.orange : 'transparent', marginBottom: -1 }}>
-              <Text variant="caption" weight={on ? '700' : '500'} style={{ color: on ? TM.orange : colors.textMuted }}>{o.label}</Text>
+            <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: on ? A.orange : 'transparent', marginBottom: -1 }}>
+              <Text variant="caption" weight={on ? '700' : '500'} style={{ color: on ? A.orange : colors.textMuted }}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -177,6 +197,7 @@ export function TmBanner({ title, chips, note }: { title: string; chips?: string
 
 /** Header row of a table. Columns with a `key` can be sorted. */
 export function TmTableHead({ cols, lead, sort, onSort }: { cols: { label: string; flex: number; align?: 'left' | 'right'; key?: string }[]; lead?: ReactNode; sort?: { key: string; dir: 'asc' | 'desc' }; onSort?: (key: string) => void }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.surfaceAlt, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -185,8 +206,8 @@ export function TmTableHead({ cols, lead, sort, onSort }: { cols: { label: strin
         const on = !!c.key && sort?.key === c.key;
         const label = (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, justifyContent: c.align === 'right' ? 'flex-end' : 'flex-start' }}>
-            <Text variant="caption" weight="600" tone={on ? 'default' : 'muted'} style={on ? { color: TM.orangeDark } : undefined}>{c.label}</Text>
-            {on ? (sort?.dir === 'asc' ? <ChevronUp size={12} color={TM.orangeDark} /> : <ChevronDown size={12} color={TM.orangeDark} />) : null}
+            <Text variant="caption" weight="600" tone={on ? 'default' : 'muted'} style={on ? { color: A.orangeDark } : undefined}>{c.label}</Text>
+            {on ? (sort?.dir === 'asc' ? <ChevronUp size={12} color={A.orangeDark} /> : <ChevronDown size={12} color={A.orangeDark} />) : null}
           </View>
         );
         return c.key && onSort ? <Pressable key={c.label} onPress={() => onSort(c.key!)} style={{ flex: c.flex }}>{label}</Pressable> : <View key={c.label} style={{ flex: c.flex }}>{label}</View>;
@@ -230,6 +251,7 @@ export function TmRow({ onPress, style, children }: { onPress?: () => void; styl
 
 /** Two or three options as one rounded switch. */
 export function TmSeg<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const A = useTmAccent();
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 3, alignSelf: 'flex-start' }}>
@@ -237,7 +259,7 @@ export function TmSeg<T extends string>({ value, options, onChange }: { value: T
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: on ? colors.surface : 'transparent' }}>
-            <Text variant="caption" weight={on ? '700' : '500'} style={{ color: on ? TM.orangeDark : colors.textMuted }}>{o.label}</Text>
+            <Text variant="caption" weight={on ? '700' : '500'} style={{ color: on ? A.orangeDark : colors.textMuted }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -289,9 +311,10 @@ export function TmLoading({ rows = 6 }: { rows?: number }) {
 
 /** Empty page with an icon and one or two clear next steps. */
 export function TmEmpty({ icon, title, body, action, onAction }: { icon?: ReactNode; title: string; body?: string; action?: string; onAction?: () => void }) {
+  const A = useTmAccent();
   return (
     <View style={{ alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 20 }}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: TM.orangeSoft, alignItems: 'center', justifyContent: 'center' }}>{icon ?? <TmLogo size={36} />}</View>
+      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: A.orangeSoft, alignItems: 'center', justifyContent: 'center' }}>{icon ?? <TmLogo size={36} />}</View>
       <Text variant="h3" weight="700" center>{title}</Text>
       {body ? <Text tone="muted" center style={{ maxWidth: 460 }}>{body}</Text> : null}
       {action && onAction ? <TmButton title={action} onPress={onAction} style={{ marginTop: 6 }} /> : null}
