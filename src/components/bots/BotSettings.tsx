@@ -90,7 +90,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
               <History size={14} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
                 <Text variant="caption" weight="600">Version {v.v}{i === 0 ? ' · live' : ''}</Text>
-                <Text variant="micro" tone="muted">{new Date(v.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {v.steps} steps</Text>
+                <Text variant="micro" tone="muted">{new Date(v.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {v.steps} step{v.steps === 1 ? "" : "s"}</Text>
               </View>
               <Pill label="Restore to draft" onPress={() => onRevert(v.v)} />
             </View>

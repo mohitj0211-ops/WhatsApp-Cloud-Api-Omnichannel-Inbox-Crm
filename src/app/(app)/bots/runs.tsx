@@ -9,7 +9,7 @@ import { ChevronLeft, Copy, RefreshCw, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { RUN_STATUS, RunPanel, TRIGGER_LABEL, useToneColor, when } from '@/components/bots/RunPanel';
+import { RUN_STATUS, RunPanel, triggerText, useToneColor, when } from '@/components/bots/RunPanel';
 import { Screen, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
@@ -120,7 +120,7 @@ function BotRunsPage() {
                 <View style={styles.cBot}>
                   <Text variant="caption" weight="600" numberOfLines={1}>{r.botName}</Text>
                   <Text variant="micro" tone="muted" numberOfLines={1}>
-                    {r.rerunOf ? '↻ ' : ''}{TRIGGER_LABEL[r.trigger.kind] ?? r.trigger.kind}{r.trigger.x ? `: ${r.trigger.x}` : ''}
+                    {r.rerunOf ? '↻ ' : ''}{triggerText(r.trigger)}
                   </Text>
                 </View>
               ) : null}
@@ -131,7 +131,7 @@ function BotRunsPage() {
               {desktop ? (
                 <View style={styles.cWhat}>
                   <Text variant="micro" numberOfLines={2} tone={r.error ? 'danger' : 'default'}>
-                    {r.error ?? (r.retry ? `Retry ${r.retry.attempt}/${r.retry.of} at ${when(r.retry.at)}` : r.lastStep ? `${r.steps} steps · last: ${r.lastStep}` : `${r.steps} steps`)}
+                    {r.error ?? (r.retry ? `Retry ${r.retry.attempt}/${r.retry.of} at ${when(r.retry.at)}` : r.lastStep ? `${r.steps} step${r.steps === 1 ? '' : 's'} · last: ${r.lastStep}` : `${r.steps} step${r.steps === 1 ? '' : 's'}`)}
                   </Text>
                   <Text variant="micro" tone="faint">{r.sent} sent{r.noReport ? ` · ${r.noReport} not confirmed by WhatsApp` : ''}{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
                 </View>

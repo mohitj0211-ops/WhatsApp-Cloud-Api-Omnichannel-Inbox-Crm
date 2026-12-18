@@ -21,6 +21,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { broadcastListState, cancelBroadcast, copyIdOf, getBroadcast, removeDraft, triggerBroadcast, type Broadcast, type CampaignDraft } from '@/services/broadcasts';
 import { parseTemplateForSend } from '@/services/crm/whatsapp';
+import { describeCrmError } from '@/services/crm/client';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -216,7 +217,7 @@ export function BroadcastView({ id }: { id: string }) {
   if (q.error || !q.data) {
     return (
       <Screen title={t('camp.title')} back>
-        <EmptyState title={t('common.errorTitle')} body={(q.error as Error)?.message} action={t('common.retry')} onAction={() => void q.refetch()} />
+        <EmptyState title={t('common.errorTitle')} body={q.error ? describeCrmError(q.error) : undefined} action={t('common.retry')} onAction={() => void q.refetch()} />
       </Screen>
     );
   }

@@ -84,7 +84,7 @@ export default function BotsScreen() {
                   <View style={[styles.ic, { backgroundColor: colors.primarySoft }]}><BotIcon size={19} color={colors.primary} /></View>
                   <View style={{ flex: 1 }}>
                     <Text variant="h3" numberOfLines={1}>{b.name}</Text>
-                    <Text variant="micro" tone="muted">{b.steps} steps · {b.publishedAt ? `v${b.version}${b.hasChanges ? ' + unpublished changes' : ''}` : 'never published'}</Text>
+                    <Text variant="micro" tone="muted">{b.steps} step{b.steps === 1 ? "" : "s"} · {b.publishedAt ? `v${b.version}${b.hasChanges ? ' + unpublished changes' : ''}` : 'never published'}</Text>
                   </View>
                   <View style={[styles.pill, { backgroundColor: st.c + '22' }]}>
                     <View style={[styles.dot, { backgroundColor: st.c }]} />

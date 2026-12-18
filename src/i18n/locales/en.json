@@ -121,6 +121,7 @@
     "details": "Details",
     "editDetails": "Edit details",
     "notFound": "Contact not found",
+    "notFoundBody": "It may have been deleted or moved to the trash.",
     "created": "Created",
     "updated": "Updated",
     "sectionContact": "Contact",

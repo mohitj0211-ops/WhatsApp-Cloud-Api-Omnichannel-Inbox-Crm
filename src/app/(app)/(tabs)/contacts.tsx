@@ -141,7 +141,7 @@ function LeadsScreen() {
       const kept = all.filter((l) => !excluded.has(l.id));
       return { ids: kept.map((l) => l.id), leads: kept };
     } catch (e) {
-      showAlert(t('select.loadFailed'), String((e as Error)?.message ?? e));
+      showAlert(t('select.loadFailed'), describeCrmError(e));
       return null;
     } finally {
       setBusy(null);

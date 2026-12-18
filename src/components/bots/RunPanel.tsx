@@ -16,6 +16,7 @@ import { STEP_META } from '@/lib/botFlow';
 import { getRun, rerunRun, resumeBots, runKeys, stopRun, type RunError, type RunStatus, type RunStep } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
+import { TRIGGER_DEF } from './catalog';
 
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary' }> = {
   success: { label: 'Success', tone: 'success' },
@@ -28,7 +29,21 @@ export const RUN_STATUS: Record<RunStatus, { label: string; tone: 'success' | 'd
   no_reply: { label: 'No reply', tone: 'muted' },
   stopped: { label: 'Stopped', tone: 'muted' },
 };
-export const TRIGGER_LABEL: Record<string, string> = { keyword: 'Keyword', tap: 'Button tap', default: 'Default reply', any: 'Any message', rerun: 'Re-run', resume: 'Continued' };
+export const TRIGGER_LABEL: Record<string, string> = {
+  keyword: 'Keyword', tap: 'Button tap', default: 'Default reply', any: 'Any message', rerun: 'Re-run', resume: 'Continued',
+  tag_added: 'Tag added', tag_removed: 'Tag removed', field_changed: 'Field changed', agent_assigned: 'Chat assigned',
+  chat_closed: 'Chat closed', chat_opened: 'Chat opened', date_based: 'Date reached', schedule: 'Schedule', sheet_row: 'New sheet row',
+  webhook: 'Webhook', template_delivered: 'Broadcast delivery', template_button: 'Broadcast button', ctwa: 'Ad click',
+};
+/** The trigger in plain words, e.g. "Tag added: test 2" (never "tag_added: tag_added: test 2"). */
+export function triggerText(t: { kind: string; x?: string }): string {
+  const label = TRIGGER_LABEL[t.kind] ?? TRIGGER_DEF[t.kind]?.label ?? t.kind.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  let x = (t.x ?? '').trim();
+  // The engine sometimes repeats the kind at the start of the detail ("tag_added: test 2").
+  while (x.toLowerCase().startsWith(`${t.kind.toLowerCase()}:`)) x = x.slice(t.kind.length + 1).trim();
+  if (x.toLowerCase().startsWith(`${label.toLowerCase()}:`)) x = x.slice(label.length + 1).trim();
+  return x ? `${label}: ${x}` : label;
+}
 
 export function useToneColor() {
   const { colors } = useTheme();
@@ -89,7 +104,7 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
                   <Copy size={11} color={colors.textMuted} />
                 </Pressable>
                 <Text variant="micro" tone="muted">
-                  Started {when(r.at)} · +{r.n} · {TRIGGER_LABEL[r.trigger.kind] ?? r.trigger.kind}{r.trigger.x ? ` “${r.trigger.x}”` : ''} · {r.sent} message{r.sent === 1 ? '' : 's'} sent
+                  Started {when(r.at)} · +{r.n} · {triggerText(r.trigger)} · {r.sent} message{r.sent === 1 ? '' : 's'} sent
                 </Text>
               </>
             ) : null}

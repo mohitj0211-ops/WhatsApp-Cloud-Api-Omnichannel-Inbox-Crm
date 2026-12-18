@@ -86,10 +86,10 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
   // Gone from the server (deleted or trashed elsewhere): not shown from an old copy.
   if (!lead.data || (lead.isError && isNotFound(lead.error)))
     return inPanel ? (
-      <EmptyState title={t('leads.notFound')} body={String((lead.error as Error)?.message ?? '')} action={t('common.close')} onAction={close} />
+      <EmptyState title={t('leads.notFound')} body={lead.error ? describeCrmError(lead.error) : t('leads.notFoundBody')} action={t('common.close')} onAction={close} />
     ) : (
       <Screen back>
-        <EmptyState title={t('leads.notFound')} body={String((lead.error as Error)?.message ?? '')} />
+        <EmptyState title={t('leads.notFound')} body={lead.error ? describeCrmError(lead.error) : t('leads.notFoundBody')} />
       </Screen>
     );
   const l = lead.data;
