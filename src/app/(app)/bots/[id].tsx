@@ -13,7 +13,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Canvas } from '@/components/bots/Canvas';
-import { BuilderTips, FindStep, MOD, ShortcutSheet, copyStep, freshCopy, readClip, revealCard, tipsSeen } from '@/components/bots/BuilderHelp';
+import { BuilderTips, FindStep, MOD, ShortcutSheet, copyStep, duplicateBranch, freshCopy, readClip, revealCard, tipsSeen } from '@/components/bots/BuilderHelp';
 import { BotSettings } from '@/components/bots/BotSettings';
 import { AppsButton } from '@/components/bots/ConnectDrawer';
 import { Palette } from '@/components/bots/Palette';
@@ -597,6 +597,16 @@ export default function BotStudio() {
           { label: 'Edit', icon: <CornerDownRight size={16} color={colors.primaryText} />, onPress: () => { if (menu) { setSelected(menu.stepId); setTab('edit'); } } },
           ...(menu && !isTrigger(menu.stepId) && flow.start !== menu.stepId ? [{ label: 'Make this the first step', icon: <Flag size={16} color={colors.success} />, onPress: () => menu && makeFirst(menu.stepId) }] : []),
           { label: 'Duplicate', icon: <Plus size={16} color={colors.text} />, onPress: () => menu && duplicateStep(menu.stepId) },
+          ...(menu && !isTrigger(menu.stepId) && flow.steps[menu.stepId] && outputsOf(flow.steps[menu.stepId]).some((o) => o.next) ? [{ label: 'Duplicate this step and everything after it', icon: <GitBranch size={16} color={colors.text} />, onPress: () => {
+            if (!menu) return;
+            const r = duplicateBranch(flow, menu.stepId);
+            update(r.flow);
+            setSelected(r.first);
+            setTab('edit');
+            revealCard(r.first);
+            toast(`Copied ${r.count} step${r.count === 1 ? '' : 's'}. Connect the copy with a “+” dot.`);
+          } }] : []),
+          ...(menu && !isTrigger(menu.stepId) && flow.steps[menu.stepId] ? [{ label: `Copy (${MOD} C)`, icon: <Plus size={16} color={colors.text} />, onPress: () => { if (menu) { copyStep(flow.steps[menu.stepId]); toast(`Copied. Paste it here or in another bot with ${MOD} V.`); } } }] : []),
           { label: 'Delete', danger: true, icon: <AlertTriangle size={16} color={colors.danger} />, onPress: () => menu && void deleteStep(menu.stepId) },
         ]}
         onClose={() => setMenu(null)}

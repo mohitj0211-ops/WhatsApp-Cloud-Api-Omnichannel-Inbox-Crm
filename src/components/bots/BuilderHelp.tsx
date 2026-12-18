@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { STEP_META, uid } from '@/lib/botFlow';
+import { STEP_META, outputsOf, uid } from '@/lib/botFlow';
 import type { Flow, Step } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
@@ -199,3 +199,29 @@ const tipStyles = StyleSheet.create({
   num: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   btn: { alignSelf: 'flex-end', borderRadius: 9, paddingHorizontal: 14, paddingVertical: 7 },
 });
+
+/** Copies a step and every step after it; links inside the copy point at the copies, links leaving it stay. */
+export function duplicateBranch(flow: Flow, sid: string): { flow: Flow; first: string; count: number } {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const walk = (id: string | null | undefined) => {
+    if (!id || seen.has(id) || !flow.steps[id] || ids.length >= 60) return;
+    seen.add(id);
+    ids.push(id);
+    for (const o of outputsOf(flow.steps[id])) walk(o.next);
+  };
+  walk(sid);
+  const map = new Map(ids.map((id) => [id, uid('s')]));
+  const steps = { ...flow.steps };
+  for (const id of ids) {
+    const src = flow.steps[id];
+    let json = JSON.stringify(src).replace(/"id":"([a-z])[a-z0-9]+"/g, (_m, p: string) => `"id":"${uid(p)}"`);
+    // Point links inside the branch at the copies.
+    json = json.replace(/"(next|otherwise|failed|noMatch|noInput|target)":"([a-z0-9_]+)"/g, (m, k: string, v: string) => (map.has(v) ? `"${k}":"${map.get(v)}"` : m));
+    const copy = JSON.parse(json) as Step;
+    copy.id = map.get(id)!;
+    copy.name = `${src.name ?? STEP_META[src.type].label} (copy)`;
+    steps[copy.id] = copy;
+  }
+  return { flow: { ...flow, steps }, first: map.get(sid)!, count: ids.length };
+}
