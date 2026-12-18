@@ -11,7 +11,7 @@ import { CalendarClock, Camera, ChevronUp, Smile, FileText, LayoutTemplate, Imag
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Button, Sheet, Text } from '@/components/ui';
 import { DateTimeField } from '@/components/ui/DateTimeField';
@@ -53,6 +53,8 @@ export function Composer({
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
+  // The emoji pad never runs past the screen edge on a narrow phone.
+  const { width: winW } = useWindowDimensions();
   const [text, setText] = useState('');
   const [menu, setMenu] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -233,7 +235,7 @@ export function Composer({
             accessibilityLabel={t('inbox.sendTemplate')}
             {...(Platform.OS === 'web' ? ({ title: t('inbox.sendTemplate') } as object) : {})}
           >
-            <LayoutTemplate size={20} color={disabled ? '#fff' : colors.text} />
+            <LayoutTemplate size={20} color={disabled ? colors.onPrimary : colors.text} />
           </Pressable>
           {!disabled ? (
             <Pressable onPress={() => { setEmojiOpen(false); setMenu(true); }} style={[styles.round, { backgroundColor: colors.surfaceAlt }]} accessibilityLabel={t('inbox.attach')} {...(Platform.OS === 'web' ? ({ title: t('inbox.attach') } as object) : {})}>
@@ -268,7 +270,7 @@ export function Composer({
             />
           </View>
           {emojiOpen ? (
-            <View nativeID="composer-emoji-pad" style={[styles.emojiPad, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+            <View nativeID="composer-emoji-pad" style={[styles.emojiPad, { width: Math.min(330, winW - 16), backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
               {EMOJIS.map((e) => (
                 <Pressable key={e} onPress={() => setText((cur) => cur + e)} style={styles.emojiBtn} hitSlop={2}>
                   <Text style={{ fontSize: 22 }}>{e}</Text>
@@ -299,7 +301,8 @@ export function Composer({
               <ChevronUp size={18} color={colors.text} />
             </Pressable>
           ) : null}
-          {text.trim() ? null : (
+          {/* Voice notes are recorded in the phone app; on a computer the button would only explain that. */}
+          {text.trim() || Platform.OS === 'web' ? null : (
             <Pressable
               onPress={() => (Platform.OS === 'web' ? showAlert(t('inbox.voiceOnPhone')) : void startRecording())}
               disabled={disabled}
@@ -531,8 +534,8 @@ const styles = StyleSheet.create({
   reply: { flexDirection: 'row', alignItems: 'center', gap: 8, borderStartWidth: 3, paddingHorizontal: 10, paddingVertical: 6 },
   recBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, paddingHorizontal: 14, height: 44 },
   recDot: { width: 10, height: 10, borderRadius: 5 },
-  menu: { flexDirection: 'row', gap: 10 },
-  menuItem: { flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderWidth: 1 },
+  menu: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  menuItem: { flexGrow: 1, flexBasis: '28%', minWidth: 92, alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 6, borderWidth: 1 },
   trayItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 10, borderWidth: 1 },
   thumb: { width: 64, height: 64, borderRadius: 10 },
   caption: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14 },

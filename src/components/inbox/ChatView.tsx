@@ -33,7 +33,7 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 
@@ -282,6 +282,9 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   const [quickTpl, setQuickTpl] = useState(false);
   const defaultWaChannel = useWhatsAppConfig().channelId;
   const labelled = embedded && !contactOpen;
+  // On a narrow phone the name needs the room: status and assign stay in the ⋮ menu instead of the header.
+  const { width: winW } = useWindowDimensions();
+  const narrow = !embedded && winW < 400;
   const canSend = useCan(P.chats.send);
 
   const loadOlder = async () => {
@@ -472,14 +475,14 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
           ) : null}
         </View>
       ) : (
-        <View style={[styles.header, { paddingTop: embedded ? 12 : insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={[styles.header, narrow && { gap: 6, paddingHorizontal: 6 }, { paddingTop: embedded ? 12 : insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
           {embedded ? null : (
-            <Pressable onPress={() => goBack('/(app)/(tabs)/inbox')} hitSlop={10} style={styles.hbtn}>
+            <Pressable onPress={() => goBack('/(app)/(tabs)/inbox')} hitSlop={10} style={styles.hbtn} accessibilityRole="button" accessibilityLabel={t('common.back')}>
               <ArrowLeft size={22} color={colors.text} style={rtlFlip()} />
             </Pressable>
           )}
-          <Avatar name={name} uri={chat?.profile?.whatsapp?.profile_pic} size={38} />
-          <Pressable style={{ flex: 1 }} onPress={() => openContact(id)}>
+          <Avatar name={name} uri={chat?.profile?.whatsapp?.profile_pic} size={narrow ? 34 : 38} />
+          <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => openContact(id)} accessibilityRole="button" accessibilityLabel={`${name}, ${t('leads.details')}`}>
             <Text variant="bodyStrong" numberOfLines={1}>
               {name}
             </Text>
@@ -510,7 +513,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               {labelled ? <Text variant="caption" tone="muted" style={styles.hlabel}>{t('common.call')}</Text> : null}
             </Pressable>
           ) : null}
-          {chat && canUpdate ? (
+          {chat && canUpdate && !narrow ? (
             <Pressable
               onPress={() => setChatMenu('status')}
               hitSlop={8}
@@ -527,7 +530,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               ) : null}
             </Pressable>
           ) : null}
-          {chat && canTransfer ? (
+          {chat && canTransfer && !narrow ? (
             <Pressable
               onPress={() => setChatMenu('assign')}
               hitSlop={8}
@@ -825,7 +828,7 @@ const styles = StyleSheet.create({
   floatingDay: { position: 'absolute', top: 2, start: 0, end: 0, alignItems: 'center' },
   botMark: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  hbtn: { padding: 6, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  hbtn: { minWidth: 40, minHeight: 40, padding: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 10 },
   hlabel: { fontWeight: '600' },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
   expired: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },

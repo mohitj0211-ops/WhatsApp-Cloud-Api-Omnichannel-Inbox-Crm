@@ -393,7 +393,9 @@ function MessageBubbleInner({
         delayLongPress={250}
         style={[
           styles.bubble,
-          { backgroundColor: bg, borderColor: border, borderWidth: StyleSheet.hairlineWidth, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, flexShrink: 1 },
+          { backgroundColor: bg, borderColor: border, borderWidth: StyleSheet.hairlineWidth, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, flexShrink: 1, minWidth: 0 },
+          // On a wide desktop pane, long text stays a readable line length instead of running the full width.
+          { maxWidth: wide ? 560 : 520 },
           bare && { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 0 },
         ]}
       >
