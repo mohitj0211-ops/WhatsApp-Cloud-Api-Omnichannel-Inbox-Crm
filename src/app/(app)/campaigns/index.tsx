@@ -10,10 +10,10 @@ import { ListSkeleton } from '@/components/ListSkeleton';
 import type { Campaign } from '@ab-ecosystem/cpaas';
 import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { CalendarClock, CheckCheck, FileText, Megaphone, Plus, Send } from 'lucide-react-native';
+import { Megaphone, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
 import { broadcastKeys } from '@/components/campaigns/Broadcast';
 import { CampaignTable, oldRow, type TableRow } from '@/components/campaigns/CampaignTable';
@@ -24,10 +24,9 @@ import { RequireCan } from '@/components/RequireCan';
 import { TagMangoCampaigns } from '@/components/tagmango/CampaignsView';
 import { SourceSwitch } from '@/components/tagmango/SourceSwitch';
 import { useTagmangoNumbers } from '@/hooks/useTagmangoNumbers';
-import { Button, EmptyState, Hero, HeroButton, Row, SearchField, Text, UnderlineTabs } from '@/components/ui';
+import { Button, EmptyState, Row, Screen, SearchField, Text, UnderlineTabs } from '@/components/ui';
 import { useWaChannels } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
-import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { P } from '@/lib/permissions';
 import {
@@ -123,9 +122,8 @@ function CampaignsScreen() {
   const draftQs = useQueries({
     queries: (bcOn ? targets : []).map((ch) => ({ queryKey: ['broadcasts', ch.id, 'drafts'], queryFn: () => listDrafts(ch.id), staleTime: 30_000 })),
   });
-  const pull = usePullRefresh(() =>
-    Promise.all([crm.refetch(), allMode ? Promise.all(oldAll.map((x) => x.refetch())) : old.refetch(), ...bcs.map((x) => x.refetch()), ...draftQs.map((x) => x.refetch())]),
-  );
+  const refreshAll = () =>
+    Promise.all([crm.refetch(), allMode ? Promise.all(oldAll.map((x) => x.refetch())) : old.refetch(), ...bcs.map((x) => x.refetch()), ...draftQs.map((x) => x.refetch())]);
   /** Opens something of another number: that number becomes the default first, so its page shows it. */
   const via = (ch: WaChannel, run: () => void) => () => {
     if (ch.id !== channelId) setDefault(ch);
@@ -271,34 +269,19 @@ function CampaignsScreen() {
   const oldMoreAll = allMode && oldAll.some((x) => x.data?.more);
   const more = (!allMode && old.hasNextPage) || crm.hasNextPage;
 
-  const tiles: { k: CampaignState; icon: React.ReactNode; tint: string }[] = [
-    { k: 'ready', icon: <Send size={18} color={colors.warning} />, tint: colors.warning },
-    { k: 'scheduled', icon: <CalendarClock size={18} color={colors.warning} />, tint: colors.warning },
-    { k: 'sending', icon: <Send size={18} color={colors.primary} />, tint: colors.primary },
-    { k: 'completed', icon: <CheckCheck size={18} color={colors.success} />, tint: colors.success },
-    { k: 'draft', icon: <FileText size={18} color={colors.textMuted} />, tint: colors.textMuted },
-  ];
-
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
-      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={() => void pull.onRefresh()} />}
-      showsVerticalScrollIndicator={false}
+    <Screen
+      title={t('camp.title')}
+      subtitle={t('camp.sub')}
+      hero
+      back={false}
+      scroll
+      wide
+      onRefresh={refreshAll}
+      action={canCreate ? { label: t('camp.new'), icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => router.push('/(app)/campaigns/new') } : undefined}
     >
-      <Hero
-        title={t('camp.title')}
-        subtitle={t('camp.sub')}
-        right={
-          canCreate ? (
-            <HeroButton label={t('camp.new')} primary phoneLabel onPress={() => router.push('/(app)/campaigns/new')}>
-              <Plus size={16} color={colors.primaryText} />
-            </HeroButton>
-          ) : undefined
-        }
-        overlap={<SearchField value={search} onChangeText={setSearch} placeholder={t('camp.search')} elevated />}
-      />
-      <View style={[styles.body, desktop && styles.bodyWide]}>
+      <View style={styles.body}>
+        <SearchField value={search} onChangeText={setSearch} placeholder={t('camp.search')} />
         <ChannelSwitcher allOption value={allMode ? ALL_CHANNELS : channelId ?? undefined} onAll={() => setScope('all')} onPickChannel={() => setScope('one')} />
         {/* The tabs carry the counts. */}
         <UnderlineTabs
@@ -352,15 +335,14 @@ function CampaignsScreen() {
             Showing each number’s latest campaigns. Pick one number above to see all of its older ones.
           </Text>
         ) : null}
+        {desktop ? null : <View style={{ height: TAB_BAR_SPACE }} />}
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 16, gap: 14, marginTop: 16 },
-  bodyWide: { paddingHorizontal: 24, maxWidth: 1400, width: '100%', alignSelf: 'center' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  body: { gap: 14, marginTop: 12 },
   summaryLine: { paddingVertical: 12, paddingHorizontal: 6 },
   tile: { flexBasis: '18%', flexGrow: 1, minWidth: 140 },
   warn: { padding: 12, alignItems: 'center' },
