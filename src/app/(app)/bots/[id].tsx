@@ -27,7 +27,7 @@ import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef,
 import { TriggerEditor } from '@/components/bots/TriggerEditor';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { botKeys, botStats, enableBot, getBot, publishBot, revertBot, saveBot, type Bot, type Flow, type Step, type Trigger, type Triggers } from '@/services/bots';
+import { botKeys, botStats, enableBot, getBot, lockBot, publishBot, revertBot, saveBot, type Bot, type Flow, type Step, type Trigger, type Triggers } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -133,9 +133,12 @@ export default function BotStudio() {
     router.canGoBack() ? router.back() : router.replace('/(app)/bots');
   };
 
+  const lockedRef = useRef(false);
+  lockedRef.current = !!bot?.locked;
   /** Every flow change: undo history (typing in one place counts as one change) + autosave. */
   const update = useCallback(
     (raw: Flow, key = '') => {
+      if (lockedRef.current) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; }
       // The first step the triggers lead to (older parts of the app still read `start`).
       const next = { ...raw, start: entryPoints(raw)[0] ?? (raw.start && raw.steps[raw.start] ? raw.start : null) };
       setFlow((cur) => {
@@ -301,6 +304,7 @@ export default function BotStudio() {
     }
   };
   const publish = () => {
+    if (bot?.locked) { toast('This bot is locked. Tap Unlock at the top to publish changes.'); return; }
     const found = checkFlow(flow, triggers, crmFieldSlugs);
     if (found.length) { setIssues(found); toast(found.some((i) => i.level === 'error') ? 'Fix the problems listed first, then tap Publish again.' : 'Check the notes listed, then publish.'); }
     else void doPublish();
@@ -449,7 +453,7 @@ export default function BotStudio() {
         <Pressable onPress={leave} hitSlop={8} style={styles.iconBtn}>
           <ChevronLeft size={20} color={colors.text} />
         </Pressable>
-        <TextInput value={name} onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }]} />
+        <TextInput value={name} editable={!bot.locked} accessibilityLabel="Bot name" onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }]} />
         <View style={[styles.status, { backgroundColor: statusColor + '22' }]}>
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
           <Text variant="micro" weight="700" style={{ color: statusColor }}>{statusLabel}</Text>
@@ -487,6 +491,15 @@ export default function BotStudio() {
         </Pressable>
       </View>
 
+      {bot.locked ? (
+        <View style={[styles.lockBar, { backgroundColor: colors.warning + '1F', borderBottomColor: colors.border }]}>
+          <Lock size={15} color={colors.warning} />
+          <Text variant="caption" weight="600" style={{ flex: 1 }}>This bot is locked, so nobody can change or publish it by mistake. You can still switch it Off, Test or Live in Settings.</Text>
+          <Pressable onPress={async () => { try { await lockBot(channelId, id, false); setBot((b) => (b ? { ...b, locked: false } : b)); void qc.invalidateQueries({ queryKey: botKeys.list(channelId) }); toast('Unlocked'); } catch (e) { showAlert('Could not unlock', (e as Error).message); } }} style={[styles.unlock, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            <Text variant="caption" weight="700">Unlock</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
         {/* palette */}
         {desktop ? (
@@ -666,5 +679,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   zoom: { position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 3 },
   zBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  lockBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  unlock: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 6 },
   statsBar: { position: 'absolute', top: 12, left: 14, flexDirection: 'row', gap: 14, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
 });

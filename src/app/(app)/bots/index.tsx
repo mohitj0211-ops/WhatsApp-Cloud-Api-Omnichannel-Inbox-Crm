@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Bot as BotIcon, Copy, History, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
+import { ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -10,7 +10,8 @@ import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { botKeys, botsEnabled, createBot, duplicateBot, listBots, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
+import { botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
+import { useWaChannels } from '@/hooks/queries';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -27,6 +28,8 @@ export default function BotsScreen() {
   const [newOpen, setNewOpen] = useState(false);
   const [menu, setMenu] = useState<BotSummary | null>(null);
   const [find, setFind] = useState('');
+  const [copying, setCopying] = useState<BotSummary | null>(null);
+  const channels = useWaChannels();
   const [show, setShow] = useState<'all' | 'live' | 'test' | 'off'>('all');
   const [sort, setSort] = useState<'recent' | 'name' | 'busy'>('recent');
   const refresh = () => void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
@@ -107,6 +110,7 @@ export default function BotsScreen() {
                     <Text variant="h3" numberOfLines={1}>{b.name}</Text>
                     <Text variant="micro" tone="muted">{b.steps} step{b.steps === 1 ? "" : "s"} · {b.publishedAt ? `v${b.version}${b.hasChanges ? ' + unpublished changes' : ''}` : 'never published'}</Text>
                   </View>
+                  {b.locked ? <Lock size={14} color={colors.textMuted} accessibilityLabel="Locked" /> : null}
                   <View style={[styles.pill, { backgroundColor: st.c + '22' }]}>
                     <View style={[styles.dot, { backgroundColor: st.c }]} />
                     <Text variant="micro" weight="700" style={{ color: st.c }}>{st.l}</Text>
@@ -148,6 +152,21 @@ export default function BotsScreen() {
         ) : null}
       </View>
 
+      <Modal visible={!!copying} transparent animationType="fade" onRequestClose={() => setCopying(null)}>
+        <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={() => setCopying(null)}>
+          <Pressable onPress={() => {}} style={[styles.sheet, { backgroundColor: colors.surface, maxWidth: 420 }]}>
+            <Text variant="h3">Copy “{copying?.name}” to…</Text>
+            <Text variant="caption" tone="muted">The copy starts switched off. Connections to Google Sheets, Razorpay, Pabbly, ads and teammates are not copied: set them up on that number.</Text>
+            {(channels.data ?? []).filter((c) => c.id !== channelId).map((c) => (
+              <MenuRow key={c.id} icon={<View style={[styles.dot, { backgroundColor: c.color, width: 10, height: 10, borderRadius: 5 }]} />} label={`${c.name}${c.number ? ` · ${c.number}` : ''}`} onPress={async () => {
+                const b = copying!; setCopying(null);
+                try { await copyBotTo(channelId!, b.id, c.id); toast(`Copied to ${c.name}. Switch to that number to open it.`); } catch (e) { showAlert('Could not copy', (e as Error).message); }
+              }} />
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <NewBot open={newOpen} onClose={() => setNewOpen(false)} channelId={channelId} onCreated={(id) => { refresh(); router.push(`/(app)/bots/${id}`); }} />
 
       <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
@@ -155,6 +174,13 @@ export default function BotsScreen() {
           <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
             <Text variant="h3">{menu?.name}</Text>
             <MenuRow icon={<Copy size={16} color={colors.text} />} label="Duplicate" onPress={async () => { const b = menu!; setMenu(null); try { await duplicateBot(channelId!, b.id); refresh(); toast('Duplicated'); } catch (e) { showAlert('Failed', (e as Error).message); } }} />
+            <MenuRow icon={menu?.locked ? <LockOpen size={16} color={colors.text} /> : <Lock size={16} color={colors.text} />} label={menu?.locked ? 'Unlock (allow editing)' : 'Lock (stop edits by mistake)'} onPress={async () => {
+              const b = menu!; setMenu(null);
+              try { await lockBot(channelId!, b.id, !b.locked); refresh(); toast(b.locked ? 'Unlocked: the bot can be edited again' : 'Locked: no one can edit or publish it until it is unlocked'); } catch (e) { showAlert('Failed', (e as Error).message); }
+            }} />
+            {(channels.data ?? []).filter((c) => c.id !== channelId).length ? (
+              <MenuRow icon={<ArrowRightLeft size={16} color={colors.text} />} label="Copy to another WhatsApp number" onPress={() => { const b = menu!; setMenu(null); setCopying(b); }} />
+            ) : null}
             <MenuRow icon={<Trash2 size={16} color={colors.danger} />} label="Delete" danger onPress={async () => {
               const b = menu!; setMenu(null);
               const ok = await confirmAction({ title: `Delete “${b.name}”?`, message: 'The bot, its versions and numbers are removed. This cannot be undone.', confirmText: 'Delete', cancelText: 'Cancel', destructive: true });

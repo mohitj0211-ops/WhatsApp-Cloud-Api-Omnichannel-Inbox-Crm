@@ -222,6 +222,8 @@ export type BotSummary = {
   publishedAt: number | null;
   version: number;
   hasChanges: boolean;
+  /** Locked: no edits or publishing until unlocked. */
+  locked?: boolean;
   started: number;
   finished: number;
   steps: number;
@@ -287,6 +289,10 @@ export const enableBot = (c: string, id: string, enabled: boolean, mode?: 'test'
 export const revertBot = (c: string, id: string, v: number) => call<{ bot: Bot }>(`${base(c)}/bots/${id}/revert`, { v }).then((r) => r.bot);
 export const duplicateBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}/duplicate`, {}).then((r) => r.bot);
 export const removeBot = (c: string, id: string) => call(`${base(c)}/bots/${id}/remove`, {});
+/** Locked bots can't be edited or published (switching Off/Test/Live still works). */
+export const lockBot = (c: string, id: string, locked: boolean) => call<{ bot: BotSummary }>(`${base(c)}/bots/${id}/lock`, { locked }).then((r) => r.bot);
+/** Copies a bot (as a draft, switched off) to another channel of the same owner. Connections to apps are not copied. */
+export const copyBotTo = (c: string, id: string, toChannelId: string) => call<{ bot: BotSummary }>(`${base(c)}/bots/${id}/copy`, { toChannelId }).then((r) => r.bot);
 export const resetBotStats = (c: string, id: string) => call(`${base(c)}/bots/${id}/resetstats`, {});
 export const setAllBotsOff = (c: string, off: boolean) => call(`${base(c)}/bots`, { off });
 export const botStats = (c: string, id: string) => call<{ stats: BotStats; active: number; logs: BotLog[] }>(`${base(c)}/bots/${id}/stats`);
