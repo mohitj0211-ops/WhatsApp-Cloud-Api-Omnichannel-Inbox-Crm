@@ -26,7 +26,7 @@
       "package": "co.starbuz.wapp",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#0050C8",
+        "backgroundColor": "#0B7A5E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -58,11 +58,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#05205A",
+          "backgroundColor": "#0C2A23",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#020B24"
+            "backgroundColor": "#04120E"
           }
         }
       ],
@@ -76,7 +76,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/android-icon-monochrome.png",
-          "color": "#4F3FE0",
+          "color": "#0B7A5E",
           "defaultChannel": "messages"
         }
       ],

@@ -1,7 +1,8 @@
 /**
- * WA Starbuz brand, refined from the Starbuz logo: royal blue, the star seal,
- * a light "WA" and a heavy "STARBUZ". The mark is the white seal with the
- * blue star on a royal-blue tile, plus a WhatsApp-green "online" dot.
+ * WA Starbuz brand, refined from the Starbuz logo: the star seal, a light "WA"
+ * and a heavy "STARBUZ". The mark is the white seal with a pine star on a pine
+ * tile, plus a marigold "something new" dot (see docs/design-direction.md).
+ * App icons are drawn from the same source by scripts/brand-icons.py.
  *
  * Motion respects the system's "reduce motion" setting: everything still
  * renders, it just stays still.
@@ -18,12 +19,14 @@ export const APP_TAGLINE = 'WHATSAPP · CRM · CAMPAIGNS';
 
 /** Brand colours outside the theme. */
 export const BRAND = {
-  blue: '#0050C8',
-  blueLight: '#2E7BFF',
-  blueDeep: '#002A73',
-  ink: '#020B24',
-  sky: '#9CC2FF',
+  /** Kept as `blue` for older call sites; it is the brand pine now. */
+  blue: '#0B7A5E',
+  blueLight: '#1FA884',
+  blueDeep: '#053B2E',
+  ink: '#04120E',
+  sky: '#A7E8D2',
   green: '#25D366',
+  marigold: '#E8920C',
 } as const;
 
 const SEAL = 'M512.0 212.0 L557.5 254.0 L614.6 230.1 L643.0 285.1 L704.8 282.2 L712.7 343.6 L771.8 362.0 L758.2 422.4 L807.4 459.9 L774.0 512.0 L807.4 564.1 L758.2 601.6 L771.8 662.0 L712.7 680.4 L704.8 741.8 L643.0 738.9 L614.6 793.9 L557.5 770.0 L512.0 812.0 L466.5 770.0 L409.4 793.9 L381.0 738.9 L319.2 741.8 L311.3 680.4 L252.2 662.0 L265.8 601.6 L216.6 564.1 L250.0 512.0 L216.6 459.9 L265.8 422.4 L252.2 362.0 L311.3 343.6 L319.2 282.2 L381.0 285.1 L409.4 230.1 L466.5 254.0Z';
@@ -68,21 +71,21 @@ function useLoop(duration: number, delay = 0, enabled = true) {
 const GRADIENTS = (
   <Defs>
     <LinearGradient id="wasb-bg" x1="0" y1="0" x2="1" y2="1">
-      <Stop offset="0" stopColor="#2E7BFF" />
-      <Stop offset="0.5" stopColor="#0050C8" />
-      <Stop offset="1" stopColor="#002A73" />
+      <Stop offset="0" stopColor="#1FA884" />
+      <Stop offset="0.5" stopColor="#0B7A5E" />
+      <Stop offset="1" stopColor="#053B2E" />
     </LinearGradient>
     <RadialGradient id="wasb-glow" cx="0.28" cy="0.18" r="0.75">
-      <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.3} />
+      <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.26} />
       <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
     </RadialGradient>
     <LinearGradient id="wasb-star" x1="0" y1="0" x2="0" y2="1">
-      <Stop offset="0" stopColor="#1D6FFF" />
-      <Stop offset="1" stopColor="#003A9E" />
+      <Stop offset="0" stopColor="#13966F" />
+      <Stop offset="1" stopColor="#064E3C" />
     </LinearGradient>
     <LinearGradient id="wasb-wa" x1="0" y1="0" x2="1" y2="1">
-      <Stop offset="0" stopColor="#3BE38B" />
-      <Stop offset="1" stopColor="#0FA968" />
+      <Stop offset="0" stopColor="#FFC94F" />
+      <Stop offset="1" stopColor="#E8920C" />
     </LinearGradient>
   </Defs>
 );
