@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { RunPanel, runStatusOf, triggerText, useToneColor, when } from '@/components/bots/RunPanel';
-import { Screen, Text } from '@/components/ui';
+import { Button, Screen, Skeleton, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import { botKeys, listBots, listRuns, runKeys, type RunFilters } from '@/services/bots';
@@ -71,7 +71,7 @@ function BotRunsPage() {
         <Tile n={stats?.success} label="Finished well" color={colors.success} />
         <Tile n={stats?.failed} label="Failed or partial" color={colors.danger} />
         <Tile n={stats?.waiting} label="In progress" color={colors.warning} />
-        <Tile n={stats?.sent} label="Messages sent" color={colors.accent} />
+        <Tile n={stats?.sent} label="Messages sent" color={colors.text} />
       </View>
 
       <View style={[styles.filters, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -100,11 +100,11 @@ function BotRunsPage() {
 
       <View style={[styles.table, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={[styles.tr, styles.th, { borderBottomColor: colors.border }]}>
-          <Text variant="micro" weight="700" tone="muted" style={styles.cStatus}>STATUS / DATE</Text>
-          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cBot}>BOT</Text> : null}
-          <Text variant="micro" weight="700" tone="muted" style={styles.cContact}>CONTACT</Text>
-          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cWhat}>WHAT HAPPENED</Text> : null}
-          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cId}>RUN ID</Text> : null}
+          <Text variant="micro" weight="700" tone="muted" style={styles.cStatus}>Status and date</Text>
+          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cBot}>Bot</Text> : null}
+          <Text variant="micro" weight="700" tone="muted" style={styles.cContact}>Contact</Text>
+          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cWhat}>What happened</Text> : null}
+          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cId}>Run ID</Text> : null}
         </View>
         {(runs.data?.rows ?? []).map((r) => {
           const st = runStatusOf(r);
@@ -130,8 +130,8 @@ function BotRunsPage() {
               </View>
               {desktop ? (
                 <View style={styles.cWhat}>
-                  <Text variant="micro" numberOfLines={2} tone={r.error ? 'danger' : 'default'}>
-                    {r.error ?? (r.retry ? `Retry ${r.retry.attempt}/${r.retry.of} at ${when(r.retry.at)}` : r.lastStep ? `${r.steps} step${r.steps === 1 ? '' : 's'} · last: ${r.lastStep}` : `${r.steps} step${r.steps === 1 ? '' : 's'}`)}
+                  <Text variant="micro" numberOfLines={2} tone={r.error || r.late ? 'danger' : 'default'}>
+                    {r.error ?? (r.late ? 'Sent, but WhatsApp could not deliver a message' : r.retry ? `Retry ${r.retry.attempt}/${r.retry.of} at ${when(r.retry.at)}` : r.lastStep ? `${r.steps} step${r.steps === 1 ? '' : 's'} · last: ${r.lastStep}` : `${r.steps} step${r.steps === 1 ? '' : 's'}`)}
                   </Text>
                   <Text variant="micro" tone="faint">{r.sent} sent{r.noReport ? ` · ${r.noReport} not confirmed by WhatsApp` : ''}{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
                 </View>
@@ -145,8 +145,27 @@ function BotRunsPage() {
             </Pressable>
           );
         })}
-        {runs.data && !runs.data.rows.length ? <Text tone="muted" style={{ padding: 16 }}>No conversations match these filters.</Text> : null}
-        {runs.error ? <Text tone="danger" style={{ padding: 16 }}>{(runs.error as Error).message}</Text> : null}
+        {runs.isLoading
+          ? [0, 1, 2, 3].map((k) => (
+              <View key={k} style={[styles.tr, { borderBottomColor: colors.border }]}>
+                <View style={styles.cStatus}><Skeleton h={18} w={70} r={9} /><Skeleton h={10} w={90} /></View>
+                <View style={styles.cContact}><Skeleton h={14} w="70%" /><Skeleton h={10} w="50%" /></View>
+                {desktop ? <View style={styles.cWhat}><Skeleton h={12} w="80%" /></View> : null}
+              </View>
+            ))
+          : null}
+        {runs.data && !runs.data.rows.length ? (
+          <View style={{ padding: 20, gap: 10, alignItems: 'flex-start' }}>
+            <Text tone="muted">{q || status || botPick || kind || step ? 'No conversations match these filters.' : 'No conversations yet. When a bot answers someone, the conversation shows up here.'}</Text>
+            {q || status || botPick || kind || step ? <Button size="sm" variant="secondary" title="Clear filters" onPress={() => { setText(''); setQ(''); setStatus(''); if (!locked) setBot(''); setKind(''); setStep(''); }} /> : null}
+          </View>
+        ) : null}
+        {runs.error ? (
+          <View style={{ padding: 16, gap: 10, alignItems: 'flex-start' }}>
+            <Text tone="danger">Could not load the run history. {(runs.error as Error).message}</Text>
+            <Button size="sm" variant="secondary" title="Try again" onPress={() => void runs.refetch()} />
+          </View>
+        ) : null}
         {runs.data && runs.data.total > runs.data.rows.length ? (
           <Pressable onPress={() => setLimit((l) => Math.min(200, l + 50))} style={{ padding: 12, alignItems: 'center' }}>
             <Text variant="caption" tone="primary" weight="700">Show more ({runs.data.total - runs.data.rows.length} more)</Text>
@@ -198,7 +217,7 @@ function Tile({ n, label, color }: { n?: number; label: string; color: string })
   const { colors } = useTheme();
   return (
     <View style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text variant="h1" style={{ color }}>{n ?? '–'}</Text>
+      <Text variant="h1" style={{ color, fontVariant: ['tabular-nums'] }}>{n ?? '–'}</Text>
       <Text variant="micro" tone="muted">{label}</Text>
     </View>
   );
@@ -207,10 +226,10 @@ function ChipLine({ label, value, options, onChange }: { label: string; value: s
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <Text variant="micro" weight="700" tone="muted" style={{ width: 52 }}>{label.toUpperCase()}</Text>
+      <Text variant="micro" weight="700" tone="muted" style={{ width: 52 }}>{label}</Text>
       {options.map(([v, l]) => (
         <Pressable key={v || 'all'} onPress={() => onChange(v)} style={[styles.chip, { borderColor: value === v ? colors.primary : colors.border, backgroundColor: value === v ? colors.primary : colors.surface }]}>
-          <Text variant="micro" weight="600" style={{ color: value === v ? '#fff' : colors.text }} numberOfLines={1}>{l}</Text>
+          <Text variant="micro" weight="600" style={{ color: value === v ? colors.onPrimary : colors.text }} numberOfLines={1}>{l}</Text>
         </Pressable>
       ))}
     </View>
