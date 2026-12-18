@@ -62,7 +62,7 @@ function LeadCardInner({ lead, selected, selecting, onSelect }: Props) {
               justifyContent: 'center',
             }}
           >
-            {selected ? <Check size={15} color="#fff" /> : null}
+            {selected ? <Check size={15} color={colors.onPrimary} /> : null}
           </View>
         ) : (
           <RoundAction

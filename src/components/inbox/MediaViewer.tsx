@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
 
 import { iconButton } from '@/lib/a11y';
+import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
 import { saveMedia } from '@/services/inbox/download';
@@ -111,6 +112,7 @@ function Video({ link, onClose }: { link: string; onClose: () => void }) {
 
 function Document({ link, name, onClose }: { link: string; name: string; onClose: () => void }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const viewable = /\.(pdf|docx?|xlsx?|pptx?|txt|csv)(\?|$)/i.test(link) || /\.(pdf|docx?|xlsx?|pptx?|txt|csv)$/i.test(name);
   const url = viewable ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(link)}` : link;
@@ -123,7 +125,7 @@ function Document({ link, name, onClose }: { link: string; name: string; onClose
         ) : (
           <NativeWebView source={{ uri: url }} onLoadEnd={() => setLoading(false)} style={{ flex: 1 }} />
         )}
-        {loading ? <ActivityIndicator style={StyleSheet.absoluteFill} color="#4F46E5" /> : null}
+        {loading ? <ActivityIndicator style={StyleSheet.absoluteFill} color={colors.primary} /> : null}
       </View>
     </Chrome>
   );

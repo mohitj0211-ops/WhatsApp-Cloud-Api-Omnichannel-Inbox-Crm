@@ -219,16 +219,16 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
     embedded && !selecting ? (
       <>
         {canSend && !expired && m.message_id && !reactionOf(m) ? (
-          <Pressable onPress={() => setReactFor(m)} style={styles.hoverBtn} {...webTitle(t('inbox.react'))}>
+          <Pressable onPress={() => setReactFor(m)} style={[styles.hoverBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} {...webTitle(t('inbox.react'))} accessibilityLabel={t('inbox.react')}>
             <Smile size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
         {canSend ? (
-          <Pressable onPress={() => setReplyTo(m)} style={styles.hoverBtn} {...webTitle(t('inbox.reply'))}>
+          <Pressable onPress={() => setReplyTo(m)} style={[styles.hoverBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} {...webTitle(t('inbox.reply'))} accessibilityLabel={t('inbox.reply')}>
             <Reply size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
-        <Pressable onPress={() => setMenuFor(m)} style={styles.hoverBtn} {...webTitle(t('leads.moreActions'))}>
+        <Pressable onPress={() => setMenuFor(m)} style={[styles.hoverBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} {...webTitle(t('leads.moreActions'))} accessibilityLabel={t('leads.moreActions')}>
           <ChevronDown size={16} color={colors.textMuted} />
         </Pressable>
       </>
@@ -698,7 +698,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
             <Button
               title={t('inbox.sendTemplate')}
               size="sm"
-              icon={<FileText size={14} color="#fff" />}
+              icon={<FileText size={14} color={colors.onPrimary} />}
               onPress={() => setQuickTpl(true)}
             />
           ) : null}
@@ -835,6 +835,6 @@ const styles = StyleSheet.create({
   expired: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   via: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 7, borderTopWidth: StyleSheet.hairlineWidth },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  hoverBtn: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
+  hoverBtn: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   chRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12 },
 });

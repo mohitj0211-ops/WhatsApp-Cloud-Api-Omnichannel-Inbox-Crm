@@ -227,7 +227,7 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
           {t('bthread.footHint', { count: last.receivers || root.receivers })}
         </Text>
         <Button title={t('bthread.schedule')} variant="secondary" icon={<CalendarClock size={15} color={colors.text} />} onPress={() => setComposer('later')} />
-        <Button title={t('bthread.sendTemplate')} icon={<Send size={15} color="#fff" />} onPress={() => setComposer('now')} />
+        <Button title={t('bthread.sendTemplate')} icon={<Send size={15} color={colors.onPrimary} />} onPress={() => setComposer('now')} />
       </Row>
       {composer ? (
         <ThreadComposer

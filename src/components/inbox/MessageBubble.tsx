@@ -301,7 +301,7 @@ function Body({
           {r.body ? <LinkText text={r.body} style={{ color: text, fontSize: 15, lineHeight: 21 }} linkColor={link} /> : null}
           {r.footer ? <Text style={{ color: muted, fontSize: 12 }}>{r.footer}</Text> : null}
           {r.buttons.map((b, i) => (
-            <View key={i} style={[styles.ibtn, { borderTopColor: mine ? (darkMine ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)') : colors.border }]}>
+            <View key={i} style={[styles.ibtn, { borderTopColor: colors.border }]}>
               <Text style={{ color: colors.primaryText, fontWeight: '600' }}>{b}</Text>
             </View>
           ))}

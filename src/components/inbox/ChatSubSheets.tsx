@@ -47,7 +47,7 @@ export function AutomationSheet({ acct, chat, onClose }: { acct: string; chat: C
   return (
     <Sheet open onClose={onClose} title={t('inbox.automation')} subtitle={t(`inbox.auto.${state}`)}>
       <View style={{ gap: 10 }}>
-        {state === 'paused' ? <Button title={t('inbox.resumeAuto')} icon={<Play size={16} color="#fff" />} onPress={() => run('resume')} /> : null}
+        {state === 'paused' ? <Button title={t('inbox.resumeAuto')} icon={<Play size={16} color={colors.onPrimary} />} onPress={() => run('resume')} /> : null}
         <Text variant="caption" tone="muted">
           {t('inbox.pauseFor')}
         </Text>

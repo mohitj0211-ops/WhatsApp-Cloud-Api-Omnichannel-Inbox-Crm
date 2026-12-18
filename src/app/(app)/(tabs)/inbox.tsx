@@ -77,6 +77,7 @@ import { StatusTicks } from '@/components/inbox/MessageBubble';
 import { useAccountsStore } from '@/stores/accounts';
 import { setChatDetailsWanted, useContactPanel } from '@/stores/contactPanel';
 import { LeadView } from '@/components/leads/LeadView';
+import type { Colors } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
 import { useCan, usePermissionsSettled } from '@/stores/auth';
@@ -119,7 +120,6 @@ const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'closed', 'archived'];
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
 const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'closed', 'archived', 'broadcasts'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
-const TM_ORANGE = '#F2681C';
 
 /** Hover state from a Pressable's style callback (web only). */
 const hov = (st: object) => !!(st as { hovered?: boolean }).hovered;
@@ -190,14 +190,8 @@ const previewOf = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg 
 };
 
 // Keyed by account: selection, filters, search and the open chat never carry over to another account.
-/**
- * The "needs you" colour (marigold in the design direction) for unread counts and waiting times.
- * Falls back to the warning colour until the theme carries its own signal roles.
- */
-const signalColors = (colors: Record<string, string>) => {
-  const c = colors as Partial<Record<'signal' | 'signalSoft' | 'onSignal' | 'signalText', string>> & { warning: string; text: string; scheme?: string };
-  return { bg: c.signal ?? c.warning, text: c.signalText ?? c.signal ?? c.warning, on: c.onSignal ?? '#1F1400' };
-};
+/** The "needs you" colour (marigold) for unread counts and waiting times: a fill, its text, and text on it. */
+const signalColors = (colors: Colors) => ({ bg: colors.signal, text: colors.signalText, on: colors.onSignal });
 
 /** Placeholder rows the shape of real chat rows while the inbox loads. */
 function ChatRowsSkeleton({ desktop }: { desktop?: boolean }) {

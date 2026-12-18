@@ -101,7 +101,7 @@ export function PhoneContactPicker({
                 accessibilityState={{ checked: on, disabled: !can }}
               >
                 <View style={[styles.box, { borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primary : 'transparent', borderRadius: 6 }]}>
-                  {on ? <Check size={14} color="#fff" /> : null}
+                  {on ? <Check size={14} color={colors.onPrimary} /> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>

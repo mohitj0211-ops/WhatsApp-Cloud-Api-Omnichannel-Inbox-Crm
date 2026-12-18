@@ -138,7 +138,7 @@ export function ThreadComposer({
             <Button title={t('bthread.fullSetup')} variant="secondary" onPress={fullSetup} style={{ flex: 1 }} />
             <Button
               title={when === 'later' ? t('bthread.schedule') : t('bthread.sendNow')}
-              icon={when === 'later' ? <CalendarClock size={15} color="#fff" /> : <Send size={15} color="#fff" />}
+              icon={when === 'later' ? <CalendarClock size={15} color={colors.onPrimary} /> : <Send size={15} color={colors.onPrimary} />}
               loading={busy}
               onPress={() => void go()}
               style={{ flex: 1 }}

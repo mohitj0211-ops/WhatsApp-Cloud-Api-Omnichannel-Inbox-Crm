@@ -415,7 +415,7 @@ export function Composer({
               />
               <Button
                 title={t('inbox.sendAll', { count: tray.length })}
-                icon={<Send size={16} color="#fff" />}
+                icon={<Send size={16} color={colors.onPrimary} />}
                 onPress={sendTray}
                 disabled={!tray.length}
                 style={{ flex: 1 }}
