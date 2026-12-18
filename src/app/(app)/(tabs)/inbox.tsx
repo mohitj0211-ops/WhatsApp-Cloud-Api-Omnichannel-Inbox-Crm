@@ -1231,25 +1231,30 @@ function InboxBody() {
     r === 'custom' && (custom.from || custom.to) ? `${shortDay(custom.from)} – ${shortDay(custom.to)}` : t(`inbox.range.${r}`);
   const filterRail = desktop && railOpen ? (
     <View style={[styles.filterCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
-      <Row style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10, alignItems: 'center' }}>
-        <Text variant="bodyStrong" style={{ fontSize: 17, flex: 1 }}>
+      <Row style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, alignItems: 'center' }}>
+        <Text variant="h2" style={{ flex: 1 }} accessibilityRole="header">
           {t('inbox.title')}
         </Text>
-        <Text variant="micro" tone={inbox.state === 'connected' ? 'faint' : 'warning'} style={{ letterSpacing: 0 }}>
-          {inbox.state === 'connected' ? `● ${t('inbox.live', { defaultValue: 'Live' })}` : ''}
-        </Text>
+        <Row gap={6} style={{ alignItems: 'center' }} accessibilityLabel={inbox.state === 'connected' ? t('inbox.live') : t('inbox.connecting')}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: inbox.state === 'connected' ? colors.success : colors.warning }} />
+          <Text variant="caption" tone="muted">
+            {inbox.state === 'connected' ? t('inbox.live') : inbox.state === 'error' ? t('inbox.reconnecting') : t('inbox.connecting')}
+          </Text>
+        </Row>
       </Row>
       <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
         {groups.map((g) => {
           const openG = scope === g.sc && filter !== 'archived';
           return (
-            <View key={g.sc} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+            <View key={g.sc} style={{ paddingHorizontal: 8 }}>
               <Pressable
                 onPress={() => setView(g.sc, filter === 'archived' || filter === 'mine' || filter === 'unassigned' ? 'open' : filter)}
-                style={(st) => [styles.groupRow, hov(st) && { backgroundColor: colors.surfaceAlt }]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: openG }}
+                style={(st) => [styles.groupRow, { borderRadius: 12 }, hov(st) && { backgroundColor: colors.surfaceAlt }]}
               >
                 {g.icon(openG ? colors.primary : colors.textMuted)}
-                <Text variant="bodyStrong" style={{ flex: 1, fontSize: 14, color: openG ? colors.primary : colors.text }}>
+                <Text variant="bodyStrong" style={{ flex: 1, fontSize: 14.5, color: colors.text }}>
                   {g.label}
                 </Text>
                 {openG ? <ChevronUp size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />}
@@ -1262,14 +1267,23 @@ function InboxBody() {
                       <Pressable
                         key={v.f}
                         onPress={() => setView(g.sc, v.f)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
                         style={(st) => [styles.stateRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
                       >
-                        <Text variant="caption" style={{ flex: 1, fontSize: 13.5, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+                        <Text variant="caption" style={{ flex: 1, fontSize: 13.5, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.textMuted }}>
                           {v.label}
                         </Text>
                         {g.sc === 'all' && v.n ? (
-                          <View style={[styles.stateCount, { backgroundColor: on ? colors.primary : colors.surfaceAlt }]}>
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: on ? '#fff' : colors.textMuted }}>{v.n > 99 ? '99+' : v.n}</Text>
+                          <View
+                            style={[
+                              styles.stateCount,
+                              { backgroundColor: on ? colors.primary : v.f === 'needs' ? colors.signalSoft : colors.surfaceAlt },
+                            ]}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'], color: on ? colors.onPrimary : v.f === 'needs' ? colors.text : colors.textMuted }}>
+                              {v.n > 99 ? '99+' : v.n}
+                            </Text>
                           </View>
                         ) : null}
                       </Pressable>
@@ -1280,7 +1294,10 @@ function InboxBody() {
             </View>
           );
         })}
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: 12, paddingTop: 12, gap: 12 }}>
+        <View style={{ marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
+          <Text variant="caption" weight="600" tone="muted">
+            {t('inbox.filters')}
+          </Text>
           <FilterDrop
             label={t('inbox.teamMember')}
             value={memberName}
@@ -1336,7 +1353,7 @@ function InboxBody() {
             </Row>
           ) : null}
         </View>
-        <View style={{ paddingHorizontal: 6, paddingTop: 12, gap: 1 }}>
+        <View style={{ paddingHorizontal: 8, paddingTop: 16, gap: 2 }}>
           {[
             { key: 'archived', icon: <Archive size={16} color={colors.textMuted} />, label: t('inbox.filter.archived'), n: 0, on: () => setView('all', 'archived'), active: filter === 'archived' },
             { key: 'broadcasts', icon: <Megaphone size={16} color={colors.textMuted} />, label: t('inbox.filter.broadcasts'), n: 0, on: () => { setOpenId(null); setFilter('broadcasts'); }, active: filter === 'broadcasts' },
@@ -1353,9 +1370,9 @@ function InboxBody() {
                 {x.label}
               </Text>
               {x.n > 0 ? (
-                <Text variant="micro" tone="primary" style={{ fontWeight: '700', letterSpacing: 0 }}>
-                  {x.n}
-                </Text>
+                <View style={[styles.stateCount, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary, fontVariant: ['tabular-nums'] }}>{x.n}</Text>
+                </View>
               ) : null}
             </Pressable>
           ))}
@@ -1371,8 +1388,8 @@ function InboxBody() {
               }}
               style={styles.viewRow}
             >
-              <X size={16} color={colors.danger} />
-              <Text variant="caption" style={{ color: colors.danger }}>
+              <X size={16} color={colors.primary} />
+              <Text variant="caption" style={{ color: colors.primary, fontWeight: '600' }}>
                 {t('inbox.clearFilters')}
               </Text>
             </Pressable>
@@ -1641,14 +1658,14 @@ function DesktopInbox({ filterRail, listPane, openId, pane }: { filterRail: Reac
 const styles = StyleSheet.create({
   listPane: { width: 360, borderEndWidth: StyleSheet.hairlineWidth },
   filterCol: { width: 236, borderEndWidth: StyleSheet.hairlineWidth },
-  groupRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 13 },
-  stateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 41, paddingEnd: 14, paddingVertical: 9 },
-  stateCount: { minWidth: 20, height: 20, borderRadius: 6, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 11, minHeight: 44 },
+  stateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 37, paddingEnd: 10, paddingVertical: 8, minHeight: 36, borderRadius: 10, marginVertical: 1 },
+  stateCount: { minWidth: 22, height: 20, borderRadius: 999, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   dropBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, paddingHorizontal: 12, height: 40 },
   dropList: { borderWidth: 1, paddingVertical: 4, overflow: 'hidden' },
   dropSearch: { margin: 6, marginBottom: 2, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, height: 34, fontSize: 13 },
   dropRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9 },
-  viewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
+  viewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 9, minHeight: 40, borderRadius: 10 },
   deskHead: { paddingHorizontal: 10, paddingTop: 10, paddingBottom: 10, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 10 },
   deskInput: { flex: 1, height: 34, fontSize: 13.5, outlineStyle: 'none' } as never,
   deskSearch: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, height: 36 },
