@@ -74,9 +74,39 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
 
       {t.kind === 'keyword' ? (
         <Section title="Match">
-          <Chips value={t.match ?? 'is'} options={[['is', 'Exactly'], ['contains', 'Contains'], ['starts', 'Starts with']]} onChange={(m) => onChange({ ...t, match: m as Trigger['match'] })} />
-          <Box value={raw} placeholder="Words, separated by commas: hi, hello, menu" onChangeText={(v) => { setRaw(v); onChange({ ...t, words: list(v) }); }} />
-          <Hint>Capital letters and punctuation are ignored. A keyword always starts the bot again from its step, even mid-conversation.</Hint>
+          <Chips value={t.match ?? 'is'} options={[['is', 'Exactly'], ['contains', 'Contains'], ['starts', 'Starts with'], ['ends', 'Ends with'], ['not_contains', 'Has none of'], ['regex', 'Pattern']]} onChange={(m) => onChange({ ...t, match: m as Trigger['match'] })} />
+          {t.match === 'regex' ? (
+            <>
+              <Box value={raw} placeholder="A pattern, e.g. order\s*#?\d+" onChangeText={(v) => { setRaw(v); onChange({ ...t, words: v.trim() ? [v.trim()] : [] }); }} />
+              {(() => { try { if (raw.trim()) new RegExp(raw.trim(), 'i'); return <Hint>Example: order\s*#?\d+ matches “order 123” and “Order #45”. Capital letters don’t matter.</Hint>; } catch { return <Text variant="caption" tone="danger">This pattern has a mistake, so it would never match. Check the brackets and slashes.</Text>; } })()}
+            </>
+          ) : (
+            <>
+              <Box value={raw} placeholder="Words, separated by commas: hi, hello, menu" onChangeText={(v) => { setRaw(v); onChange({ ...t, words: list(v) }); }} />
+              <Hint>{t.match === 'not_contains'
+                ? 'Starts when a message has none of these words (and no other keyword matched). Good for “anything that isn’t about prices”. It never interrupts a bot that is waiting for an answer.'
+                : t.match === 'ends'
+                ? 'Starts when the message ends with one of these words. Capital letters and punctuation are ignored.'
+                : 'Capital letters and punctuation are ignored. A keyword always starts the bot again from its step, even mid-conversation.'}</Hint>
+            </>
+          )}
+        </Section>
+      ) : null}
+      {t.kind === 'media_received' ? (
+        <Section title="Which kinds of message">
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            {([['image', 'Photo'], ['video', 'Video'], ['document', 'File / PDF'], ['audio', 'Voice note'], ['location', 'Location']] as const).map(([v, l]) => {
+              const on = (t.mediaTypes ?? []).includes(v);
+              return <Pill key={v} on={on} label={l} onPress={() => onChange({ ...t, mediaTypes: on ? (t.mediaTypes ?? []).filter((x) => x !== v) : [...(t.mediaTypes ?? []), v] })} />;
+            })}
+          </View>
+          <Hint>{(t.mediaTypes ?? []).length ? 'Starts only for the kinds picked above.' : 'Nothing picked: starts for any photo, video, file, voice note or location.'} Later steps can use {'{{media_url}}'}, {'{{media_type}}'} and the caption {'{{media_caption}}'}; a location gives {'{{location}}'} and {'{{location_address}}'}. A bot that is waiting for an answer gets the file as the answer instead.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'sla' ? (
+        <Section title="Wait for">
+          <Chips value={String(t.minutes ?? 30)} options={[['10', '10 min'], ['30', '30 min'], ['60', '1 hour'], ['240', '4 hours'], ['720', '12 hours']]} onChange={(v) => onChange({ ...t, minutes: Number(v) })} />
+          <Hint>Starts when a customer wrote and nobody (your team or a bot) has replied for this long. It runs once per waiting customer, only inside WhatsApp’s 24-hour window, and not while another bot is already talking to them. A good next step: “Sorry for the wait, our team will reply soon” and an alert to your team.</Hint>
         </Section>
       ) : null}
       {t.kind === 'no_match' ? (

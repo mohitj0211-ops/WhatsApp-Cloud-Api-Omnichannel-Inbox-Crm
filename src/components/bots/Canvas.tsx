@@ -590,6 +590,8 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
     : t.kind === 'ctwa' ? (() => { const ids = [...(t.campaignIds ?? []), ...(t.adsetIds ?? []), ...(t.adIds ?? [])]; return ids.length ? ids.map((x) => t.adLabels?.[x] ?? x).join(', ') : 'Any ad'; })()
     : t.kind === 'tag_added' || t.kind === 'tag_removed' ? `${t.kind === 'tag_added' ? 'Tag added' : 'Tag removed'}: ${t.tag || 'any tag'}`
     : t.kind === 'field_changed' ? `${t.field || 'Any field'}${t.value ? ` becomes ${t.value}` : ' changes'}`
+    : t.kind === 'media_received' ? ((t.mediaTypes ?? []).length ? `When they send: ${(t.mediaTypes ?? []).map((m) => ({ image: 'photo', video: 'video', document: 'file', audio: 'voice note', location: 'location' } as Record<string, string>)[m]).join(', ')}` : 'Any photo, file, voice note or location')
+    : t.kind === 'sla' ? `No reply for ${fmtMinutes(t.minutes ?? 30)}`
     : t.kind === 'agent_assigned' ? 'When a chat is assigned'
     : t.kind === 'chat_closed' ? 'When a chat is marked done'
     : t.kind === 'webhook' ? 'Link in the side panel'
@@ -616,6 +618,11 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
         {t.kind === 'keyword' ? (
           <>
             <View style={{ flexDirection: 'row', gap: 4 }}>
+              {t.match && !['is', 'contains', 'starts'].includes(t.match) ? (
+                <View style={[styles.mini, { backgroundColor: G }]}>
+                  <Text variant="micro" weight="700" style={{ color: colors.onPrimary }}>{({ ends: 'Ends with', not_contains: 'Has none of', regex: 'Pattern' } as Record<string, string>)[t.match]}</Text>
+                </View>
+              ) : null}
               {(['is', 'contains', 'starts'] as const).map((m) => (
                 <Pressable key={m} onPress={() => onChange({ ...t, match: m })} style={[styles.mini, { backgroundColor: (t.match ?? 'is') === m ? G : colors.surfaceAlt }]}>
                   <Text variant="micro" weight="700" style={{ color: (t.match ?? 'is') === m ? colors.onPrimary : colors.textMuted }}>{m === 'is' ? 'Exactly' : m === 'contains' ? 'Contains' : 'Starts with'}</Text>

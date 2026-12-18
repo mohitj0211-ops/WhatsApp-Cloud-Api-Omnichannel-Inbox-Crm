@@ -170,8 +170,12 @@ export type Trigger = {
   next?: string | null;
   /** More steps this trigger runs, one after another (fan-out). */
   more?: string[];
-  match?: 'is' | 'contains' | 'starts';
+  match?: 'is' | 'contains' | 'starts' | 'ends' | 'not_contains' | 'regex';
   words?: string[];
+  /** Photo, file or voice note trigger: which kinds start it (empty = any). */
+  mediaTypes?: ('image' | 'video' | 'document' | 'audio' | 'location')[];
+  /** No reply from the team: minutes of waiting. */
+  minutes?: number;
   /** Default reply: at most once every N minutes per contact (0 = every time). */
   every?: number;
   adIds?: string[];

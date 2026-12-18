@@ -31,7 +31,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'new_contact', label: 'New contact', hint: 'Someone writes for the first time', Icon: UserPlus, color: G },
       { kind: 'phone_received', label: 'Phone number received', hint: 'They type a phone number in the chat', Icon: PhoneCall, color: G },
       { kind: 'optout', label: 'Opt-out (STOP)', hint: 'The contact sends STOP or unsubscribe', Icon: LogOut, color: G },
-      { kind: 'media_received', label: 'Photo, file or voice note', hint: 'They send a picture, document, voice note or location', Icon: ImageIcon, color: G, soon: true },
+      { kind: 'media_received', label: 'Photo, file or voice note', hint: 'They send a picture, document, voice note or location', Icon: ImageIcon, color: G },
     ],
   },
   {
@@ -75,7 +75,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
     items: [
       { kind: 'schedule', label: 'Schedule', hint: 'Start the bot at a set time, every day, week or month', Icon: Clock, color: T },
       { kind: 'date_based', label: 'Date or time', hint: 'Before an appointment, on a birthday…', Icon: CalendarClock, color: T },
-      { kind: 'sla', label: 'No reply from the team', hint: 'A chat waits too long for an agent', Icon: AlarmClock, color: T, soon: true },
+      { kind: 'sla', label: 'No reply from the team', hint: 'A customer waits too long for an answer', Icon: AlarmClock, color: T },
       { kind: 'missed_call', label: 'Missed call', hint: 'Someone gives a missed call', Icon: PhoneMissed, color: T, soon: true },
       { kind: 'incoming_call', label: 'Incoming WhatsApp call', hint: 'A call to the WhatsApp number', Icon: PhoneIncoming, color: T, soon: true },
     ],
@@ -88,6 +88,8 @@ export function newTrigger(kind: TriggerKind): Trigger {
   const base: Trigger = { id: uid('t'), kind, next: null };
   if (kind === 'keyword') return { ...base, match: 'is', words: [] };
   if (kind === 'no_match') return { ...base, every: 60 };
+  if (kind === 'sla') return { ...base, minutes: 30 };
+  if (kind === 'media_received') return { ...base, mediaTypes: [] };
   if (kind === 'ctwa') return { ...base, adIds: [] };
   if (kind === 'template_button') return { ...base, buttons: [] };
   if (kind === 'webhook') return { ...base, secret: hex(24) };

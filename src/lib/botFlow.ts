@@ -210,6 +210,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (t.repeat === 'weekly' && !(t.weekdays ?? ['mon']).length) out.push({ step: t.id, level: 'error', text: 'Pick at least one weekday for the schedule.' });
       }
       if (t.kind === 'keyword' && !(t.words ?? []).some((w) => w.trim())) out.push({ step: t.id, level: 'error', text: 'A keyword trigger has no words yet.' });
+      if (t.kind === 'keyword' && t.match === 'regex' && (t.words ?? []).some((w) => { try { new RegExp(w, 'i'); return false; } catch { return true; } })) out.push({ step: t.id, level: 'error', text: 'The keyword pattern has a mistake, so it would never match. Fix it in the trigger.' });
       if (t.kind === 'sheet_row' && !(t.spreadsheetId && t.phoneCol)) out.push({ step: t.id, level: 'error', text: 'The Google Sheet trigger needs a sheet and its phone number column.' });
       if (t.kind === 'sheet_row' && t.next && flow.steps[t.next]?.type === 'message' && !(flow.steps[t.next] as Extract<Step, { type: 'message' }>).items.some((i) => i.kind === 'template')) out.push({ step: t.id, level: 'warn', text: 'People from a sheet haven’t messaged you yet: the first message should be an approved template.' });
     }
