@@ -11,7 +11,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, useWind
 
 import { ContactChips } from '@/components/leads/ContactChips';
 import { useBoards, type Board } from '@/hooks/boards';
-import { EmptyState, Loading, Row, Screen, SegmentedControl, Sheet, Text, useOptionColor } from '@/components/ui';
+import { EmptyState, Loading, Row, Screen, SegmentedControl, Sheet, Skeleton, Text, useOptionColor } from '@/components/ui';
 import { useUpdateLead } from '@/hooks/queries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { messageOnWhatsApp } from '@/lib/actions';
@@ -187,10 +187,19 @@ function Column({
           </Text>
         </View>
       </Row>
-      {loading ? <ActivityIndicator color={colors.primary} style={{ padding: 20 }} /> : null}
+      {loading ? (
+        <View style={{ gap: 8, padding: 8 }} accessibilityLabel="Loading contacts">
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={[styles.card, { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, gap: 8 }]}>
+              <Skeleton w="60%" h={13} />
+              <Skeleton w={110} h={11} />
+            </View>
+          ))}
+        </View>
+      ) : null}
       {error ? (
         <Text variant="caption" tone="danger" style={{ padding: 12 }}>
-          {error}
+          {t('board.loadFailed', { defaultValue: 'This column could not be loaded. Pull down to try again.' })}
         </Text>
       ) : null}
       <FlatList
@@ -223,7 +232,17 @@ function BoardCard({ lead, onMove }: { lead: Lead; onMove: () => void }) {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
   return (
-    <Pressable onPress={() => openContact(lead.id)} style={[styles.card, shadow.card, { backgroundColor: colors.surface, borderRadius: radius.md }]}>
+    <Pressable
+      onPress={() => openContact(lead.id)}
+      accessibilityRole="button"
+      accessibilityLabel={lead.name}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.card,
+        { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: hovered ? colors.borderStrong : colors.border },
+        (pressed || hovered) && shadow.card,
+        pressed && { transform: [{ scale: 0.98 }] },
+      ]}
+    >
       <Text variant="bodyStrong" numberOfLines={1}>
         {lead.name}
       </Text>
