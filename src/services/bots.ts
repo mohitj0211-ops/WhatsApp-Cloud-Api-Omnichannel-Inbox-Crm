@@ -101,7 +101,7 @@ export type ActionItem =
   | { id: string; kind: 'notify'; to: string[]; text: string }
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[] }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
-  | { id: string; kind: 'assign'; member: string; memberName?: string }
+  | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string }
   | { id: string; kind: 'close' };
 
 type Base = { id: string; name?: string; note?: string; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };

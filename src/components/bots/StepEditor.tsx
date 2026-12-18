@@ -613,7 +613,7 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
     return (
       <>
         <View style={{ gap: 6 }}>
-          {(team.data ?? []).map((m) => <Pill key={m.userId} on={a.member === m.userId} label={m.name || m.email} onPress={() => onChange({ ...a, member: m.userId, memberName: m.name || m.email })} />)}
+          {(team.data ?? []).map((m) => <Pill key={m.userId} on={a.member === m.userId} label={m.name || m.email} onPress={() => onChange({ ...a, member: m.userId, memberName: m.name || m.email, memberEmail: m.email })} />)}
           {team.isLoading ? <Hint>Loading your team…</Hint> : null}
         </View>
         <Hint>Hands the chat to this teammate in the inbox.</Hint>
