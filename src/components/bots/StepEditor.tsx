@@ -21,6 +21,9 @@ import { SheetPicker } from './SheetPicker';
 import { useQuery } from '@tanstack/react-query';
 import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
+import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
+import { parseTemplate, uploadSendMedia } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 
@@ -471,6 +474,26 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
 // ---------- template message ----------
 type Comp = { type?: string; format?: string; text?: string; buttons?: { type?: string; text?: string; url?: string }[] };
 const blanks = (t?: string) => Math.max(0, ...Array.from((t ?? '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)).map((m) => Number(m[1])));
+// Upload a picture, video or file from the phone or computer (or paste a link): used for template and carousel media.
+function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; url: string; onChange: (url: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const kind = format === 'IMAGE' ? 'picture' : format === 'VIDEO' ? 'video' : 'file';
+  const choose = async () => {
+    const f = await pickForFormat(format);
+    if (!f) return;
+    if (f.size && f.size > MAX_BYTES[format]) { toast(`That ${kind} is too big (up to ${Math.round(MAX_BYTES[format] / 1048576)} MB).`); return; }
+    setBusy(true);
+    try { onChange(await uploadSendMedia(format, f)); toast(`Your ${kind} is uploaded.`); } catch { toast(`Could not upload that ${kind}. Please try again.`); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <SmallBtn label={busy ? 'Uploading…' : url ? `Change the ${kind}` : `Upload a ${kind}`} onPress={() => { if (!busy) void choose(); }} />
+      <Box value={url} placeholder={`…or paste a link to the ${kind} (https)`} onChangeText={onChange} />
+    </View>
+  );
+}
+
 function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'template' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
   const { colors } = useTheme();
   const { channelId } = useWhatsAppConfig();
@@ -518,8 +541,15 @@ function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageI
           </ScrollView>
         </>
       )}
-      {item.preview ? <Text variant="caption" tone="muted" numberOfLines={6}>{item.preview}</Text> : null}
-      {item.header ? <Box value={item.header.url} placeholder={`https://… ${item.header.type} for the header`} onChangeText={(url) => onChange({ ...item, header: { ...item.header!, url } })} /> : null}
+      {tpl ? (
+        <TemplatePreview
+          template={parseTemplate(tpl.components as never)}
+          values={(n) => { const v = item.params[Number(n) - 1]; return v ? v.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (_, f: string) => (/first_name|name/i.test(f) ? 'Priya' : `[${f}]`)) : undefined; }}
+          headerValues={(n) => (item.headerText ? item.headerText.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (_, f: string) => (/first_name|name/i.test(f) ? 'Priya' : `[${f}]`)) : n && undefined)}
+          mediaUri={item.header?.url || undefined}
+        />
+      ) : item.preview ? <Text variant="caption" tone="muted" numberOfLines={6}>{item.preview}</Text> : null}
+      {item.header ? <MediaUpload format={item.header.type === 'image' ? 'IMAGE' : item.header.type === 'video' ? 'VIDEO' : 'DOCUMENT'} url={item.header.url} onChange={(url) => onChange({ ...item, header: { ...item.header!, url } })} /> : null}
       {item.headerText != null ? <TextWithFields value={item.headerText} placeholder="Header blank {{1}}" fields={fields} onChange={(headerText) => onChange({ ...item, headerText })} /> : null}
       {item.params.map((p, k) => (
         <TextWithFields key={k} value={p} placeholder={`Blank {{${k + 1}}}`} fields={fields} onChange={(v) => onChange({ ...item, params: item.params.map((x, j) => (j === k ? v : x)) })} />
@@ -1325,7 +1355,7 @@ function CarouselItemEditor({ item, fields, onChange }: { item: Extract<MessageI
           {item.cards.map((c, i) => (
             <View key={c.id} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface, gap: 6 }]}>
               <Text variant="caption" weight="700">Card {i + 1}</Text>
-              <Box value={c.image} placeholder={c.video ? 'https://… video link for this card' : 'https://… image link for this card'} onChangeText={(image) => setCard(i, { image })} />
+              <MediaUpload format={c.video ? 'VIDEO' : 'IMAGE'} url={c.image} onChange={(image) => setCard(i, { image })} />
               {(c.params ?? []).map((p, j) => <Box key={j} value={p} placeholder={`Card text blank {{${j + 1}}}`} onChangeText={(v) => setCard(i, { params: (c.params ?? []).map((x, k) => (k === j ? v : x)) })} />)}
               {(c.buttonParams ?? []).map((p, j) => (p !== undefined && tplBtnIsUrl(tpl, i, j) ? <Box key={`b${j}`} value={p} placeholder="Link ending for the button (the part after the fixed address)" onChangeText={(v) => setCard(i, { buttonParams: (c.buttonParams ?? []).map((x, k) => (k === j ? v : x)) })} /> : null))}
             </View>
