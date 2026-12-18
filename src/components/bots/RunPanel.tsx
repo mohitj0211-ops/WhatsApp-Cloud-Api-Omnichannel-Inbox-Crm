@@ -156,10 +156,10 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
             </Banner>
           ) : null}
           {r.note && r.status !== 'failed' ? <Banner tone="muted" icon={<CircleSlash size={16} color={colors.textMuted} />}>{r.note}</Banner> : null}
-          {r.steps.map((s, i) => (
-            <View key={`${s.i}-${s.at}`} style={{ gap: 8 }}>
+          {groupTries(r.steps).map((g, i) => (
+            <View key={`${g.last.i}-${g.last.at}`} style={{ gap: 8 }}>
               {i ? <View style={[styles.arrow, { backgroundColor: colors.borderStrong }]} /> : null}
-              <StepRow step={s} />
+              <StepRow step={g.last} tries={g.tries} of={r.retry?.sid === g.last.sid ? r.retry.of + 1 : undefined} />
             </View>
           ))}
           {!r.steps.length ? <Text tone="muted">No steps ran.</Text> : null}
@@ -169,8 +169,84 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
   );
 }
 
-function StepRow({ step }: { step: RunStep }) {
+/**
+ * Automatic retries add the same step again. Show them as one card ("Try 2 of 3")
+ * with the earlier failed tries tucked inside, instead of two cards with the same name.
+ */
+export function groupTries(steps: RunStep[]): { last: RunStep; tries: RunStep[] }[] {
+  const out: { last: RunStep; tries: RunStep[] }[] = [];
+  for (const s of steps) {
+    const g = out[out.length - 1];
+    if (g && s.type !== 'tap' && g.last.sid === s.sid && g.last.status === 'failed') {
+      g.tries.push(g.last);
+      g.last = s;
+    } else out.push({ last: s, tries: [] });
+  }
+  return out;
+}
+
+type SentMsg = { id?: string; to?: string; status?: string; at?: number; err?: unknown; error?: unknown; reason?: string; title?: string };
+const DELIVERY: Record<string, { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary'; hint: string }> = {
+  read: { label: 'Read', tone: 'success', hint: 'The customer opened it.' },
+  delivered: { label: 'Delivered', tone: 'success', hint: 'It reached the customer’s phone.' },
+  sent: { label: 'Sent', tone: 'primary', hint: 'WhatsApp accepted it. Waiting for the phone to confirm.' },
+  failed: { label: 'Not delivered', tone: 'danger', hint: 'WhatsApp could not deliver it.' },
+};
+/** Messages this step sent, with what WhatsApp said about each one. Read defensively: older runs have no list. */
+export function sentOf(step: RunStep): SentMsg[] {
+  const o = step.out as { sent?: unknown } | null | undefined;
+  return Array.isArray(o?.sent) ? (o!.sent as SentMsg[]).filter((m) => m && typeof m === 'object') : [];
+}
+function reasonOf(m: SentMsg): string {
+  const e = (m.err ?? m.error) as { title?: string; detail?: string; message?: string } | string | undefined;
+  if (typeof e === 'string') return e;
+  return m.reason || m.title || e?.title || e?.detail || e?.message || '';
+}
+function deliveryOf(m: SentMsg) {
+  const st = String(m.status || 'sent').toLowerCase();
+  const d = DELIVERY[st] ?? DELIVERY.sent;
+  const stale = st === 'sent' && m.at && Date.now() - m.at > 180000;
+  return stale ? { ...d, label: 'Not confirmed', tone: 'warning' as const, hint: 'WhatsApp has not confirmed delivery after 3 minutes. The phone may be off, or WhatsApp dropped it.' } : d;
+}
+/** The worst news across a step's messages, for the badge on the step's card. */
+function stepDelivery(step: RunStep) {
+  const list = sentOf(step);
+  if (!list.length) return null;
+  const ds = list.map(deliveryOf);
+  return ds.find((d) => d.tone === 'danger') ?? ds.find((d) => d.tone === 'warning') ?? ds.find((d) => d.tone === 'primary') ?? ds[0];
+}
+
+function DeliveryList({ step }: { step: RunStep }) {
   const { colors } = useTheme();
+  const tone = useToneColor();
+  const list = sentOf(step);
+  if (!list.length) return null;
+  return (
+    <View style={[styles.table, { borderColor: colors.border }]}>
+      {list.map((m, i) => {
+        const d = deliveryOf(m);
+        const why = d.tone === 'danger' ? reasonOf(m) : '';
+        return (
+          <View key={m.id ?? i} style={[styles.tr, { alignItems: 'flex-start', borderTopColor: colors.border, borderTopWidth: i ? StyleSheet.hairlineWidth : 0 }]}>
+            <Text variant="micro" tone="muted" style={{ width: '38%' }}>{list.length > 1 ? `Message ${i + 1}` : 'Message'}{m.to ? ` to +${String(m.to).replace(/\D/g, '')}` : ''}</Text>
+            <View style={{ flex: 1, gap: 3 }}>
+              <View style={[styles.pill, { alignSelf: 'flex-start', paddingVertical: 2, backgroundColor: tone(d.tone) + '22' }]}>
+                <Text variant="micro" weight="700" style={{ color: tone(d.tone) }}>{d.label}</Text>
+              </View>
+              <Text variant="micro" tone="muted">{why ? `${d.hint} Reason: ${why}` : d.hint}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; of?: number }) {
+  const { colors } = useTheme();
+  const tone = useToneColor();
+  const delivery = stepDelivery(step);
+  const [showTries, setShowTries] = useState(false);
   const [open, setOpen] = useState(step.status === 'failed');
   const [tab, setTab] = useState<'in' | 'out'>(step.status === 'failed' ? 'out' : 'in');
   const [raw, setRaw] = useState(false);
@@ -185,7 +261,9 @@ function StepRow({ step }: { step: RunStep }) {
     skipped: <CircleSlash size={18} color={colors.textFaint} />,
   }[step.status];
   const data = tab === 'in' ? step.in : step.out;
-  const rows = useMemo(() => flatten(data).filter(([k, v]) => !find || `${k} ${v}`.toLowerCase().includes(find.toLowerCase())), [data, find]);
+  // Messages and their delivery are shown as badges above, so keep them out of the plain table.
+  const shown = useMemo(() => (tab === 'out' && data && typeof data === 'object' && !Array.isArray(data) && sentOf(step).length ? Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([k]) => k !== 'sent')) : data), [tab, data, step]);
+  const rows = useMemo(() => flatten(shown).filter(([k, v]) => !find || `${k} ${v}`.toLowerCase().includes(find.toLowerCase())), [shown, find]);
   return (
     <View style={[styles.step, { backgroundColor: colors.surface, borderColor: step.status === 'failed' ? colors.danger + '88' : open ? colors.primary + '66' : colors.border }]}>
       <Pressable onPress={() => setOpen((o) => !o)} style={styles.stepHead}>
@@ -194,9 +272,18 @@ function StepRow({ step }: { step: RunStep }) {
           <Text variant="caption" weight="700" numberOfLines={1}>{step.i}. {step.name}</Text>
           <Text variant="micro" tone="muted">{step.type === 'tap' ? 'Button tap' : STEP_META[step.type]?.label} · {new Date(step.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</Text>
         </View>
-        {step.fails ? (
+        {tries.length ? (
+          <View style={[styles.fails, { backgroundColor: colors.warningSoft }]}>
+            <Text variant="micro" weight="700" tone="warning">Try {tries.length + 1}{of && of > tries.length + 1 ? ` of ${of}` : ''}</Text>
+          </View>
+        ) : step.fails && step.fails > 1 ? (
           <View style={[styles.fails, { backgroundColor: colors.warningSoft }]}>
             <Text variant="micro" weight="700" tone="warning">{step.fails}×</Text>
+          </View>
+        ) : null}
+        {delivery ? (
+          <View style={[styles.fails, { backgroundColor: tone(delivery.tone) + '22' }]}>
+            <Text variant="micro" weight="700" style={{ color: tone(delivery.tone) }}>{delivery.label}</Text>
           </View>
         ) : null}
         {status}
@@ -215,7 +302,23 @@ function StepRow({ step }: { step: RunStep }) {
               <Text variant="micro" tone="primary" weight="600">{raw ? 'Simple view' : 'Raw data'}</Text>
             </Pressable>
           </View>
+          {tries.length ? (
+            <Pressable onPress={() => setShowTries((x) => !x)}>
+              <Text variant="micro" tone="primary" weight="600">
+                {showTries ? 'Hide' : 'Show'} {tries.length} earlier {tries.length === 1 ? 'try' : 'tries'} that failed
+              </Text>
+            </Pressable>
+          ) : null}
+          {showTries
+            ? tries.map((t, k) => (
+                <View key={`${t.i}-${t.at}`} style={{ gap: 4 }}>
+                  <Text variant="micro" weight="700" tone="muted">Try {k + 1} · {new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</Text>
+                  {t.err ? <ErrorBox err={t.err} /> : <Text variant="micro" tone="faint">No error details.</Text>}
+                </View>
+              ))
+            : null}
           {tab === 'out' && step.err ? <ErrorBox err={step.err} /> : null}
+          {tab === 'out' ? <DeliveryList step={step} /> : null}
           {tab === 'in' ? (
             <Banner tone="success" icon={<CheckCircle2 size={14} color={colors.success} />} small>
               {step.type === 'message' || step.type === 'question' ? 'What the bot sent to WhatsApp' : step.type === 'condition' ? 'The rules it checked, with the contact’s actual values' : step.type === 'action' ? 'The actions it ran' : 'What this step started with'}

@@ -99,8 +99,8 @@ export default function BotsScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 18 }}>
                   <Stat n={b.started} l="started" />
-                  <Stat n={b.finished} l="finished" />
-                  <Stat n={b.started ? Math.round((b.finished / b.started) * 100) : 0} l="% completed" />
+                  <Stat n={Math.min(b.finished, b.started)} l="finished" />
+                  <Stat n={b.started ? Math.min(100, Math.round((Math.min(b.finished, b.started) / b.started) * 100)) : 0} l="% completed" />
                 </View>
               </Pressable>
             );
