@@ -156,7 +156,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
       if (!o.next || !pos[o.next] || dy === undefined) continue;
       const x1 = p.x + CARD_W, y1 = p.y + dy, x2 = pos[o.next].x, y2 = pos[o.next].y + 22;
       const dx = Math.max(50, (x2 - x1) / 2);
-      lines.push({ key: `${t.id}|${o.key}`, from: t.id, out: { key: o.key, label: o.key === 'next' ? 'Then' : 'Also', next: o.next }, mid: midOf(x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2), color: '#059669', d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
+      lines.push({ key: `${t.id}|${o.key}`, from: t.id, out: { key: o.key, label: o.key === 'next' ? 'Then' : 'Also', next: o.next }, mid: midOf(x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2), color: colors.primary, d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` });
     }
   }
   for (const s of Object.values(flow.steps)) {
@@ -223,7 +223,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     onChange={onTriggerChange}
                     onMenu={() => onStepMenu(t.id)}
                     onDot={(key, next) => { if (Date.now() - lastWire < 500) return; const o = { key, label: key === 'next' ? 'Then' : 'Also', next }; if (next) onOutMenu(t.id, o); else onAddFrom(t.id, o); }}
-                    onDotDown={(key, next) => wireFrom(t.id, { key, label: 'Then', next }, '#059669')}
+                    onDotDown={(key, next) => wireFrom(t.id, { key, label: 'Then', next }, colors.primary)}
                     onDotY={(key, y) => setDot(`${t.id}|${key}`, y)}
                   />
                 </View>
@@ -362,7 +362,7 @@ function StepCard({
   dropTarget?: boolean;
   onDotY: (key: string, y: number) => void;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const meta = STEP_META[step.type];
   const Icon = STEP_ICON[step.type];
   const outs = outputsOf(step);
@@ -372,7 +372,7 @@ function StepCard({
   const emit = () => {
     for (const [k, y] of Object.entries(rowY.current)) onDotY(k, Math.round(bodyY.current + outsY.current + y));
   };
-  const bubble = scheme === 'dark' ? '#005C4B' : '#E9FBE3';
+  const bubble = colors.primarySoft;
 
   const setItem = (i: number, it: MessageItem) => step.type === 'message' && onChange({ ...step, items: step.items.map((x, k) => (k === i ? it : x)) });
   const setChoiceTitle = (c: Choice, title: string) => {
@@ -397,14 +397,14 @@ function StepCard({
           borderColor: dropTarget ? colors.primary : selected ? meta.color : colors.border,
           borderWidth: dropTarget ? 3 : selected ? 2 : 1,
           opacity: loose ? 0.75 : 1,
-          ...(Platform.OS === 'web' ? ({ boxShadow: selected ? `0 10px 30px ${meta.color}33` : '0 4px 16px rgba(15,23,42,0.07)' } as object) : {}),
+          ...(Platform.OS === 'web' ? ({ boxShadow: selected ? `0 8px 24px ${meta.color}2E` : 'none' } as object) : {}),
         },
       ]}
     >
       {isStart ? (
         <View style={[styles.startTag, { backgroundColor: colors.success }]}>
-          <Flag size={11} color="#fff" />
-          <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>Starts here</Text>
+          <Flag size={11} color={colors.onPrimary} />
+          <Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>Starts here</Text>
         </View>
       ) : null}
       <View style={[styles.head, { borderBottomColor: colors.border }]}>
@@ -421,7 +421,7 @@ function StepCard({
         />
         {stat ? (
           <Pressable onPress={onStat} style={[styles.badge, { backgroundColor: meta.color }]}>
-            <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{stat.reached}</Text>
+            <Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>{stat.reached}</Text>
           </Pressable>
         ) : null}
         {selected && onDuplicate ? <Pressable onPress={onDuplicate} hitSlop={6} style={styles.more}><Copy size={15} color={colors.textMuted} /></Pressable> : null}
@@ -431,9 +431,9 @@ function StepCard({
         </Pressable>
       </View>
       {step.note ? (
-        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#FEF3C7' }}>
-          <StickyNote size={12} color="#B45309" style={{ marginTop: 2 }} />
-          <Text variant="micro" numberOfLines={3} style={{ flex: 1, color: '#78350F' }}>{step.note}</Text>
+        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.warningSoft }}>
+          <StickyNote size={12} color={colors.warning} style={{ marginTop: 2 }} />
+          <Text variant="micro" numberOfLines={3} style={{ flex: 1, color: colors.text }}>{step.note}</Text>
         </View>
       ) : null}
 
@@ -445,7 +445,7 @@ function StepCard({
                   <View style={[styles.media, { backgroundColor: colors.surfaceAlt }]}>
                     <ImageIcon size={16} color={colors.textMuted} />
                     <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-                      {it.media} · {it.url ? it.url.split('/').pop() : 'add a link →'}
+                      {({ image: 'Picture', video: 'Video', document: 'File', audio: 'Voice or audio' } as Record<string, string>)[it.media] ?? it.media}{it.url ? `: ${it.url.split('/').pop()}` : ': not added yet'}
                     </Text>
                   </View>
                 ) : null}
@@ -464,14 +464,14 @@ function StepCard({
                 ) : null}
                 {it.kind === 'template' ? (
                   <View style={[styles.bubble, { backgroundColor: bubble }]}>
-                    <Text variant="micro" tone="primary" weight="700">TEMPLATE · {it.name || 'choose one →'}</Text>
+                    <Text variant="micro" tone="primary" weight="700">{it.name ? `Template: ${it.name}` : 'Template: not chosen yet'}</Text>
                     {it.preview ? <Text variant="caption" numberOfLines={4}>{it.preview}</Text> : null}
                   </View>
                 ) : null}
                 {it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' || it.kind === 'location' || it.kind === 'contact' || it.kind === 'carousel' ? (
                   <View style={[styles.bubble, { backgroundColor: bubble }]}>
-                    <Text variant="micro" tone="primary" weight="700">{it.kind === 'product' ? 'PRODUCT' : it.kind === 'products' ? 'PRODUCTS' : it.kind === 'catalog' ? 'CATALOGUE' : it.kind === 'location' ? 'LOCATION' : it.kind === 'carousel' ? 'CAROUSEL' : 'CONTACT CARD'}</Text>
-                    <Text variant="caption" numberOfLines={2}>{it.kind === 'location' ? it.name || `${it.lat}, ${it.lng}` : it.kind === 'contact' ? `${it.name} · ${it.phone}` : it.kind === 'carousel' ? (it.name ? `${it.name} · ${it.cards.length} cards` : 'Choose a carousel template →') : it.text || 'Add the ids in the panel →'}</Text>
+                    <Text variant="micro" tone="primary" weight="700">{it.kind === 'product' ? 'Product' : it.kind === 'products' ? 'Products' : it.kind === 'catalog' ? 'Catalogue' : it.kind === 'location' ? 'Location' : it.kind === 'carousel' ? 'Carousel' : 'Contact card'}</Text>
+                    <Text variant="caption" numberOfLines={2}>{it.kind === 'location' ? it.name || `${it.lat}, ${it.lng}` : it.kind === 'contact' ? `${it.name} · ${it.phone}` : it.kind === 'carousel' ? (it.name ? `${it.name} · ${it.cards.length} cards` : 'Choose a carousel template in the panel') : it.text || 'Choose the products in the panel'}</Text>
                   </View>
                 ) : null}
                 {it.kind === 'cta' ? (
@@ -520,7 +520,7 @@ function StepCard({
             ))
           : null}
         {step.type === 'delay' ? <Text variant="bodyStrong">Wait {fmtMinutes(step.minutes)}</Text> : null}
-        {step.type === 'goto' ? <Text variant="caption" tone="muted">Jumps to {step.target ? `“${flow.steps[step.target]?.name ?? 'step'}”` : '… (choose below)'}</Text> : null}
+        {step.type === 'goto' ? <Text variant="caption" tone="muted">{step.target ? `Jumps to “${flow.steps[step.target]?.name ?? 'step'}”` : 'Choose where to jump in the panel'}</Text> : null}
 
         <View style={{ gap: 6, marginTop: 2 }} onLayout={(e) => { outsY.current = e.nativeEvent.layout.y; emit(); }}>
           {outs.map((o) => {
@@ -549,7 +549,7 @@ function StepCard({
                 )}
                 {n !== undefined ? <Text variant="micro" tone="muted" style={{ marginRight: 4 }}>{n}</Text> : null}
                 <Pressable onPress={() => onDot(o)} onPressIn={onDotDown?.(o)} hitSlop={10} style={[styles.dot, { borderColor: tint, backgroundColor: o.next ? tint : colors.surface }]}>
-                  {o.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color={tint} />}
+                  {o.next ? <CircleDot size={10} color={colors.onPrimary} /> : <Plus size={12} color={tint} />}
                 </Pressable>
               </View>
             );
@@ -563,6 +563,7 @@ function StepCard({
 // ---------- a trigger card ("Starts when …") ----------
 function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, onDot, onDotDown, onDotY }: { trigger: Trigger; selected: boolean; count?: number; onSelect: () => void; onChange: (t: Trigger) => void; onMenu: () => void; onDot: (key: string, next: string | null) => void; onDotDown?: (key: string, next: string | null) => (e: { nativeEvent: { pageX: number; pageY: number } }) => void; onDotY: (key: string, y: number) => void }) {
   const { colors } = useTheme();
+  const G = colors.primary;
   const def = TRIGGER_DEF[t.kind];
   const Icon = def?.Icon ?? Flag;
   const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.words)?.join(', ') ?? '');
@@ -578,22 +579,22 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
     : t.kind === 'agent_assigned' ? 'When a chat is assigned'
     : t.kind === 'chat_closed' ? 'When a chat is marked done'
     : t.kind === 'webhook' ? 'Link in the side panel'
-    : t.kind === 'sheet_row' ? (t.spreadsheetId ? `${t.sheetTitle || 'Google Sheet'}${t.sheet ? ` · ${t.sheet}` : ''}${t.phoneCol ? ` · phone: ${t.phoneCol}` : ' · choose the phone column'}` : 'Choose the sheet →')
+    : t.kind === 'sheet_row' ? (t.spreadsheetId ? `${t.sheetTitle || 'Google Sheet'}${t.sheet ? ` · ${t.sheet}` : ''}${t.phoneCol ? ` · phone: ${t.phoneCol}` : ' · choose the phone column'}` : 'Choose the sheet in the panel')
     : t.kind === 'template_delivered' ? `When a message is ${t.status ?? 'delivered'}`
     : t.kind === 'schedule' ? `${({ daily: 'Every day', weekly: `Every ${(t.weekdays ?? ['mon']).join(', ')}`, monthly: `Day ${t.dom ?? 1} of every month`, once: `On ${t.date || 'a date'}` } as Record<string, string>)[t.repeat ?? 'daily']} · ${t.time || '10:00'} · ${(t.audience ?? 'numbers') === 'numbers' ? `${(t.numbers ?? []).length} number(s)` : t.audience === 'field' ? `field ${t.field || '…'}` : 'recent chats'}`
-    : t.kind === 'date_based' ? (t.field ? `${t.when === 'on' || !t.days ? 'On' : `${t.days} day${t.days === 1 ? '' : 's'} ${t.when ?? 'before'}`} {{${t.field}}} · ${t.time || '09:00'}` : 'Choose the date field →')
+    : t.kind === 'date_based' ? (t.field ? `${t.when === 'on' || !t.days ? 'On' : `${t.days} day${t.days === 1 ? '' : 's'} ${t.when ?? 'before'}`} {{${t.field}}} · ${t.time || '09:00'}` : 'Choose the date field in the panel')
     : def?.hint ?? '';
   return (
-    <Pressable onPress={onSelect} style={[styles.card, { backgroundColor: colors.surface, borderColor: selected ? '#059669' : '#05966955', borderWidth: selected ? 2 : 1.5, ...(Platform.OS === 'web' ? ({ boxShadow: '0 4px 16px rgba(5,150,105,0.12)' } as object) : {}) }]}>
-      <View style={[styles.startTag, { backgroundColor: '#059669' }]}>
-        <Flag size={11} color="#fff" />
-        <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>Starts when</Text>
+    <Pressable onPress={onSelect} style={[styles.card, { backgroundColor: colors.surface, borderColor: selected ? G : G + '55', borderWidth: selected ? 2 : 1.5, ...(Platform.OS === 'web' ? ({ boxShadow: selected ? `0 8px 24px ${G}2E` : 'none' } as object) : {}) }]}>
+      <View style={[styles.startTag, { backgroundColor: G }]}>
+        <Flag size={11} color={colors.onPrimary} />
+        <Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>Starts when</Text>
       </View>
       <View style={[styles.head, { borderBottomColor: colors.border }]}>
-        <View style={[styles.icon, { backgroundColor: '#0596691A' }]}><Icon size={15} color="#059669" /></View>
+        <View style={[styles.icon, { backgroundColor: G + '1A' }]}><Icon size={15} color={G} /></View>
         <Text variant="caption" weight="700" style={{ flex: 1 }} numberOfLines={1}>{t.title ?? def?.label ?? t.kind}</Text>
         {count !== undefined ? (
-          <View style={[styles.badge, { backgroundColor: '#059669' }]}><Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{count}</Text></View>
+          <View style={[styles.badge, { backgroundColor: G }]}><Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>{count}</Text></View>
         ) : null}
         <Pressable onPress={onMenu} hitSlop={8} style={styles.more}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
       </View>
@@ -602,8 +603,8 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
           <>
             <View style={{ flexDirection: 'row', gap: 4 }}>
               {(['is', 'contains', 'starts'] as const).map((m) => (
-                <Pressable key={m} onPress={() => onChange({ ...t, match: m })} style={[styles.mini, { backgroundColor: (t.match ?? 'is') === m ? '#059669' : colors.surfaceAlt }]}>
-                  <Text variant="micro" weight="700" style={{ color: (t.match ?? 'is') === m ? '#fff' : colors.textMuted }}>{m === 'is' ? 'Exactly' : m === 'contains' ? 'Contains' : 'Starts with'}</Text>
+                <Pressable key={m} onPress={() => onChange({ ...t, match: m })} style={[styles.mini, { backgroundColor: (t.match ?? 'is') === m ? G : colors.surfaceAlt }]}>
+                  <Text variant="micro" weight="700" style={{ color: (t.match ?? 'is') === m ? colors.onPrimary : colors.textMuted }}>{m === 'is' ? 'Exactly' : m === 'contains' ? 'Contains' : 'Starts with'}</Text>
                 </Pressable>
               ))}
             </View>
@@ -629,17 +630,17 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
           <Text variant="micro" tone="muted">{summary}</Text>
         )}
         {targets.map((o, i) => (
-          <View key={o.key} onLayout={(e) => { rowY.current[o.key] = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; emit(); }} style={[styles.out, { borderColor: '#05966955' }]}>
+          <View key={o.key} onLayout={(e) => { rowY.current[o.key] = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; emit(); }} style={[styles.out, { borderColor: G + '55' }]}>
             <Text variant="caption" style={{ flex: 1 }}>{i === 0 ? (targets.length > 1 ? '1. First' : 'Then') : `${i + 1}. Then also`}</Text>
-            <Pressable onPress={() => onDot(o.key, o.next)} onPressIn={onDotDown?.(o.key, o.next)} hitSlop={10} style={[styles.dot, { borderColor: '#059669', backgroundColor: o.next ? '#059669' : colors.surface }]}>
-              {o.next ? <CircleDot size={10} color="#fff" /> : <Plus size={12} color="#059669" />}
+            <Pressable onPress={() => onDot(o.key, o.next)} onPressIn={onDotDown?.(o.key, o.next)} hitSlop={10} style={[styles.dot, { borderColor: G, backgroundColor: o.next ? G : colors.surface }]}>
+              {o.next ? <CircleDot size={10} color={colors.onPrimary} /> : <Plus size={12} color={G} />}
             </Pressable>
           </View>
         ))}
         {t.next ? (
           <Pressable onPress={() => onDot('more:new', null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
-            <Plus size={12} color="#059669" />
-            <Text variant="micro" weight="700" style={{ color: '#059669' }}>Connect another step</Text>
+            <Plus size={12} color={G} />
+            <Text variant="micro" weight="700" style={{ color: G }}>Connect another step</Text>
           </Pressable>
         ) : null}
       </View>
