@@ -507,7 +507,15 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
   if (a.kind === 'human') out.push({ id: uid('n'), from: 'note', text: '👤 Handed over to a human: the bot stays quiet for this contact' });
   if (a.kind === 'webhook') out.push({ id: uid('n'), from: 'note', text: '↗ Webhook is called (not in preview)' });
   if (a.kind === 'format' && a.saveTo) { st.vars[a.saveTo] = fillVars(a.input, st.vars); out.push({ id: uid('n'), from: 'note', text: `✎ ${a.saveTo} = ${st.vars[a.saveTo]} (format not applied in preview)` }); }
-  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout', 'sheets', 'meta_event', 'typing'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
+  if (a.kind === 'math' && a.key) {
+    const cur = parseFloat(st.vars[a.key] ?? '') || 0, v = parseFloat(fillVars(a.value, st.vars)) || 0;
+    const r = a.op === 'add' ? cur + v : a.op === 'subtract' ? cur - v : a.op === 'multiply' ? cur * v : a.op === 'divide' ? (v ? cur / v : cur) : v;
+    st.vars[a.key] = String(Math.round(r * 100) / 100);
+    out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} = ${st.vars[a.key]}` });
+  }
+  if (a.kind === 'ticket') { const k = a.saveTo || 'ticket'; st.vars[k] = `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 4, '0')}`; out.push({ id: uid('n'), from: 'note', text: `✎ ${k} = ${st.vars[k]}` }); }
+  if (a.kind === 'start_bot') out.push({ id: uid('n'), from: 'note', text: `↪ ${a.botName || 'Another bot'} starts here (not in preview)` });
+  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout', 'sheets', 'meta_event', 'typing', 'email', 'list_take', 'list_find', 'list_add'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
 }
 
 export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimState; out: SimBubble[] } {
