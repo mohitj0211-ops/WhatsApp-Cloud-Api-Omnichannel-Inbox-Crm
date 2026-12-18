@@ -6,7 +6,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { DATE_OPS, DEFAULT_HOURS, FIELD_LABEL, OPS, describeGroup, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, uid, type DataItem } from '@/lib/botFlow';
+import { DATE_OPS, DEFAULT_HOURS, FIELD_LABEL, OPS, describeGroup, outputsOf, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, uid, type DataItem } from '@/lib/botFlow';
 import type { ActionItem, BizHours, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
 import * as Clipboard from 'expo-clipboard';
 
@@ -47,7 +47,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
           <Text variant="h3">{step.type === 'action' && step.items.length > 1 && isAutoActionName(step.name) ? actionStepTitle(step.items) : step.name || meta.label}</Text>
           <Text variant="caption" tone="muted">{meta.hint}</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
+        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close"><X size={20} color={colors.textMuted} /></Pressable>
       </View>
 
       {step.type === 'message' ? <MessageEditor step={step} fields={fields} onChange={onChange} /> : null}
@@ -57,6 +57,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       {step.type === 'delay' ? <DelayEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'split' ? (
         <Section title="Paths">
+          <Hint>Each person goes down one path at random, by these weights (they don’t have to add up to 100). Good for testing two messages against each other.</Hint>
           {step.branches.map((b, i) => (
             <Row key={b.id}>
               <Text variant="bodyStrong" style={{ width: 24 }}>{String.fromCharCode(65 + i)}</Text>
@@ -92,7 +93,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
         </Section>
       ) : null}
 
-      {botId ? <StepRuns botId={botId} stepId={step.id} /> : null}
+      <NextPaths step={step} flow={flow} />
 
       {step.type === 'action' || step.type === 'message' ? (
         <Section title="If this step fails">
@@ -120,6 +121,8 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       <Section title="Note">
         <Box value={step.note ?? ''} multiline placeholder="A note for your team about this step (never sent to customers)" onChangeText={(note) => onChange({ ...step, note })} />
       </Section>
+
+      {botId ? <StepRuns botId={botId} stepId={step.id} /> : null}
 
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         {flow.start !== step.id ? <FootBtn icon={<Flag size={15} color={colors.success} />} label="Make this the first step" onPress={onMakeStart} /> : <Hint>This is the first step of the bot.</Hint>}
@@ -590,7 +593,7 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
               <TextWithFields value={a.value} placeholder="Value (can use {{fields}})" fields={fields} onChange={(value) => set(a.id, { ...a, value })} />
             </>
           ) : null}
-          {a.kind === 'clear_field' ? <FieldInput value={a.key} fields={own} onChange={(key) => set(a.id, { ...a, key })} /> : null}
+          {a.kind === 'clear_field' ? <><FieldInput value={a.key} fields={own} placeholder="Field to empty, e.g. coupon" onChange={(key) => set(a.id, { ...a, key })} /><Hint>Empties a saved answer so the bot can ask again or hand out something new.</Hint></> : null}
           {a.kind === 'human' ? (
             <>
               <Hint>The bot stops and stays quiet for this contact, so your team can reply in the inbox.</Hint>
@@ -1381,6 +1384,30 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     );
   }
   return null;
+}
+
+/** Where each way out of this step leads, so nothing ends by accident. */
+function NextPaths({ step, flow }: { step: Step; flow: Flow }) {
+  const { colors } = useTheme();
+  const outs = outputsOf(step);
+  if (!outs.length) return null;
+  const loose = outs.filter((o) => !o.next || !flow.steps[o.next]);
+  return (
+    <Section title="Where it goes next" subtitle={loose.length ? `${loose.length} not connected` : 'All connected'}>
+      {outs.map((o) => {
+        const to = o.next ? flow.steps[o.next] : null;
+        return (
+          <Row key={o.key}>
+            <Text variant="caption" weight="600" style={{ flex: 1 }} numberOfLines={2}>{o.label}</Text>
+            <Text variant="caption" style={{ flex: 1, color: to ? colors.text : o.tone === 'main' ? colors.warning : colors.textMuted }} numberOfLines={2}>
+              {to ? `→ ${to.name || STEP_META[to.type].label}` : o.tone === 'main' ? 'Nothing yet: the bot ends here' : 'Not used: the bot ends here'}
+            </Text>
+          </Row>
+        );
+      })}
+      {loose.length ? <Hint>To connect a path, drag from its dot on the card to another step, or tap the “+” next to it.</Hint> : null}
+    </Section>
+  );
 }
 
 // ---------- small parts ----------
