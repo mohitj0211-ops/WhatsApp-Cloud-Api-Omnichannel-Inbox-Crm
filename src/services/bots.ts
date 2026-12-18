@@ -262,7 +262,21 @@ export const botKeys = {
 };
 
 /** Creates a custom field in the CRM's own store, so it shows in the CRM, Contacts and bots. */
-export const createCrmField = (c: string, name: string, type: string) => call<{ ok: true; field?: unknown }>(`${base(c)}/crmfield`, { name, type });
+export const createCrmField = async (c: string, name: string, type: string) => {
+  // First the CRM's own field API with this sign-in (so the field exists in the panel too), then the connector.
+  let why = '';
+  try {
+    const res = await fetch('https://mapi.1automations.com/api/v2/crm/fields', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'content-type': 'application/json', accept: 'application/json', 'client-type': 'web' },
+      body: JSON.stringify({ name, caption: '', data_type: type, required: false, display_in_panel: false, default: '', props: {}, show_as_label: false, show_in_sidebar: true, is_board: false }),
+    });
+    if (res.ok) return { ok: true as const, field: await res.json().catch(() => ({})) };
+    why = `direct ${res.status}`;
+  } catch (e) { why = `direct ${e instanceof Error ? e.message : 'blocked'}`; }
+  try { return await call<{ ok: true; field?: unknown }>(`${base(c)}/crmfield`, { name, type }); }
+  catch (e) { throw new Error(`${e instanceof Error ? e.message : 'Could not create the field'} (${why})`); }
+};
 export const listBots = (c: string) => call<{ off: boolean; number: string; rows: BotSummary[] }>(`${base(c)}/bots`);
 export const getBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}`).then((r) => r.bot);
 export const createBot = (c: string, b: { name: string; draft: Flow; triggers: Triggers; testNumbers: string[] }) =>
