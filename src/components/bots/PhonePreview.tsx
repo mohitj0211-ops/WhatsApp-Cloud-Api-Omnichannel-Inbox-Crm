@@ -15,7 +15,7 @@ const fresh = (): SimState => ({ step: null, wait: null, vars: { _name: 'Priya S
 
 export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: string; onStep?: (id: string | null) => void }) {
   const { colors, scheme } = useTheme();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [first] = useState(() => simRun(flow, fresh(), flow.start));
   const [st, setSt] = useState<SimState>(first.st);
   const [chat, setChat] = useState<SimBubble[]>(() => [{ id: 'hello', from: 'me', text: 'Hi' }, ...first.out]);
