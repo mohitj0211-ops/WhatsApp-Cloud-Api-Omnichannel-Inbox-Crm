@@ -402,7 +402,7 @@ function StepCard({
       ]}
     >
       {isStart ? (
-        <View style={[styles.startTag, { backgroundColor: colors.success }]}>
+        <View style={[styles.startTag, { backgroundColor: colors.primary }]}>
           <Flag size={11} color={colors.onPrimary} />
           <Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>Starts here</Text>
         </View>
