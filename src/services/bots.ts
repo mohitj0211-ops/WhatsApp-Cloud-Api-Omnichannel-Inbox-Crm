@@ -130,6 +130,10 @@ export type Step =
       ask?: string;
       /** Also save the answer to this CRM custom field. */
       crmField?: string;
+      /** Remind once if there is no answer after afterMin minutes (inside the 24-hour window). */
+      remind?: { afterMin: number; text: string } | null;
+      /** Take several messages (e.g. photos) until the done word or max, then move on. */
+      multi?: { doneWord?: string; max?: number } | null;
       next?: string | null;
       noMatch?: string | null;
       noInput?: string | null;

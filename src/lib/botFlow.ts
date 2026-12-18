@@ -773,6 +773,7 @@ export function producedBy(s: Step): { field: string; label: string; sample?: st
     const q = (s.text || '').replace(/\s+/g, ' ').slice(0, 36);
     out.push({ field: s.saveTo, label: q ? `Answer to “${q}”` : prettyName(s.saveTo), sample: QUESTION_SAMPLE[s.kind] ?? 'Their answer' });
     if (s.kind === 'location') out.push({ field: `${s.saveTo}_address`, label: 'Address of the location', sample: 'Chhatrapati Sambhajinagar' });
+    if (s.multi) out.push({ field: `${s.saveTo}_count`, label: 'How many messages they sent', sample: '3' });
   }
   if (s.type === 'action')
     for (const a of s.items) {

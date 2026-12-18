@@ -338,9 +338,32 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
           <Chips value={String(step.attempts ?? (step.kind === 'collect' ? 4 : 2))} options={[['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]} onChange={(v) => onChange({ ...step, attempts: Number(v) })} />
         </Row>
       </Section>
+      {step.kind !== 'choice' && step.kind !== 'collect' ? (
+        <Section title="Several messages (optional)">
+          <Chips value={step.multi ? 'on' : 'off'} options={[['off', 'One answer'], ['on', 'Several messages']]} onChange={(v) => onChange({ ...step, multi: v === 'on' ? { doneWord: 'done', max: 10 } : null })} />
+          {step.multi ? (
+            <>
+              <Row>
+                <Text variant="caption" tone="muted" style={{ flex: 1 }}>They finish by sending</Text>
+                <Box value={step.multi.doneWord ?? 'done'} maxLength={20} style={{ width: 120 }} onChangeText={(doneWord) => onChange({ ...step, multi: { ...step.multi, doneWord } })} />
+              </Row>
+              <Row>
+                <Text variant="caption" tone="muted" style={{ flex: 1 }}>Or after this many</Text>
+                <Chips value={String(step.multi.max ?? 10)} options={[['3', '3'], ['5', '5'], ['10', '10'], ['20', '20']]} onChange={(v) => onChange({ ...step, multi: { ...step.multi, max: Number(v) } })} />
+              </Row>
+              <Hint>{`Good for “Send all your photos, then type ${(step.multi.doneWord || 'done').toUpperCase()}”. Everything they send is saved together${step.saveTo ? ` in {{${step.saveTo}}}, and the number of messages in {{${step.saveTo}_count}}` : ''}. Tell them the finishing word in the question.`}</Hint>
+            </>
+          ) : null}
+        </Section>
+      ) : null}
+      <Section title="Reminder (optional)">
+        <Chips value={step.remind ? String(step.remind.afterMin) : 'off'} options={[['off', 'No reminder'], ['30', 'After 30 min'], ['60', 'After 1 hour'], ['240', 'After 4 hours'], ['720', 'After 12 hours']]} onChange={(v) => onChange({ ...step, remind: v === 'off' ? null : { afterMin: Number(v), text: step.remind?.text || 'Just checking in {{first_name}} 🙂 Could you reply to the question above?' } })} />
+        {step.remind ? <Box value={step.remind.text} multiline placeholder="Reminder message" onChangeText={(text) => onChange({ ...step, remind: { ...step.remind!, text } })} /> : null}
+        <Hint>Sent once if they haven’t answered yet, only within 24 hours of their last message. The question keeps waiting afterwards.</Hint>
+      </Section>
       <Section title="If no reply">
         <Chips value={String(step.expiry ?? 1440)} options={[['15', '15 min'], ['60', '1 hour'], ['360', '6 hours'], ['1440', '24 hours']]} onChange={(v) => onChange({ ...step, expiry: Number(v) })} />
-        <Hint>After this time the “No reply in time” path runs (if connected).</Hint>
+        <Hint>After this time the “No reply in time” path runs (if connected).{step.remind && step.remind.afterMin >= (step.expiry ?? 1440) ? ' The reminder time is after this, so it will never be sent: pick a shorter reminder.' : ''}</Hint>
       </Section>
       {step.kind !== 'choice' ? (
         <Section title="Skip button (optional)">
