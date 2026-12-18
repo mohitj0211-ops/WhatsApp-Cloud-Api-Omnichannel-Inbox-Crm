@@ -80,7 +80,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
             ))}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={[styles.dot, { backgroundColor: state[app.key].connected ? '#059669' : colors.textFaint }]} />
+            <View style={[styles.dot, { backgroundColor: state[app.key].connected ? colors.success : colors.textFaint }]} />
             <Text variant="caption" weight="700">{state[app.key].connected ? `Connected · ${state[app.key].detail}` : 'Not connected yet'}</Text>
           </View>
           {app.key === 'google' ? <GooglePanel /> : app.key === 'meta' ? <MetaPanel /> : app.key === 'razorpay' ? <RazorpayPanel /> : <AiPanel />}
@@ -123,7 +123,7 @@ export function ConnectNotice({ app, text }: { app: AppKey; text: string }) {
     return (
       <>
         <View style={[styles.notice, { borderColor: colors.border, backgroundColor: colors.surfaceAlt, paddingVertical: 7 }]}>
-          <View style={[styles.dot, { backgroundColor: '#059669' }]} />
+          <View style={[styles.dot, { backgroundColor: colors.success }]} />
           <Text variant="caption" style={{ flex: 1 }} numberOfLines={1}>{`Using ${def.name}${state[app].detail ? ` · ${state[app].detail}` : ''}`}</Text>
           <Pressable onPress={() => setOpen(true)} hitSlop={6}><Text variant="caption" tone="primary" weight="700">Change</Text></Pressable>
         </View>

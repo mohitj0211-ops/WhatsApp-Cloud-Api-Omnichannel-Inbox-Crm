@@ -15,7 +15,7 @@ function Step({ n, title, children, done }: { n: number; title: string; children
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
-      <View style={[styles.num, { backgroundColor: done ? '#059669' : colors.primarySoft }]}>{done ? <Check size={13} color="#fff" /> : <Text variant="micro" weight="700" tone="primary">{n}</Text>}</View>
+      <View style={[styles.num, { backgroundColor: done ? colors.success : colors.primarySoft }]}>{done ? <Check size={13} color="#fff" /> : <Text variant="micro" weight="700" tone="primary">{n}</Text>}</View>
       <View style={{ flex: 1, gap: 6 }}>
         <Text variant="caption" weight="700">{title}</Text>
         {children}
@@ -95,7 +95,7 @@ export function PabblyTrigger({ t, link, channelId, botId, onChange }: { t: Trig
         </Pressable>
         <Hint>Press this, then press “Save & Send Test” in Pabbly. When it arrives, we pick up its details by ourselves.</Hint>
         {got ? (
-          <View style={[styles.row, { borderColor: '#05966955', backgroundColor: '#05966910', flexDirection: 'column', alignItems: 'flex-start' }]}>
+          <View style={[styles.row, { borderColor: colors.success + '55', backgroundColor: colors.successSoft, flexDirection: 'column', alignItems: 'flex-start' }]}>
             <Text variant="caption" weight="700">{got.number ? 'Received. Pabbly is connected.' : 'Received, but no phone number was found: add the “number” row.'}</Text>
             <Text variant="micro" tone="muted">{`Details you can use: ${Object.keys(got.fields).join(', ') || 'none besides the number'}`}</Text>
           </View>
@@ -165,7 +165,7 @@ export function PabblyAction({ a, fields, onChange, testing, onTest, result }: {
           <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Sending…' : 'Send a test to Pabbly'}</Text>
         </Pressable>
         <Hint>Pabbly receives sample details. Then in Pabbly press “Save” on the webhook step so it learns the fields, and add your next step there.</Hint>
-        {result ? <Text variant="caption" weight="700" style={{ color: result.ok ? '#059669' : '#DC2626' }}>{result.ok ? 'Pabbly received it.' : result.error || 'Pabbly did not accept it. Check the link.'}</Text> : null}
+        {result ? <Text variant="caption" weight="700" style={{ color: result.ok ? colors.success : colors.danger }}>{result.ok ? 'Pabbly received it.' : result.error || 'Pabbly did not accept it. Check the link.'}</Text> : null}
       </Step>
     </View>
   );

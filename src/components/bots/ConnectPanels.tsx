@@ -86,7 +86,7 @@ export function MetaPanel() {
         {s?.connected ? (
           <Card>
             <View style={{ gap: 8 }}>
-              <Text variant="micro" weight="700" style={{ color: '#059669' }}>Connected</Text>
+              <Text variant="micro" weight="700" style={{ color: colors.success }}>Connected</Text>
               <Text variant="h3">{s.accountName}</Text>
               <Text variant="caption" tone="muted">{`${s.business ? `${s.business} · ` : ''}${s.accountId}${s.user ? ` · by ${s.user}` : ''} · ${s.via === 'facebook' ? 'Facebook login' : 'access token'}`}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

@@ -103,7 +103,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
               {tile.brand ? <BrandLogo brand={tile.brand} size={30} /> : <View style={[styles.palIcon, { backgroundColor: tile.color + '1A' }]}><tile.Icon size={16} color={tile.color} /></View>}
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{tile.name}</Text>
-                {tile.conn ? <Text variant="micro" style={{ color: state[tile.conn].connected ? '#059669' : colors.textMuted }}>{state[tile.conn].connected ? `Connected · ${state[tile.conn].detail}` : 'Not connected yet. You will be asked to connect when you add one.'}</Text> : null}
+                {tile.conn ? <Text variant="micro" style={{ color: state[tile.conn].connected ? colors.success : colors.textMuted }}>{state[tile.conn].connected ? `Connected · ${state[tile.conn].detail}` : 'Not connected yet. You will be asked to connect when you add one.'}</Text> : null}
               </View>
             </View>
             {tile.items.map((i) => row(i, tile))}
@@ -118,7 +118,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
                   <Text variant="micro" tone="muted" numberOfLines={2} style={{ textAlign: 'center' }}>{t.sub}</Text>
                   <View style={styles.meta}>
                     <Text variant="micro" tone="faint">{t.items.length}</Text>
-                    {t.conn ? <View style={[styles.dot, { backgroundColor: state[t.conn].connected ? '#059669' : colors.textFaint }]} /> : null}
+                    {t.conn ? <View style={[styles.dot, { backgroundColor: state[t.conn].connected ? colors.success : colors.textFaint }]} /> : null}
                   </View>
                 </Pressable>
               ))}

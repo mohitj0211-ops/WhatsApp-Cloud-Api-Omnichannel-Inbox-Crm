@@ -792,14 +792,14 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   if (a.kind === 'webhook') {
     return (
       <>
-        {!a.url || /pabbly\.com/i.test(a.url) ? <Pressable onPress={() => onChange({ ...a, provider: 'pabbly', method: 'POST' })} style={[styles.testBtn, { backgroundColor: '#2563EB' }]}><Text variant="caption" weight="700" style={{ color: '#fff' }}>Use the simple Pabbly setup</Text></Pressable> : null}
+        {!a.url || /pabbly\.com/i.test(a.url) ? <Pressable onPress={() => onChange({ ...a, provider: 'pabbly', method: 'POST' })} style={[styles.testBtn, { backgroundColor: colors.primary }]}><Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>Use the simple Pabbly setup</Text></Pressable> : null}
         <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your CRM or server)" onChangeText={(url) => onChange({ ...a, url })} />
         <Chips value={a.method ?? 'POST'} options={[['POST', 'POST'], ['GET', 'GET'], ['PUT', 'PUT']]} onChange={(m) => onChange({ ...a, method: m as 'POST' })} />
         <Pressable onPress={runWebhookTest} disabled={testing || !a.url} style={[styles.testBtn, { opacity: testing || !a.url ? 0.5 : 1 }]}>
           <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : 'Test this step'}</Text>
         </Pressable>
         {wtest ? (
-          <View style={[styles.dataBox, { borderColor: wtest.ok ? '#05966955' : '#DC262655', backgroundColor: wtest.ok ? '#05966910' : '#DC262610' }]}>
+          <View style={[styles.dataBox, { borderColor: wtest.ok ? colors.success + '55' : colors.danger + '55', backgroundColor: wtest.ok ? colors.successSoft : colors.dangerSoft }]}>
             <Text variant="caption" weight="700">{wtest.ok ? `It worked (status ${wtest.status})` : 'It did not work'}</Text>
             {wtest.error ? <Text variant="micro">{wtest.error}</Text> : null}
             {wtest.ok && wtest.raw && a.kind === 'webhook' ? (() => {
@@ -835,7 +835,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
               <Row key={i}>
                 <Box value={h.k} placeholder="Name, e.g. Authorization" style={{ flex: 1 }} onChangeText={(k) => onChange({ ...a, headers: (a.headers ?? []).map((x, j) => (j === i ? { ...x, k } : x)) })} />
                 <Box value={h.v} placeholder="Value" style={{ flex: 1 }} onChangeText={(v) => onChange({ ...a, headers: (a.headers ?? []).map((x, j) => (j === i ? { ...x, v } : x)) })} />
-                <IconBtn onPress={() => onChange({ ...a, headers: (a.headers ?? []).filter((_, j) => j !== i) })}><X size={15} color="#999" /></IconBtn>
+                <IconBtn onPress={() => onChange({ ...a, headers: (a.headers ?? []).filter((_, j) => j !== i) })}><X size={15} color={colors.textFaint} /></IconBtn>
               </Row>
             ))}
             <AddLink label="Add header" onPress={() => onChange({ ...a, headers: [...(a.headers ?? []), { k: '', v: '' }] })} />
@@ -847,7 +847,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
               <Row key={i}>
                 <Box value={m.path} placeholder="Reply path, e.g. data.id" style={{ flex: 1 }} onChangeText={(path) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, path } : x)) })} />
                 <Box value={m.field} placeholder="→ field" style={{ flex: 1 }} onChangeText={(field) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, field: field.toLowerCase().replace(/[^a-z0-9_]+/g, '_') } : x)) })} />
-                <IconBtn onPress={() => onChange({ ...a, responseMap: (a.responseMap ?? []).filter((_, j) => j !== i) })}><X size={15} color="#999" /></IconBtn>
+                <IconBtn onPress={() => onChange({ ...a, responseMap: (a.responseMap ?? []).filter((_, j) => j !== i) })}><X size={15} color={colors.textFaint} /></IconBtn>
               </Row>
             ))}
             <AddLink label="Save a value from the reply" onPress={() => onChange({ ...a, responseMap: [...(a.responseMap ?? []), { path: '', field: '' }] })} />
@@ -916,7 +916,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
               <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : 'Test this step'}</Text>
             </Pressable>
             {stest ? (
-              <View style={[styles.dataBox, { borderColor: stest.ok && stest.found !== false ? '#05966955' : '#DC262655', backgroundColor: stest.ok && stest.found !== false ? '#05966910' : '#DC262610' }]}>
+              <View style={[styles.dataBox, { borderColor: stest.ok && stest.found !== false ? colors.success + '55' : colors.danger + '55', backgroundColor: stest.ok && stest.found !== false ? colors.successSoft : colors.dangerSoft }]}>
                 <Text variant="caption" weight="700">{!stest.ok ? 'It did not work' : stest.found === false ? 'No row matched' : 'Row found'}</Text>
                 {stest.error ? <Text variant="micro">{stest.error}</Text> : null}
                 {stest.saved ? Object.entries(stest.saved).slice(0, 12).map(([k, v]) => <Text key={k} variant="micro" tone="muted" numberOfLines={1}>{`${k} = ${v}`}</Text>) : null}
@@ -931,7 +931,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
               <Row key={i}>
                 <Box value={c.col} placeholder="Column" style={{ width: 110 }} onChangeText={(col) => onChange({ ...a, columns: a.columns.map((x, j) => (j === i ? { ...x, col } : x)) })} />
                 <View style={{ flex: 1 }}><TextWithFields value={c.value} placeholder="Value, e.g. {{email}}" fields={[...fields, 'now', 'today']} onChange={(value) => onChange({ ...a, columns: a.columns.map((x, j) => (j === i ? { ...x, value } : x)) })} /></View>
-                <IconBtn onPress={() => onChange({ ...a, columns: a.columns.filter((_, j) => j !== i) })}><X size={15} color="#999" /></IconBtn>
+                <IconBtn onPress={() => onChange({ ...a, columns: a.columns.filter((_, j) => j !== i) })}><X size={15} color={colors.textFaint} /></IconBtn>
               </Row>
             ))}
             <AddLink label="Add column" onPress={() => onChange({ ...a, columns: [...a.columns, { col: '', value: '' }] })} />
@@ -940,7 +940,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
               <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : a.op === 'update' ? 'Update a real test row (asks first)' : 'Add a real test row (asks first)'}</Text>
             </Pressable>
             {stest ? (
-              <View style={[styles.dataBox, { borderColor: stest.ok ? '#05966955' : '#DC262655', backgroundColor: stest.ok ? '#05966910' : '#DC262610' }]}>
+              <View style={[styles.dataBox, { borderColor: stest.ok ? colors.success + '55' : colors.danger + '55', backgroundColor: stest.ok ? colors.successSoft : colors.dangerSoft }]}>
                 <Text variant="caption" weight="700">{stest.ok ? 'It worked. Check your sheet.' : 'It did not work'}</Text>
                 {stest.error ? <Text variant="micro">{stest.error}</Text> : null}
               </View>
@@ -1207,7 +1207,7 @@ function StepRuns({ botId, stepId }: { botId: string; stepId: string }) {
   const f = { bot: botId, step: stepId, limit: 5 };
   const q = useQuery({ queryKey: runKeys.list(channelId, f), queryFn: () => listRuns(channelId!, f), enabled: !!channelId, staleTime: 15000 });
   const rows = q.data?.rows ?? [];
-  const tone = (s: string) => (s === 'success' ? '#059669' : s === 'failed' ? '#DC2626' : s === 'partial' ? '#D97706' : colors.textMuted);
+  const tone = (s: string) => (s === 'success' ? colors.success : s === 'failed' ? colors.danger : s === 'partial' ? colors.warning : colors.textMuted);
   return (
     <Section title="Recent runs of this step" right={<Pressable onPress={() => router.push(`/(app)/bots/runs?bot=${botId}&step=${stepId}`)}><Text variant="micro" tone="primary" weight="700">See all</Text></Pressable>}>
       {q.isLoading ? <Text variant="micro" tone="muted">Loading…</Text> : rows.length ? rows.map((r) => (
@@ -1217,7 +1217,7 @@ function StepRuns({ botId, stepId }: { botId: string; stepId: string }) {
           <Text variant="micro" tone="muted">{new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
         </View>
       )) : <Text variant="micro" tone="muted">This step hasn’t run yet. Once it has, its latest runs show here, and “See all” opens exactly what it sent and received for each contact.</Text>}
-      {rows.find((r) => r.error) ? <Text variant="micro" style={{ color: '#DC2626' }}>{rows.find((r) => r.error)?.error}</Text> : null}
+      {rows.find((r) => r.error) ? <Text variant="micro" style={{ color: colors.danger }}>{rows.find((r) => r.error)?.error}</Text> : null}
     </Section>
   );
 }
@@ -1309,6 +1309,7 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
 
 // ---------- AI data collector ----------
 function CollectEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'question' }>; fields: string[]; onChange: (s: Step) => void }) {
+  const { colors } = useTheme();
   const list = step.fields ?? [];
   const set = (n: typeof list) => onChange({ ...step, fields: n });
   return (
@@ -1319,7 +1320,7 @@ function CollectEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           <Row>
             <Box value={f.label} placeholder="What to ask for, e.g. City" style={{ flex: 1 }} onChangeText={(label) => set(list.map((x, k) => (k === i ? { ...x, label, key: x.key || label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') } : x)))} />
             <Box value={f.key} placeholder="field name" style={{ width: 120 }} onChangeText={(key) => set(list.map((x, k) => (k === i ? { ...x, key: key.toLowerCase().replace(/[^a-z0-9_]+/g, '_') } : x)))} />
-            <Pressable onPress={() => set(list.filter((_, k) => k !== i))} hitSlop={8}><Trash2 size={15} color="#DC2626" /></Pressable>
+            <Pressable onPress={() => set(list.filter((_, k) => k !== i))} hitSlop={8}><Trash2 size={15} color={colors.danger} /></Pressable>
           </Row>
         </View>
       ))}
