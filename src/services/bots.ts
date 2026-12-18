@@ -466,3 +466,21 @@ export const testBotMail = (c: string, to: string) => call<{ ok: boolean }>(`${b
 export type BotUsageRow = { id: string; name: string; runs: number; sent: number; finished: number; goals: number; conversion: number; daily: { day: string; runs: number; sent: number; finished: number; goals: number }[] };
 export type BotUsage = { days: number; since: number; total: { runs: number; sent: number; finished: number; goals: number }; emailsToday: number; bots: BotUsageRow[] };
 export const getBotUsage = (c: string, days = 30) => call<BotUsage>(`${base(c)}/bots/usage?days=${days}`);
+
+// ---------- make or change a bot from a plain-language description ----------
+export type GenChanges = { summary: string; added: { id: string; label: string }[]; removed: { id: string; label: string }[]; changed: { id: string; label: string }[] };
+export type GenResult = { bot: { name: string; draft: Flow }; summary: string; notes: string[]; warnings: string[]; repaired?: boolean; changes?: GenChanges };
+/** Thrown by generateBot: `code` is no_ai (no AI key), too_many, ai_failed, ai_bad_answer… with a plain `message`. */
+export class GenError extends Error { constructor(public code: string, message: string) { super(message); } }
+export type GenContext = { templates?: { name: string; language?: string; preview?: string }[]; fields?: string[]; tags?: string[]; team?: { userId: string; name: string; email?: string }[] };
+export const generateBot = async (c: string, prompt: string, ctx: GenContext = {}, botId?: string): Promise<GenResult> => {
+  if (!env.legacyUrl) throw new GenError('off', 'Bots are not available here.');
+  const res = await fetch(`${env.legacyUrl}${base(c)}/bots/generate`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders(), 'content-type': 'application/json' },
+    body: JSON.stringify({ prompt, ...(botId ? { botId } : {}), ...ctx }),
+  });
+  const data = (await res.json().catch(() => ({}))) as GenResult & { error?: string; message?: string };
+  if (!res.ok) throw new GenError(data.error ?? 'failed', data.message || connectorError(res.status, data.error, ERRORS, 'bots'));
+  return data;
+};

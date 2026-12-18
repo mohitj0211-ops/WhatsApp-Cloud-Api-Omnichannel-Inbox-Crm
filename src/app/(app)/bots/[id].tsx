@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFields } from '@/hooks/queries';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, GitBranch, History, Keyboard, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, GitBranch, History, Keyboard, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Sparkles, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { AppsButton } from '@/components/bots/ConnectDrawer';
 import { Palette } from '@/components/bots/Palette';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
+import { ChangeWithPrompt, GenNotesBanner, takeGenNotes } from '@/components/bots/PromptBot';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -68,6 +69,8 @@ export default function BotStudio() {
   const [previewKey, setPreviewKey] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [genNotes, setGenNotes] = useState(() => takeGenNotes(id));
   const [tips, setTips] = useState(() => Platform.OS === 'web' && !tipsSeen());
   const past = useRef<Flow[]>([]);
   const future = useRef<Flow[]>([]);
@@ -481,6 +484,7 @@ export default function BotStudio() {
         {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
         {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
         <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
+        <TopBtn label="Change with a prompt" onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setPromptOpen(true); }}><Sparkles size={17} color={colors.primary} /></TopBtn>
         <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
         <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
@@ -500,6 +504,8 @@ export default function BotStudio() {
           </Pressable>
         </View>
       ) : null}
+      {genNotes ? <View style={{ padding: 8, paddingBottom: 0 }}><GenNotesBanner notes={genNotes} onClose={() => setGenNotes(null)} /></View> : null}
+      <ChangeWithPrompt open={promptOpen} botId={id} flow={flow} onClose={() => setPromptOpen(false)} onApply={(d) => { update(d); toast('Changed. Use Undo if you want it back.'); }} />
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
         {/* palette */}
         {desktop ? (

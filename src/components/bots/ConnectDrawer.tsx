@@ -33,7 +33,7 @@ export const CONNECT_APPS: AppDef[] = [
     { label: 'Create a payment link, order or refund', where: 'Razorpay actions (add the action to any step)' },
     { label: 'Payment received or failed', where: 'Razorpay triggers (these use the webhook link, not the keys)' },
   ] },
-  { key: 'ai', name: 'AI assistant', sub: 'OpenAI · Gemini · Claude', color: '#7C3AED', Icon: Sparkles, events: [
+  { key: 'ai', name: 'AI assistant', sub: 'Your own AI key: replies, intent, details, bots from a description', color: '#7C3AED', Icon: Sparkles, events: [
     { label: 'Answer from your business knowledge', where: 'Action “AI reply”' },
   ] },
 ];
@@ -50,7 +50,7 @@ export function useConnections() {
     google: { connected: !!g.data?.connected, detail: g.data?.connected ? g.data.email || 'Google account' : 'Not connected' },
     meta: { connected: !!m.data?.connected, detail: m.data?.connected ? m.data.accountName || 'Ad account' : 'Not connected' },
     razorpay: { connected: !!rz.data?.connected, detail: rz.data?.connected ? `${rz.data.mode === 'live' ? 'Live' : 'Test'} keys saved` : 'Not connected' },
-    ai: { connected: !!(a.data?.provider && a.data.hasKey), detail: a.data?.provider && a.data.hasKey ? `${{ anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini' }[a.data.provider]} key saved` : 'Not connected' },
+    ai: { connected: !!(a.data?.provider && a.data.hasKey), detail: a.data?.provider && a.data.hasKey ? `${{ anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini' }[a.data.provider]} key saved` : 'Not connected' },
   };
   return { state, count: Object.values(state).filter((x) => x.connected).length };
 }

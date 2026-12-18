@@ -10,7 +10,7 @@ import { aiGet, aiSave, aiTest, type AiSettings } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Chips } from './StepEditor';
 
-const PROVIDERS: [string, string][] = [['anthropic', 'Claude'], ['openai', 'OpenAI'], ['gemini', 'Gemini']];
+const PROVIDERS: [string, string][] = [['anthropic', 'Anthropic'], ['openai', 'OpenAI'], ['gemini', 'Gemini']];
 
 export function AiSettingsCard({ channelId }: { channelId: string }) {
   const { colors } = useTheme();

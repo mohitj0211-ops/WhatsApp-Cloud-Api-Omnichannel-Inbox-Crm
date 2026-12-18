@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { Button, Screen, Skeleton, Text } from '@/components/ui';
 import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
+import { DescribeBot } from '@/components/bots/PromptBot';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
@@ -260,6 +261,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
   const qcl = useQueryClient();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [how, setHow] = useState<'describe' | 'template'>('describe');
   const create = async () => {
     if (!channelId) return;
     setBusy(true);
@@ -292,6 +294,17 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
             <Pressable onPress={onClose}><X size={20} color={colors.textMuted} /></Pressable>
           </View>
           <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {([['describe', '✨ Describe your bot'], ['template', 'Start from a template']] as const).map(([v, l]) => (
+              <Pressable key={v} onPress={() => setHow(v)} accessibilityRole="button" accessibilityState={{ selected: how === v }} style={[styles.chip, { flex: 1, alignItems: 'center', borderColor: how === v ? colors.primary : colors.border, backgroundColor: how === v ? colors.primarySoft : colors.surface }]}>
+                <Text variant="caption" weight="700" style={{ color: how === v ? colors.primaryText : colors.textMuted }}>{l}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {how === 'describe' && channelId ? (
+            <DescribeBot channelId={channelId} name={name} testNumbers={TEST_DEFAULT} onCreated={(id) => { setName(''); onClose(); onCreated(id); }} />
+          ) : null}
+          {how === 'template' ? (<>
           <Text variant="caption" weight="700" tone="muted">Start from</Text>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             {(['All', 'Start', 'Sales', 'Support', 'Engage', ...((mine.data ?? []).length ? ['Mine' as const] : [])] as const).map((g) => (
@@ -328,6 +341,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
           </ScrollView>
           <Text variant="micro" tone="muted">New bots start switched off, with test numbers +91 97676 10197 and +91 74994 10659.</Text>
           <Button title={busy ? 'Creating…' : 'Create and open'} onPress={() => void create()} disabled={busy} />
+          </>) : null}
         </Pressable>
       </Pressable>
     </Modal>
