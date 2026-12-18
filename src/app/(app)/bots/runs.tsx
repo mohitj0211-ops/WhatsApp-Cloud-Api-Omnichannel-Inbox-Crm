@@ -9,11 +9,11 @@ import { ChevronLeft, Copy, RefreshCw, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { RUN_STATUS, RunPanel, triggerText, useToneColor, when } from '@/components/bots/RunPanel';
+import { RunPanel, runStatusOf, triggerText, useToneColor, when } from '@/components/bots/RunPanel';
 import { Screen, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
-import { botKeys, listBots, listRuns, runKeys, type RunFilters, type RunStatus } from '@/services/bots';
+import { botKeys, listBots, listRuns, runKeys, type RunFilters } from '@/services/bots';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -107,7 +107,7 @@ function BotRunsPage() {
           {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cId}>RUN ID</Text> : null}
         </View>
         {(runs.data?.rows ?? []).map((r) => {
-          const st = RUN_STATUS[r.status as RunStatus] ?? { label: r.status, tone: 'muted' };
+          const st = runStatusOf(r);
           return (
             <Pressable key={r.id} onPress={() => setOpen(r.id)} style={[styles.tr, { borderBottomColor: colors.border, backgroundColor: open === r.id ? colors.primarySoft : 'transparent' }]}>
               <View style={styles.cStatus}>

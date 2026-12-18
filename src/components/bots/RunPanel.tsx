@@ -18,6 +18,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 import { TRIGGER_DEF } from './catalog';
 
+/** The status to show for a run: a message WhatsApp dropped after sending makes it "Failed after send". */
+export function runStatusOf(r: { status: RunStatus | string; late?: boolean; lateFailure?: boolean; label?: string | null }): { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary' } {
+  if (r.late || r.lateFailure) return { label: r.label || 'Failed after send', tone: 'danger' };
+  return RUN_STATUS[r.status as RunStatus] ?? { label: String(r.status), tone: 'muted' };
+}
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary' }> = {
   success: { label: 'Success', tone: 'success' },
   handed_over: { label: 'Handed to a human', tone: 'success' },
@@ -113,8 +118,8 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
         </View>
         {r ? (
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <View style={[styles.pill, { backgroundColor: tone(RUN_STATUS[r.status].tone) + '22' }]}>
-              <Text variant="micro" weight="700" style={{ color: tone(RUN_STATUS[r.status].tone) }}>{RUN_STATUS[r.status].label}</Text>
+            <View style={[styles.pill, { backgroundColor: tone(runStatusOf(r).tone) + '22' }]}>
+              <Text variant="micro" weight="700" style={{ color: tone(runStatusOf(r).tone) }}>{runStatusOf(r).label}</Text>
             </View>
             <View>
               <Pressable disabled={busy || !q.data?.botExists} onPress={() => setMenu((m) => !m)} style={[styles.btn, { backgroundColor: colors.primary, opacity: busy || !q.data?.botExists ? 0.5 : 1 }]}>
@@ -165,6 +170,11 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
               {failedStep.err?.transient ? ' (a temporary problem: a re-run usually works)' : ''}
             </Banner>
           ) : null}
+          {(r.late || r.lateFailure) && !failedStep ? (
+            <Banner tone="danger" icon={<XCircle size={16} color={colors.danger} />}>
+              {r.steps.find((s) => s.err?.late)?.err?.title ?? 'A message was sent, but WhatsApp could not deliver it.'}
+            </Banner>
+          ) : null}
           {!q.data?.windowOpen && r.status !== 'success' ? (
             <Banner tone="muted" icon={<AlertTriangle size={16} color={colors.textMuted} />}>
               The customer last wrote more than 24 hours ago, so WhatsApp only allows a template now. Re-run is possible after they message again.
@@ -191,6 +201,11 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
 export function groupTries(steps: RunStep[]): { last: RunStep; tries: RunStep[] }[] {
   const out: { last: RunStep; tries: RunStep[] }[] = [];
   for (const s of steps) {
+    // Newer runs keep earlier tries on the same row.
+    if (s.attempts?.length) {
+      out.push({ last: s, tries: s.attempts.map((a, k) => ({ ...s, status: 'failed' as const, at: a.at, err: a.err ? { code: null, http: null, title: a.err, transient: true } : undefined, attempts: undefined, i: s.i + k / 100 })) });
+      continue;
+    }
     const g = out[out.length - 1];
     if (g && s.type !== 'tap' && g.last.sid === s.sid && g.last.status === 'failed') {
       g.tries.push(g.last);

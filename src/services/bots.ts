@@ -295,6 +295,10 @@ export type RunStep = {
   out: unknown;
   err?: RunError;
   fails?: number;
+  /** Which try this is (2, 3…) when the step was retried on the same row. */
+  attempt?: number;
+  /** Earlier tries of this step that failed, oldest first. */
+  attempts?: { at: number; err: string | null }[];
 };
 export type RunSummary = {
   id: string;
@@ -312,6 +316,10 @@ export type RunSummary = {
   noReport?: number;
   rerunOf: string | null;
   reruns: number;
+  /** WhatsApp reported a failure after the message was sent. */
+  late?: boolean;
+  lateFailure?: boolean;
+  label?: string | null;
   retry: { sid: string; attempt: number; of: number; at: number } | null;
   note: string | null;
   lastStep: string | null;
