@@ -34,12 +34,6 @@ import {
 import { useTheme } from '@/theme/ThemeProvider';
 
 const CATEGORIES: TemplateCategory[] = ['MARKETING', 'UTILITY', 'AUTHENTICATION'];
-/** What each category is for, in plain words (WhatsApp checks the message fits it). */
-const CATEGORY_HINT: Record<string, string> = {
-  MARKETING: 'Offers, news, invites and reminders that bring people back. WhatsApp charges a little more for these.',
-  UTILITY: 'Updates about something the person asked for or bought: bookings, orders, payments, class links.',
-  AUTHENTICATION: 'A one-time code to sign in or confirm. Nothing else may be in the message.',
-};
 const LANGUAGES = ['en', 'en_US', 'hi', 'mr', 'gu', 'ta', 'te', 'ur'];
 const HEADERS: HeaderFormat[] = ['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'];
 const BODY_MAX = 1024;
@@ -202,7 +196,7 @@ export default function TemplateNew() {
               <Chip key={c} small label={t(`whatsapp.category.${c}`)} selected={category === c} onPress={() => setCategory(c)} />
             ))}
           </Field>
-          <Text variant="caption" tone="muted">{t(`wa.categoryHint.${category}`, { defaultValue: CATEGORY_HINT[category] })}</Text>
+          <Text variant="caption" tone="muted">{t(`wa.categoryHint.${category}`)}</Text>
           <Field label={t('wa.language')}>
             {LANGUAGES.map((l) => (
               <Chip key={l} small label={l} selected={language === l} onPress={() => setLanguage(l)} />

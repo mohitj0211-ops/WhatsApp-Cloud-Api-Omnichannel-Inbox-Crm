@@ -302,6 +302,11 @@
     "makeDefault": "Make default"
   },
   "wa": {
+    "categoryHint": {
+      "MARKETING": "Offers, news, invites and reminders that bring people back. WhatsApp charges a little more for these.",
+      "UTILITY": "Updates about something the person asked for or bought: bookings, orders, payments, class links.",
+      "AUTHENTICATION": "A one-time code to sign in or confirm. Nothing else may be in the message."
+    },
     "sendTitle": "Send WhatsApp",
     "toLead": "To {{name}}",
     "noChannelTitle": "Choose a WhatsApp channel",
@@ -1650,6 +1655,9 @@
     }
   },
   "wiz": {
+    "plainSummary": "You are sending “{{template}}” to {{who}}, {{when}}.",
+    "plainSummaryHint": "Check the preview. Tap any line below to change it.",
+    "receiversHint": "Shows once you choose who gets it.",
     "message": "Message",
     "personalise": "Details",
     "audience": "Audience",

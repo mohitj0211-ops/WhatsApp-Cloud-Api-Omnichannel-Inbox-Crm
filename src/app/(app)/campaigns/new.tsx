@@ -1255,13 +1255,12 @@ function NewCampaign() {
           <View style={[styles.plain, { backgroundColor: colors.primarySoft, borderRadius: radius.lg }]}>
             <Text variant="bodyStrong" style={{ lineHeight: 22 }}>
               {t('wiz.plainSummary', {
-                defaultValue: 'You are sending “{{template}}” to {{who}}, {{when}}.',
                 template: template?.name ?? t('wiz.template'),
                 who: [audienceLabel, countLabel].filter(Boolean).join(', ') || t('wiz.who'),
                 when: (whenLabel || '').charAt(0).toLowerCase() + (whenLabel || '').slice(1),
               })}
             </Text>
-            <Text variant="caption" tone="muted">{t('wiz.plainSummaryHint', { defaultValue: 'Check the preview. Tap any line below to change it.' })}</Text>
+            <Text variant="caption" tone="muted">{t('wiz.plainSummaryHint')}</Text>
           </View>
           {overview}
           {blocker ? (
@@ -1519,7 +1518,7 @@ function StepRail({
           <Text variant="caption" tone="muted">{t('wiz.totalReceivers')}</Text>
         </Row>
         <Text variant="h1" style={{ fontVariant: ['tabular-nums'] }}>{receivers ?? '—'}</Text>
-        {receivers == null ? <Text variant="micro" tone="faint">{t('wiz.receiversHint', { defaultValue: 'Shows once you choose who gets it.' })}</Text> : null}
+        {receivers == null ? <Text variant="micro" tone="faint">{t('wiz.receiversHint')}</Text> : null}
       </View>
     </View>
   );
