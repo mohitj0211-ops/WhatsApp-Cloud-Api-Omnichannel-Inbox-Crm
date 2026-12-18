@@ -13,7 +13,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
@@ -1271,7 +1271,13 @@ function CarouselItemEditor({ item, fields, onChange }: { item: Extract<MessageI
   const { channelId } = useWhatsAppConfig();
   const tq = useTemplates(channelId, 'approved');
   const [open, setOpen] = useState(!item.name);
-  const list = useMemo(() => (tq.data ?? []).filter((t) => ((t.components ?? []) as Comp[]).some((c) => (c as { type: string }).type === 'CAROUSEL')), [tq.data]);
+  const mq = useQuery({ queryKey: ['bots', 'carousel-templates', channelId], queryFn: () => listCarouselTemplates(channelId!), enabled: !!channelId, staleTime: 30000 });
+  const list = useMemo(() => {
+    const fromGateway = (tq.data ?? []).filter((t) => ((t.components ?? []) as Comp[]).some((c) => (c as { type: string }).type === 'CAROUSEL'));
+    const seen = new Set(fromGateway.map((t) => `${t.name}|${t.language}`));
+    const fromMeta = (mq.data?.templates ?? []).filter((t) => !seen.has(`${t.name}|${t.language}`)) as unknown as typeof fromGateway;
+    return [...fromMeta, ...fromGateway];
+  }, [tq.data, mq.data]);
   type CC = { type: string; text?: string; cards?: { components: Comp[] }[] };
   const pick = (t: NonNullable<typeof tq.data>[number]) => {
     const comps = (t.components ?? []) as unknown as CC[];
@@ -1306,7 +1312,7 @@ function CarouselItemEditor({ item, fields, onChange }: { item: Extract<MessageI
               <Text variant="micro" tone="muted">carousel · {t.language}</Text>
             </Pressable>
           )) : <Hint>{tq.isLoading ? 'Loading templates…' : 'No approved carousel template yet. Create one (Meta reviews it, usually within minutes to a day), then it appears here.'}</Hint>}
-          <SmallBtn label="Refresh the list" onPress={() => { void tq.refetch(); }} />
+          <SmallBtn label="Refresh the list" onPress={() => { void tq.refetch(); void mq.refetch(); }} />
           <SmallBtn label="Create a carousel template" onPress={() => router.push('/(app)/bots/carousel-template' as never)} />
         </>
       )}

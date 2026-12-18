@@ -367,6 +367,8 @@ export type CatalogProduct = { id: string; name: string; price?: string; image?:
 export const catalogProducts = (c: string, catalogId: string) => call<{ products: CatalogProduct[] }>(`${base(c)}/catalog/products?catalogId=${encodeURIComponent(catalogId)}`);
 export type CarouselDraftCard = { mediaUrl: string; format: 'IMAGE' | 'VIDEO'; body: string; bodySamples?: string[]; buttons: { type: 'URL' | 'QUICK_REPLY' | 'PHONE_NUMBER'; text: string; url?: string; example?: string; phone?: string }[] };
 export const createCarouselTemplate = (c: string, d: { name: string; language: string; body: string; bodySamples?: string[]; cards: CarouselDraftCard[] }) => call<{ ok: boolean; id?: string; status?: string; name?: string }>(`${base(c)}/templates/carousel`, d);
+export type MetaCarouselTemplate = { id: string; name: string; language: string; status: string; components: unknown[] };
+export const listCarouselTemplates = (c: string) => call<{ templates: MetaCarouselTemplate[] }>(`${base(c)}/templates/carousel`);
 export const hookLast = (c: string, botId: string, secret: string) => call<{ last: { at: number; number: string; name: string; fields: Record<string, string> } | null }>(`${base(c)}/bots/${botId}/hook-last?secret=${encodeURIComponent(secret)}`);
 
 export type RazorpayState = { connected: boolean; keyId?: string; mode?: 'test' | 'live' };
