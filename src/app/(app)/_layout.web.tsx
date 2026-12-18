@@ -9,7 +9,7 @@
  */
 import { LowWalletBanner } from '@/components/channels/LowWalletBanner';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { AlertTriangle, Bot, Boxes, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Bot, Boxes, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -87,13 +87,14 @@ export default function AppLayoutWeb() {
     { href: '/(app)/campaigns', match: ['/campaigns'], label: t('tabs.campaigns'), Icon: Megaphone, show: can.campaigns },
     { href: '/(app)/templates', match: ['/templates'], label: t('whatsapp.templates'), Icon: LayoutTemplate, show: can.channels },
     { href: '/(app)/bots', match: ['/bots'], label: 'Bots', Icon: Bot, show: can.channels },
+    { href: '/(app)/agents', match: ['/agents'], label: 'AI agents', Icon: Sparkles, show: can.channels },
   ];
   const setup: Item[] = [{ href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels }];
   // Products: separate tools with their own CRM (the first is TagMango), apart from the WhatsApp contacts above.
   const products: Item = { href: '/(app)/products', match: ['/products', '/tagmango'], label: 'All Products', Icon: Boxes, show: can.channels };
   // The phone strip's five: the everyday sections.
   const work: Item[] = [chat[0], audience[0], audience[4], marketing[0]];
-  const whatsapp: Item[] = [...audience.slice(1, 4), marketing[1], marketing[2], ...setup, products];
+  const whatsapp: Item[] = [...audience.slice(1, 4), marketing[1], marketing[2], marketing[3], ...setup, products];
   const settings: Item = {
     // Wide windows open the settings layout directly; the bottom strip's More page stays the phone way in.
     href: wide ? '/(app)/settings/profile' : '/(app)/(tabs)/more',

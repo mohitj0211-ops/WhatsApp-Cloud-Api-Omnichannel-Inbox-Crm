@@ -4,7 +4,7 @@
 import { GetStarted } from '@/components/GetStarted';
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle, Boxes } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -197,6 +197,13 @@ export default function MoreScreen() {
               title="Bots"
               subtitle="Automatic replies, built in the Bot Studio"
               onPress={go('/(app)/bots')}
+            />
+            <GroupRow
+              icon={<Sparkles size={18} color={colors.primary} />}
+              tint={colors.primary}
+              title="AI agents"
+              subtitle="An assistant that chats with customers in your words"
+              onPress={go('/(app)/agents')}
             />
             <GroupRow
               icon={<Boxes size={18} color={colors.success} />}
