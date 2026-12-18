@@ -74,7 +74,7 @@ export function outputsOf(s: Step): Out[] {
       return [...s.groups.map((g, i) => ({ key: `g:${g.id}`, label: describeGroup(g.conds, g.match) || `Rule ${i + 1}`, next: g.next })), { key: 'otherwise', label: 'Otherwise', next: s.otherwise, tone: 'muted' }];
     case 'action':
       return [
-        { key: 'next', label: 'Then', next: s.next, tone: 'main' },
+        { key: 'next', label: s.items.some((a) => a.kind === 'agent') ? 'When the agent hands back' : 'Then', next: s.next, tone: 'main' },
         ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify', 'list_take', 'email'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
         ...s.items.flatMap((a) => (a.kind === 'human' && a.timeoutMin ? [{ key: `h:${a.id}`, label: `Team didn't reply in ${fmtMinutes(a.timeoutMin)}`, next: a.timeoutNext ?? null, tone: 'warn' as const }] : [])),
       ];
@@ -314,6 +314,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (a.kind === 'start_bot' && !a.bot) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which bot to start.` });
         if ((a.kind === 'list_take' || a.kind === 'list_find' || a.kind === 'list_add') && !a.list) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which list to use.` });
         if (a.kind === 'list_find' && a.list && !a.col) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the column to look in.` });
+        if (a.kind === 'agent' && !a.agentId) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which AI agent takes over.` });
+        if (a.kind === 'agent' && s.items[s.items.length - 1]?.id !== a.id) out.push({ step: s.id, level: 'warn', text: `“${nm}”: put “Hand over to an AI agent” last; actions after it don’t run.` });
         if (a.kind === 'email' && !a.to.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: who should the email go to?` });
         if (a.kind === 'math' && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to change.` });
         if (a.kind === 'human' && a.timeoutMin && !a.timeoutNext) out.push({ step: s.id, level: 'warn', text: `“${nm}”: pick the step to run when the team doesn't reply in time.` });
@@ -516,6 +518,7 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
     out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} = ${st.vars[a.key]}` });
   }
   if (a.kind === 'ticket') { const k = a.saveTo || 'ticket'; st.vars[k] = `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 4, '0')}`; out.push({ id: uid('n'), from: 'note', text: `✎ ${k} = ${st.vars[k]}` }); }
+  if (a.kind === 'agent') out.push({ id: uid('n'), from: 'note', text: `🤖 ${a.agentName || 'The AI agent'} takes the chat; when it hands back, the bot continues (not in preview)` });
   if (a.kind === 'start_bot') out.push({ id: uid('n'), from: 'note', text: `↪ ${a.botName || 'Another bot'} starts here (not in preview)` });
   if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout', 'sheets', 'meta_event', 'typing', 'email', 'list_take', 'list_find', 'list_add'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
 }
@@ -793,6 +796,7 @@ export function actionSummary(a: ActionItem): string {
     case 'assign': return `Assign to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Close the chat';
     case 'start_bot': return `Start bot “${a.botName || 'choose one'}”`;
+    case 'agent': return `Hand over to AI agent ${a.agentName || '…'}`;
     case 'email': return `Email ${a.to || '…'}: ${a.subject || ''}`;
     case 'ticket': return `Ticket number ${a.prefix ?? ''}${'0'.repeat(Math.max(0, (a.pad ?? 4) - 1))}1… as {{${a.saveTo || 'ticket'}}}`;
     case 'list_take': return `Give the next ${a.list || 'item'}${a.col ? ` where ${a.col} = ${a.value || '…'}` : ''}`;

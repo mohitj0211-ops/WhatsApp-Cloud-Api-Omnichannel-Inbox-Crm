@@ -14,6 +14,7 @@ import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { crm } from '@/services/crm/client';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
+import { agentKeys, listAgents } from '@/services/agents';
 import { botKeys, getBotMail, listBots, listKeys, listLists, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
@@ -515,7 +516,7 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
   ['start_bot', 'Start another bot'], ['math', 'Number maths'],
-  ['email', 'Send an email'], ['ticket', 'Ticket number'],
+  ['email', 'Send an email'], ['ticket', 'Ticket number'], ['agent', 'Hand over to an AI agent'],
   ['list_take', 'Give the next item (coupon, slot…)'], ['list_find', 'Look up in a list'], ['list_add', 'Add a row to a list'],
 ];
 /** The "add an action" buttons, grouped by what they are about. */
@@ -524,7 +525,7 @@ const ACTION_SETS: [string, ActionItem['kind'][]][] = [
   ['Team and other apps', ['notify', 'email', 'sheets', 'webhook', 'meta_event']],
   ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'ticket', 'start_bot']],
   ['Your lists', ['list_take', 'list_find', 'list_add']],
-  ['AI', ['ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
+  ['AI', ['agent', 'ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
   ['Payments', ['rzp_link', 'rzp_order', 'rzp_payment', 'rzp_refund']],
 ];
 export const newActionItem = (k: ActionItem['kind']): ActionItem => {
@@ -555,6 +556,7 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'start_bot': return { id, kind: k, bot: '' };
     case 'math': return { id, kind: k, key: '', op: 'add', value: '1' };
     case 'email': return { id, kind: k, to: '', subject: 'New lead: {{name}}', body: 'Name: {{name}}\nPhone: +{{number}}', html: true };
+    case 'agent': return { id, kind: k, agentId: '' };
     case 'ticket': return { id, kind: k, prefix: 'T-', pad: 4, start: 1, counter: 'ticket', saveTo: 'ticket' };
     case 'list_take': return { id, kind: k, list: '', oncePerContact: true };
     case 'list_find': return { id, kind: k, list: '', col: '', value: '' };
@@ -687,6 +689,7 @@ function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; 
       </>
     );
   }
+  if (a.kind === 'agent') return <AgentPicker a={a} onChange={onChange} />;
   if (a.kind === 'ticket') {
     const sample = `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 0, '0')}`;
     return (
@@ -703,6 +706,26 @@ function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; 
   }
   if (a.kind === 'list_take' || a.kind === 'list_find' || a.kind === 'list_add') return <ListActionEditor a={a} fields={fields} onChange={onChange} />;
   return null;
+}
+
+function AgentPicker({ a, onChange }: { a: Extract<ActionItem, { kind: 'agent' }>; onChange: (a: ActionItem) => void }) {
+  const { channelId } = useWhatsAppConfig();
+  const q = useQuery({ queryKey: agentKeys.list(channelId), queryFn: () => listAgents(channelId!), enabled: !!channelId, staleTime: 30000 });
+  const agents = q.data?.agents ?? [];
+  const picked = agents.find((x) => x.id === a.agentId);
+  return (
+    <>
+      <View style={styles.wrap}>
+        {agents.map((g) => <Pill key={g.id} on={a.agentId === g.id} label={`${g.name}${g.mode === 'off' ? ' (Off)' : ''}`} onPress={() => onChange({ ...a, agentId: g.id, agentName: g.name })} />)}
+        {q.isLoading ? <Hint>Loading your AI agents…</Hint> : null}
+        <Pill label={agents.length ? '+ Make or edit agents' : '+ Make an AI agent'} onPress={() => router.push('/(app)/agents' as never)} />
+      </View>
+      {!q.isLoading && !agents.length ? <Hint>You have no AI agent on this number yet. An agent chats on its own using your business knowledge, then hands back.</Hint> : null}
+      {q.data && !q.data.aiReady ? <ConnectNotice app="ai" text="AI agents need your AI key. Connect it once." /> : null}
+      {picked && picked.mode === 'off' ? <Hint>That agent is Off, so it won’t answer until you switch it on.</Hint> : null}
+      <Hint>The agent takes over the chat here. When the agent is done and hands back to this bot, the bot continues from the next step. If nothing comes next, the bot ends. Keep this as the last action of the step.</Hint>
+    </>
+  );
 }
 
 /** Tells whether email is set up for this number, with a link to set it up. */

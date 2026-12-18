@@ -214,7 +214,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'ai_language', label: 'AI: their language', hint: 'Detects Hindi, English, Marathi…', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_language', saveTo: 'language' }, 'AI language') },
       { key: 'ai_extract', label: 'AI: fill details', hint: 'Pulls name, city, budget out of what they wrote', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_extract', fields: [] }, 'AI details') },
       { key: 'notify', label: 'Notify the team', hint: 'WhatsApp alert to team numbers', Icon: BellRing, color: S, make: (f) => act(f, { kind: 'notify', to: [], text: 'New lead: {{name}} (+{{number}})' }, 'Alert team') },
-      { key: 'ai_agent', label: 'AI agent', hint: 'A full AI conversation with tools', Icon: Bot, color: S, soon: true },
+      { key: 'ai_agent', label: 'Hand over to an AI agent', hint: 'Your AI agent chats, then hands back to this bot', Icon: Bot, color: S, make: (f) => act(f, { kind: 'agent', agentId: '' }, 'AI agent') },
     ],
   },
 ];
