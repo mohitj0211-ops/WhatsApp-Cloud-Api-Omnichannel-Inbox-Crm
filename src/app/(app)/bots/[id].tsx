@@ -107,7 +107,26 @@ export default function BotStudio() {
     },
     [channelId, id, qc],
   );
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Leaving the builder never drops edits: anything still waiting to be saved is sent as the screen closes.
+  const channelRef = useRef(channelId);
+  channelRef.current = channelId;
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+    const left = pending.current;
+    if (channelRef.current && Object.keys(left).length) { pending.current = {}; void saveBot(channelRef.current, id, left).catch(() => {}); }
+  }, [id]);
+  // On the web, closing or reloading the tab while saving or publishing asks first.
+  const working = busy || save === 'saving';
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    const h = (ev: BeforeUnloadEvent) => { if (working) { ev.preventDefault(); ev.returnValue = ''; } };
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [working]);
+  const leave = () => {
+    if (busy) { toast('Publishing… please wait a moment, then go back.'); return; }
+    router.canGoBack() ? router.back() : router.replace('/(app)/bots');
+  };
 
   /** Every flow change: undo history (typing in one place counts as one change) + autosave. */
   const update = useCallback(
@@ -366,7 +385,7 @@ export default function BotStudio() {
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: desktop ? 0 : insets.top }}>
       {/* top bar */}
       <View style={[styles.top, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/bots'))} hitSlop={8} style={styles.iconBtn}>
+        <Pressable onPress={leave} hitSlop={8} style={styles.iconBtn}>
           <ChevronLeft size={20} color={colors.text} />
         </Pressable>
         <TextInput value={name} onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }]} />
