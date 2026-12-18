@@ -15,6 +15,7 @@ import { useTags, useTeam, useWaChannels } from '@/hooks/queries';
 import { showAlert } from '@/lib/dialog';
 import { formatPhone } from '@/lib/phone';
 import { crm, describeCrmError } from '@/services/crm/client';
+import { botsPausedFor, pauseBots, resumeBots } from '@/services/bots';
 import { useBotStore, useSavedBots } from '@/services/inbox/bots';
 import { automationState, chatReferrals, inboxFor, setAutomation, setChatTags, startChatbot } from '@/services/inbox/manager';
 import { channelFor, identifierOf } from '@/services/inbox/send';
@@ -28,10 +29,16 @@ const PAUSES = [3600, 4 * 3600, 24 * 3600, 7 * 86400];
 export function AutomationSheet({ acct, chat, onClose }: { acct: string; chat: Chat; onClose: () => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const state = automationState(chat);
+  const channel = channelFor(acct, chat.id);
+  const num = identifierOf(chat);
+  const botState = useQuery({ queryKey: ['bots-paused', channel, num], queryFn: () => botsPausedFor(channel, num), enabled: !!channel && !!num });
+  const base = automationState(chat);
+  const state = base === 'paused' || botState.data?.session?.paused ? 'paused' : base;
   const run = (action: 'pause' | 'resume', seconds?: number) => {
     onClose();
-    void setAutomation(acct, chat, action, seconds)
+    // One tap covers everything: the chat's own automation and the bots built in the bot builder.
+    const bots = channel && num ? (action === 'resume' ? resumeBots(channel, num) : pauseBots(channel, num, seconds)).catch(() => undefined) : Promise.resolve();
+    void Promise.all([setAutomation(acct, chat, action, seconds), bots])
       .then(() => showAlert(action === 'resume' ? t('inbox.autoResumed') : t('inbox.autoPaused')))
       .catch(fail(t));
   };

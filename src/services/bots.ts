@@ -321,6 +321,11 @@ export const listRuns = (c: string, f: RunFilters) => {
 export const getRun = (c: string, id: string) =>
   call<{ run: Omit<RunSummary, 'steps'> & { steps: RunStep[]; failed: number }; windowOpen: boolean; lastIn: number; botExists: boolean }>(`${base(c)}/botruns/${id}`);
 export const rerunRun = (c: string, id: string, from: 'failed' | 'start') => call<{ ok: true; run: RunSummary }>(`${base(c)}/botruns/${id}/rerun`, { from });
+const contactDigits = (n: string) => n.replace(/\D/g, '');
+/** Whether the bots are paused for this contact (a hand-over or a manual pause). */
+export const botsPausedFor = (c: string, n: string) => call<{ session: { paused: boolean } | null }>(`${base(c)}/botvars/${contactDigits(n)}`);
+/** Silences the bots for this contact: for a while (seconds) or, by default, a day. */
+export const pauseBots = (c: string, n: string, seconds?: number) => call<{ ok: true }>(`${base(c)}/botvars/${contactDigits(n)}`, { pause: true, ...(seconds ? { seconds } : {}) });
 /** Lifts the "talking to a human" quiet time, so the bots answer this contact again. */
 export const resumeBots = (c: string, n: string) => call<{ ok: true }>(`${base(c)}/botvars/${n.replace(/\D/g, '')}`, {});
 export const stopRun = (c: string, id: string) => call<{ ok: true; run: RunSummary }>(`${base(c)}/botruns/${id}/stop`, {});

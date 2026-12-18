@@ -19,6 +19,7 @@ import {
   Trash2,
   UserRoundCog,
 } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -31,6 +32,8 @@ import type { Teammate } from '@/services/sso/client';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { describeCrmError } from '@/services/crm/client';
 import { automationState, chatAction, markDone, transferChat, type ChatAction } from '@/services/inbox/manager';
+import { botsPausedFor } from '@/services/bots';
+import { channelFor, identifierOf } from '@/services/inbox/send';
 import { AutomationSheet, ChatbotSheet, ChatInfoSheet, TagsSheet } from './ChatSubSheets';
 import { MAX_PINS, usePinStore, usePins } from '@/services/inbox/pins';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -66,7 +69,10 @@ export function ChatActionsSheet({
   const blocked = !!meta?.blocked?.incoming || !!meta?.blocked?.outgoing;
   const [transferring, setTransferring] = useState(only === 'assign');
   const [mode, setMode] = useState<'automation' | 'bot' | 'tags' | 'info' | null>(null);
-  const auto = automationState(chat);
+  const botChannel = channelFor(acct, chat.id);
+  const botNum = identifierOf(chat);
+  const botState = useQuery({ queryKey: ['bots-paused', botChannel, botNum], queryFn: () => botsPausedFor(botChannel, botNum), enabled: !!botChannel && !!botNum });
+  const auto = automationState(chat) === 'paused' || botState.data?.session?.paused ? 'paused' : automationState(chat);
   const team = useTeam();
   const can = {
     update: useCan(P.chats.update),
