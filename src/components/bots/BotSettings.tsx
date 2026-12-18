@@ -80,7 +80,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
 
       <Card title="If sending fails">
         <Chips value={String(bot.retry ?? 1)} options={[['0', 'Don’t retry'], ['1', 'Retry once'], ['2', '2 times'], ['3', '3 times'], ['5', '5 times']]} onChange={(v) => onRetry(Number(v))} />
-        <Hint>Only temporary problems are retried (WhatsApp busy, timeouts, webhook down), after 2, 5, 15, 30 and 60 minutes. Every failure and its reason shows in the run history.</Hint>
+        <Hint>Only temporary problems are retried (WhatsApp busy, slow network, another app not answering), after 2, 5, 15, 30 and 60 minutes. Every failure and its reason shows in the run history.</Hint>
       </Card>
 
       <Card title="Versions">

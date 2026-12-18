@@ -43,7 +43,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
   {
     title: 'Apps & data',
     items: [
-      { kind: 'webhook', label: 'Inbound webhook', hint: 'Another app (Pabbly, a form) starts the bot', Icon: Webhook, color: P },
+      { kind: 'webhook', label: 'Another app sends data', hint: 'Pabbly, a website form or any app starts the bot', Icon: Webhook, color: P },
       { kind: 'sheet_row', label: 'New Google Sheet row', hint: 'Message people as rows are added to a sheet', Icon: FileSpreadsheet, color: P },
       { kind: 'razorpay_received', label: 'Razorpay: payment received', hint: 'A customer pays through Razorpay', Icon: ShoppingBag, color: P },
       { kind: 'razorpay_failed', label: 'Razorpay: payment failed', hint: 'A Razorpay payment did not go through', Icon: XCircle, color: P },
@@ -138,7 +138,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'ask_date', label: 'Ask for a date', hint: 'Birthday, preferred date…', Icon: CalendarDays, color: P, make: (f) => ask(f, 'date', '', 'date', 'Date') },
       { key: 'ask_location', label: 'Ask for location', hint: '“Send location” button, saves the pin', Icon: MapPin, color: P, make: (f) => ask(f, 'location', 'Please share your location 📍', 'location', 'Location') },
       { key: 'ask_media', label: 'Ask for a photo / file', hint: 'Prescription, ID, screenshot…', Icon: Paperclip, color: P, make: (f) => ask(f, 'media', 'Please send the photo or file here', 'file', 'File') },
-      { key: 'ask_dynamic', label: 'Choices from a field', hint: 'Slots or products from a webhook / sheet', Icon: ListChecks, color: P, make: (f) => ({ ...ask(f, 'choice', 'Please pick one', 'choice', 'Pick from list'), dynamic: { field: '' } } as Step) },
+      { key: 'ask_dynamic', label: 'Choices from a field', hint: 'Slots or products from another app or a sheet', Icon: ListChecks, color: P, make: (f) => ({ ...ask(f, 'choice', 'Please pick one', 'choice', 'Pick from list'), dynamic: { field: '' } } as Step) },
       { key: 'ask_regex', label: 'Ask with a pattern', hint: 'PIN code, PAN, order id…', Icon: Hash, color: P, make: (f) => ({ ...ask(f, 'regex', '', '', 'Pattern'), pattern: '^[0-9]{6}$' } as Step) },
     ],
   },
@@ -184,7 +184,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'rzp_refund', label: 'Razorpay: refund', hint: 'Refund a payment, in full or part', Icon: ShoppingBag, color: R, make: (f) => act(f, { kind: 'rzp_refund', paymentId: '{{ref}}' }, 'Razorpay refund') },
       { key: 'rzp_payment', label: 'Razorpay: get payment', hint: 'Look up a payment’s status and amount', Icon: ShoppingBag, color: R, make: (f) => act(f, { kind: 'rzp_payment', paymentId: '{{ref}}' }, 'Razorpay payment') },
       { key: 'pabbly_send', label: 'Send to Pabbly Connect', hint: 'Posts this contact’s details to a Pabbly workflow', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST', provider: 'pabbly' }, 'Send to Pabbly Connect') },
-      { key: 'webhook', label: 'Webhook / API', hint: 'Send data to Pabbly, Zapier, Make, any app; save the reply', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Webhook') },
+      { key: 'webhook', label: 'Send to another app', hint: 'Send details to Pabbly, Zapier, Make or any app, and save its reply', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Send to another app') },
       { key: 'sheets', label: 'Google Sheets', hint: 'Add, update or find a row', Icon: FileSpreadsheet, color: R, make: (f) => act(f, { kind: 'sheets', url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] }, 'Google Sheet') },
       { key: 'meta_event', label: 'Tell Meta (ads)', hint: 'Report a lead / purchase to Meta for CTWA ads', Icon: Megaphone, color: R, make: (f) => act(f, { kind: 'meta_event', event: 'LeadSubmitted' }, 'Meta event') },
     ],

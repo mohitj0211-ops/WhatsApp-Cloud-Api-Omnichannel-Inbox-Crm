@@ -304,7 +304,7 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
               <>
                 <FieldInput value={step.dynamic.field} fields={fields.filter((f) => !['first_name', 'name', 'number'].includes(f))} placeholder="Field holding the options, e.g. slots" onChange={(field) => onChange({ ...step, dynamic: { ...step.dynamic!, field } })} />
                 <Box value={step.dynamic.path ?? ''} placeholder="Inside the field (optional), e.g. data.items" onChangeText={(path) => onChange({ ...step, dynamic: { ...step.dynamic!, field: step.dynamic!.field, path } })} />
-                <Hint>Use a list saved by a webhook or a sheet (JSON list, or one option per line / comma). Up to 10 options show as a list; the picked one is saved and the “Answered” path runs.</Hint>
+                <Hint>Use a list saved by another app or a sheet (one option per line, or separated by commas). Up to 10 options show as a list; the picked one is saved and the “Answered” path runs.</Hint>
               </>
             ) : <ChoicesEditor label="Choices" choices={step.choices ?? []} max={10} onChange={(choices) => onChange({ ...step, choices })} />}
           </>
@@ -395,7 +395,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
-  ['human', 'Talk to a human'], ['webhook', 'Webhook / API'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
+  ['human', 'Talk to a human'], ['webhook', 'Send to another app'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
 ];
@@ -828,7 +828,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
             <Text variant="micro" tone="faint">Sent with sample contact data (Sample Contact, 919999999999). Nothing was sent to any customer.</Text>
           </View>
         ) : null}
-        {!more ? <><Hint>Sends the contact’s number, name and every saved field as JSON. Connect “If it failed” to handle errors.</Hint><AddLink label="Headers, custom body, save the reply" onPress={() => setMore(true)} /></> : (
+        {!more ? <><Hint>Sends the contact’s number, name and every saved field. Connect “If it failed” to handle errors.</Hint><AddLink label="Headers, custom body, save the reply" onPress={() => setMore(true)} /></> : (
           <>
             <Text variant="caption" weight="700" tone="muted">Headers</Text>
             {(a.headers ?? []).map((h, i) => (
@@ -1118,7 +1118,7 @@ export function TextWithFields({ value, placeholder, fields, onChange }: { value
               ))}
             </View>
           ))}
-          {!hasSteps && !needle ? <Text variant="micro" tone="faint">Answers from earlier steps appear here. Connect this step after an “Ask” step, a webhook or a Sheet lookup to use their values.</Text> : null}
+          {!hasSteps && !needle ? <Text variant="micro" tone="faint">Answers from earlier steps appear here. Connect this step after an “Ask” step, another app or a Sheet lookup to use their values.</Text> : null}
           <Text variant="micro" tone="faint">Only data that exists at this point is listed. Values saved by steps that come after this one can’t be used here.</Text>
         </View>
       ) : null}

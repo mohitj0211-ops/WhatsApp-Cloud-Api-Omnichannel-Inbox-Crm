@@ -26,7 +26,7 @@ const APPS: Record<string, Omit<Tile, 'items' | 'id'>> = {
   razorpay: { name: 'Razorpay', sub: 'Payments', color: '#0C2451', brand: 'razorpay', Icon: Blocks },
   pabbly: { name: 'Pabbly Connect', sub: 'Automation workflows', color: '#2563EB', brand: 'pabbly', Icon: Webhook },
   ai: { name: 'AI', sub: 'Answers and understanding', color: '#7C3AED', Icon: Sparkles, conn: 'ai' },
-  webhook: { name: 'Webhook / API', sub: 'Connect any other app', color: '#0891B2', Icon: Webhook },
+  webhook: { name: 'Other apps', sub: 'Send or receive data with any app', color: '#0891B2', Icon: Webhook },
 };
 const GROUP_LOOK: Record<string, Omit<Tile, 'items' | 'id'>> = {
   Messages: { name: 'WhatsApp messages', sub: 'Texts, media, buttons, lists', color: '#059669', brand: 'whatsapp', Icon: MessageCircle },

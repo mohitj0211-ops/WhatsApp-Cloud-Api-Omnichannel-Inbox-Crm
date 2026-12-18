@@ -38,7 +38,7 @@ export const TRIGGER_LABEL: Record<string, string> = {
   keyword: 'Keyword', tap: 'Button tap', default: 'Default reply', any: 'Any message', rerun: 'Re-run', resume: 'Continued',
   tag_added: 'Tag added', tag_removed: 'Tag removed', field_changed: 'Field changed', agent_assigned: 'Chat assigned',
   chat_closed: 'Chat closed', chat_opened: 'Chat opened', date_based: 'Date reached', schedule: 'Schedule', sheet_row: 'New sheet row',
-  webhook: 'Webhook', template_delivered: 'Broadcast delivery', template_button: 'Broadcast button', ctwa: 'Ad click',
+  webhook: 'Another app', template_delivered: 'Broadcast delivery', template_button: 'Broadcast button', ctwa: 'Ad click',
 };
 /** The trigger in plain words, e.g. "Tag added: test 2" (never "tag_added: tag_added: test 2"). */
 export function triggerText(t: { kind: string; x?: string }): string {

@@ -195,7 +195,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           </View>
           {(t.when ?? 'before') !== 'on' ? <Box value={String(t.days ?? 1)} placeholder="How many days" onChangeText={(v) => onChange({ ...t, days: parseInt(v.replace(/\D/g, ''), 10) || 0 })} /> : null}
           <Box value={t.time ?? '09:00'} placeholder="Time of day, e.g. 09:00 (India time)" onChangeText={(v) => onChange({ ...t, time: v.trim() })} />
-          <Hint>Checked every 5 minutes against the date saved in that bot field for each contact (set by a Sheet row, a webhook or a question). Each contact starts it once per day. The date can be 2026-12-25 or 25/12/2026. These people may be outside the 24-hour window, so start with an approved template.</Hint>
+          <Hint>Checked every 5 minutes against the date saved in that bot field for each contact (set by a Sheet row, another app or a question). Each contact starts it once per day. The date can be 2026-12-25 or 25/12/2026. These people may be outside the 24-hour window, so start with an approved template.</Hint>
         </Section>
       ) : null}
       {t.kind === 'sheet_row' ? (
