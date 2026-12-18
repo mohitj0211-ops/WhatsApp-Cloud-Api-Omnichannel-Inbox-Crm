@@ -12,7 +12,8 @@ import * as Clipboard from 'expo-clipboard';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { catalogProducts, connectCatalog, getCatalog, googleStatus, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
 import { SheetPicker } from './SheetPicker';
@@ -1159,6 +1160,19 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
   const activeId = catalogId || cq.data?.connected?.id || '';
   const pq = useQuery({ queryKey: ['bots', 'catalog', channelId, activeId, 'products'], queryFn: () => catalogProducts(channelId!, activeId), enabled: !!channelId && !!activeId });
   const connected = cq.data?.connected?.id;
+  const login = cq.data?.login;
+  const fbLogin = async () => {
+    if (!channelId || !login?.appId) { toast('Facebook login is not set up on the server yet'); return; }
+    setBusy(true);
+    try {
+      const state = `meta:${Math.random().toString(36).slice(2, 10)}`;
+      const code = await oauthPopup(facebookLoginUrl(login.appId, state, login.configId), state);
+      await catalogOauth(channelId, code, oauthRedirect());
+      await cq.refetch();
+      toast('Facebook connected for catalogues');
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not connect Facebook'); }
+    setBusy(false);
+  };
   const use = async (id: string) => {
     if (!channelId) return;
     setBusy(true);
@@ -1174,6 +1188,14 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
     <View style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface, gap: 8 }]}>
       <Row><BrandLogo brand="meta" size={26} /><Text variant="caption" weight="700">Your Meta catalogue</Text></Row>
       {cq.isLoading ? <Hint>Looking for your catalogues…</Hint> : null}
+      {cq.isSuccess ? (login?.connected ? (
+        <Row><Text variant="micro" tone="muted" style={{ flex: 1 }}>{`Facebook connected${login.user ? ` as ${login.user}` : ''}`}</Text><SmallBtn label="Disconnect" onPress={() => { if (channelId) void catalogLogout(channelId).then(() => cq.refetch()); }} /></Row>
+      ) : (
+        <>
+          <SmallBtn label="Connect with Facebook" onPress={() => void fbLogin()} />
+          <Hint>{login?.error ? `${login.error} Connect again.` : 'Opens Facebook so you can share your catalogue. Until Meta approves the catalogue permission for this app, only people with a role on the app can use it.'}</Hint>
+        </>
+      )) : null}
       {cq.data?.available.length ? (
         <View style={{ gap: 6 }}>
           {cq.data.available.map((c) => (
