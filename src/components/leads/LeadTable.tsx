@@ -165,7 +165,7 @@ function Box({ checked, onPress }: { checked: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={8} style={[styles.box, { borderColor: checked ? colors.primary : colors.borderStrong, backgroundColor: checked ? colors.primary : 'transparent' }]}>
-      {checked ? <Check size={12} color="#fff" strokeWidth={3} /> : null}
+      {checked ? <Check size={12} color={colors.onPrimary} strokeWidth={3} /> : null}
     </Pressable>
   );
 }
@@ -181,7 +181,7 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
       onPress={() => (selecting ? onSelect() : openContact(lead.id))}
       style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
         styles.row,
-        { borderBottomColor: colors.border, backgroundColor: selected ? colors.primarySoft : hovered ? colors.surfacePressed : colors.surface },
+        { borderBottomColor: colors.border, backgroundColor: selected ? colors.primarySoft : hovered ? colors.surfaceAlt : colors.surface },
       ]}
     >
       <Box checked={selected} onPress={onSelect} />
@@ -217,7 +217,7 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
           </Text>
         );
       })}
-      <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: COLS.updated }}>
+      <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: COLS.updated, fontVariant: ['tabular-nums'] }}>
         {fromNow(lead.updatedAt)}
       </Text>
       <View style={styles.actions}>
