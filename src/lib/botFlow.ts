@@ -16,8 +16,9 @@ export const STEP_META: Record<StepType, { label: string; color: string; hint: s
   delay: { label: 'Wait', color: '#64748B', hint: 'Pause, then continue' },
   split: { label: 'A/B split', color: '#B8437A', hint: 'Send people down random paths' },
   goto: { label: 'Go to step', color: '#4F625C', hint: 'Jump to another step' },
+  foreach: { label: 'For each item', color: '#7A5C12', hint: 'Repeat steps for every item in a list' },
 };
-export const STEP_ORDER: StepType[] = ['message', 'question', 'condition', 'action', 'delay', 'split', 'goto'];
+export const STEP_ORDER: StepType[] = ['message', 'question', 'condition', 'action', 'delay', 'split', 'goto', 'foreach'];
 
 export function newStep(type: StepType, flow: Flow): Step {
   const id = uid('s');
@@ -38,6 +39,8 @@ export function newStep(type: StepType, flow: Flow): Step {
       return { id, name, type, branches: [{ id: uid('b'), pct: 50, next: null }, { id: uid('b'), pct: 50, next: null }] };
     case 'goto':
       return { id, name, type, target: null };
+    case 'foreach':
+      return { id, name, type, list: '', max: 20, body: null, next: null };
   }
 }
 
@@ -79,6 +82,11 @@ export function outputsOf(s: Step): Out[] {
       return [{ key: 'next', label: s.untilOpen ? 'When we are open' : s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
     case 'split':
       return s.branches.map((b, i) => ({ key: `b:${b.id}`, label: `${String.fromCharCode(65 + i)} · ${b.pct}%`, next: b.next }));
+    case 'foreach':
+      return [
+        { key: 'body', label: 'For each item', next: s.body, tone: 'main' },
+        { key: 'next', label: 'When all are done', next: s.next, tone: 'muted' },
+      ];
     case 'goto':
       return [
         { key: 'target', label: 'Jump to', next: s.target, tone: 'main' },
@@ -324,6 +332,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
     if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: add the catalogue id and product id(s).` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'carousel' && (!it.name || it.cards.filter((c) => c.image.trim()).length < 2)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a carousel template and add a picture link on each card.` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });
+    if (s.type === 'foreach' && !s.list.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field that holds the list.` });
+    if (s.type === 'foreach' && !s.body) out.push({ step: s.id, level: 'error', text: `“${nm}”: connect the steps to repeat for each item.` });
     if (s.type === 'goto' && !s.target) out.push({ step: s.id, level: 'error', text: `“${nm}” doesn't say where to jump.` });
     if (s.type === 'split' && s.branches.reduce((a, b) => a + b.pct, 0) !== 100) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the paths don't add up to 100%.` });
   }
@@ -471,7 +481,7 @@ export function simRun(flow: Flow, st: SimState, from: string | null | undefined
       if (s.items.some((a) => a.kind === 'human')) { s2.ended = true; return { st: s2, out }; }
       id = s.next ?? null;
     } else if (s.type === 'delay') {
-      out.push({ id: uid('n'), from: 'note', text: `⏱ waits ${s.until ? `until ${s.until.field ? `{{${s.until.field}}}` : s.until.date || 'a date'}` : fmtMinutes(s.minutes)} (skipped in preview)` });
+      out.push({ id: uid('n'), from: 'note', text: `⏱ waits ${s.untilOpen ? 'until you are open' : s.until ? `until ${s.until.field ? `{{${s.until.field}}}` : s.until.date || 'a date'}` : fmtMinutes(s.minutes)} (skipped in preview)` });
       id = s.next ?? null;
     } else if (s.type === 'split') {
       const total = s.branches.reduce((a, b) => a + b.pct, 0) || 1;
@@ -479,6 +489,9 @@ export function simRun(flow: Flow, st: SimState, from: string | null | undefined
       let pick = s.branches[0];
       for (const b of s.branches) { r -= b.pct; if (r <= 0) { pick = b; break; } }
       id = pick?.next ?? null;
+    } else if (s.type === 'foreach') {
+      out.push({ id: uid('n'), from: 'note', text: `🔁 repeats “${s.body ? flow.steps[s.body]?.name ?? 'steps' : 'steps'}” for each item in {{${s.list.replace(/[{}]/g, '') || 'list'}}} (skipped in preview)` });
+      id = s.next ?? null;
     } else if (s.type === 'goto') id = s.target ?? null;
   }
   s2.ended = true;

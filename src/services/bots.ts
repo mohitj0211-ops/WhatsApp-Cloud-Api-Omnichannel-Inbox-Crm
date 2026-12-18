@@ -10,7 +10,7 @@ import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 import { originHeaders } from '@/services/sso/client';
 
-export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto';
+export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto' | 'foreach';
 
 export type Choice = { id: string; title: string; desc?: string; next?: string | null; /** Position of a template's quick-reply button. */ index?: number };
 export type MsgHeader = { type: 'none' | 'text' | 'image' | 'video' | 'document'; text?: string; url?: string };
@@ -152,6 +152,8 @@ export type Step =
   | (Base & { type: 'action'; items: ActionItem[]; next?: string | null; failed?: string | null })
   | (Base & { type: 'delay'; minutes: number; until?: { date?: string; field?: string; time?: string; offsetMin?: number } | null; /** Wait until the business is next open. */ untilOpen?: boolean; hours?: BizHours; next?: string | null })
   | (Base & { type: 'split'; branches: { id: string; pct: number; next?: string | null }[] })
+  /** Repeat `body` once per item of a list saved in a field (JSON list or one item per line), then go to `next`. */
+  | (Base & { type: 'foreach'; list: string; path?: string; max?: number; body?: string | null; next?: string | null })
   | (Base & { type: 'goto'; target?: string | null; /** Stop looping after this many jumps (default 3) and go to `after` instead. */ maxLoops?: number; after?: string | null });
 
 export type TriggerKind =

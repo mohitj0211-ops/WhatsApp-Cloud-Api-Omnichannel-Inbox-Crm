@@ -67,6 +67,15 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
           {step.branches.length < 5 ? <AddLink label="Add path" onPress={() => onChange({ ...step, branches: [...step.branches, { id: uid('b'), pct: 0, next: null }] })} /> : null}
         </Section>
       ) : null}
+      {step.type === 'foreach' ? (
+        <Section title="Repeat for each item">
+          <FieldInput value={step.list.replace(/[{}]/g, '')} fields={fields} placeholder="Field holding the list, e.g. order_items" onChange={(list) => onChange({ ...step, list })} />
+          <Box value={step.path ?? ''} placeholder="Where the items are inside it (optional), e.g. items" onChangeText={(path) => onChange({ ...step, path: path || undefined })} />
+          <Text variant="caption" tone="muted">At most</Text>
+          <Chips value={String(step.max ?? 20)} options={[['5', '5 items'], ['10', '10'], ['20', '20'], ['50', '50']]} onChange={(v) => onChange({ ...step, max: Number(v) })} />
+          <Hint>{'Connect “For each item” on the card to the steps to repeat. Inside them use {{item}} (or {{item.name}} for a part of it), {{item_index}} (1, 2, 3…) and {{item_count}}. When every item is done, the bot goes to “When all are done”. A list can be one item per line, or a list sent by another app.'}</Hint>
+        </Section>
+      ) : null}
       {step.type === 'goto' ? (
         <Section title="Jump to">
           <View style={{ gap: 6 }}>

@@ -3,7 +3,7 @@
  * are shown locked until the engine can run them.
  */
 import {
-  AlarmClock, AtSign, BellRing, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, CornerDownRight, FileSpreadsheet, FileText,
+  AlarmClock, AtSign, BellRing, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, CornerDownRight, Repeat, FileSpreadsheet, FileText,
   GitBranch, GitFork, Hand, Hash, Headphones, Hourglass, Image as ImageIcon, Link2, List, ListChecks, LogOut, Megaphone, MessageCircle,
   MessageSquare, MessageSquarePlus, MessageSquareX, MousePointerClick, PhoneCall, PhoneIncoming, PhoneMissed, Save, Send, ShoppingBag,
   Sparkles, Sun, Tag, MapPin, Contact, Paperclip, MoreHorizontal, Type, Database, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Webhook, XCircle, Zap, type LucideIcon,
@@ -165,6 +165,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'format', label: 'Format text / date', hint: 'Title case, digits, date styles…', Icon: Type, color: T, make: (f) => act(f, { kind: 'format', input: '', op: 'title', saveTo: '' }, 'Format') },
       { key: 'start_bot', label: 'Start another bot', hint: 'Hand the chat to another of your bots', Icon: Bot, color: T, soon: true },
       { key: 'goto', label: 'Go to step', hint: 'Jump to another step', Icon: CornerDownRight, color: T, make: (f) => newStep('goto', f) },
+      { key: 'foreach', label: 'For each item', hint: 'Repeat steps for every item in a list (order items, slots…)', Icon: Repeat, color: T, make: (f) => newStep('foreach', f) },
       { key: 'wait_till', label: 'Wait until a date', hint: 'Continue on a date or a saved date', Icon: Timer, color: T, make: (f) => ({ ...(newStep('delay', f) as object), name: 'Wait until', until: { date: '', time: '10:00' } } as Step) },
     ],
   },
