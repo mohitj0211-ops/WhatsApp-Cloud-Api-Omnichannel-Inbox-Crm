@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas } from '@/components/bots/Canvas';
 import { BotSettings } from '@/components/bots/BotSettings';
 import { AppsButton } from '@/components/bots/ConnectDrawer';
+import { Palette } from '@/components/bots/Palette';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
 import { StepPicker } from '@/components/bots/StepPicker';
@@ -381,43 +382,16 @@ export default function BotStudio() {
         {/* palette */}
         {desktop ? (
           <View style={[styles.palette, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
-            <View style={[styles.ptabs, { backgroundColor: colors.surfaceAlt }]}>
-              {(['triggers', 'actions'] as const).map((k) => (
-                <Pressable key={k} onPress={() => setPTab(k)} style={[styles.ptab, pTab === k && { backgroundColor: colors.surface }]}>
-                  <Text variant="caption" weight="700" tone={pTab === k ? 'primary' : 'muted'}>{k === 'triggers' ? `Triggers${flow.triggers?.length ? ` · ${flow.triggers.length}` : ''}` : 'Actions'}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-              <Search size={14} color={colors.textMuted} />
-              <TextInput value={paletteQ} onChangeText={setPaletteQ} placeholder={pTab === 'triggers' ? 'Search triggers' : 'Search actions'} placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, paddingVertical: 7, fontSize: 13 }} />
-            </View>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 20 }}>
-              {(pTab === 'triggers' ? tGroups : aGroups).map((g) => (
-                <View key={g.title} style={{ gap: 6 }}>
-                  <Text variant="micro" weight="700" tone="muted" style={{ marginTop: 8 }}>{g.title.toUpperCase()}</Text>
-                  {(g.items as (TriggerDef | ActionDef)[]).map((it) => (
-                    <Pressable
-                      key={'kind' in it ? it.kind : it.key}
-                      onPress={() => ('kind' in it ? addTrigger(it) : addFromPalette(it))}
-                      style={[styles.pal, { borderColor: colors.border, backgroundColor: colors.surface, opacity: it.soon ? 0.55 : 1 }]}
-                    >
-                      <View style={[styles.palIcon, { backgroundColor: it.color + '1A' }]}><it.Icon size={15} color={it.color} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="caption" weight="700" numberOfLines={1}>{it.label}</Text>
-                        <Text variant="micro" tone="muted" numberOfLines={2}>{it.hint}</Text>
-                      </View>
-                      {it.soon ? <Lock size={13} color={colors.textFaint} /> : null}
-                    </Pressable>
-                  ))}
-                </View>
-              ))}
-              <Text variant="micro" tone="faint" style={{ marginTop: 6, lineHeight: 15 }}>
-                {pTab === 'triggers'
-                  ? 'Triggers start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming next.'
-                  : 'An action you add here is connected to the selected card. Or tap any “+” dot on the canvas. 🔒 = coming next.'}
-              </Text>
-            </ScrollView>
+            <Palette
+              tab={pTab}
+              onTab={setPTab}
+              triggerCount={flow.triggers?.length ?? 0}
+              onTrigger={addTrigger}
+              onAction={addFromPalette}
+              hint={pTab === 'triggers'
+                ? 'Triggers start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming next.'
+                : 'An action you add here is connected to the selected card. Or tap any “+” dot on the canvas. 🔒 = coming next.'}
+            />
           </View>
         ) : null}
 
