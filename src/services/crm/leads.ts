@@ -1,3 +1,4 @@
+import { searchText } from '@/lib/phone';
 /**
  * A contact = a CPaaS contact, read through a flat view the UI can render.
  * Custom field values are kept as they are, keyed by slug, and described by
@@ -111,7 +112,7 @@ export const trashLead = (id: string) => crm().contacts.delete(id);
 
 /** Contacts in the trash, newest first. The same contacts back the inbox, so its trash is this list too. */
 export const listTrashed = async (page = 1, search?: string) => {
-  const res = await crm().contacts.list({ status: 'trashed', page, rows: 30, search: search?.trim() || undefined });
+  const res = await crm().contacts.list({ status: 'trashed', page, rows: 30, search: searchText(search) });
   return { leads: res.data.map(toLead), page: res.pagination.page, pages: res.pagination.pages, total: res.pagination.total };
 };
 

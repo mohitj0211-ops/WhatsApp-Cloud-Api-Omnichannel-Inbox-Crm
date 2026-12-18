@@ -96,3 +96,17 @@ export const toDialable = (input: string, country: CountryCode = defaultCountry)
   const digits = normalizePhone(raw, country);
   return digits ? `+${digits}` : raw;
 };
+
+/**
+ * What to send as a contacts search. A number typed any way ("97676 10197", "+91-97676-10197",
+ * "09767610197") becomes its last 10 digits, which match however the contact was saved.
+ * Names and other text pass through trimmed. Empty → undefined.
+ */
+export const searchText = (q?: string | null): string | undefined => {
+  const t = (q ?? '').trim();
+  if (!t) return undefined;
+  if (/[a-z@]/i.test(t)) return t;
+  const digits = t.replace(/\D/g, '');
+  if (digits.length >= 6 && /^[\d\s()+.\-]+$/.test(t)) return digits.length > 10 ? digits.slice(-10) : digits.replace(/^0+/, '');
+  return t;
+};

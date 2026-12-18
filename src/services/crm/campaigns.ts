@@ -1,3 +1,4 @@
+import { searchText } from '@/lib/phone';
 /**
  * WhatsApp bulk campaigns through CPaaS (API mode only).
  *
@@ -101,7 +102,7 @@ export const mappingComplete = (template: Template, mapping: Record<string, Vari
 const contactQuery = (filter: LeadFilter) => {
   const { filter: f } = buildContactFilter(filter);
   return {
-    search: filter.search?.trim() || undefined,
+    search: searchText(filter.search),
     segment: filter.segment || undefined,
     filter: f.conditions?.length ? f : undefined,
   };

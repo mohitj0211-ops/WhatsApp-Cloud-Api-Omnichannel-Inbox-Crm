@@ -1,3 +1,4 @@
+import { searchText } from '@/lib/phone';
 /**
  * React Query hooks over the CRM. Keys are centralised so mutations can
  * invalidate precisely. Lists are cached to MMKV through the persister set up
@@ -41,7 +42,7 @@ export const useLeads = (filter: LeadFilter) =>
       const res = await crm().contacts.list({
         page: pageParam,
         rows: PAGE,
-        search: filter.search?.trim() || undefined,
+        search: searchText(filter.search),
         segment: filter.segment || undefined,
         filter: cf.conditions?.length ? cf : undefined,
       });
@@ -66,7 +67,7 @@ export const useLeadsPage = (filter: LeadFilter, page: number, rows: number) =>
       const res = await crm().contacts.list({
         page,
         rows,
-        search: filter.search?.trim() || undefined,
+        search: searchText(filter.search),
         segment: filter.segment || undefined,
         filter: cf.conditions?.length ? cf : undefined,
       });
