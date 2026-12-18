@@ -253,7 +253,7 @@ export function Composer({
               placeholder={disabled ? t('inbox.sessionExpiredShort') : t('inbox.typeMessageHint')}
               placeholderTextColor={colors.textFaint}
               multiline
-              // Computer: Enter sends, Shift+Enter starts a new line (as on WhatsApp Web and DoubleTick).
+              // Computer: Enter sends, Shift+Enter starts a new line (as on WhatsApp Web).
               // While the "/" quick-reply list is open, Enter is left to it.
               {...(Platform.OS === 'web'
                 ? ({

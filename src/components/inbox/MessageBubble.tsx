@@ -344,7 +344,7 @@ function MessageBubbleInner({
   hoverActions,
 }: {
   m: ChatMessage;
-  /** Who sent our message (team member, Campaign, Bot…), shown on top of it as on DoubleTick. */
+  /** Who sent our message (team member, Campaign, Bot…), shown on top of it. */
   sender?: string;
   /** Desktop: small buttons beside the bubble while the pointer is on it (react, reply, more). */
   hoverActions?: ReactNode;

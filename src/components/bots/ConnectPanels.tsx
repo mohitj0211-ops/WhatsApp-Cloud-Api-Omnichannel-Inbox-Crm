@@ -91,8 +91,8 @@ export function MetaPanel() {
               <Text variant="caption" tone="muted">{`${s.business ? `${s.business} · ` : ''}${s.accountId}${s.user ? ` · by ${s.user}` : ''} · ${s.via === 'facebook' ? 'Facebook login' : 'access token'}`}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button size="sm" variant="secondary" title="Refresh ads" onPress={() => void metaAds(channelId!, true).then((d) => qc.setQueryData(metaKeys.ads(channelId), d))} />
-                <Button size="sm" variant="secondary" title="Change account" onPress={() => void run(() => metaConnect(channelId!, {}))} />
-                <Button size="sm" variant="ghost" title="Disconnect" onPress={() => void metaDisconnect(channelId!).then((r) => qc.setQueryData(metaKeys.status(channelId), r))} />
+                <Button size="sm" variant="secondary" title="Pick another ad account" onPress={() => void run(() => metaConnect(channelId!, {}))} />
+                <Button size="sm" variant="ghost" title="Disconnect (connect a new account)" onPress={() => void metaDisconnect(channelId!).then((r) => { qc.setQueryData(metaKeys.status(channelId), r); void qc.invalidateQueries({ queryKey: metaKeys.ads(channelId) }); toast("Disconnected. Connect a new account below."); })} />
               </View>
             </View>
           </Card>

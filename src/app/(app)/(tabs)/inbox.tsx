@@ -209,10 +209,10 @@ function InboxBody() {
     [acct],
   );
   const [filter, setFilter] = useState<Filter>('needs');
-  // Desktop filter column: last activity within a period (DoubleTick's "Date range").
+  // Desktop filter column: last activity within a period ("Date range").
   const [range, setRange] = useState<DateRange>('all');
   const [custom, setCustom] = useState<Custom>({ from: '', to: '' });
-  // Desktop filter column: chats on these channels (DoubleTick's "Filter by Channels").
+  // Desktop filter column: chats on these channels ("Filter by Channels").
   const [chans, setChans] = useState<string[]>([]);
   const waChannels = useWaChannels();
   const tm = useTagmangoNumbers();
@@ -829,7 +829,7 @@ function InboxBody() {
           }
         />
       )}
-      {/* Phone: New chat as in DoubleTick — number box in a sheet, then the chat opens (with Send template). */}
+      {/* Phone: New chat, then the chat opens (with Send template). */}
       {!desktop && !selecting ? (
         <Pressable
           onPress={() => setAskNumber(true)}
@@ -1171,7 +1171,7 @@ function InboxBody() {
     { f: 'open', icon: <CheckCheck size={16} color={filter === 'open' ? colors.primary : colors.textMuted} /> },
     { f: 'archived', icon: <Archive size={16} color={filter === 'archived' ? colors.primary : colors.textMuted} /> },
   ];
-  // Desktop filter column, laid out like DoubleTick: three groups (all chats, mine, unassigned), each
+  // Desktop filter column, laid out, mine, unassigned), each
   // with the same states, then drop-down filters for team member, tags and date range.
   const scope = adv.view.assignment ?? 'all';
   const setView = (sc: 'all' | 'me' | 'none', f: Filter) => {
@@ -1415,7 +1415,7 @@ function ChatList({ desktop, ...props }: ListProps) {
 }
 
 /**
- * A filter box in the desktop filter column (DoubleTick style): shows the choice, opens a list
+ * A filter box in the desktop filter column (other tools style): shows the choice, opens a list
  * under it (with search for long lists); multi-pick lists tick several.
  */
 function FilterDrop({
@@ -1508,7 +1508,7 @@ function FilterDrop({
 }
 
 /**
- * Desktop "New chat", as in DoubleTick: the chat list makes way for a number box (country code +
+ * Desktop "New chat"
  * number, optional name). Start chat opens the conversation beside it — the existing one when the
  * number already has a chat, otherwise a new contact — where the closed reply window offers
  * "Send template". Nothing is sent from here.

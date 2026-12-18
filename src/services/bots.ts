@@ -124,7 +124,7 @@ export type Trigger = {
   id: string;
   kind: TriggerKind;
   next?: string | null;
-  /** More steps this trigger runs, one after another (DoubleTick-style fan-out). */
+  /** More steps this trigger runs, one after another (fan-out). */
   more?: string[];
   match?: 'is' | 'contains' | 'starts';
   words?: string[];

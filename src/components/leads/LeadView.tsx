@@ -278,7 +278,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
       <View style={styles.body}>
         {tab === 'details' || !notesOn ? (
           <>
-          {/* Tags first, as chips you can add to or remove from in one click (as in DoubleTick's panel). */}
+          {/* Tags first, as chips you can add to or remove from in one click. */}
           <Card padded={false}>
             <View style={[styles.detail, { alignItems: 'center' }]}>
               <Row gap={6} style={{ alignItems: 'center', flex: 1 }}>

@@ -415,7 +415,7 @@ function LeadsScreen() {
       </View>
     ) : null;
 
-  // Desktop: saved segments and tags as a column on the left (one click to switch), as in DoubleTick.
+  // Desktop: saved segments and tags as a column on the left (one click to switch).
   const segCol = desktop ? (
     <View style={[styles.segCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
       <ScrollView contentContainerStyle={{ padding: 8, gap: 1 }}>

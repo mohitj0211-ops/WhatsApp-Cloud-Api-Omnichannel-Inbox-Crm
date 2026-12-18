@@ -58,7 +58,7 @@ export function SettingsNav() {
   const theme = useSettingsStore((s) => s.theme);
   const setTheme = useSettingsStore((s) => s.setTheme);
   const signOut = useAuthStore((s) => s.signOut);
-  // A long list reads faster with a filter box, as in DoubleTick's settings.
+  // A long list reads faster with a filter box.
   const [q, setQ] = useState('');
   const shown = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => !q.trim() || i.label.toLowerCase().includes(q.trim().toLowerCase())) }))

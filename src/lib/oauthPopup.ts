@@ -29,7 +29,7 @@ export function oauthPopup(url: string, state: string): Promise<string> {
   });
 }
 
-/** Facebook Login for Business (like DoubleTick): with a configuration id, Facebook asks which business portfolio and ad accounts to share. */
+/** Facebook Login for Business: with a configuration id, Facebook asks which business portfolio and ad accounts to share. */
 export const facebookLoginUrl = (appId: string, state: string, configId?: string) =>
   `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(oauthRedirect())}&response_type=code&state=${encodeURIComponent(state)}${configId ? `&config_id=${encodeURIComponent(configId)}&override_default_response_type=true` : '&scope=ads_read,business_management'}`;
 

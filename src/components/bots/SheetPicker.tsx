@@ -1,5 +1,5 @@
 /**
- * Choose a Google Sheet like DoubleTick: sign in with Google once, pick the
+ * Choose a Google Sheet, pick the
  * spreadsheet in Google's own file window, then the tab. Columns come from row 1.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';

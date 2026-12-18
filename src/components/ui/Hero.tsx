@@ -37,7 +37,7 @@ export function Hero({ title, subtitle, left, right, children, overlap, style, c
   const desktop = useDesktop();
   const round = desktop ? 0 : radius.xl;
   // Desktop: a calm, flat page header (title, actions, then the search/filters under it), so the
-  // page's own content is what stands out, as in DoubleTick. Phones keep the branded header.
+  // page's own content is what stands out. Phones keep the branded header.
   if (desktop)
     return (
       <View style={style}>

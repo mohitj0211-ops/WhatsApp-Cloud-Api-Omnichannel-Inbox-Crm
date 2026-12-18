@@ -119,7 +119,7 @@ const TAG_COLORS = ['#2A2283', '#16A34A', '#F59E0B', '#EF4444', '#7C3AED', '#0D9
 
 /**
  * A chat's tags: search the list, tick or untick, or type a new name and create it on the spot
- * (it is ticked straight away). Saved in one go, without a second "are you sure", unlike DoubleTick.
+ * (it is ticked straight away). Saved in one go, without a second "are you sure".
  */
 export function TagsSheet({ acct, chat, onClose }: { acct: string; chat: Chat; onClose: () => void }) {
   const { t } = useTranslation();

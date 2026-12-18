@@ -1,17 +1,18 @@
 /** Side panel for a trigger card: how it starts the bot, and its settings. */
-import { ConnectNotice } from './ConnectDrawer';
+import { ConnectDrawer, ConnectNotice } from './ConnectDrawer';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Trash2, X } from 'lucide-react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { env } from '@/config/env';
 import { toast } from '@/lib/toast';
+import { confirmAction } from '@/lib/dialog';
 import { router } from 'expo-router';
 
-import { metaAds, metaStatus, recentAds, type Flow, type SheetInfo, type Trigger } from '@/services/bots';
+import { metaAds, metaDisconnect, metaStatus, recentAds, type Flow, type SheetInfo, type Trigger } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
 import { SheetPicker } from './SheetPicker';
@@ -38,6 +39,15 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
   const targets = [t.next, ...(t.more ?? [])].filter((x): x is string => !!x && !!flow.steps[x]);
   const meta = useQuery({ queryKey: ['bots', 'meta', channelId], queryFn: () => metaStatus(channelId), enabled: t.kind === 'ctwa' && !!channelId });
   const tree = useQuery({ queryKey: ['bots', 'meta-ads', channelId], queryFn: () => metaAds(channelId), enabled: t.kind === 'ctwa' && !!meta.data?.connected, staleTime: 300_000 });
+  const qc = useQueryClient();
+  const [acctOpen, setAcctOpen] = useState(false);
+  const disconnectMeta = async () => {
+    const ok = await confirmAction({ title: 'Disconnect this ad account?', message: 'Bots keep running. Click-to-WhatsApp triggers still start for every ad, but you will not be able to pick campaigns by name until you connect an ad account again.', confirmText: 'Disconnect', cancelText: 'Cancel' });
+    if (!ok) return;
+    qc.setQueryData(['bots', 'meta', channelId], await metaDisconnect(channelId));
+    void qc.invalidateQueries({ queryKey: ['bots', 'meta-ads', channelId] });
+    toast('Ad account disconnected');
+  };
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [adQ, setAdQ] = useState('');
   const [sheetInfo, setSheetInfo] = useState<SheetInfo | null>(null);
@@ -72,6 +82,17 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Chips value={String(t.every ?? 0)} options={[['0', 'Every time'], ['60', 'Once an hour'], ['1440', 'Once a day'], ['10080', 'Once a week']]} onChange={(v) => onChange({ ...t, every: Number(v) })} />
         </Section>
       ) : null}
+      {t.kind === 'ctwa' && meta.data?.connected ? (
+        <Section title="Ad account">
+          <Text variant="bodyStrong">{meta.data.accountName}</Text>
+          <Hint>{`${meta.data.business ? `${meta.data.business} · ` : ''}${meta.data.accountId ?? ''}`}</Hint>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Pill on={false} label="Change account" onPress={() => setAcctOpen(true)} />
+            <Pill on={false} label="Disconnect" onPress={() => void disconnectMeta()} />
+          </View>
+        </Section>
+      ) : null}
+      {t.kind === 'ctwa' ? <ConnectDrawer key={String(acctOpen)} open={acctOpen} onClose={() => setAcctOpen(false)} initial="meta" /> : null}
       {t.kind === 'ctwa' && meta.data?.connected ? (
         <Section title={`Which campaigns / ad sets / ads · ${meta.data.accountName}`}>
           <Box value={adQ} placeholder="Search campaigns, ad sets, ads" onChangeText={setAdQ} />
@@ -172,7 +193,6 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       <Section title="Then">
         {targets.length ? targets.map((x, i) => <Text key={x} variant="caption">{`${targets.length > 1 ? `${i + 1}. ` : ''}Runs “${flow.steps[x].name || 'step'}”`}</Text>) : <Text variant="caption">Not connected yet: tap the “+” on the card to add the first step.</Text>}
         <Hint>Use “Connect another step” on the card to start several steps from this trigger. They run one after another: when one branch finishes (or waits and then finishes), the next one runs.</Hint>
-        {def?.from ? <Hint>Inspired by: {def.from}</Hint> : null}
       </Section>
 
       <Pressable onPress={onDelete} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>

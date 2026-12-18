@@ -1,6 +1,6 @@
 /**
  * Desktop menu rail: one icon button (and an optional badge). The rail widens while the
- * pointer is over it (as in DoubleTick) and every button then shows its name beside the icon;
+ * pointer is over it and every button then shows its name beside the icon;
  * the narrow rail keeps the pages wide the rest of the time.
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
