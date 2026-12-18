@@ -133,7 +133,7 @@ function BotRunsPage() {
                   <Text variant="micro" numberOfLines={2} tone={r.error ? 'danger' : 'default'}>
                     {r.error ?? (r.retry ? `Retry ${r.retry.attempt}/${r.retry.of} at ${when(r.retry.at)}` : r.lastStep ? `${r.steps} steps · last: ${r.lastStep}` : `${r.steps} steps`)}
                   </Text>
-                  <Text variant="micro" tone="faint">{r.sent} sent{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
+                  <Text variant="micro" tone="faint">{r.sent} sent{r.noReport ? ` · ${r.noReport} not confirmed by WhatsApp` : ''}{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
                 </View>
               ) : null}
               {desktop ? (

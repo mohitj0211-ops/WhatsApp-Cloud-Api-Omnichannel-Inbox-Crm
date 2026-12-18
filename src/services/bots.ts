@@ -303,6 +303,7 @@ export type RunSummary = {
   steps: number;
   failed: number;
   sent: number;
+  noReport?: number;
   rerunOf: string | null;
   reruns: number;
   retry: { sid: string; attempt: number; of: number; at: number } | null;
