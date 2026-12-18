@@ -1,4 +1,5 @@
 /** Zoom sessions made in TagMango, with who registered, so they can be messaged and automated. */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,7 +20,7 @@ export function Webinars({ message, automate }: { message: (f: TmFilter) => void
   const [find, setFind] = useState('');
   const [now] = useState(() => new Date().getTime());
   const d = useQuery({ queryKey: tmKeys.webinar(channelId, open ?? ''), queryFn: () => tmWebinar(channelId!, open!), enabled: !!channelId && !!open });
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <ListSkeleton />;
   const rows = q.data?.rows ?? [];
   if (!rows.length) return <EmptyState title="No Zoom sessions yet" body="When someone registers for a TagMango Zoom session, or TagMango sends its reminder, the session and its registrants appear here." />;
   const isPast = (w: (typeof rows)[number]) => w.status === 'completed' || (!!Date.parse(w.from) && Date.parse(w.from) < now);

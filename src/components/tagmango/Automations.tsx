@@ -1,4 +1,5 @@
 /** "When this happens in TagMango, send this WhatsApp template." Plus the log of what went out. */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -74,7 +75,7 @@ export function AdvancedAutomations({ seed }: { seed: Partial<Draft> | null }) {
   return (
     <View style={{ gap: 16 }}>
       <Section title="Automations" right={list.length ? <Button size="sm" title="New automation" onPress={() => setDraft(blank())} /> : undefined}>
-        {rules.isLoading ? <Loading /> : list.length === 0 ? (
+        {rules.isLoading ? <ListSkeleton /> : list.length === 0 ? (
           <Text tone="muted">Nothing set up yet. Pick a ready-made automation below, choose an approved template and turn it ON yourself. Nothing is sent until you do.</Text>
         ) : list.map((r) => (
           <Card key={r.id} style={{ gap: 8 }}>

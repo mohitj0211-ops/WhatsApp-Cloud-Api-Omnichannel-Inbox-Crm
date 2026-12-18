@@ -1,4 +1,5 @@
 /** The TagMango CRM list: customers and leads, filtered, ticked, tagged and noted. Separate from the WhatsApp contacts. */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -87,7 +88,7 @@ export function People({ filter, setFilter, message }: { filter: TmFilter; setFi
         </View>
       ) : null}
 
-      {q.isLoading ? <Loading /> : total === 0 ? (
+      {q.isLoading ? <ListSkeleton /> : total === 0 ? (
         <EmptyState title="Nobody here yet" body="People appear when TagMango reports a signup, a lead or a purchase. Change the filters, or bring in existing customers from Settings." />
       ) : (
         <TmTable>

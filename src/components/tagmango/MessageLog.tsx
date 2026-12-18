@@ -1,4 +1,5 @@
 /** Every WhatsApp message TagMango automations and the Send tab handled: when, to whom, which automation, the exact words, and where it got to. */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -47,7 +48,7 @@ export function MessageLog() {
           </ScrollView>
         ) : null}
       </Section>
-      {q.isLoading || !d ? <Loading /> : d.rows.length === 0 ? (
+      {q.isLoading || !d ? <ListSkeleton /> : d.rows.length === 0 ? (
         <EmptyState title="No messages yet" body="Messages appear here the moment an automation sends one, or when you send from the Send tab." />
       ) : (
         <View style={{ gap: 8 }}>

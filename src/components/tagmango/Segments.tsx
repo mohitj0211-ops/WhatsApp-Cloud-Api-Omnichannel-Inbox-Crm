@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { CalendarX, Clock, FileUp, UserPlus, Users } from 'lucide-react-native';
 import { View } from 'react-native';
 
@@ -22,7 +23,7 @@ export function Segments({ open, message }: { open: (f: TmFilter) => void; messa
   const channelId = useTmChannel();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: tmKeys.segments(channelId), queryFn: () => tmSegments(channelId!), enabled: !!channelId, refetchInterval: 30000 });
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <ListSkeleton />;
   const rows = q.data?.rows ?? [];
   const reload = () => void qc.invalidateQueries({ queryKey: tmKeys.segments(channelId) });
   const saveSuggested = async (name: string, filter: TmFilter) => {

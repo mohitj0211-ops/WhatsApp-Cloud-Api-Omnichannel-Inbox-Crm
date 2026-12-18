@@ -1,4 +1,5 @@
 /** "TagMango" side of the Campaigns page: every broadcast sent from the TagMango dashboard, with delivery results. */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { ScrollView, View } from 'react-native';
@@ -19,7 +20,7 @@ export function TagMangoCampaigns() {
         <Button title="New TagMango broadcast" onPress={() => router.push('/tagmango?tab=send')} />
       </View>
       <Text variant="caption" tone="muted">Messages sent in bulk from the TagMango dashboard. See every single message in TagMango › Message log.</Text>
-      {q.isLoading ? <Loading /> : rows.length === 0 ? (
+      {q.isLoading ? <ListSkeleton /> : rows.length === 0 ? (
         <EmptyState title="No TagMango broadcasts yet" body="Send one to a TagMango group, or to WA Starbuz segments, from the Send tab." action="Start one" onAction={() => router.push('/tagmango?tab=send')} />
       ) : rows.map((b) => (
         <Card key={b.id} style={{ gap: 6 }}>
