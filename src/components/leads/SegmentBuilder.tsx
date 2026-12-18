@@ -166,8 +166,8 @@ function Select({ label, value, options, onChange, width, searchable, recent }: 
             {shown.map((o, i) => (
               <View key={`${o.group ?? ''}:${o.value}`}>
                 {o.group && o.group !== shown[i - 1]?.group ? (
-                  <Text variant="micro" tone="faint" style={{ paddingTop: 10, paddingBottom: 4, paddingHorizontal: 4 }}>
-                    {o.group.toUpperCase()}
+                  <Text variant="caption" weight="600" tone="faint" style={{ paddingTop: 10, paddingBottom: 4, paddingHorizontal: 4 }}>
+                    {o.group}
                   </Text>
                 ) : null}
                 <Pressable
@@ -597,8 +597,8 @@ export function SegmentBuilder({ open, onClose, segment }: { open: boolean; onCl
             <Input label={t('segBuilder.description')} value={description} onChangeText={setDescription} placeholder={t('segBuilder.descriptionPlaceholder')} />
           </View>
         </View>
-        <Text variant="micro" tone="faint">
-          {t('segBuilder.conditions').toUpperCase()}
+        <Text variant="caption" weight="600" tone="faint">
+          {t('segBuilder.conditions')}
         </Text>
         <ConditionRows rows={rows} setRows={setRows} />
       </View>

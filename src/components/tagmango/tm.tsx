@@ -88,7 +88,7 @@ export function TmPill({ label, kind }: { label: string; kind: 'active' | 'pendi
   const tint = { active: TM.green, pending: TM.amber, failed: TM.red, expired: TM.grey, refunded: TM.violet, info: TM.blue }[kind];
   return (
     <View style={{ backgroundColor: solid ? tint : tint + '22', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
-      <Text variant="micro" weight="700" style={{ color: solid ? '#fff' : c, letterSpacing: 0.4 }}>{label.toUpperCase()}</Text>
+      <Text variant="caption" weight="600" style={{ color: solid ? '#fff' : c, letterSpacing: 0 }}>{label}</Text>
     </View>
   );
 }
@@ -185,7 +185,7 @@ export function TmTableHead({ cols, lead, sort, onSort }: { cols: { label: strin
         const on = !!c.key && sort?.key === c.key;
         const label = (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, justifyContent: c.align === 'right' ? 'flex-end' : 'flex-start' }}>
-            <Text variant="micro" weight="700" tone={on ? 'default' : 'muted'} style={on ? { color: TM.orangeDark } : undefined}>{c.label.toUpperCase()}</Text>
+            <Text variant="caption" weight="600" tone={on ? 'default' : 'muted'} style={on ? { color: TM.orangeDark } : undefined}>{c.label}</Text>
             {on ? (sort?.dir === 'asc' ? <ChevronUp size={12} color={TM.orangeDark} /> : <ChevronDown size={12} color={TM.orangeDark} />) : null}
           </View>
         );

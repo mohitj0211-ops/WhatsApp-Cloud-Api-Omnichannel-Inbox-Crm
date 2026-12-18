@@ -284,7 +284,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
               <Row gap={6} style={{ alignItems: 'center', flex: 1 }}>
                 <TagIcon size={14} color={colors.textMuted} />
                 <Text variant="caption" tone="muted" style={{ fontWeight: '700', letterSpacing: 0.4 }}>
-                  {t('leads.tags').toUpperCase()}
+                  {t('leads.tags')}
                 </Text>
               </Row>
               {can.update ? (
@@ -320,7 +320,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
               style={[styles.optRow, { borderTopColor: colors.border }]}
             >
               <Text variant="caption" tone="muted" style={{ fontWeight: '700', letterSpacing: 0.4, flex: 1 }}>
-                {t('leads.optIn').toUpperCase()}
+                {t('leads.optIn')}
               </Text>
               <View style={[styles.checkBox, optedIn ? { backgroundColor: colors.success, borderColor: colors.success } : { borderColor: colors.border }]}>
                 {optedIn ? <Check size={14} color="#fff" strokeWidth={3} /> : null}

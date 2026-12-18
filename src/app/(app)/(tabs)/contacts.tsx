@@ -292,8 +292,8 @@ function LeadsScreen() {
             {quickCount && !desktop ? (
               <ChipRow>
                 {segments.data?.length ? (
-                  <Text variant="micro" tone="faint" style={{ alignSelf: 'center', letterSpacing: 0.4 }}>
-                    {t('leads.segmentsLabel').toUpperCase()}
+                  <Text variant="caption" weight="600" tone="faint" style={{ alignSelf: 'center', letterSpacing: 0 }}>
+                    {t('leads.segmentsLabel')}
                   </Text>
                 ) : null}
                 <Chip
@@ -421,8 +421,8 @@ function LeadsScreen() {
   const segCol = desktop ? (
     <View style={[styles.segCol, { borderEndColor: colors.border, backgroundColor: colors.surface }]}>
       <ScrollView contentContainerStyle={{ padding: 8, gap: 1 }}>
-        <Text variant="micro" tone="faint" style={styles.segHead}>
-          {t('leads.segmentsLabel').toUpperCase()}
+        <Text variant="caption" weight="600" tone="faint" style={styles.segHead}>
+          {t('leads.segmentsLabel')}
         </Text>
         {[{ id: '', name: t('leads.allContacts') }, ...(segments.data ?? [])].map((sg) => {
           const on = sg.id ? filter.segment === sg.id : !filter.segment && !filter.tags?.length;
@@ -440,8 +440,8 @@ function LeadsScreen() {
           );
         })}
         {tags.data?.length ? (
-          <Text variant="micro" tone="faint" style={[styles.segHead, { marginTop: 12 }]}>
-            {t('nav.tags').toUpperCase()}
+          <Text variant="caption" weight="600" tone="faint" style={[styles.segHead, { marginTop: 12 }]}>
+            {t('nav.tags')}
           </Text>
         ) : null}
         {tags.data?.map((tg) => {

@@ -47,8 +47,8 @@ export function LeadTableHeader({ allSelected, onSelectAll }: { allSelected: boo
   const { t } = useTranslation();
   const { colors } = useTheme();
   const cell = (label: string, flex: number) => (
-    <Text variant="micro" tone="faint" style={{ flex, letterSpacing: 0.6 }} numberOfLines={1}>
-      {label.toUpperCase()}
+    <Text variant="caption" weight="600" tone="muted" style={{ flex }} numberOfLines={1}>
+      {label}
     </Text>
   );
   const picked = usePickedFields();
@@ -129,8 +129,8 @@ function ColumnPicker({ onClose }: { onClose: () => void }) {
     >
       <View style={{ gap: 6 }}>
         {item('tags', t('columns.tags'), draft.tags, () => setDraft((d) => ({ ...d, tags: !d.tags })))}
-        <Text variant="micro" tone="faint" style={{ paddingTop: 10, paddingHorizontal: 4 }}>
-          {t('columns.customFields', { count: draft.fields.length, max: MAX_FIELD_COLUMNS }).toUpperCase()}
+        <Text variant="caption" weight="600" tone="faint" style={{ paddingTop: 10, paddingHorizontal: 4 }}>
+          {t('columns.customFields', { count: draft.fields.length, max: MAX_FIELD_COLUMNS })}
         </Text>
         {all.length > 8 ? (
           <Row gap={8} style={[styles.search, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>

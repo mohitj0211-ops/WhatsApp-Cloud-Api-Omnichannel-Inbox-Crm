@@ -510,8 +510,8 @@ function InboxBody() {
           </Pressable>
           {sortOpen ? (
             <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text variant="micro" tone="faint" style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
-                {t('inbox.sortBy', { defaultValue: 'Sort by' }).toUpperCase()}
+              <Text variant="caption" weight="600" tone="faint" style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
+                {t('inbox.sortBy', { defaultValue: 'Sort by' })}
               </Text>
               {(
                 [
@@ -862,8 +862,8 @@ function InboxBody() {
       {viewsOpen ? (
         <Sheet open onClose={() => setViewsOpen(false)} title={t('inbox.filters')}>
           <View style={{ gap: 4 }}>
-            <Text variant="micro" tone="faint">
-              {t('inbox.moreViews').toUpperCase()}
+            <Text variant="caption" weight="600" tone="faint">
+              {t('inbox.moreViews')}
             </Text>
             <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
               {MORE_VIEWS.map((f) => (
@@ -881,8 +881,8 @@ function InboxBody() {
             {/* The same quick filters as the desktop filter column. */}
             {(team.data?.length ?? 0) > 1 ? (
               <>
-                <Text variant="micro" tone="faint">
-                  {t('inbox.teamMember').toUpperCase()}
+                <Text variant="caption" weight="600" tone="faint">
+                  {t('inbox.teamMember')}
                 </Text>
                 <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
                   {(team.data ?? []).map((m) => (
@@ -893,8 +893,8 @@ function InboxBody() {
             ) : null}
             {allTags.data?.length ? (
               <>
-                <Text variant="micro" tone="faint">
-                  {t('nav.tags').toUpperCase()}
+                <Text variant="caption" weight="600" tone="faint">
+                  {t('nav.tags')}
                 </Text>
                 <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
                   {allTags.data.map((tg) => (
@@ -905,8 +905,8 @@ function InboxBody() {
             ) : null}
             {channelList.length > 1 ? (
               <>
-                <Text variant="micro" tone="faint">
-                  {t('inbox.channels').toUpperCase()}
+                <Text variant="caption" weight="600" tone="faint">
+                  {t('inbox.channels')}
                 </Text>
                 <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: 10 }}>
                   {channelList.map((c) => (
@@ -920,8 +920,8 @@ function InboxBody() {
                 </Row>
               </>
             ) : null}
-            <Text variant="micro" tone="faint">
-              {t('inbox.dateRange').toUpperCase()}
+            <Text variant="caption" weight="600" tone="faint">
+              {t('inbox.dateRange')}
             </Text>
             <Row gap={6} style={{ flexWrap: 'wrap', marginBottom: range === 'custom' ? 8 : 10 }}>
               {RANGES.map((r) => (
