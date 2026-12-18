@@ -43,13 +43,13 @@ export function ContactChips({
     if (!f.showAsLabel) continue;
     const v = hash?.[f.slug];
     if (Array.isArray(v)) {
-      for (const x of v) if (x) values.push({ key: `${f.slug}:${String(x)}`, label: String(x), field: true });
+      for (const x of v) if (x && !blank(x)) values.push({ key: `${f.slug}:${String(x)}`, label: String(x), field: true });
       continue;
     }
     const label = formatFieldValue(f, v);
-    if (label) values.push({ key: f.slug, label, field: true });
+    if (label && !blank(label)) values.push({ key: f.slug, label, field: true });
   }
-  for (const tg of tags ?? []) values.push({ key: tg.id, label: tagLabel(tg), color: tg.color || undefined });
+  for (const tg of tags ?? []) if (!blank(tagLabel(tg))) values.push({ key: tg.id, label: tagLabel(tg), color: tg.color || undefined });
   if (!values.length) return null;
 
   const shown = scroll ? values : values.slice(0, max);
@@ -65,7 +65,9 @@ export function ContactChips({
             { backgroundColor: v.field || !hex(v.color) ? colors.primarySoft : `${v.color}26` },
           ]}
         >
-          <Text numberOfLines={1} style={[styles.text, { color: v.field || !hex(v.color) ? colors.primary : v.color }]}>
+          {/* A tag's own colour can be light (amber, sky): it goes on a dot, and the words stay in body text so they always read. */}
+          {!v.field && hex(v.color) ? <View style={[styles.dot, { backgroundColor: v.color }]} /> : null}
+          <Text numberOfLines={1} style={[styles.text, { color: v.field || !hex(v.color) ? colors.primaryText : colors.text }]}>
             {v.label}
           </Text>
         </View>
@@ -87,8 +89,12 @@ export function ContactChips({
   );
 }
 
+/** "undefined" / "null" left over from the server are not shown as labels. */
+const blank = (v: unknown) => /^\s*(undefined|null)?\s*$/i.test(String(v));
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  chip: { paddingHorizontal: 7, height: 18, borderRadius: 9, justifyContent: 'center', maxWidth: 120 },
-  text: { fontSize: 10.5, fontWeight: '600' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, height: 18, borderRadius: 9, maxWidth: 120 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  text: { fontSize: 10.5, fontWeight: '600', flexShrink: 1 },
 });
