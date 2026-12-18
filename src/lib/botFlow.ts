@@ -118,8 +118,21 @@ const OP_LABEL: Record<string, string> = {
 };
 export const OPS = Object.keys(OP_LABEL) as Cond['op'][];
 export const opLabel = (o: string) => OP_LABEL[o] ?? o;
+const DAY: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+const hourText = (h: number) => (Number.isNaN(h) ? '?' : h === 0 ? '12 am' : h < 12 ? `${h} am` : h === 12 ? '12 noon' : `${h - 12} pm`);
+/** One condition in plain words, with times and days written the way people say them. */
+function describeCond(c: Cond): string {
+  if (c.field === 'time.hour') {
+    const [a, b] = String(c.value ?? '').split(/\s*(?:,|to|-)\s*/).map((x) => parseInt(x, 10));
+    if (c.op === 'between') return `the time is between ${hourText(a)} and ${hourText((b ?? a) + 1)}`;
+    if (c.op === 'lt') return `it is before ${hourText(a)}`;
+    if (c.op === 'gt') return `it is after ${hourText(a + 1)}`;
+  }
+  if (c.field === 'time.weekday' && (c.op === 'is' || c.op === 'is_not')) return `today ${c.op === 'is' ? 'is' : 'is not'} ${DAY[String(c.value ?? '').toLowerCase()] ?? c.value}`;
+  return `${FIELD_LABEL(c.field)} ${opLabel(c.op)}${c.op === 'is_set' || c.op === 'is_not_set' ? '' : ` "${c.value ?? ''}"`}`;
+}
 export function describeGroup(conds: Cond[], match: 'all' | 'any') {
-  const parts = conds.map((c) => `${FIELD_LABEL(c.field)} ${opLabel(c.op)}${c.op === 'is_set' || c.op === 'is_not_set' ? '' : ` "${c.value ?? ''}"`}`);
+  const parts = conds.map(describeCond);
   return parts.join(match === 'any' ? ' or ' : ' and ');
 }
 
