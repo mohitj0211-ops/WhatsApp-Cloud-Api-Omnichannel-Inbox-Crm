@@ -19,9 +19,11 @@ import { formatMoney } from '@/lib/money';
 import { describeCrmError } from '@/services/crm/client';
 import { LOW_BALANCE, rechargeUrl, walletBalance } from '@/services/crm/channels';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { useTheme } from '@/theme/ThemeProvider';
 
 export function SidebarWallet() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const router = useRouter();
   const { channelId } = useWhatsAppConfig();
   const channel = useChannel(channelId ?? undefined);
@@ -51,7 +53,7 @@ export function SidebarWallet() {
         style={(st) => [styles.info, hov(st) && { backgroundColor: 'rgba(255,255,255,0.07)' }]}
         accessibilityLabel={t('channels.walletBalance')}
       >
-        <Wallet size={18} color={low ? '#FCA5A5' : 'rgba(255,255,255,0.62)'} />
+        <Wallet size={18} color={low ? colors.signal : 'rgba(255,255,255,0.62)'} />
         <View style={{ flex: 1 }}>
           <Text variant="micro" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', letterSpacing: 0 }}>
             {low ? t('channels.walletLow') : t('channels.walletBalance')}
@@ -59,7 +61,7 @@ export function SidebarWallet() {
           {loading ? (
             <ActivityIndicator size="small" color="#fff" style={{ alignSelf: 'flex-start' }} />
           ) : (
-            <Text variant="bodyStrong" numberOfLines={1} style={{ color: low ? '#FCA5A5' : '#fff' }}>
+            <Text variant="bodyStrong" numberOfLines={1} style={{ color: low ? colors.signal : '#fff' }}>
               {formatMoney(balance ?? 0, currency)}
             </Text>
           )}
@@ -68,7 +70,7 @@ export function SidebarWallet() {
       <Pressable
         onPress={() => void topUp()}
         disabled={opening}
-        style={(st) => [styles.topUp, { backgroundColor: low ? (hov(st) ? '#F87171' : '#EF4444') : hov(st) ? '#3F7DF5' : '#0050C8', opacity: opening ? 0.6 : 1 }]}
+        style={(st) => [styles.topUp, { backgroundColor: hov(st) ? colors.primaryStrong : colors.primary, opacity: opening ? 0.6 : 1 }]}
       >
         <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
           {t('channels.topUp')}
@@ -91,6 +93,7 @@ const styles = StyleSheet.create({
  */
 export function RailWallet() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const router = useRouter();
   const expanded = useContext(RailExpanded);
   const { channelId, channelName } = useWhatsAppConfig();
@@ -131,10 +134,10 @@ export function RailWallet() {
         <RailButton
           label={lowCount ? `${t('channels.walletLow')}${multi ? ` · ${lowCount} of ${count}` : ''}` : multi ? `Wallets · ${count} numbers` : t('channels.walletBalance')}
           hint={multi ? `${channelName} · ${amount}` : amount}
-          dot={lowCount ? '#EF4444' : undefined}
+          dot={lowCount ? colors.signal : undefined}
           onPress={open}
         >
-          <Wallet size={20} color={lowCount ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
+          <Wallet size={20} color={lowCount ? colors.signal : 'rgba(255,255,255,0.72)'} />
         </RailButton>
         {sheetEl}
       </>
@@ -151,13 +154,13 @@ export function RailWallet() {
         style={[card.wrap, hover && card.hover]}
       >
         <View style={card.head}>
-          <Wallet size={14} color={lowCount ? '#FCA5A5' : 'rgba(255,255,255,0.6)'} />
+          <Wallet size={14} color={lowCount ? colors.signal : 'rgba(255,255,255,0.6)'} />
           <Text style={card.label} numberOfLines={1}>
             {multi ? 'WALLETS' : 'WALLET'}
           </Text>
           {lowCount ? (
             <View style={card.lowPill}>
-              <Text style={card.lowText}>{multi ? `${lowCount} low` : 'Low'}</Text>
+              <Text style={[card.lowText, { color: colors.signal }]}>{multi ? `${lowCount} low` : 'Low'}</Text>
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
@@ -168,7 +171,7 @@ export function RailWallet() {
             {loading ? (
               <ActivityIndicator size="small" color="#fff" style={{ alignSelf: 'flex-start' }} />
             ) : (
-              <Text style={[card.amount, low && { color: '#FCA5A5' }]} numberOfLines={1}>
+              <Text style={[card.amount, low && { color: colors.signal }]} numberOfLines={1}>
                 {amount}
               </Text>
             )}
@@ -184,7 +187,7 @@ export function RailWallet() {
               void topUp();
             }}
             disabled={opening}
-            style={[card.topUp, { backgroundColor: low ? '#EF4444' : '#2F6BFF', opacity: opening ? 0.6 : 1 }]}
+            style={[card.topUp, { backgroundColor: colors.primary, opacity: opening ? 0.6 : 1 }]}
           >
             <Text style={card.topUpText}>{t('channels.topUp')}</Text>
           </Pressable>
@@ -199,9 +202,9 @@ const card = StyleSheet.create({
   wrap: { borderRadius: 12, padding: 10, gap: 6, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' },
   hover: { backgroundColor: 'rgba(255,255,255,0.1)' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  label: { color: 'rgba(255,255,255,0.55)', fontSize: 10.5, fontWeight: '700', letterSpacing: 0.8 },
-  lowPill: { backgroundColor: 'rgba(239,68,68,0.22)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999 },
-  lowText: { color: '#FCA5A5', fontSize: 10.5, fontWeight: '700' },
+  label: { color: 'rgba(255,255,255,0.55)', fontSize: 10.5, fontWeight: '700', },
+  lowPill: { backgroundColor: 'rgba(245,178,61,0.22)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999 },
+  lowText: { fontSize: 10.5, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amount: { color: '#fff', fontSize: 16, fontWeight: '800' },
   name: { color: 'rgba(255,255,255,0.5)', fontSize: 11.5, marginTop: 1 },
