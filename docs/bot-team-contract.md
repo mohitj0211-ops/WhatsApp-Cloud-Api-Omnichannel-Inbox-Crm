@@ -218,3 +218,11 @@ Engine note (C17): `folder` is trimmed to 40 chars, `labels` de-duplicated, max 
 - Action item `{ kind: "agent", agentId, agentName }` — put it as the last item of its step. The bot run ends "Passed to an AI agent" and the agent takes the chat.
 - When the agent hands back to the **same** bot (agent skill "start a bot"), the bot continues at that step's `next` (within 7 days); empty `next` = bot ends. Handing to a different bot starts that bot from its start.
 - Builder: a picker of the channel's AI agents (`GET /legacy/channels/:cid/agents`), and a hint "When the agent is done, the bot continues from the next step".
+
+## C-PROMPT-2. Generator gaps found by the builder, status: requested by builder
+
+The builder now uses `POST …/bots/generate` for "Describe your bot" and "Change with a prompt". Compared with what the builder can edit, the generator (botgen.js) is missing:
+- Action `{ kind: "agent", agentId, agentName }` (AG-1): add to ACTION_KINDS and SCHEMA, resolve `agentName` against the channel's agents like `start_bot` does with bot names, keep it last in its step.
+- Message item `{ kind: "location_request", text }` (the builder shows it as "Send location button").
+- Goal flag `"goal": true` on steps (C15), so "count bookings as goals" works from a description.
+Everything else the builder offers (foreach, lists, email, ticket, address, business hours, wait until open, order/abandoned/missed-call starts) is already covered.
