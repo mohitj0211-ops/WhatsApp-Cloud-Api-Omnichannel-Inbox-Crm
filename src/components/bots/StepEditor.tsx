@@ -1306,6 +1306,7 @@ function CarouselItemEditor({ item, fields, onChange }: { item: Extract<MessageI
               <Text variant="micro" tone="muted">carousel · {t.language}</Text>
             </Pressable>
           )) : <Hint>{tq.isLoading ? 'Loading templates…' : 'No approved carousel template yet. Create one (Meta reviews it, usually within minutes to a day), then it appears here.'}</Hint>}
+          <SmallBtn label="Refresh the list" onPress={() => { void tq.refetch(); }} />
           <SmallBtn label="Create a carousel template" onPress={() => router.push('/(app)/bots/carousel-template' as never)} />
         </>
       )}

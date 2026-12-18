@@ -4,13 +4,15 @@
  */
 import { router } from 'expo-router';
 import { Plus, Trash2 } from 'lucide-react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
 import { createCarouselTemplate, type CarouselDraftCard } from '@/services/bots';
-import { templateName } from '@/services/crm/whatsapp';
+import { fetchAndCacheTemplates, templateName } from '@/services/crm/whatsapp';
+import { waKeys } from '@/hooks/queries';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -26,6 +28,7 @@ export default function CarouselTemplate() {
   const [bodySample, setBodySample] = useState('');
   const [format, setFormat] = useState<'IMAGE' | 'VIDEO'>('IMAGE');
   const [cards, setCards] = useState<CarouselDraftCard[]>([blank(), blank()]);
+  const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const setCard = (i: number, p: Partial<CarouselDraftCard>) => setCards((c) => c.map((x, k) => (k === i ? { ...x, ...p } : x)));
   // Every card must have the same buttons: the first card's type and count decide for all.
@@ -41,6 +44,7 @@ export default function CarouselTemplate() {
         name: templateName(name), language, body, bodySamples: vars(body) ? [bodySample || 'Sample'] : undefined,
         cards: cards.map((c) => ({ ...c, format, bodySamples: vars(c.body) ? ['Sample'] : undefined })),
       });
+      void fetchAndCacheTemplates(channelId).then((all) => qc.setQueryData(waKeys.templates(channelId), all)).catch(() => undefined);
       showAlert('Sent to Meta for review', `“${r.name}” is ${String(r.status ?? 'PENDING').toLowerCase()}. When Meta approves it (usually within minutes to a day) it appears in the Carousel message of the bot builder.`);
       router.back();
     } catch (e) { showAlert('Could not create the template', e instanceof Error ? e.message : 'Try again'); }
