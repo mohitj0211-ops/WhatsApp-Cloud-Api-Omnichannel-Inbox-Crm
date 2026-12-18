@@ -17,6 +17,12 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 
+/** Dark tick on light swatches (amber, sky), white on the rest, so the chosen colour always shows. */
+const tickOn = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return l > 0.6 ? '#1F1400' : '#fff';
+};
 const PALETTE = ['#2A2283', '#16A34A', '#F59E0B', '#EF4444', '#7C3AED', '#0D9488', '#DB2777', '#0EA5E9'];
 
 export default function TagsScreen() {
@@ -99,7 +105,7 @@ export default function TagsScreen() {
                     hitSlop={4}
                     style={[styles.swatchRing, { borderColor: on ? c : 'transparent' }]}
                   >
-                    <View style={[styles.swatch, { backgroundColor: c }]}>{on ? <Check size={14} color="#fff" strokeWidth={3} /> : null}</View>
+                    <View style={[styles.swatch, { backgroundColor: c }]}>{on ? <Check size={14} color={tickOn(c)} strokeWidth={3} /> : null}</View>
                   </Pressable>
                 );
               })}

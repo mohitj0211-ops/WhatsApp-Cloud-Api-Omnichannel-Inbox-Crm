@@ -55,12 +55,12 @@ function MediaAlbumInner({
     sent && (onForward || onSave) ? (
       <View style={styles.actions}>
         {onForward ? (
-          <Pressable onPress={() => onForward(items)} hitSlop={6} style={styles.action} {...iconButton(t('inbox.forward'))}>
+          <Pressable onPress={() => onForward(items)} hitSlop={8} style={styles.action} {...iconButton(t('inbox.forward'))}>
             <Forward size={16} color="#fff" />
           </Pressable>
         ) : null}
         {onSave ? (
-          <Pressable onPress={() => onSave(items)} hitSlop={6} style={styles.action} {...iconButton(t('inbox.saveToPhone'))}>
+          <Pressable onPress={() => onSave(items)} hitSlop={8} style={styles.action} {...iconButton(t('inbox.saveToPhone'))}>
             <Download size={16} color="#fff" />
           </Pressable>
         ) : null}

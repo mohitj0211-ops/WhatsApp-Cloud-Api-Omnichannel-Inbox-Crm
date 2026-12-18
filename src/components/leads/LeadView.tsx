@@ -670,7 +670,7 @@ const styles = StyleSheet.create({
   identity: { marginTop: 10 },
   avatarRing: { padding: 3, borderRadius: 40, borderWidth: 2 },
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 28 },
-  boardChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, maxWidth: '100%' },
+  boardChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 999, maxWidth: '100%' },
   boardDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: '#fff' },
   contactButton: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 8 },
   menu: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },

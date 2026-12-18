@@ -239,7 +239,7 @@ export function TagPickerSheet({
               style={(st) => [styles.tagRow, { borderRadius: radius.sm, backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
             >
               <View style={[styles.tagBox, { borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primary : 'transparent' }]}>
-                {on ? <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>✓</Text> : null}
+                {on ? <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: '900' }}>✓</Text> : null}
               </View>
               <View style={[styles.tagDot, { backgroundColor: tag.color || colors.textFaint }]} />
               <Text variant="caption" style={{ flex: 1, fontWeight: on ? '700' : '500' }}>
