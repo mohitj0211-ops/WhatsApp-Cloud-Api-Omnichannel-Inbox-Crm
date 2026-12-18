@@ -226,3 +226,18 @@ The builder now uses `POST …/bots/generate` for "Describe your bot" and "Chang
 - Message item `{ kind: "location_request", text }` (the builder shows it as "Send location button").
 - Goal flag `"goal": true` on steps (C15), so "count bookings as goals" works from a description.
 Everything else the builder offers (foreach, lists, email, ticket, address, business hours, wait until open, order/abandoned/missed-call starts) is already covered.
+
+## AG-2. AI agents API (for the builder's agent picker and anything else), status: done (b797fe1, 045da10; app c8e76f9, c65f74c)
+
+All under `/legacy/channels/:cid/agents` (app helpers in `src/services/agents.ts`):
+- `GET` → `{ aiReady, tools, agents: [{ id, name, role, mode: off|test|live, knowledge, tools, stats }] }`. Use this for the "Hand over to AI agent" picker; show the mode next to each name (an Off agent will refuse the hand-over and the bot logs it).
+- `POST` create · `GET/POST :id` · `POST :id/mode {mode}` (400 `no_ai` without an AI key) · `POST :id/remove` · `POST :id/test {text, history, draft}` (dry run, nothing sent) · `GET :id/runs?q=` · knowledge: `POST :id/knowledge {kind: text|faq|url|file|csv}`, `GET/POST :id/knowledge/:docId`, `POST :id/knowledge/:docId/remove`, `POST :id/search {q}`.
+- Ids: agents `ag_` + 12 hex, knowledge `kd_` + 12 hex. The bot action may also name the agent (`agentName` or `agentId` = name); it is matched by id first, then by name.
+
+## AG-3. How agents and bots share a chat, status: done
+
+- Bots always go first. An agent starts only when: a keyword of the agent matches (beats bot soft starts), a bot hands over (AG-1), or no bot answered and the agent has "every new chat" / "any message no bot answers" on.
+- While an agent holds the chat (until hand-over, hand-back, STOP, switch-off, or its idle time, default 60 min), bot soft starts are skipped; a bot keyword still wins and ends the agent conversation.
+- Agent hand-back to a bot = `startBot` (same bot continues after the AI step, see AG-1). Agent hand-over to people = assign (optional member) + bots quiet for the chosen hours, same as the bot "Talk to a person" action.
+- Test mode: the agent only ever answers its test numbers; everyone else falls through to bots/team.
+- UI rule kept: the screens say "AI provider", never the vendor's name.
