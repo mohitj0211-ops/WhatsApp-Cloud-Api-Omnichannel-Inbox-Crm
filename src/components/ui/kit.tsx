@@ -300,9 +300,9 @@ export function UnderlineTabs<T extends string>({
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={styles.tab}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} style={styles.tab} accessibilityRole="tab" accessibilityState={{ selected: active }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text variant="bodyStrong" style={{ color: active ? colors.text : colors.textFaint }}>
+              <Text variant="bodyStrong" style={{ color: active ? colors.text : colors.textMuted, fontWeight: active ? '700' : '500' }}>
                 {o.label}
               </Text>
               {o.count != null ? (
