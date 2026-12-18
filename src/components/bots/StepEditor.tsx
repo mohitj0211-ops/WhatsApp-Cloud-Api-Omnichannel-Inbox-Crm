@@ -6,8 +6,8 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { FIELD_LABEL, OPS, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, uid, type DataItem } from '@/lib/botFlow';
-import type { ActionItem, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
+import { DATE_OPS, DEFAULT_HOURS, FIELD_LABEL, OPS, describeGroup, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, uid, type DataItem } from '@/lib/botFlow';
+import type { ActionItem, BizHours, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
 import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
@@ -76,6 +76,9 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
               </Pressable>
             ))}
           </View>
+          <Text variant="caption" tone="muted">Stop jumping back after</Text>
+          <Chips value={String(step.maxLoops ?? 3)} options={[['1', '1 time'], ['2', '2 times'], ['3', '3 times'], ['5', '5 times'], ['10', '10 times']]} onChange={(v) => onChange({ ...step, maxLoops: Number(v) })} />
+          <Hint>Stops a customer going round in circles. After that many jumps the bot goes to the “After … jumps” path on the card (or stops if it leads nowhere).</Hint>
         </Section>
       ) : null}
 
@@ -119,11 +122,17 @@ function DelayEditor({ step, fields, onChange }: { step: Extract<Step, { type: '
   const shown = step.minutes / mult;
   const put = (n: number, u: string) => onChange({ ...step, until: null, minutes: Math.max(1, Math.min(43200, n * (u === 'd' ? 1440 : u === 'h' ? 60 : 1))) });
   const u = step.until;
-  const mode = u ? (u.field ? 'field' : 'date') : 'time';
+  const mode = step.untilOpen ? 'open' : u ? (u.field ? 'field' : 'date') : 'time';
   const own = fields.filter((f) => !['first_name', 'name', 'number'].includes(f));
   return (
     <Section title="Wait">
-      <Chips value={mode} options={[['time', 'For a while'], ['date', 'Until a date'], ['field', 'Until a date in a field']]} onChange={(m) => onChange({ ...step, until: m === 'time' ? null : m === 'date' ? { date: '', time: '10:00' } : { field: '', time: '10:00' } })} />
+      <Chips value={mode} options={[['time', 'For a while'], ['open', 'Until we are open'], ['date', 'Until a date'], ['field', 'Until a date in a field']]} onChange={(m) => onChange(m === 'open' ? { ...step, until: null, untilOpen: true, hours: step.hours ?? { ...DEFAULT_HOURS } } : { ...step, untilOpen: undefined, until: m === 'time' ? null : m === 'date' ? { date: '', time: '10:00' } : { field: '', time: '10:00' } })} />
+      {mode === 'open' ? (
+        <>
+          <Hint>If you are open right now the bot carries on at once; otherwise it waits until you next open.</Hint>
+          <HoursEditor hours={step.hours ?? DEFAULT_HOURS} onChange={(hours) => onChange({ ...step, hours })} />
+        </>
+      ) : null}
       {mode === 'time' ? (
         <Row>
           <Box value={String(shown)} keyboard="numeric" style={{ width: 80 }} onChangeText={(v) => put(parseInt(v, 10) || 1, unit)} />
@@ -132,7 +141,7 @@ function DelayEditor({ step, fields, onChange }: { step: Extract<Step, { type: '
       ) : null}
       {mode === 'date' && u ? <Box value={u.date ?? ''} placeholder="Date, e.g. 2026-12-20 or 20/12/2026" onChangeText={(date) => onChange({ ...step, until: { ...u, date } })} /> : null}
       {mode === 'field' && u ? <FieldInput value={u.field ?? ''} fields={own} placeholder="Field holding the date, e.g. appointment_date" onChange={(field) => onChange({ ...step, until: { ...u, field } })} /> : null}
-      {mode !== 'time' && u ? (
+      {mode !== 'time' && mode !== 'open' && u ? (
         <>
           <Row>
             <Text variant="caption" tone="muted">At (India time)</Text>
@@ -375,12 +384,42 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
 }
 
 // ---------- condition ----------
-const BASE_FIELDS: [string, string][] = [['contact.name', 'Name'], ['contact.number', 'Number'], ['time.hour', 'Hour (IST)'], ['time.weekday', 'Weekday']];
+const BASE_FIELDS: [string, string][] = [['business_hours', 'Business hours'], ['contact.name', 'Name'], ['contact.number', 'Number'], ['last_message', 'Their last message'], ['time.hour', 'Hour (IST)'], ['time.weekday', 'Weekday'], ['time.date', 'Today’s date']];
+const NO_VALUE: Cond['op'][] = ['is_set', 'is_not_set', 'is_open', 'is_closed'];
+const DAY_LABELS: [keyof BizHours, string][] = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+/** Opening hours for each day, India time. Each day: "09:00-18:00", two shifts "10:00-14:00, 15:00-19:00", or closed. */
+function HoursEditor({ hours, onChange }: { hours: BizHours; onChange: (h: BizHours) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      {DAY_LABELS.map(([d, l]) => {
+        const v = String(hours[d] ?? 'closed');
+        const closed = v === 'closed' || !v;
+        return (
+          <Row key={d}>
+            <Text variant="caption" style={{ width: 36 }}>{l}</Text>
+            <Pill on={!closed} label={closed ? 'Closed' : 'Open'} onPress={() => onChange({ ...hours, [d]: closed ? '10:00-19:00' : 'closed' })} />
+            {!closed ? <Box value={v} placeholder="10:00-19:00" style={{ flex: 1 }} onChangeText={(t) => onChange({ ...hours, [d]: t })} /> : null}
+          </Row>
+        );
+      })}
+      <Box value={(hours.holidays ?? []).join(', ')} placeholder="Holidays (closed all day), e.g. 2026-12-25, 2027-01-26" onChangeText={(t) => onChange({ ...hours, holidays: t.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean) })} />
+      <Text variant="micro" tone="muted" style={{ color: colors.textMuted }}>India time. For a lunch break write two shifts: 10:00-14:00, 15:00-19:00</Text>
+    </View>
+  );
+}
+const condPlaceholder = (c: Cond) =>
+  c.op === 'between' ? (c.field === 'time.hour' ? 'Hours, e.g. 10, 18 (10 am to 6:59 pm)' : 'e.g. 9-18')
+  : c.op === 'in_list' ? 'Comma separated, e.g. Pune, Mumbai, Nashik'
+  : c.op === 'within_days' || c.op === 'ago_days' ? 'Number of days, e.g. 3'
+  : DATE_OPS.includes(c.op) ? 'Date, e.g. 2026-12-25 or {{today}}'
+  : c.field === 'time.hour' ? 'Hour 0–23, e.g. 18 for 6 pm' : 'Value';
 function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'condition' }>; fields: string[]; onChange: (s: Step) => void }) {
   const { colors } = useTheme();
   const setG = (gid: string, f: (g: (typeof step.groups)[number]) => (typeof step.groups)[number]) => onChange({ ...step, groups: step.groups.map((g) => (g.id === gid ? f(g) : g)) });
   const PRESETS: [string, Cond[], 'all' | 'any'][] = [
-    ['Office hours (Mon–Sat, 10 am–7 pm)', [{ field: 'time.hour', op: 'between', value: '10, 18' }, { field: 'time.weekday', op: 'is_not', value: 'sun' }], 'all'],
+    ['We are open (your business hours)', [{ field: 'business_hours', op: 'is_open', hours: { ...DEFAULT_HOURS } }], 'all'],
+    ['We are closed', [{ field: 'business_hours', op: 'is_closed', hours: { ...DEFAULT_HOURS } }], 'all'],
     ['Weekend', [{ field: 'time.weekday', op: 'is', value: 'sat' }, { field: 'time.weekday', op: 'is', value: 'sun' }], 'any'],
     ['Morning (before 12 noon)', [{ field: 'time.hour', op: 'lt', value: '12' }], 'all'],
     ['We know their name', [{ field: 'contact.name', op: 'is_set' }], 'all'],
@@ -408,20 +447,27 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
                 <Text variant="micro" tone="muted">If</Text>
                 <View style={styles.wrap}>
                   {[...BASE_FIELDS, ...fields.map((f) => [`var:${f}`, f] as [string, string])].map(([v, l]) => (
-                    <Pill key={v} on={c.field === v} label={l} onPress={() => setC({ field: v })} />
+                    <Pill key={v} on={c.field === v} label={l} onPress={() => setC(v === 'business_hours' ? { field: v, op: 'is_open', value: undefined, hours: c.hours ?? { ...DEFAULT_HOURS } } : { field: v, op: c.op === 'is_open' || c.op === 'is_closed' ? 'is' : c.op })} />
                   ))}
                 </View>
                 <FieldInput value={c.field.startsWith('var:') ? c.field.slice(4) : ''} placeholder="…or type a field name" fields={[]} onChange={(f) => setC({ field: `var:${f}` })} />
-                <View style={styles.wrap}>
-                  {OPS.map((o) => <Pill key={o} on={c.op === o} label={opLabel(o)} onPress={() => setC({ op: o })} />)}
-                </View>
-                {c.field === 'time.weekday' && c.op !== 'is_set' && c.op !== 'is_not_set' ? (
+                {c.field === 'business_hours' ? (
+                  <>
+                    <Chips value={c.op === 'is_closed' ? 'is_closed' : 'is_open'} options={[['is_open', 'We are open now'], ['is_closed', 'We are closed now']]} onChange={(op) => setC({ op: op as Cond['op'] })} />
+                    <HoursEditor hours={c.hours ?? DEFAULT_HOURS} onChange={(hours) => setC({ hours })} />
+                  </>
+                ) : (
+                  <View style={styles.wrap}>
+                    {OPS.filter((o) => (DATE_OPS.includes(o) ? c.field.startsWith('var:') || c.field === 'time.date' : true)).map((o) => <Pill key={o} on={c.op === o} label={opLabel(o)} onPress={() => setC({ op: o })} />)}
+                  </View>
+                )}
+                {c.field === 'business_hours' || NO_VALUE.includes(c.op) ? null : c.field === 'time.weekday' ? (
                   <View style={styles.wrap}>
                     {[['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']].map(([v, l]) => <Pill key={v} on={c.value === v} label={l} onPress={() => setC({ value: v })} />)}
                   </View>
-                ) : c.op !== 'is_set' && c.op !== 'is_not_set' ? <Box value={c.value ?? ''} placeholder={c.op === 'between' ? (c.field === 'time.hour' ? 'Hours, e.g. 10, 18 (10 am to 6:59 pm)' : 'e.g. 9-18') : c.field === 'time.hour' ? 'Hour 0–23, e.g. 18 for 6 pm' : 'Value'} onChangeText={(value) => setC({ value })} /> : null}
+                ) : <Box value={c.value ?? ''} placeholder={condPlaceholder(c)} onChangeText={(value) => setC({ value })} />}
                 <Row>
-                  <Text variant="micro" tone="muted" style={{ flex: 1 }}>{FIELD_LABEL(c.field)} {opLabel(c.op)} {c.value}</Text>
+                  <Text variant="micro" tone="muted" style={{ flex: 1 }}>{describeGroup([c], 'all')}</Text>
                   {g.conds.length > 1 ? <IconBtn onPress={() => setG(g.id, (x) => ({ ...x, conds: x.conds.filter((_, k) => k !== ci) }))}><Trash2 size={14} color={colors.danger} /></IconBtn> : null}
                 </Row>
               </View>

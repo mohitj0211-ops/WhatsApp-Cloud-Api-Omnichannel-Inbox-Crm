@@ -4,7 +4,7 @@
  * in-browser simulator behind the phone preview. The simulator follows the same
  * rules as the engine on the connector (src/bots.js there).
  */
-import type { ActionItem, Choice, Cond, Flow, MessageItem, Step, StepType, Trigger, Triggers } from '@/services/bots';
+import type { ActionItem, BizHours, Choice, Cond, Flow, MessageItem, Step, StepType, Trigger, Triggers } from '@/services/bots';
 
 export const uid = (p = 'x') => `${p}${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
 
@@ -76,11 +76,14 @@ export function outputsOf(s: Step): Out[] {
         ...s.items.flatMap((a) => (a.kind === 'human' && a.timeoutMin ? [{ key: `h:${a.id}`, label: `Team didn't reply in ${fmtMinutes(a.timeoutMin)}`, next: a.timeoutNext ?? null, tone: 'warn' as const }] : [])),
       ];
     case 'delay':
-      return [{ key: 'next', label: s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
+      return [{ key: 'next', label: s.untilOpen ? 'When we are open' : s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
     case 'split':
       return s.branches.map((b, i) => ({ key: `b:${b.id}`, label: `${String.fromCharCode(65 + i)} · ${b.pct}%`, next: b.next }));
     case 'goto':
-      return [{ key: 'target', label: 'Jump to', next: s.target, tone: 'main' }];
+      return [
+        { key: 'target', label: 'Jump to', next: s.target, tone: 'main' },
+        { key: 'after', label: `After ${s.maxLoops ?? 3} jumps`, next: s.after ?? null, tone: 'muted' },
+      ];
   }
 }
 
@@ -105,7 +108,19 @@ export function setOut(s: Step, key: string, to: string | null): Step {
 export const fmtMinutes = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? '' : 's'}` : m >= 60 && m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} min`);
 
 export const FIELD_LABEL = (f: string) =>
-  f === 'contact.name' ? 'Name' : f === 'contact.number' ? 'Number' : f === 'time.hour' ? 'Hour of day' : f === 'time.weekday' ? 'Day of week' : f.startsWith('var:') ? f.slice(4) || 'field' : f;
+  ({ 'contact.name': 'Name', 'contact.number': 'Number', 'time.hour': 'Hour of day', 'time.weekday': 'Day of week', 'time.date': 'Today’s date', 'time.hhmm': 'Time now', last_message: 'Their last message', business_hours: 'Business hours' } as Record<string, string>)[f] ?? (f.startsWith('var:') ? f.slice(4) || 'field' : f);
+export const DEFAULT_HOURS: BizHours = { mon: '10:00-19:00', tue: '10:00-19:00', wed: '10:00-19:00', thu: '10:00-19:00', fri: '10:00-19:00', sat: '10:00-19:00', sun: 'closed', holidays: [] };
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+/** Open right now (India time) by these hours? Used by the phone preview. */
+export function isOpenNow(h: BizHours | undefined, at = new Date()): boolean {
+  const hours = h ?? { mon: '09:00-18:00', tue: '09:00-18:00', wed: '09:00-18:00', thu: '09:00-18:00', fri: '09:00-18:00', sat: '09:00-18:00', sun: 'closed' };
+  const ist = new Date(at.getTime() + (at.getTimezoneOffset() + 330) * 60000);
+  const date = `${ist.getFullYear()}-${String(ist.getMonth() + 1).padStart(2, '0')}-${String(ist.getDate()).padStart(2, '0')}`;
+  if ((hours.holidays ?? []).includes(date)) return false;
+  const spec = String(hours[DAYS[ist.getDay()]] ?? 'closed');
+  const now = ist.getHours() * 60 + ist.getMinutes();
+  return spec.split(',').some((r) => { const m = /(\d{1,2}):?(\d{2})?\s*-\s*(\d{1,2}):?(\d{2})?/.exec(r); if (!m) return false; const a = +m[1] * 60 + +(m[2] ?? 0), b = +m[3] * 60 + +(m[4] ?? 0); return b > a ? now >= a && now < b : now >= a || now < b; });
+}
 const OP_LABEL: Record<string, string> = {
   is: 'is',
   is_not: 'is not',
@@ -117,8 +132,21 @@ const OP_LABEL: Record<string, string> = {
   is_set: 'is filled',
   is_not_set: 'is empty',
   between: 'between',
+  ends: 'ends with',
+  in_list: 'is one of',
+  gte: '≥',
+  lte: '≤',
+  date_before: 'is a date before',
+  date_after: 'is a date after',
+  date_on: 'is the date',
+  within_days: 'is within the next … days',
+  ago_days: 'was at least … days ago',
+  is_open: 'is open now',
+  is_closed: 'is closed now',
 };
-export const OPS = Object.keys(OP_LABEL) as Cond['op'][];
+/** Operators offered for ordinary fields (business hours has its own two). */
+export const OPS = (Object.keys(OP_LABEL) as Cond['op'][]).filter((o) => o !== 'is_open' && o !== 'is_closed');
+export const DATE_OPS: Cond['op'][] = ['date_before', 'date_after', 'date_on', 'within_days', 'ago_days'];
 export const opLabel = (o: string) => OP_LABEL[o] ?? o;
 const DAY: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const hourText = (h: number) => (Number.isNaN(h) ? '?' : h === 0 ? '12 am' : h < 12 ? `${h} am` : h === 12 ? '12 noon' : `${h - 12} pm`);
@@ -131,6 +159,10 @@ function describeCond(c: Cond): string {
     if (c.op === 'gt') return `it is after ${hourText(a + 1)}`;
   }
   if (c.field === 'time.weekday' && (c.op === 'is' || c.op === 'is_not')) return `today ${c.op === 'is' ? 'is' : 'is not'} ${DAY[String(c.value ?? '').toLowerCase()] ?? c.value}`;
+  if (c.field === 'business_hours') return c.op === 'is_closed' ? 'we are closed now' : 'we are open now';
+  if (c.op === 'within_days') return `${FIELD_LABEL(c.field)} is within the next ${c.value || '?'} days`;
+  if (c.op === 'ago_days') return `${FIELD_LABEL(c.field)} was at least ${c.value || '?'} days ago`;
+  if (c.op === 'in_list') return `${FIELD_LABEL(c.field)} is one of ${c.value || '…'}`;
   return `${FIELD_LABEL(c.field)} ${opLabel(c.op)}${c.op === 'is_set' || c.op === 'is_not_set' ? '' : ` "${c.value ?? ''}"`}`;
 }
 export function describeGroup(conds: Cond[], match: 'all' | 'any') {
@@ -285,7 +317,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (a.kind === 'rzp_refund' && !String(a.paymentId ?? '').trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the payment id to refund.` });
         if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
       }
-    if (s.type === 'delay' && !s.until) wait += s.minutes;
+    if (s.type === 'delay' && !s.until && !s.untilOpen) wait += s.minutes;
     if (s.type === 'delay' && s.until && !(s.until.field || s.until.date)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the date to wait for.` });
     if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: add the catalogue id and product id(s).` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'carousel' && (!it.name || it.cards.filter((c) => c.image.trim()).length < 2)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a carousel template and add a picture link on each card.` });
@@ -366,6 +398,22 @@ function matchCond(c: Cond, vars: Record<string, string>) {
     case 'is_set': return a !== '';
     case 'is_not_set': return a === '';
     case 'between': { const [x, y] = b.split(/\s*(?:,|to|(?<=\d)\s*-)\s*/).map(numOf); return numOf(a) >= x && numOf(a) <= y; }
+    case 'ends': return a.endsWith(b);
+    case 'in_list': return b.split(',').map((x) => x.trim()).filter(Boolean).includes(a);
+    case 'gte': return numOf(a) >= numOf(b);
+    case 'lte': return numOf(a) <= numOf(b);
+    case 'is_open': return isOpenNow(c.hours);
+    case 'is_closed': return !isOpenNow(c.hours);
+    default: { // dates: compared as text YYYY-MM-DD in the preview
+      const d = (x: string) => { const t = Date.parse(x); return Number.isNaN(t) ? NaN : Math.floor(t / 86400000); };
+      const today = Math.floor(Date.now() / 86400000);
+      if (c.op === 'date_before') return d(a) < d(b);
+      if (c.op === 'date_after') return d(a) > d(b);
+      if (c.op === 'date_on') return d(a) === d(b);
+      if (c.op === 'within_days') return d(a) - today >= 0 && d(a) - today <= numOf(b);
+      if (c.op === 'ago_days') return today - d(a) >= numOf(b);
+      return false;
+    }
   }
 }
 

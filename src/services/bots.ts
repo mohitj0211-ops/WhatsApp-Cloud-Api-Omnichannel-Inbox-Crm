@@ -43,8 +43,12 @@ export type MessageItem =
 export type CarouselCard = { id: string; image: string; video?: boolean; params?: string[]; buttonParams?: string[] };
 export type CollectField = { key: string; label: string; crmField?: string };
 export type QuestionKind = 'collect' | 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice' | 'location' | 'media' | 'regex';
-export type CondOp = 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'gt' | 'lt' | 'is_set' | 'is_not_set' | 'between';
-export type Cond = { field: string; op: CondOp; value?: string };
+export type CondOp =
+  | 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'ends' | 'in_list' | 'gt' | 'lt' | 'gte' | 'lte' | 'is_set' | 'is_not_set' | 'between'
+  | 'date_before' | 'date_after' | 'date_on' | 'within_days' | 'ago_days' | 'is_open' | 'is_closed';
+/** Opening hours, India time: "09:00-18:00", "10:00-14:00, 15:00-17:00" or "closed"; holidays as YYYY-MM-DD. */
+export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[] };
+export type Cond = { field: string; op: CondOp; value?: string; /** Business hours rule only. */ hours?: BizHours };
 export type CondGroup = { id: string; match: 'all' | 'any'; conds: Cond[]; next?: string | null };
 export type ActionItem =
   | { id: string; kind: 'set_field'; key: string; value: string }
@@ -142,9 +146,9 @@ export type Step =
     })
   | (Base & { type: 'condition'; groups: CondGroup[]; otherwise?: string | null })
   | (Base & { type: 'action'; items: ActionItem[]; next?: string | null; failed?: string | null })
-  | (Base & { type: 'delay'; minutes: number; until?: { date?: string; field?: string; time?: string; offsetMin?: number } | null; next?: string | null })
+  | (Base & { type: 'delay'; minutes: number; until?: { date?: string; field?: string; time?: string; offsetMin?: number } | null; /** Wait until the business is next open. */ untilOpen?: boolean; hours?: BizHours; next?: string | null })
   | (Base & { type: 'split'; branches: { id: string; pct: number; next?: string | null }[] })
-  | (Base & { type: 'goto'; target?: string | null });
+  | (Base & { type: 'goto'; target?: string | null; /** Stop looping after this many jumps (default 3) and go to `after` instead. */ maxLoops?: number; after?: string | null });
 
 export type TriggerKind =
   | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed' | 'razorpay_received' | 'razorpay_failed' | 'razorpay_authorized' | 'razorpay_link_expired' | 'razorpay_link_partial' | 'razorpay_dispute' | 'pabbly' | 'schedule'
