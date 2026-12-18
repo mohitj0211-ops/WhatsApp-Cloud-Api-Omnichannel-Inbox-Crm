@@ -162,3 +162,40 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 },
   hit: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, padding: 10 },
 });
+
+// ---------- first-visit tips ----------
+const TIPS_KEY = 'wa-bot-tips-seen';
+export function tipsSeen(): boolean {
+  try { return window.localStorage.getItem(TIPS_KEY) === '1'; } catch { return true; }
+}
+export function BuilderTips({ onClose }: { onClose: () => void }) {
+  const { colors } = useTheme();
+  const close = () => { try { window.localStorage.setItem(TIPS_KEY, '1'); } catch {} onClose(); };
+  const tips: [string, string][] = [
+    ['1', 'Pick when the bot starts from the Triggers column (a keyword, an ad, a payment…).'],
+    ['2', 'Add what it says and asks from the Steps column. Tap a “+” dot on a card to add the next step there.'],
+    ['3', 'Try it in Phone preview on the right. Nothing is sent to anyone.'],
+    ['4', 'Tap Publish, then Settings → Test to try it on your own WhatsApp before going Live.'],
+  ];
+  return (
+    <View style={[tipStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text variant="bodyStrong" style={{ flex: 1 }}>How the builder works</Text>
+        <Pressable onPress={close} hitSlop={8} accessibilityLabel="Close tips"><X size={16} color={colors.textMuted} /></Pressable>
+      </View>
+      {tips.map(([n, t]) => (
+        <View key={n} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <View style={[tipStyles.num, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" style={{ color: colors.primaryText }}>{n}</Text></View>
+          <Text variant="caption" style={{ flex: 1 }}>{t}</Text>
+        </View>
+      ))}
+      <Text variant="micro" tone="muted">{Platform.OS === 'web' ? 'Press ? for keyboard shortcuts.' : ''}</Text>
+      <Pressable onPress={close} style={[tipStyles.btn, { backgroundColor: colors.primary }]}><Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>Got it</Text></Pressable>
+    </View>
+  );
+}
+const tipStyles = StyleSheet.create({
+  card: { position: 'absolute', right: 14, bottom: 14, width: 300, borderWidth: 1, borderRadius: 14, padding: 14, gap: 8, ...(Platform.OS === 'web' ? ({ boxShadow: '0 8px 28px rgba(0,0,0,0.12)' } as object) : { elevation: 4 }) },
+  num: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  btn: { alignSelf: 'flex-end', borderRadius: 9, paddingHorizontal: 14, paddingVertical: 7 },
+});

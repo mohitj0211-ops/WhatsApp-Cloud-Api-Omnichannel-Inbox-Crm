@@ -13,7 +13,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Canvas } from '@/components/bots/Canvas';
-import { FindStep, MOD, ShortcutSheet, copyStep, freshCopy, readClip, revealCard } from '@/components/bots/BuilderHelp';
+import { BuilderTips, FindStep, MOD, ShortcutSheet, copyStep, freshCopy, readClip, revealCard, tipsSeen } from '@/components/bots/BuilderHelp';
 import { BotSettings } from '@/components/bots/BotSettings';
 import { AppsButton } from '@/components/bots/ConnectDrawer';
 import { Palette } from '@/components/bots/Palette';
@@ -68,6 +68,7 @@ export default function BotStudio() {
   const [previewKey, setPreviewKey] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
+  const [tips, setTips] = useState(() => Platform.OS === 'web' && !tipsSeen());
   const past = useRef<Flow[]>([]);
   const future = useRef<Flow[]>([]);
   const [hist, setHist] = useState({ p: 0, f: 0 });
@@ -547,6 +548,7 @@ export default function BotStudio() {
               <Text variant="micro" weight="700" tone="primary">Arrange</Text>
             </Pressable>
           </View>
+          {tips && desktop ? <BuilderTips onClose={() => setTips(false)} /> : null}
           {numbers && stats.data ? (
             <View style={[styles.statsBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text variant="micro" weight="700">Started {stats.data.stats.started}</Text>
