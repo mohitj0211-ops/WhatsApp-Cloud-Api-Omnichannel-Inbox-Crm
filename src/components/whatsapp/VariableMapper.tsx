@@ -238,8 +238,8 @@ function VariableRow({
         <Text variant="bodyStrong" style={{ flex: 1 }}>
           {slot.part === 'button' ? t('wa.blankLink', { n: slot.name }) : slot.part === 'header' ? t('wa.blankHeader', { n: slot.name }) : t('wa.blankN', { n: slot.name })}
         </Text>
-        <Text variant="micro" style={{ color: filled ? colors.success : colors.warning, letterSpacing: 0.3, fontWeight: '700' }}>
-          {(filled ? t('wa.filled') : t('wa.needed')).toUpperCase()}
+        <Text variant="micro" style={{ color: filled ? colors.success : colors.warning, fontWeight: '700' }}>
+          {(filled ? t('wa.filled') : t('wa.needed'))}
         </Text>
       </View>
       {context ? (

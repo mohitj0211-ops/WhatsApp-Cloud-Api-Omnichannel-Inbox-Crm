@@ -807,8 +807,8 @@ function NewCampaign() {
           style={({ pressed }) => [styles.tile, !desktop && styles.tilePhone, { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md }]}
         >
           <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-            <Text variant="micro" tone="faint" style={{ letterSpacing: 0.5 }}>
-              {x.label.toUpperCase()}
+            <Text variant="micro" tone="faint" style={{ }}>
+              {x.label}
             </Text>
             <Text variant="h3" numberOfLines={2}>
               {x.value}
@@ -840,8 +840,8 @@ function NewCampaign() {
         >
           <View style={[styles.sumIcon, { backgroundColor: colors.primarySoft }]}>{r.icon}</View>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text variant="micro" tone="faint" style={{ letterSpacing: 0.4 }}>
-              {r.label.toUpperCase()}
+            <Text variant="micro" tone="faint" style={{ }}>
+              {r.label}
             </Text>
             <Text variant="body" numberOfLines={2} style={{ fontWeight: '600' }}>
               {r.value}
@@ -1369,8 +1369,8 @@ function NewCampaign() {
             <Card style={{ flex: 1, minWidth: 0, gap: 16, padding: 24 }}>{content}</Card>
             {cur.key === 'message' || cur.key === 'review' ? (
               <View style={[styles.side, Platform.OS === 'web' ? ({ position: 'sticky', top: 12 } as object) : null]}>
-                <Text variant="micro" tone="faint" style={{ letterSpacing: 0.6 }}>
-                  {t('wiz.livePreview').toUpperCase()}
+                <Text variant="micro" tone="faint" style={{ }}>
+                  {t('wiz.livePreview')}
                 </Text>
                 {previewCard}
                 <Card style={{ gap: 4, paddingVertical: 8 }}>{summary}</Card>
@@ -1506,8 +1506,8 @@ function StepRail({
         })}
       </View>
       <View style={[styles.receivers, { borderRadius: radius.md, backgroundColor: colors.text }]}>
-        <Text variant="micro" style={{ color: colors.background, opacity: 0.7, letterSpacing: 0.5 }}>
-          {t('wiz.totalReceivers').toUpperCase()}
+        <Text variant="micro" style={{ color: colors.background, opacity: 0.7 }}>
+          {t('wiz.totalReceivers')}
         </Text>
         <Text style={{ color: colors.background, fontSize: 24, fontWeight: '900' }}>{receivers ?? '—'}</Text>
       </View>

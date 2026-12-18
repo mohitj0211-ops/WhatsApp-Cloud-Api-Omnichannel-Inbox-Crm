@@ -172,8 +172,8 @@ function Stat({ label, value, pct, color }: { label: string; value: number; pct?
   const { colors, radius } = useTheme();
   return (
     <View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.md }]}>
-      <Text variant="micro" tone="faint" style={{ letterSpacing: 0.5 }}>
-        {label.toUpperCase()}
+      <Text variant="micro" tone="faint" style={{ }}>
+        {label}
       </Text>
       <Text style={{ fontSize: 24, fontWeight: '900', color }}>{value.toLocaleString()}</Text>
       {pct != null ? (

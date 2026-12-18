@@ -510,7 +510,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
     <Card padded={false} style={{ padding: 8 }}>
       <Row style={{ justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 6, paddingBottom: 8 }}>
         <Text variant="micro" tone="faint">
-          {t('templateFolders.title').toUpperCase()}
+          {t('templateFolders.title')}
         </Text>
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
       </Row>

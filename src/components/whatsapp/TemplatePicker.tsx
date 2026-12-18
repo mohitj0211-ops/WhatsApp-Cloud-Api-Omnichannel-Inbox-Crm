@@ -59,8 +59,8 @@ export function CategoryBadge({ category }: { category: string | undefined }) {
   return (
     <View style={[styles.badge, { backgroundColor: `${color}22` }]}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text variant="micro" style={{ color, letterSpacing: 0.3, fontWeight: '700' }}>
-        {t(`whatsapp.category.${category}`, { defaultValue: category ?? '' }).toUpperCase()}
+      <Text variant="micro" style={{ color, fontWeight: '700' }}>
+        {t(`whatsapp.category.${category}`, { defaultValue: category ?? '' })}
       </Text>
     </View>
   );
@@ -248,7 +248,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
   const sidebar = (
     <View style={{ width: 200, gap: 2 }}>
       <Text variant="micro" tone="faint" style={{ paddingHorizontal: 10, paddingBottom: 6 }}>
-        {t('templateFolders.title').toUpperCase()}
+        {t('templateFolders.title')}
       </Text>
       <SideItem
         icon={<LayoutGrid size={15} color={folder.kind === 'all' ? colors.primary : colors.textMuted} />}

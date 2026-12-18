@@ -304,8 +304,8 @@ function SegmentSelect({ value, onPick, open, setOpen, onNew }: { value?: Seg; o
           <Layers size={18} color={colors.primary} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="micro" tone="faint" style={{ letterSpacing: 0.4 }}>
-            {t('aud.segment').toUpperCase()}
+          <Text variant="micro" tone="faint" style={{ }}>
+            {t('aud.segment')}
           </Text>
           <Text variant="bodyStrong" numberOfLines={1} tone={value ? 'default' : 'muted'}>
             {value ? value.name : t('aud.pickSegment', { count: segments.data?.length ?? 0 })}

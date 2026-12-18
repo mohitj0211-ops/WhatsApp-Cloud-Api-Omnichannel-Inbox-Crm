@@ -49,7 +49,7 @@ export function CampaignReplies({ channelId, from, until }: { channelId: string;
   return (
     <View style={{ gap: 6, paddingTop: 4 }}>
       <Text variant="micro" tone="faint">
-        {t('replies.title').toUpperCase()}
+        {t('replies.title')}
         {q.data?.total ? ` · ${q.data.total}` : ''}
       </Text>
       {q.isLoading ? <ActivityIndicator color={colors.primary} /> : null}

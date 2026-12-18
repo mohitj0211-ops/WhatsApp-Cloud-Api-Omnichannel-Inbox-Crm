@@ -138,7 +138,7 @@ export function OverviewTab({ channel }: { channel: Channel }) {
       <Card padded={false}>
         <Row style={[styles.cardTitle, { justifyContent: 'space-between', alignItems: 'center' }]}>
           <Text variant="micro" tone="faint">
-            {t('channels.numberHealth').toUpperCase()}
+            {t('channels.numberHealth')}
           </Text>
           {healthAsked && !health.isFetching ? (
             <Pressable onPress={() => void health.refetch()} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('channels.checkAgain')}>
@@ -235,7 +235,7 @@ function DetailsCard({ channel }: { channel: Channel }) {
   return (
     <Card padded={false}>
       <Text variant="micro" tone="faint" style={styles.cardTitle}>
-        {t('channels.detailsTitle').toUpperCase()}
+        {t('channels.detailsTitle')}
       </Text>
       <Field label={t('channels.kind')} value={kindLabel(channelType(channel))} />
       <Field label={t('channels.identityLabel')} value={channelIdentity(channel)} />
@@ -521,7 +521,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
         {spend.data?.length ? (
           <Card padded={false}>
             <Text variant="micro" tone="faint" style={styles.cardTitle}>
-              {t('channels.last30').toUpperCase()}
+              {t('channels.last30')}
             </Text>
             {spend.data.map((g) => (
               <Field key={g.group} label={g.group || t('common.unknown')} value={t('channels.conversations', { count: g.totalRecords })} />
@@ -540,7 +540,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
         ) : (
           <Card padded={false}>
             <Text variant="micro" tone="faint" style={styles.cardTitle}>
-              {t('channels.transactions').toUpperCase()}
+              {t('channels.transactions')}
             </Text>
             {rows.map((r, i) => {
               const credit = r.type === 'credit';

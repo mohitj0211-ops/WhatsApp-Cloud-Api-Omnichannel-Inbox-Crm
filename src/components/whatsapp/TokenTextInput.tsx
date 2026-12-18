@@ -75,7 +75,7 @@ export function TokenTextInput({
         </Text>
       ) : null}
       <Text variant="micro" tone="faint">
-        {t('wa.insertField').toUpperCase()}
+        {t('wa.insertField')}
       </Text>
       <View style={styles.chips}>
         {fields.map((f) => (

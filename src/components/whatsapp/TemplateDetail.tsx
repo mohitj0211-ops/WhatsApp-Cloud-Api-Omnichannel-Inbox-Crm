@@ -78,7 +78,7 @@ function Section({ title, right, children }: { title: string; right?: ReactNode;
     <View style={[styles.section, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Text variant="micro" tone="faint">
-          {title.toUpperCase()}
+          {title}
         </Text>
         {right}
       </Row>

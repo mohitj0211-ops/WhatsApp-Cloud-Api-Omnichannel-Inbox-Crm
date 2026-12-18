@@ -210,7 +210,7 @@ export function LegacyCard({ channelId, c, cost, nextAt, startOpen }: { channelI
         {open && buttons.length ? (
           <View style={{ gap: 6, paddingTop: 4 }}>
             <Text variant="micro" tone="faint">
-              {t('legacy.buttons').toUpperCase()}
+              {t('legacy.buttons')}
             </Text>
             {buttons.map((b, i) => (
               <Row key={`${b.reply}-${i}`} gap={8} style={{ alignItems: 'center' }}>
@@ -229,7 +229,7 @@ export function LegacyCard({ channelId, c, cost, nextAt, startOpen }: { channelI
         {open && cost && !cost.loading && !cost.error ? (
           <View style={{ gap: 6, paddingTop: 4 }}>
             <Text variant="micro" tone="faint">
-              {t('legacy.costTitle').toUpperCase()}
+              {t('legacy.costTitle')}
             </Text>
             {cost.categories.length ? (
               cost.categories.map((k) => (

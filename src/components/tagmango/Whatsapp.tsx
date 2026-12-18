@@ -152,8 +152,8 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
           {view === 'events' ? (
             <Card padded={false}>
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8 }}>
-                <Text variant="caption" tone="muted" weight="700" style={{ flex: 1 }}>WHATSAPP MESSAGE</Text>
-                <Text variant="caption" tone="muted" weight="700" style={{ width: 150 }}>STATUS</Text>
+                <Text variant="caption" tone="muted" weight="700" style={{ flex: 1 }}>WhatsApp message</Text>
+                <Text variant="caption" tone="muted" weight="700" style={{ width: 150 }}>Status</Text>
                 <Text variant="caption" tone="muted" weight="700" style={{ width: 60, textAlign: 'center' }}>ON</Text>
                 <View style={{ width: 36 }} />
               </View>

@@ -90,8 +90,8 @@ export default function OldCampaignReport() {
               <View key={f.label} style={[styles.fact, { borderColor: colors.border, borderRadius: radius.md }]}>
                 <Row gap={6} style={{ alignItems: 'center' }}>
                   {f.icon}
-                  <Text variant="micro" tone="faint" style={{ letterSpacing: 0.4 }}>
-                    {f.label.toUpperCase()}
+                  <Text variant="micro" tone="faint" style={{ }}>
+                    {f.label}
                   </Text>
                 </Row>
                 <Text variant="bodyStrong">{f.value}</Text>

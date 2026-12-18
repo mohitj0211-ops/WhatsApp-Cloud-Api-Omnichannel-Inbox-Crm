@@ -139,7 +139,7 @@ function AccessScreen() {
       {recent.length ? (
         <View style={{ gap: 8, marginTop: 6 }}>
           <Text variant="micro" tone="faint">
-            {t('access.recent').toUpperCase()}
+            {t('access.recent')}
           </Text>
           {recent.map((r, i) => (
             <Pressable

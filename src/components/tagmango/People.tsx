@@ -187,7 +187,7 @@ function Detail({ id, onClose, onChanged }: { id: string | null; onClose: () => 
           </View>
           {d.services.length ? (
             <View style={{ gap: 6 }}>
-              <Text variant="caption" weight="700" tone="muted">SERVICES</Text>
+              <Text variant="caption" weight="700" tone="muted">Services</Text>
               {d.services.map((s) => (
                 <View key={s.name} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   <Text style={{ flex: 1 }} numberOfLines={2}>{s.name}</Text>
@@ -198,7 +198,7 @@ function Detail({ id, onClose, onChanged }: { id: string | null; onClose: () => 
           ) : null}
           {d.webinars.length ? (
             <View style={{ gap: 6 }}>
-              <Text variant="caption" weight="700" tone="muted">ZOOM SESSIONS</Text>
+              <Text variant="caption" weight="700" tone="muted">Zoom sessions</Text>
               {d.webinars.map((w) => <Text key={w.id}>{w.title}{w.attended ? ' · attended' : ''}{w.from ? ` · ${dateOf(w.from)}` : ''}</Text>)}
             </View>
           ) : null}
@@ -213,7 +213,7 @@ function Detail({ id, onClose, onChanged }: { id: string | null; onClose: () => 
             </View>
           </View>
           <View style={{ gap: 6 }}>
-            <Text variant="caption" weight="700" tone="muted">NOTES</Text>
+            <Text variant="caption" weight="700" tone="muted">Notes</Text>
             {d.noteList.map((n) => (
               <Pressable key={n.id} onLongPress={() => void tmNote(channelId!, d.id, { remove: n.id }).then(reload)}>
                 <Text>{n.text}</Text>
@@ -227,13 +227,13 @@ function Detail({ id, onClose, onChanged }: { id: string | null; onClose: () => 
           </View>
           {d.messages.length ? (
             <View style={{ gap: 6 }}>
-              <Text variant="caption" weight="700" tone="muted">MESSAGES SENT FROM HERE</Text>
+              <Text variant="caption" weight="700" tone="muted">Messages sent from here</Text>
               {d.messages.map((m) => <Text key={m.id} variant="caption">{m.rule} · {m.status}{m.err ? ` (${m.err})` : ''} · {dateOf(m.at)}</Text>)}
             </View>
           ) : null}
           {d.history.length ? (
             <View style={{ gap: 6 }}>
-              <Text variant="caption" weight="700" tone="muted">ACTIVITY</Text>
+              <Text variant="caption" weight="700" tone="muted">Activity</Text>
               {d.history.slice(0, 10).map((h, i) => <Text key={i} variant="caption" tone="muted">{h.type}{h.info ? ` · ${h.info}` : ''} · {dateOf(h.t)}</Text>)}
             </View>
           ) : null}

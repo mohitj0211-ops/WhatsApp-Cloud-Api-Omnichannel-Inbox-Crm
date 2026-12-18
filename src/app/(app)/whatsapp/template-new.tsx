@@ -348,7 +348,7 @@ export default function TemplateNew() {
         </Card>
 
         <Text variant="micro" tone="faint" style={{ marginStart: 4 }}>
-          {t('wa.preview').toUpperCase()}
+          {t('wa.preview')}
         </Text>
         <TemplatePreview
           template={parsed}

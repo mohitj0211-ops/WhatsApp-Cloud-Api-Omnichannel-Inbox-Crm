@@ -137,15 +137,15 @@ function Table({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
             <Row style={[styles.head, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, paddingVertical: compact ? 9 : 12 }]}>
               {cols.map((c) => (
                 <Text key={c.key} variant="micro" tone="muted" style={[cell(c.key), styles.headText, c.right && { textAlign: 'right', paddingRight: 14 }]} numberOfLines={1}>
-                  {t(`ctable.${c.key}`).toUpperCase()}
+                  {t(`ctable.${c.key}`)}
                 </Text>
               ))}
             </Row>
             {groups.map((g) => (
               <View key={g.key}>
                 <Row gap={8} style={[styles.group, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                  <Text variant="micro" style={{ color: g.key === 'waiting' ? colors.warning : colors.textMuted, fontWeight: '800', letterSpacing: 0.6 }}>
-                    {g.label.toUpperCase()}
+                  <Text variant="micro" style={{ color: g.key === 'waiting' ? colors.warning : colors.textMuted, fontWeight: '800' }}>
+                    {g.label}
                   </Text>
                   <Text variant="micro" tone="faint">
                     {g.rows.length}
@@ -226,8 +226,8 @@ function Cards({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
     <View style={{ gap: 8 }}>
       {groups.map((g) => (
         <View key={g.key} style={{ gap: 8 }}>
-          <Text variant="micro" style={{ color: g.key === 'waiting' ? colors.warning : colors.textMuted, fontWeight: '800', letterSpacing: 0.6, marginTop: 4 }}>
-            {g.label.toUpperCase()} · {g.rows.length}
+          <Text variant="micro" style={{ color: g.key === 'waiting' ? colors.warning : colors.textMuted, fontWeight: '800', marginTop: 4 }}>
+            {g.label} · {g.rows.length}
           </Text>
           {g.rows.map((r) => {
             const when = r.completedAt ?? r.processedAt ?? r.scheduledAt ?? r.createdAt;
