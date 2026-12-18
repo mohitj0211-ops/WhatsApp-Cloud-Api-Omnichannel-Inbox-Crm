@@ -1188,6 +1188,7 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
     <View style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface, gap: 8 }]}>
       <Row><BrandLogo brand="meta" size={26} /><Text variant="caption" weight="700">Your Meta catalogue</Text></Row>
       {cq.isLoading ? <Hint>Looking for your catalogues…</Hint> : null}
+      {cq.isSuccess && login?.connected && login.limited ? <Hint>Meta is limiting requests for this app right now, so your catalogues can’t load yet. Wait about 10 minutes, then tap Refresh.</Hint> : null}
       {cq.isSuccess ? (login?.connected ? (
         <Row><Text variant="micro" tone="muted" style={{ flex: 1 }}>{`Facebook connected${login.user ? ` as ${login.user}` : ''}`}</Text><SmallBtn label="Disconnect" onPress={() => { if (channelId) void catalogLogout(channelId).then(() => cq.refetch()); }} /></Row>
       ) : (
