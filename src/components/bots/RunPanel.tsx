@@ -346,7 +346,7 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
                   ))}
                 </View>
               ) : (
-                <Text variant="micro" tone="faint">{step.status === 'waiting' ? 'Waiting for the customer…' : 'Nothing here.'}</Text>
+                tab === 'out' && sentOf(step).length ? null : <Text variant="micro" tone="faint">{step.status === 'waiting' ? 'Waiting for the customer…' : 'Nothing here.'}</Text>
               )}
             </>
           )}

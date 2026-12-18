@@ -1280,7 +1280,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "Phone alerts aren't switched on for this account yet.",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1288,7 +1288,7 @@
     "registeredBody": "New messages will be pushed to this device.",
     "failed": "Could not register",
     "needPermission": "Allow notifications first, then try again.",
-    "noToken": "This device didn't get a push token. Push needs the installed app (not Expo Go or a simulator) with Firebase set up.",
+    "noToken": "This device couldn't be set up for alerts. Open the installed WA Starbuz app on your phone (not a test version) and try again.",
     "registerAgain": "Register again",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
