@@ -488,12 +488,15 @@ const nice = (n?: string) => (n ?? '').replace(/_/g, ' ').replace(/^./, (c) => c
 const blanks = (t?: string) => Math.max(0, ...Array.from((t ?? '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)).map((m) => Number(m[1])));
 // Upload a picture, video or file from the phone or computer (or paste a link): used for template and carousel media.
 function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'AUDIO'; url: string; onChange: (url: string) => void }) {
+  const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
   const kind = format === 'IMAGE' ? 'picture' : format === 'VIDEO' ? 'video' : format === 'AUDIO' ? 'audio clip' : 'file';
+  const limitMb = Math.round(MAX_BYTES[format] / 1048576);
+  const hint = format === 'VIDEO' ? `MP4 video, up to ${limitMb} MB` : format === 'AUDIO' ? `Audio clip, up to ${limitMb} MB` : format === 'IMAGE' ? `JPG or PNG picture, up to ${limitMb} MB` : `File up to ${limitMb} MB`;
   const choose = async () => {
     const f = await pickForFormat(format);
     if (!f) return;
-    if (f.size && f.size > MAX_BYTES[format]) { toast(`That ${kind} is too big (up to ${Math.round(MAX_BYTES[format] / 1048576)} MB).`); return; }
+    if (f.size && f.size > MAX_BYTES[format]) { toast(`That ${kind} is ${(f.size / 1048576).toFixed(1)} MB. WhatsApp only accepts up to ${limitMb} MB, so it was not added. Please pick a smaller one.`); return; }
     setBusy(true);
     try { onChange(await uploadSendMedia(format, f)); toast(`Your ${kind} is uploaded.`); } catch { toast(`Could not upload that ${kind}. Please try again.`); }
     setBusy(false);
@@ -501,6 +504,7 @@ function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'D
   return (
     <View style={{ gap: 6 }}>
       <SmallBtn label={busy ? 'Uploading…' : url ? `Change the ${kind}` : `Upload a ${kind}`} onPress={() => { if (!busy) void choose(); }} />
+      <Text style={{ fontSize: 11, color: colors.textMuted }}>{hint}. WhatsApp will not deliver anything bigger.</Text>
       <Box value={url} placeholder={`…or paste a link to the ${kind} (https)`} onChangeText={onChange} />
     </View>
   );
