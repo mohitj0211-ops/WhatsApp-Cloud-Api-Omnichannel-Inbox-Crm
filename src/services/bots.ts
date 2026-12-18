@@ -50,6 +50,10 @@ export type ActionItem =
   | { id: string; kind: 'set_field'; key: string; value: string }
   | { id: string; kind: 'clear_field'; key: string }
   | { id: string; kind: 'human'; hours?: number }
+  | { id: string; kind: 'rzp_link'; amount: string; description?: string; expiryMin?: number; saveTo?: string }
+  | { id: string; kind: 'rzp_order'; amount: string; saveTo?: string }
+  | { id: string; kind: 'rzp_refund'; paymentId?: string; amount?: string }
+  | { id: string; kind: 'rzp_payment'; paymentId?: string }
   | {
       id: string;
       kind: 'webhook';
@@ -96,7 +100,7 @@ export type ActionItem =
   | { id: string; kind: 'assign'; member: string; memberName?: string }
   | { id: string; kind: 'close' };
 
-type Base = { id: string; name?: string; note?: string };
+type Base = { id: string; name?: string; note?: string; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };
 export type Step =
   | (Base & { type: 'message'; items: MessageItem[]; next?: string | null; otherwise?: string | null; failed?: string | null })
   | (Base & {
@@ -133,7 +137,7 @@ export type Step =
   | (Base & { type: 'goto'; target?: string | null });
 
 export type TriggerKind =
-  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed' | 'razorpay_received' | 'razorpay_failed' | 'pabbly'
+  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed' | 'razorpay_received' | 'razorpay_failed' | 'razorpay_authorized' | 'razorpay_link_expired' | 'razorpay_link_partial' | 'razorpay_dispute' | 'pabbly' | 'schedule'
   // not running yet (shown locked in the Triggers column)
   | 'template_delivered' | 'sheet_row' | 'order' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'missed_call' | 'incoming_call';
 export type Trigger = {
@@ -141,7 +145,16 @@ export type Trigger = {
   kind: TriggerKind;
   /** Own name shown on the card (e.g. Payment received); `preset` marks a ready-made webhook. */
   title?: string;
-  preset?: 'payment_received' | 'payment_failed';
+  preset?: 'payment_received' | 'payment_failed' | 'payment_authorized' | 'link_expired' | 'link_partial' | 'dispute';
+  /** Schedule: how often, at what time (India), which weekdays / day of month / date, and who gets it. */
+  repeat?: 'daily' | 'weekly' | 'monthly' | 'once';
+  weekdays?: string[];
+  dom?: number;
+  date?: string;
+  audience?: 'numbers' | 'field' | 'recent';
+  /** Schedule audience by field: only contacts whose field equals this (optional). */
+  value?: string;
+  numbers?: string[];
   /** Ready-made webhook for an app: Razorpay payments (checked with signSecret) or Pabbly Connect. */
   provider?: 'razorpay' | 'pabbly';
   signSecret?: string;
@@ -174,7 +187,7 @@ export type Trigger = {
   sheet?: string;
   phoneCol?: string;
 };
-export type Flow = { start: string | null; steps: Record<string, Step>; triggers?: Trigger[]; /** Card positions the user dragged to (canvas units). Empty = arranged automatically. */ pos?: Record<string, { x: number; y: number }> };
+export type Flow = { start: string | null; /** Runs once when a step fails for good (alert the team, apologise). */ errorStep?: string | null; steps: Record<string, Step>; triggers?: Trigger[]; /** Card positions the user dragged to (canvas units). Empty = arranged automatically. */ pos?: Record<string, { x: number; y: number }> };
 export type Keyword = { id: string; match: 'is' | 'contains' | 'starts'; words: string[] };
 export type Triggers = { keywords: Keyword[]; fallback: boolean; fallbackEvery: number; anyMessage: boolean; kinds?: TriggerKind[] };
 
@@ -347,3 +360,7 @@ export const catalogProducts = (c: string, catalogId: string) => call<{ products
 export type CarouselDraftCard = { mediaUrl: string; format: 'IMAGE' | 'VIDEO'; body: string; bodySamples?: string[]; buttons: { type: 'URL' | 'QUICK_REPLY' | 'PHONE_NUMBER'; text: string; url?: string; example?: string; phone?: string }[] };
 export const createCarouselTemplate = (c: string, d: { name: string; language: string; body: string; bodySamples?: string[]; cards: CarouselDraftCard[] }) => call<{ ok: boolean; id?: string; status?: string; name?: string }>(`${base(c)}/templates/carousel`, d);
 export const hookLast = (c: string, botId: string, secret: string) => call<{ last: { at: number; number: string; name: string; fields: Record<string, string> } | null }>(`${base(c)}/bots/${botId}/hook-last?secret=${encodeURIComponent(secret)}`);
+
+export type RazorpayState = { connected: boolean; keyId?: string; mode?: 'test' | 'live' };
+export const razorpayGet = (c: string) => call<RazorpayState>(`${base(c)}/razorpay`);
+export const razorpaySave = (c: string, body: { keyId?: string; keySecret?: string; disconnect?: boolean }) => call<RazorpayState>(`${base(c)}/razorpay`, body);

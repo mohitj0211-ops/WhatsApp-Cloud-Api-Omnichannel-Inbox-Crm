@@ -22,9 +22,9 @@ import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
 
-type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onClose: () => void };
+type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
 
-export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate, onMakeStart, onClose }: Props) {
+export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate, onMakeStart, onMakeError, onClose }: Props) {
   const { colors } = useTheme();
   const meta = STEP_META[step.type];
   const Icon = STEP_ICON[step.type];
@@ -74,6 +74,24 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       ) : null}
 
       {botId ? <StepRuns botId={botId} stepId={step.id} /> : null}
+
+      {step.type === 'action' || step.type === 'message' ? (
+        <Section title="If this step fails">
+          <Hint>Temporary problems (no network, busy servers) are retried on their own. Set how many times and how long to wait, or leave it on the bot’s default.</Hint>
+          <Chips value={step.failRetry?.times === undefined ? 'default' : String(step.failRetry.times)} options={[['default', 'Bot default'], ['0', 'Don’t retry'], ['1', 'Once'], ['3', '3 times'], ['5', '5 times']]} onChange={(v) => onChange({ ...step, failRetry: v === 'default' ? undefined : { ...step.failRetry, times: Number(v) } })} />
+          {step.failRetry?.times ? (
+            <>
+              <Chips value={String(step.failRetry.wait ?? 0)} options={[['0', 'Wait 2, 5, 15… min'], ['1', 'Every 1 min'], ['10', 'Every 10 min'], ['60', 'Every hour']]} onChange={(v) => onChange({ ...step, failRetry: { ...step.failRetry, wait: Number(v) || undefined } })} />
+              <Chips value={step.failRetry.all ? 'all' : 'temp'} options={[['temp', 'Only temporary errors'], ['all', 'Any error']]} onChange={(v) => onChange({ ...step, failRetry: { ...step.failRetry, all: v === 'all' } })} />
+            </>
+          ) : null}
+          <Hint>When it still fails, the bot goes to this step’s “If it fails” path, or to the bot’s error step, or stops.</Hint>
+          {onMakeError ? (flow.errorStep === step.id
+            ? <FootBtn icon={<Flag size={15} color={colors.danger} />} label="Stop using this as the bot’s error step" onPress={() => onMakeError(false)} />
+            : <FootBtn icon={<Flag size={15} color={colors.danger} />} label="Use this as the bot’s error step" onPress={() => onMakeError(true)} />) : null}
+          {flow.errorStep === step.id ? <Hint>This step runs once when any other step fails for good. {'{{error_message}}'} and {'{{error_step}}'} hold what went wrong.</Hint> : null}
+        </Section>
+      ) : null}
 
       <Section title="Note">
         <Box value={step.note ?? ''} multiline placeholder="A note for your team about this step (never sent to customers)" onChangeText={(note) => onChange({ ...step, note })} />
@@ -362,6 +380,7 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
   ['human', 'Talk to a human'], ['webhook', 'Webhook / API'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
+  ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
 ];
 export const newActionItem = (k: ActionItem['kind']): ActionItem => {
@@ -385,6 +404,10 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'ai_language': return { id, kind: k, saveTo: 'language' };
     case 'ai_extract': return { id, kind: k, fields: [] };
     case 'stay': return { id, kind: k, minutes: 30 };
+    case 'rzp_link': return { id, kind: k, amount: '', description: 'Payment' };
+    case 'rzp_order': return { id, kind: k, amount: '' };
+    case 'rzp_refund': return { id, kind: k, paymentId: '{{ref}}' };
+    case 'rzp_payment': return { id, kind: k, paymentId: '{{ref}}' };
     default: return { id, kind: 'webhook', url: '', method: 'POST' };
   }
 };
@@ -407,6 +430,27 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
             <>
               <Hint>The bot stops and stays quiet for this contact, so your team can reply in the inbox.</Hint>
               <Chips value={String(a.hours ?? 12)} options={[['1', '1 hour'], ['12', '12 hours'], ['24', '24 hours'], ['72', '3 days']]} onChange={(v) => set(a.id, { ...a, hours: Number(v) })} />
+            </>
+          ) : null}
+          {a.kind === 'rzp_link' || a.kind === 'rzp_order' ? (
+            <>
+              <ConnectNotice app="razorpay" text="Paste your Razorpay Key Id and Secret once so bots can create links and orders." />
+              <TextWithFields value={a.amount} placeholder="Amount in ₹, e.g. 499 or {{amount}}" fields={fields} onChange={(amount) => set(a.id, { ...a, amount })} />
+              {a.kind === 'rzp_link' ? (
+                <>
+                  <TextWithFields value={a.description ?? ''} placeholder="What the payment is for" fields={fields} onChange={(description) => set(a.id, { ...a, description })} />
+                  <Chips value={String(a.expiryMin ?? 1440)} options={[['60', '1 hour'], ['1440', '1 day'], ['10080', '7 days'], ['43200', '30 days']]} onChange={(v) => set(a.id, { ...a, expiryMin: Number(v) })} />
+                </>
+              ) : null}
+              <Hint>{a.kind === 'rzp_link' ? 'The link is saved as {{payment_link}}; put it in your next message. It expires after the time you pick.' : 'The order id is saved as {{order_id}}.'}</Hint>
+            </>
+          ) : null}
+          {a.kind === 'rzp_refund' || a.kind === 'rzp_payment' ? (
+            <>
+              <ConnectNotice app="razorpay" text="Paste your Razorpay Key Id and Secret once so bots can look up and refund payments." />
+              <TextWithFields value={a.paymentId ?? ''} placeholder="Payment id (pay_…), usually {{ref}}" fields={fields} onChange={(paymentId) => set(a.id, { ...a, paymentId })} />
+              {a.kind === 'rzp_refund' ? <TextWithFields value={a.amount ?? ''} placeholder="Amount in ₹ (leave empty to refund everything)" fields={fields} onChange={(amount) => set(a.id, { ...a, amount })} /> : null}
+              <Hint>{a.kind === 'rzp_refund' ? 'A refund moves real money back. Keep this behind a condition or an agent approval.' : 'Saves {{pay_status}}, {{pay_amount}}, {{pay_method}} and {{pay_email}}.'}</Hint>
             </>
           ) : null}
           <CrmActionEditor a={a} fields={fields} onChange={(x) => set(a.id, x)} />

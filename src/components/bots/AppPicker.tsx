@@ -19,7 +19,7 @@ type Tile = { id: string; name: string; sub: string; color: string; brand?: stri
 const idOf = (i: Item) => ('kind' in i ? i.kind : i.key);
 
 /** Which app an item belongs to (others stay in their own group). */
-const APP_OF: Record<string, string> = { sheet_row: 'google', sheets: 'google', ctwa: 'meta', meta_event: 'meta', ai_reply: 'ai', ai_intent: 'ai', ai_language: 'ai', ai_extract: 'ai', ai_router: 'ai', ai_agent: 'ai', webhook: 'webhook', razorpay_received: 'razorpay', razorpay_failed: 'razorpay', pabbly: 'pabbly', pabbly_send: 'pabbly', ask_collect: 'ai' };
+const APP_OF: Record<string, string> = { sheet_row: 'google', sheets: 'google', ctwa: 'meta', meta_event: 'meta', ai_reply: 'ai', ai_intent: 'ai', ai_language: 'ai', ai_extract: 'ai', ai_router: 'ai', ai_agent: 'ai', webhook: 'webhook', razorpay_received: 'razorpay', razorpay_failed: 'razorpay', razorpay_authorized: 'razorpay', razorpay_link_expired: 'razorpay', razorpay_link_partial: 'razorpay', razorpay_dispute: 'razorpay', rzp_link: 'razorpay', rzp_order: 'razorpay', rzp_refund: 'razorpay', rzp_payment: 'razorpay', pabbly: 'pabbly', pabbly_send: 'pabbly', ask_collect: 'ai' };
 const APPS: Record<string, Omit<Tile, 'items' | 'id'>> = {
   google: { name: 'Google Sheets', sub: 'Rows in and out', color: '#16A34A', brand: 'sheets', Icon: FileSpreadsheet, conn: 'google' },
   meta: { name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', brand: 'meta', Icon: Megaphone, conn: 'meta' },

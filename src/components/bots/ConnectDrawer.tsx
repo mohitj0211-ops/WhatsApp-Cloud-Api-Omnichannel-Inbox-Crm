@@ -9,14 +9,15 @@ import { useState, type ComponentType } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Sheet, Text } from '@/components/ui';
-import { aiGet, googleStatus, metaStatus } from '@/services/bots';
+import { aiGet, googleStatus, metaStatus, razorpayGet } from '@/services/bots';
+import { RazorpayPanel, razorpayKey } from './RazorpayPanel';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AiSettingsCard } from './AiSettingsCard';
 import { BrandLogo } from './BrandLogo';
 import { GooglePanel, MetaPanel, metaKeys } from './ConnectPanels';
 
-export type AppKey = 'meta' | 'google' | 'ai';
+export type AppKey = 'meta' | 'google' | 'ai' | 'razorpay';
 type AppDef = { key: AppKey; brand?: string; name: string; sub: string; color: string; Icon: ComponentType<{ size?: number; color?: string }>; events: { label: string; where: string }[] };
 
 export const CONNECT_APPS: AppDef[] = [
@@ -27,6 +28,10 @@ export const CONNECT_APPS: AppDef[] = [
   { key: 'meta', brand: 'meta', name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', Icon: Megaphone, events: [
     { label: 'Pick campaigns, ad sets or ads', where: 'Trigger “Click-to-WhatsApp ad”' },
     { label: 'Tell Meta about a lead or a sale', where: 'Action “Tell Meta (ads)”' },
+  ] },
+  { key: 'razorpay', brand: 'razorpay', name: 'Razorpay', sub: 'Payment links, orders, refunds', color: '#0C2451', Icon: Sparkles, events: [
+    { label: 'Create a payment link, order or refund', where: 'Razorpay actions (add the action to any step)' },
+    { label: 'Payment received or failed', where: 'Razorpay triggers (these use the webhook link, not the keys)' },
   ] },
   { key: 'ai', name: 'AI assistant', sub: 'OpenAI · Gemini · Claude', color: '#7C3AED', Icon: Sparkles, events: [
     { label: 'Answer from your business knowledge', where: 'Action “AI reply”' },
@@ -39,10 +44,12 @@ export function useConnections() {
   const on = !!channelId;
   const g = useQuery({ queryKey: metaKeys.google(channelId), queryFn: () => googleStatus(channelId!), enabled: on });
   const m = useQuery({ queryKey: metaKeys.status(channelId), queryFn: () => metaStatus(channelId!), enabled: on });
+  const rz = useQuery({ queryKey: razorpayKey(channelId), queryFn: () => razorpayGet(channelId!), enabled: on });
   const a = useQuery({ queryKey: ['bots', 'ai', channelId], queryFn: () => aiGet(channelId!), enabled: on });
   const state: Record<AppKey, { connected: boolean; detail: string }> = {
     google: { connected: !!g.data?.connected, detail: g.data?.connected ? g.data.email || 'Google account' : 'Not connected' },
     meta: { connected: !!m.data?.connected, detail: m.data?.connected ? m.data.accountName || 'Ad account' : 'Not connected' },
+    razorpay: { connected: !!rz.data?.connected, detail: rz.data?.connected ? `${rz.data.mode === 'live' ? 'Live' : 'Test'} keys saved` : 'Not connected' },
     ai: { connected: !!(a.data?.provider && a.data.hasKey), detail: a.data?.provider && a.data.hasKey ? `${{ anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini' }[a.data.provider]} key saved` : 'Not connected' },
   };
   return { state, count: Object.values(state).filter((x) => x.connected).length };
@@ -76,7 +83,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
             <View style={[styles.dot, { backgroundColor: state[app.key].connected ? '#059669' : colors.textFaint }]} />
             <Text variant="caption" weight="700">{state[app.key].connected ? `Connected · ${state[app.key].detail}` : 'Not connected yet'}</Text>
           </View>
-          {app.key === 'google' ? <GooglePanel /> : app.key === 'meta' ? <MetaPanel /> : <AiPanel />}
+          {app.key === 'google' ? <GooglePanel /> : app.key === 'meta' ? <MetaPanel /> : app.key === 'razorpay' ? <RazorpayPanel /> : <AiPanel />}
         </View>
       ) : (
         <View style={{ gap: 12 }}>
@@ -94,7 +101,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
               </Pressable>
             ))}
           </View>
-          <Text variant="micro" tone="faint">More apps (Razorpay, TagMango, Shopify…) are added here as they are built. TagMango connects from its own page under All products.</Text>
+          <Text variant="micro" tone="faint">More apps (TagMango, Shopify…) are added here as they are built. TagMango connects from its own page under All products.</Text>
         </View>
       )}
     </Sheet>

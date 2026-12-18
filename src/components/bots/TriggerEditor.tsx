@@ -143,6 +143,33 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Hint>Starts when WhatsApp reports this for a message sent to a person, such as a broadcast or a template. Each contact starts it at most once an hour, and the bot’s own messages never start it. Turn this bot on, then open Connections once so delivery reports reach WA Starbuz.</Hint>
         </Section>
       ) : null}
+      {t.kind === 'schedule' ? (
+        <Section title="When">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {([['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['once', 'Once']] as const).map(([x, l]) => <Pill key={x} on={(t.repeat ?? 'daily') === x} label={l} onPress={() => onChange({ ...t, repeat: x })} />)}
+          </View>
+          {t.repeat === 'weekly' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((d) => { const cur = t.weekdays ?? ['mon']; const on = cur.includes(d); return <Pill key={d} on={on} label={d.toUpperCase()} onPress={() => onChange({ ...t, weekdays: on ? cur.filter((x) => x !== d) : [...cur, d] })} />; })}
+            </View>
+          ) : null}
+          {t.repeat === 'monthly' ? <Box value={String(t.dom ?? 1)} placeholder="Day of the month (1 to 28)" onChangeText={(v) => onChange({ ...t, dom: Math.max(1, Math.min(28, parseInt(v.replace(/\D/g, ''), 10) || 1)) })} /> : null}
+          {t.repeat === 'once' ? <Box value={t.date ?? ''} placeholder="Date, e.g. 2026-12-25" onChangeText={(v) => onChange({ ...t, date: v.trim() })} /> : null}
+          <Box value={t.time ?? '10:00'} placeholder="Time of day, e.g. 10:00 (India time)" onChangeText={(v) => onChange({ ...t, time: v.trim() })} />
+          <Text variant="micro" weight="700" tone="muted">WHO GETS IT</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {([['numbers', 'These numbers'], ['field', 'Contacts with a saved field'], ['recent', 'Wrote in the last 24 hours']] as const).map(([x, l]) => <Pill key={x} on={(t.audience ?? 'numbers') === x} label={l} onPress={() => onChange({ ...t, audience: x })} />)}
+          </View>
+          {(t.audience ?? 'numbers') === 'numbers' ? <Box value={(t.numbers ?? []).join(', ')} multiline placeholder="Numbers with country code, separated by commas" onChangeText={(v) => onChange({ ...t, numbers: v.split(/[\s,;]+/).map((x) => x.replace(/\D/g, '')).filter(Boolean) })} /> : null}
+          {t.audience === 'field' ? (
+            <>
+              <Box value={t.field ?? ''} placeholder="Field name, e.g. plan" onChangeText={(v) => onChange({ ...t, field: v.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_') })} />
+              <Box value={t.value ?? ''} placeholder="Only when it equals… (optional)" onChangeText={(v) => onChange({ ...t, value: v })} />
+            </>
+          ) : null}
+          <Hint>Starts the bot at that time (India time) for up to 500 people, one every 2 seconds. Each person starts it once a day. Only works while the bot is published and ON; a bot in test mode only reaches its test numbers. People outside the 24-hour window need the first step to be an approved template.</Hint>
+        </Section>
+      ) : null}
       {t.kind === 'date_based' ? (
         <Section title="Which date">
           <Box value={t.field ?? ''} placeholder="Field that holds the date, e.g. appointment_date" onChangeText={(v) => onChange({ ...t, field: v.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_') })} />
@@ -178,7 +205,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       {t.kind === 'webhook' && t.provider === 'razorpay' ? (
         <Section title="Connect Razorpay">
           <Row2><BrandLogo brand="razorpay" size={30} /><Text variant="caption" weight="700">Razorpay dashboard → Settings → Webhooks</Text></Row2>
-          <Hint>{`1. Add a webhook and paste the link below.\n2. Tick the event ${t.preset === 'payment_failed' ? '“payment.failed”' : '“payment.captured”' + ' (and “payment_link.paid” if you use payment links)'}.\n3. Choose a webhook secret in Razorpay and paste the same secret here, so only real Razorpay events are accepted.\n4. Ask for the customer’s phone at checkout (or put it in the order notes as “phone”) so the bot knows who to message.`}</Hint>
+          <Hint>{`1. Add a webhook and paste the link below.\n2. Tick the event ${({ payment_failed: '“payment.failed”', payment_authorized: '“payment.authorized”', link_expired: '“payment_link.expired” and “payment_link.cancelled”', link_partial: '“payment_link.partially_paid”', dispute: '“payment.dispute.created”' } as Record<string, string>)[t.preset ?? ''] ?? '“payment.captured”' + ' (and “payment_link.paid” if you use payment links)'}.\n3. Choose a webhook secret in Razorpay and paste the same secret here, so only real Razorpay events are accepted.\n4. Ask for the customer’s phone at checkout (or put it in the order notes as “phone”) so the bot knows who to message.`}</Hint>
           <Box value={t.signSecret ?? ''} placeholder="Razorpay webhook secret (the one you set there)" onChangeText={(signSecret) => onChange({ ...t, signSecret })} />
           <Hint>These become fields in the next steps: amount, currency, status, ref (payment id), order_id, email, method, error, and every note you attach to the payment.</Hint>
         </Section>

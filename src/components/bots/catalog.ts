@@ -47,6 +47,10 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'sheet_row', label: 'New Google Sheet row', hint: 'Message people as rows are added to a sheet', Icon: FileSpreadsheet, color: P },
       { kind: 'razorpay_received', label: 'Razorpay: payment received', hint: 'A customer pays through Razorpay', Icon: ShoppingBag, color: P },
       { kind: 'razorpay_failed', label: 'Razorpay: payment failed', hint: 'A Razorpay payment did not go through', Icon: XCircle, color: P },
+      { kind: 'razorpay_authorized', label: 'Razorpay: payment authorized', hint: 'A payment is authorized but not yet captured', Icon: ShoppingBag, color: P },
+      { kind: 'razorpay_link_expired', label: 'Razorpay: link expired or cancelled', hint: 'A payment link ran out or was cancelled unpaid', Icon: XCircle, color: P },
+      { kind: 'razorpay_link_partial', label: 'Razorpay: link partly paid', hint: 'Someone paid only part of a payment link', Icon: ShoppingBag, color: P },
+      { kind: 'razorpay_dispute', label: 'Razorpay: dispute opened', hint: 'A customer raised a dispute on a payment', Icon: XCircle, color: P },
       { kind: 'pabbly', label: 'Pabbly Connect: new event', hint: 'A Pabbly workflow sends data to start the bot', Icon: Webhook, color: P },
       { kind: 'payment_received', label: 'Payment received', hint: 'Razorpay, Pabbly or your server reports a paid order', Icon: ShoppingBag, color: P },
       { kind: 'payment_failed', label: 'Payment failed', hint: 'A payment did not go through', Icon: XCircle, color: P },
@@ -67,6 +71,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
   {
     title: 'Schedule & calls',
     items: [
+      { kind: 'schedule', label: 'Schedule', hint: 'Start the bot at a set time, every day, week or month', Icon: Clock, color: T },
       { kind: 'date_based', label: 'Date or time', hint: 'Before an appointment, on a birthday…', Icon: CalendarClock, color: T },
       { kind: 'sla', label: 'No reply from the team', hint: 'A chat waits too long for an agent', Icon: AlarmClock, color: T, soon: true },
       { kind: 'missed_call', label: 'Missed call', hint: 'Someone gives a missed call', Icon: PhoneMissed, color: T, soon: true },
@@ -85,6 +90,9 @@ export function newTrigger(kind: TriggerKind): Trigger {
   if (kind === 'template_button') return { ...base, buttons: [] };
   if (kind === 'webhook') return { ...base, secret: hex(24) };
   if (kind === 'razorpay_received' || kind === 'razorpay_failed') return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: kind === 'razorpay_received' ? 'payment_received' : 'payment_failed', title: kind === 'razorpay_received' ? 'Razorpay: payment received' : 'Razorpay: payment failed', signSecret: '' };
+  const RZ: Record<string, [NonNullable<Trigger['preset']>, string]> = { razorpay_authorized: ['payment_authorized', 'Razorpay: payment authorized'], razorpay_link_expired: ['link_expired', 'Razorpay: link expired or cancelled'], razorpay_link_partial: ['link_partial', 'Razorpay: link partly paid'], razorpay_dispute: ['dispute', 'Razorpay: dispute opened'] };
+  if (RZ[kind]) return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: RZ[kind][0], title: RZ[kind][1], signSecret: '' };
+  if (kind === 'schedule') return { ...base, repeat: 'daily', time: '10:00', weekdays: ['mon'], dom: 1, audience: 'numbers', numbers: [] };
   if (kind === 'pabbly') return { ...base, kind: 'webhook', secret: hex(24), provider: 'pabbly', title: 'Pabbly Connect' };
   if (kind === 'payment_received' || kind === 'payment_failed') return { ...base, kind: 'webhook', secret: hex(24), preset: kind, title: kind === 'payment_received' ? 'Payment received' : 'Payment failed' };
   return base;
@@ -171,6 +179,10 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     title: 'Data & apps',
     items: [
+      { key: 'rzp_link', label: 'Razorpay: payment link', hint: 'Make a link for an amount; saved as {{payment_link}}', Icon: ShoppingBag, color: R, make: (f) => act(f, { kind: 'rzp_link', amount: '', description: 'Payment' }, 'Razorpay payment link') },
+      { key: 'rzp_order', label: 'Razorpay: create order', hint: 'Creates an order id for checkout; saved as {{order_id}}', Icon: ShoppingBag, color: R, make: (f) => act(f, { kind: 'rzp_order', amount: '' }, 'Razorpay order') },
+      { key: 'rzp_refund', label: 'Razorpay: refund', hint: 'Refund a payment, in full or part', Icon: ShoppingBag, color: R, make: (f) => act(f, { kind: 'rzp_refund', paymentId: '{{ref}}' }, 'Razorpay refund') },
+      { key: 'rzp_payment', label: 'Razorpay: get payment', hint: 'Look up a payment’s status and amount', Icon: ShoppingBag, color: R, make: (f) => act(f, { kind: 'rzp_payment', paymentId: '{{ref}}' }, 'Razorpay payment') },
       { key: 'pabbly_send', label: 'Send to Pabbly Connect', hint: 'Posts this contact’s details to a Pabbly workflow', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Send to Pabbly Connect') },
       { key: 'webhook', label: 'Webhook / API', hint: 'Send data to Pabbly, Zapier, Make, any app; save the reply', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Webhook') },
       { key: 'sheets', label: 'Google Sheets', hint: 'Add, update or find a row', Icon: FileSpreadsheet, color: R, make: (f) => act(f, { kind: 'sheets', url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] }, 'Google Sheet') },

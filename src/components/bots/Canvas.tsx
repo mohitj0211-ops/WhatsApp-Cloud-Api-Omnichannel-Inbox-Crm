@@ -576,6 +576,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
     : t.kind === 'webhook' ? 'Link in the side panel'
     : t.kind === 'sheet_row' ? (t.spreadsheetId ? `${t.sheetTitle || 'Google Sheet'}${t.sheet ? ` · ${t.sheet}` : ''}${t.phoneCol ? ` · phone: ${t.phoneCol}` : ' · choose the phone column'}` : 'Choose the sheet →')
     : t.kind === 'template_delivered' ? `When a message is ${t.status ?? 'delivered'}`
+    : t.kind === 'schedule' ? `${({ daily: 'Every day', weekly: `Every ${(t.weekdays ?? ['mon']).join(', ')}`, monthly: `Day ${t.dom ?? 1} of every month`, once: `On ${t.date || 'a date'}` } as Record<string, string>)[t.repeat ?? 'daily']} · ${t.time || '10:00'} · ${(t.audience ?? 'numbers') === 'numbers' ? `${(t.numbers ?? []).length} number(s)` : t.audience === 'field' ? `field ${t.field || '…'}` : 'recent chats'}`
     : t.kind === 'date_based' ? (t.field ? `${t.when === 'on' || !t.days ? 'On' : `${t.days} day${t.days === 1 ? '' : 's'} ${t.when ?? 'before'}`} {{${t.field}}} · ${t.time || '09:00'}` : 'Choose the date field →')
     : def?.hint ?? '';
   return (

@@ -181,6 +181,13 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
   if (trig.length) {
     for (const t of trig) {
       if (!t.next) out.push({ step: t.id, level: 'error', text: 'A trigger card isn’t connected to a step (tap its “+”).' });
+      if (t.kind === 'schedule') {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time ?? '10:00')) out.push({ step: t.id, level: 'error', text: 'The schedule time must look like 10:00.' });
+        if ((t.audience ?? 'numbers') === 'numbers' && !(t.numbers ?? []).length) out.push({ step: t.id, level: 'error', text: 'The schedule has no numbers yet.' });
+        if (t.audience === 'field' && !t.field) out.push({ step: t.id, level: 'error', text: 'The schedule needs the field that picks its contacts.' });
+        if (t.repeat === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(t.date ?? '')) out.push({ step: t.id, level: 'error', text: 'Give the schedule’s date like 2026-12-25.' });
+        if (t.repeat === 'weekly' && !(t.weekdays ?? ['mon']).length) out.push({ step: t.id, level: 'error', text: 'Pick at least one weekday for the schedule.' });
+      }
       if (t.kind === 'keyword' && !(t.words ?? []).some((w) => w.trim())) out.push({ step: t.id, level: 'error', text: 'A keyword trigger has no words yet.' });
       if (t.kind === 'sheet_row' && !(t.spreadsheetId && t.phoneCol)) out.push({ step: t.id, level: 'error', text: 'The Google Sheet trigger needs a sheet and its phone number column.' });
       if (t.kind === 'sheet_row' && t.next && flow.steps[t.next]?.type === 'message' && !(flow.steps[t.next] as Extract<Step, { type: 'message' }>).items.some((i) => i.kind === 'template')) out.push({ step: t.id, level: 'warn', text: 'People from a sheet haven’t messaged you yet: the first message should be an approved template.' });
@@ -194,7 +201,7 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
   let wait = 0;
   for (const s of Object.values(flow.steps)) {
     const nm = s.name || STEP_META[s.type].label;
-    if (!reach.has(s.id)) out.push({ step: s.id, level: 'warn', text: `“${nm}” is not connected to the flow.` });
+    if (!reach.has(s.id) && s.id !== flow.errorStep) out.push({ step: s.id, level: 'warn', text: `“${nm}” is not connected to the flow.` });
     if (s.type === 'message') {
       if (!s.items.length) out.push({ step: s.id, level: 'error', text: `“${nm}” has nothing to send.` });
       for (const it of s.items) {
@@ -226,6 +233,8 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
         if (a.kind === 'sheets' && a.mode !== 'google' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the Google Sheet's script link.` });
         if (a.kind === 'sheets' && a.op !== 'lookup' && !a.columns.some((c) => c.col)) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one column.` });
         if (a.kind === 'format' && !a.saveTo) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to save the result in.` });
+        if ((a.kind === 'rzp_link' || a.kind === 'rzp_order') && !String(a.amount ?? '').trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the amount in rupees.` });
+        if (a.kind === 'rzp_refund' && !String(a.paymentId ?? '').trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the payment id to refund.` });
         if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
       }
     if (s.type === 'delay' && !s.until) wait += s.minutes;
@@ -580,6 +589,10 @@ export function producedBy(s: Step): { field: string; label: string; sample?: st
       if (a.kind === 'ai_reply' && a.saveTo) out.push({ field: a.saveTo, label: 'The AI’s answer' });
       if (a.kind === 'ai_intent') out.push({ field: a.saveTo || 'intent', label: 'What they want (intent)', sample: a.intents?.[0] });
       if (a.kind === 'ai_language') out.push({ field: a.saveTo || 'language', label: 'Their language', sample: 'Hindi' });
+      if (a.kind === 'rzp_link') out.push({ field: a.saveTo || 'payment_link', label: 'Razorpay payment link', sample: 'https://rzp.io/i/abc123' });
+      if (a.kind === 'rzp_order') out.push({ field: a.saveTo || 'order_id', label: 'Razorpay order id', sample: 'order_Nabc123' });
+      if (a.kind === 'rzp_refund') { out.push({ field: 'refund_id', label: 'Refund id', sample: 'rfnd_abc123' }); out.push({ field: 'refund_status', label: 'Refund status', sample: 'processed' }); }
+      if (a.kind === 'rzp_payment') for (const [f, l, s] of [['pay_status', 'Payment status', 'captured'], ['pay_amount', 'Payment amount', '499'], ['pay_method', 'Payment method', 'upi'], ['pay_email', 'Payer email', 'a@b.com']]) out.push({ field: f, label: l, sample: s });
       if (a.kind === 'ai_extract') for (const f of a.fields ?? []) if (f) out.push({ field: slugField(f), label: `${prettyName(f)} (found by AI)` });
     }
   return out;
@@ -617,6 +630,7 @@ export function availableData(flow: Flow, stepId: string): DataItem[] {
   dist.delete(stepId);
   const ids = [...dist.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
   const out: DataItem[] = [...CONTACT_DATA];
+  if (flow.errorStep === stepId) out.push({ field: 'error_message', label: 'What went wrong', sample: 'The webhook answered with error 500.', group: 'step', source: 'The failed step', stepId: '' }, { field: 'error_step', label: 'Which step failed', sample: 'Send details', group: 'step', source: 'The failed step', stepId: '' });
   for (const id of ids) {
     const t = flow.triggers?.find((x) => x.id === id);
     if (t) { out.push(...triggerData(t)); continue; }

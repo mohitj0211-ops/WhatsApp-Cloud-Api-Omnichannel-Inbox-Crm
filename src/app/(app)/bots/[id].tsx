@@ -318,6 +318,7 @@ export default function BotStudio() {
               onDelete={() => void deleteStep(sel.id)}
               onDuplicate={() => duplicateStep(sel.id)}
               onMakeStart={() => update({ ...flow, start: sel.id })}
+              onMakeError={(on) => update({ ...flow, errorStep: on ? sel.id : null })}
               onClose={() => setSelected(null)}
             />
           ) : (
