@@ -47,7 +47,7 @@ export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: s
   const wall = scheme === 'dark' ? '#0B141A' : '#EFE7DD';
   const inBub = scheme === 'dark' ? '#202C33' : '#FFFFFF';
   const outBub = scheme === 'dark' ? '#005C4B' : '#D9FDD3';
-  const lastBot = [...chat].reverse().find((b) => b.from === 'bot');
+  const lastBot = [...chat].reverse().find((b) => b.from === 'bot' && (b.buttons?.length || b.list)) ?? [...chat].reverse().find((b) => b.from === 'bot');
 
   return (
     <View style={[styles.phone, { borderColor: scheme === 'dark' ? '#2a3942' : '#1f2937' }]}>
