@@ -1,6 +1,6 @@
 /** Bots › Connections › AI assistant: provider, write-only key, business knowledge, limits, and a test box. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Text } from '@/components/ui';
@@ -16,12 +16,13 @@ export function AiSettingsCard({ channelId }: { channelId: string }) {
   const { colors } = useTheme();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['bots', 'ai', channelId], queryFn: () => aiGet(channelId) });
-  const [f, setF] = useState<Partial<AiSettings>>({});
+  const [edits, setF] = useState<Partial<AiSettings>>({});
   const [key, setKey] = useState('');
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (q.data) setF({ provider: q.data.provider, model: q.data.model, system: q.data.system, knowledge: q.data.knowledge, fallback: q.data.fallback, maxPerDay: q.data.maxPerDay }); }, [q.data]);
+  // What is on screen: the saved settings with the person's unsaved edits on top.
+  const f: Partial<AiSettings> = { provider: q.data?.provider, model: q.data?.model, system: q.data?.system, knowledge: q.data?.knowledge, fallback: q.data?.fallback, maxPerDay: q.data?.maxPerDay, ...edits };
   const style = [styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }];
 
   const save = async (extra: { key?: string; clearKey?: boolean } = {}) => {
@@ -29,6 +30,7 @@ export function AiSettingsCard({ channelId }: { channelId: string }) {
     try {
       qc.setQueryData(['bots', 'ai', channelId], await aiSave(channelId, { provider: f.provider, model: f.model, system: f.system, knowledge: f.knowledge, fallback: f.fallback, maxPerDay: f.maxPerDay, ...extra }));
       setKey('');
+      setF({});
       toast('AI settings saved');
     } catch (e) { showAlert('Could not save', e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };

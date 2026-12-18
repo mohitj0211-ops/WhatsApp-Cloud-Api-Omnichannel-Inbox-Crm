@@ -737,7 +737,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   if (a.kind === 'ai_reply') {
     return (
       <>
-        <Hint>Answers the customer's last message using your AI settings and business knowledge (Bots › Connections › AI assistant). If it is not sure, or they ask for a person, it tells them a teammate will reply and pauses the bot.</Hint>
+        <Hint>Answers the customer’s last message using your AI settings and business knowledge (Bots › Connections › AI assistant). If it is not sure, or they ask for a person, it tells them a teammate will reply and pauses the bot.</Hint>
         <TextWithFields value={a.prompt} placeholder="Extra instructions for this step (optional), e.g. Only talk about the Genius Baby Masterclass" fields={fields} onChange={(prompt) => onChange({ ...a, prompt })} />
         <Box value={a.saveTo ?? ''} placeholder="Save the answer to a field (optional)" onChangeText={(saveTo) => onChange({ ...a, saveTo })} />
       </>
