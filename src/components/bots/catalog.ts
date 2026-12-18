@@ -66,7 +66,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'tag_removed', label: 'Tag removed', hint: 'A tag is taken off', Icon: TagsIcon, color: O },
       { kind: 'field_changed', label: 'Field changed', hint: 'A contact field gets a new value', Icon: ListChecks, color: O },
       { kind: 'agent_assigned', label: 'Chat assigned', hint: 'The chat is given to an agent', Icon: UserCheck, color: O },
-      { kind: 'chat_opened', label: 'Chat opened', hint: 'A conversation is opened', Icon: MessageSquarePlus, color: O, soon: true },
+      { kind: 'chat_opened', label: 'Chat opened', hint: 'A conversation is opened', Icon: MessageSquarePlus, color: O },
       { kind: 'chat_closed', label: 'Chat closed', hint: 'A conversation is marked done', Icon: XCircle, color: O },
     ],
   },
@@ -186,7 +186,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'assign', label: 'Assign to agent', hint: 'Give the chat to a teammate', Icon: Headphones, color: O, make: (f) => act(f, { kind: 'assign', member: '' }, 'Assign') },
       { key: 'close', label: 'Close the chat', hint: 'Mark the conversation done', Icon: CircleSlash, color: O, make: (f) => act(f, { kind: 'close' }, 'Close chat') },
       { key: 'optout', label: 'Opt out', hint: 'Stop broadcasts to this contact', Icon: LogOut, color: O, make: (f) => act(f, { kind: 'optout' }, 'Opt out') },
-      { key: 'board', label: 'Move on the board', hint: 'Move the lead to a board column', Icon: Columns3, color: O, soon: true },
+      { key: 'board', label: 'Move on the board', hint: 'Move the lead to a board column', Icon: Columns3, color: O, make: (f) => act(f, { kind: 'board', field: '', column: '' }, 'Move on board') },
     ],
   },
   {

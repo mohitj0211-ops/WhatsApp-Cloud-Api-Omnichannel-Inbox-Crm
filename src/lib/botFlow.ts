@@ -795,6 +795,7 @@ export function actionSummary(a: ActionItem): string {
     case 'crm_field': return `CRM ${a.key || 'field'} = “${a.value}”`;
     case 'assign': return `Assign to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Close the chat';
+    case 'board': return a.column ? `Move to ${a.column}${a.boardLabel ? ` on ${a.boardLabel}` : ''}` : 'Move on the board';
     case 'start_bot': return `Start bot “${a.botName || 'choose one'}”`;
     case 'agent': return `Hand over to AI agent ${a.agentName || '…'}`;
     case 'email': return `Email ${a.to || '…'}: ${a.subject || ''}`;

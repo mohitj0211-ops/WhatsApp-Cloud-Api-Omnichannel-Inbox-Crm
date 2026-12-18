@@ -110,6 +110,7 @@ export type ActionItem =
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
   | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string }
   | { id: string; kind: 'close' }
+  | { id: string; kind: 'board'; field: string; column: string; boardLabel?: string }
   | { id: string; kind: 'start_bot'; bot: string; botName?: string }
   | { id: string; kind: 'math'; key: string; op: 'add' | 'subtract' | 'multiply' | 'divide' | 'set'; value: string }
   /** Small in-app lists (coupons, slots, branches). `cols` remembers the list's columns so later steps can pick them. */

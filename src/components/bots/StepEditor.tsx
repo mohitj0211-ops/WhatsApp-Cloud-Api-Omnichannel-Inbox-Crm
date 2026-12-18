@@ -11,6 +11,7 @@ import type { ActionItem, BizHours, CarouselCard, Choice, Cond, Flow, MessageIte
 import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { useBoards } from '@/hooks/boards';
 import { crm } from '@/services/crm/client';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
@@ -514,7 +515,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 // ---------- action ----------
 const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
-  ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
+  ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['board', 'Move on the board'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
   ['human', 'Talk to a human'], ['webhook', 'Send to another app'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
@@ -541,6 +542,7 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'crm_field': return { id, kind: k, key: '', value: '' };
     case 'assign': return { id, kind: k, member: '' };
     case 'close': return { id, kind: k };
+    case 'board': return { id, kind: k, field: '', column: '' };
     case 'notify': return { id, kind: k, to: [], text: 'New lead: {{name}} (+{{number}})' };
     case 'optout': return { id, kind: k };
     case 'sheets': return { id, kind: k, url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] };
@@ -712,7 +714,7 @@ function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; 
 }
 
 /** Turn on once the AI agents page (src/app/(app)/agents) is in the app. */
-const AGENTS_PAGE = false;
+const AGENTS_PAGE = true;
 function AgentPicker({ a, onChange }: { a: Extract<ActionItem, { kind: 'agent' }>; onChange: (a: ActionItem) => void }) {
   const { channelId } = useWhatsAppConfig();
   const q = useQuery({ queryKey: agentKeys.list(channelId), queryFn: () => listAgents(channelId!), enabled: !!channelId, staleTime: 30000 });
@@ -953,6 +955,7 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
       </>
     );
   }
+  if (a.kind === 'board') return <BoardMove a={a} onChange={onChange} />;
   if (a.kind === 'assign') {
     return (
       <>
@@ -1788,4 +1791,25 @@ function tplBtnIsUrl(tpl: { components?: unknown } | undefined, card: number, bt
   const car = ((tpl?.components ?? []) as { type: string; cards?: { components: { type: string; buttons?: { type: string; url?: string }[] }[] }[] }[]).find((c) => c.type === 'CAROUSEL');
   const b = car?.cards?.[card]?.components.find((c) => c.type === 'BUTTONS')?.buttons?.[btn];
   return b?.type === 'URL' && blanks(b.url) > 0;
+}
+
+/** Move on the board: a board is a dropdown CRM field, its columns are the choices. */
+function BoardMove({ a, onChange }: { a: Extract<ActionItem, { kind: 'board' }>; onChange: (a: ActionItem) => void }) {
+  const { boards, isLoading } = useBoards();
+  const board = boards.find((b) => b.slug === a.field);
+  if (isLoading) return <Hint>Loading your boards…</Hint>;
+  if (!boards.length) return <Hint>You have no board yet. Make one on the Board page (a board is a dropdown field with columns), then come back.</Hint>;
+  return (
+    <>
+      <Hint>Which board</Hint>
+      <View style={styles.wrap}>{boards.map((b) => <Pill key={b.slug} on={a.field === b.slug} label={b.label} onPress={() => onChange({ ...a, field: b.slug, boardLabel: b.label, column: '' })} />)}</View>
+      {board ? (
+        <>
+          <Hint>Move the lead to this column</Hint>
+          <View style={styles.wrap}>{board.options.map((c) => <Pill key={c} on={a.column === c} label={c} onPress={() => onChange({ ...a, column: c })} />)}</View>
+        </>
+      ) : null}
+      <Hint>The contact's card moves to this column on the board, the same as dragging it there yourself.</Hint>
+    </>
+  );
 }

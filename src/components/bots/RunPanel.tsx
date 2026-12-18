@@ -467,6 +467,7 @@ function doneText(a: ActionItem): string {
     case 'clear_field': return `Cleared ${a.key || 'a field'}`;
     case 'assign': return `Assigned to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Closed the chat';
+    case 'board': return `Moved to ${a.column || 'a column'}${a.boardLabel ? ` on ${a.boardLabel}` : ''}`;
     case 'human': return 'Handed over to the team';
     case 'optout': return 'Opted the contact out';
     default: return actionSummary(a);
