@@ -89,3 +89,18 @@ still works (so a live bot can always be stopped).
 owner). Creates a new bot on the target channel from the source draft: Off, same test numbers,
 `name + " (copy)"`, webhook trigger secrets regenerated, Google Sheet / Razorpay / Pabbly connections
 cleared (the target must connect its own). Returns the new bot summary.
+
+## C8. Save a bot as a template for this account, status: requested
+
+`POST /legacy/channels/:channelId/bots/:id/template { "name": "Clinic booking", "blurb": "…", "emoji": "🩺" }`
+stores a copy of the draft (connections and secrets stripped, test numbers removed) under the bot
+owner. `GET /legacy/channels/:channelId/bot-templates` lists them (`[{ id, name, blurb, emoji, createdAt }]`),
+`GET …/bot-templates/:tid` returns `{ draft, triggers }`, `DELETE …/bot-templates/:tid` removes one.
+The New bot gallery shows them under "Your templates".
+
+## C9. Question that takes several messages, status: requested
+
+Question step option: `"multi": { "until": "done", "max": 10 }`. Every message the contact sends is
+added to the saved field (texts joined with a new line; files as a list of links in `{{field}}_files`)
+until they send the word `until` (case-insensitive) or `max` messages, then the bot moves on.
+The question's wait time / no-reply path still applies. Typical use: "Send all your photos, then type DONE".
