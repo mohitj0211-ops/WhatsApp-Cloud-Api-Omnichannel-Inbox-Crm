@@ -117,6 +117,25 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Hint>Leave empty to run for every ad. To send different ads to different flows, add one trigger per ad. The ad’s headline, id and link are saved to {'{{ad_headline}}'}, {'{{ad_id}}'} and {'{{ad_url}}'}. An ad click always restarts the bot, even mid-conversation.</Hint>
         </Section>
       ) : null}
+      {t.kind === 'template_delivered' ? (
+        <Section title="Which delivery report">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {(['delivered', 'read', 'failed'] as const).map((x) => <Pill key={x} on={(t.status ?? 'delivered') === x} label={x === 'delivered' ? 'Delivered' : x === 'read' ? 'Read (blue ticks)' : 'Failed'} onPress={() => onChange({ ...t, status: x })} />)}
+          </View>
+          <Hint>Starts when WhatsApp reports this for a message sent to a person, such as a broadcast or a template. Each contact starts it at most once an hour, and the bot’s own messages never start it. Turn this bot on, then open Connections once so delivery reports reach WA Starbuz.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'date_based' ? (
+        <Section title="Which date">
+          <Box value={t.field ?? ''} placeholder="Field that holds the date, e.g. appointment_date" onChangeText={(v) => onChange({ ...t, field: v.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_') })} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {(['before', 'on', 'after'] as const).map((x) => <Pill key={x} on={(t.when ?? 'before') === x} label={x === 'on' ? 'On the day' : x === 'before' ? 'Days before' : 'Days after'} onPress={() => onChange({ ...t, when: x, days: x === 'on' ? 0 : t.days || 1 })} />)}
+          </View>
+          {(t.when ?? 'before') !== 'on' ? <Box value={String(t.days ?? 1)} placeholder="How many days" onChangeText={(v) => onChange({ ...t, days: parseInt(v.replace(/\D/g, ''), 10) || 0 })} /> : null}
+          <Box value={t.time ?? '09:00'} placeholder="Time of day, e.g. 09:00 (India time)" onChangeText={(v) => onChange({ ...t, time: v.trim() })} />
+          <Hint>Checked every 5 minutes against the date saved in that bot field for each contact (set by a Sheet row, a webhook or a question). Each contact starts it once per day. The date can be 2026-12-25 or 25/12/2026. These people may be outside the 24-hour window, so start with an approved template.</Hint>
+        </Section>
+      ) : null}
       {t.kind === 'sheet_row' ? (
         <Section title="Which Google Sheet">
           <SheetPicker channelId={channelId} value={{ spreadsheetId: t.spreadsheetId, sheetTitle: t.sheetTitle, sheet: t.sheet }} onChange={(v) => onChange({ ...t, ...v })} onInfo={setSheetInfo} />

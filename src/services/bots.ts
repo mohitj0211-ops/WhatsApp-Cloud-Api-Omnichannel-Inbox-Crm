@@ -138,6 +138,12 @@ export type Trigger = {
   buttons?: string[];
   /** Inbound webhook: the secret part of its link. */
   secret?: string;
+  /** Template delivered: which report starts the bot. Date-based: field, days before/after, time of day (India). */
+  status?: 'delivered' | 'read' | 'failed';
+  field?: string;
+  when?: 'before' | 'on' | 'after';
+  days?: number;
+  time?: string;
   /** New row in a Google Sheet: the sheet, its tab and the phone-number column. */
   spreadsheetId?: string;
   sheetTitle?: string;

@@ -35,7 +35,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
     items: [
       { kind: 'ctwa', label: 'Click-to-WhatsApp ad', hint: 'Someone writes from a Facebook/Instagram ad', Icon: Megaphone, color: B, from: 'DoubleTick · WA Starbuz · uChat' },
       { kind: 'template_button', label: 'Broadcast button tapped', hint: 'A quick-reply button on a template', Icon: MousePointerClick, color: B, from: 'uChat · DoubleTick' },
-      { kind: 'template_delivered', label: 'Template delivered', hint: 'A broadcast reached the contact', Icon: Send, color: B, soon: true, from: 'DoubleTick' },
+      { kind: 'template_delivered', label: 'Template delivered', hint: 'A message reached, was read by, or failed for a contact', Icon: Send, color: B, from: 'DoubleTick' },
     ],
   },
   {
@@ -60,7 +60,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
   {
     title: 'Schedule & calls',
     items: [
-      { kind: 'date_based', label: 'Date or time', hint: 'Before an appointment, on a birthday…', Icon: CalendarClock, color: T, soon: true, from: 'uChat' },
+      { kind: 'date_based', label: 'Date or time', hint: 'Before an appointment, on a birthday…', Icon: CalendarClock, color: T, from: 'uChat' },
       { kind: 'sla', label: 'No reply from the team', hint: 'A chat waits too long for an agent', Icon: AlarmClock, color: T, soon: true, from: 'DoubleTick' },
       { kind: 'missed_call', label: 'Missed call', hint: 'Someone gives a missed call', Icon: PhoneMissed, color: T, soon: true, from: 'WA Starbuz' },
       { kind: 'incoming_call', label: 'Incoming WhatsApp call', hint: 'A call to the WhatsApp number', Icon: PhoneIncoming, color: T, soon: true, from: 'DoubleTick' },

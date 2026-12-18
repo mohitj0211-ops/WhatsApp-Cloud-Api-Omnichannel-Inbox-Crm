@@ -553,6 +553,8 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
     : t.kind === 'ctwa' ? (() => { const ids = [...(t.campaignIds ?? []), ...(t.adsetIds ?? []), ...(t.adIds ?? [])]; return ids.length ? ids.map((x) => t.adLabels?.[x] ?? x).join(', ') : 'Any ad'; })()
     : t.kind === 'webhook' ? 'Link in the side panel'
     : t.kind === 'sheet_row' ? (t.spreadsheetId ? `${t.sheetTitle || 'Google Sheet'}${t.sheet ? ` · ${t.sheet}` : ''}${t.phoneCol ? ` · phone: ${t.phoneCol}` : ' · choose the phone column'}` : 'Choose the sheet →')
+    : t.kind === 'template_delivered' ? `When a message is ${t.status ?? 'delivered'}`
+    : t.kind === 'date_based' ? (t.field ? `${t.when === 'on' || !t.days ? 'On' : `${t.days} day${t.days === 1 ? '' : 's'} ${t.when ?? 'before'}`} {{${t.field}}} · ${t.time || '09:00'}` : 'Choose the date field →')
     : def?.hint ?? '';
   return (
     <Pressable onPress={onSelect} style={[styles.card, { backgroundColor: colors.surface, borderColor: selected ? '#059669' : '#05966955', borderWidth: selected ? 2 : 1.5, ...(Platform.OS === 'web' ? ({ boxShadow: '0 4px 16px rgba(5,150,105,0.12)' } as object) : {}) }]}>
