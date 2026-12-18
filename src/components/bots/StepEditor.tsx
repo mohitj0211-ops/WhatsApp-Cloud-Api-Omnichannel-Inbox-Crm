@@ -13,13 +13,13 @@ import * as Clipboard from 'expo-clipboard';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { createCrmField, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
 import { SheetPicker } from './SheetPicker';
 import { useQuery } from '@tanstack/react-query';
-import { fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
+import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
@@ -666,10 +666,9 @@ function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: s
     if (all.some((x) => fieldLabel(x).toLowerCase() === nm.toLowerCase())) return toast('You already have a field with that name. Pick it from the list.');
     setMaking(true);
     try {
-      const r = await createCrmField(channelId ?? '', nm, type);
-      const f = (r.field ?? {}) as { id?: string; field_id?: string; slug?: string };
-      for (let i = 0; i < 4; i += 1) { const got = await fq.refetch(); if ((got.data ?? []).some((x) => fieldLabel(x).toLowerCase() === nm.toLowerCase())) break; await new Promise((ok) => setTimeout(ok, 1500)); }
-      onChange(f.field_id ?? f.slug ?? f.id ?? nm.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+      const f = (await createField({ name: nm, type, taken: all.map((x) => x.slug) })) as { slug?: string };
+      await fq.refetch();
+      onChange(f.slug ?? nm.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
       setName('');
       setOpen(false);
       toast(`Custom field “${nm}” created and selected`);
@@ -692,7 +691,7 @@ function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: s
           <Box value={name} placeholder="Name of the new field, for example Lead status" onChangeText={setName} />
           <Chips value={type} options={USER_FIELD_TYPES.filter((t) => !['dropdown', 'multi_select', 'checkbox'].includes(t)).map((t) => [t, t.replace('_', ' ')] as [string, string])} onChange={(t) => setType(t as UserFieldType)} />
           <SmallBtn label={making ? 'Creating…' : 'Create and use this field'} onPress={() => void make()} />
-          <Hint>The new field appears in your CRM, in Contacts and in filters. The bot fills it in whenever it runs.</Hint>
+          <Hint>The new field is saved here and appears in Contacts and filters. It will also show in the older panel once that link is switched on.</Hint>
         </View>
       ) : null}
     </View>
