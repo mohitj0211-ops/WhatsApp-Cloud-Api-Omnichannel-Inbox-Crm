@@ -104,8 +104,8 @@ export default function TrashScreen() {
               <ActivityIndicator color={colors.primary} />
             ) : (
               <>
-                <Pressable onPress={() => void restore(l)} hitSlop={8} style={[styles.btn, { backgroundColor: colors.primarySoft }]}>
-                  <RotateCcw size={16} color={colors.primary} />
+                <Pressable onPress={() => void restore(l)} hitSlop={8} accessibilityRole="button" style={[styles.btn, { backgroundColor: colors.primarySoft }]}>
+                  <RotateCcw size={16} color={colors.primaryText} />
                   <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
                     {t('trash.restore')}
                   </Text>
