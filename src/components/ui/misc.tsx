@@ -1,12 +1,17 @@
 import { cloneElement, isValidElement, useEffect, type ReactElement, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from './Button';
 import { Text } from './Text';
 
-export function Row({ children, style, gap = 8 }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
+/** A horizontal line of things; any other View prop (accessibility, testID, layout handlers) passes through. */
+export function Row({ children, style, gap = 8, ...rest }: Omit<ViewProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
+  return (
+    <View {...rest} style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>
+      {children}
+    </View>
+  );
 }
 
 export function Spacer({ h = 12 }: { h?: number }) {
