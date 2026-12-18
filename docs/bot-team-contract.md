@@ -146,3 +146,49 @@ Engine extras already live (see starbuz-channel-mcp/docs/engine-capabilities.md)
 condition, goto maxLoops/after, delay untilOpen, math action, for-each step, lists (botlists) and
 list_take / list_find / list_add actions, human hand-over timeout. Builder UI: math and hand-over
 timeout done; for-each, lists, business hours, goto loop guard and wait-until-open in progress.
+
+---
+
+## Round 2 (engine, 18 Dec) — all done in the engine (9b48000, deployed); UI requested
+
+## C11. Send email step, status: done in engine (9b48000)
+
+Action item: `{ "kind": "email", "to": "team@x.com, {{email}}", "subject": "New lead {{ticket}}", "body": "Name: {{name}}\n…", "html": true, "replyTo": "" }`
+- `to`: up to 10 addresses (commas/spaces), fields allowed; invalid → step fails "“…” is not an email address."
+- `html: true` sends a simple HTML version (line breaks, `**bold**`) next to the plain text.
+- Uses the channel's own SMTP, saved in the connector (the password is never sent back):
+  `GET /legacy/channels/:cid/botmail` → `{ mail: { host, port, user, fromName, fromEmail, replyTo, hasPassword, ready, shared } }`;
+  `POST …/botmail { host, port, user, pass?, fromName, fromEmail, replyTo }` (pass kept when left out) or `{ clear: true }`;
+  `POST …/botmail/test { to }` → `{ ok }` or 400 `{ message }` in plain words. 500 bot emails per channel per day.
+- Not set up → step fails "Email isn't set up yet. Add your email (SMTP) details in Bots → Settings → Email."
+- **Needs Mohit**: the panel's SMTP (Resend) password lives only in the panel; either he pastes the SMTP details in the new Email settings screen, or sets Railway variables `BOT_SMTP_HOST`, `BOT_SMTP_PORT`, `BOT_SMTP_USER`, `BOT_SMTP_PASS`, `BOT_SMTP_FROM`, `BOT_SMTP_FROM_NAME` on the connector (shared fallback for all channels).
+
+## C12. Split into up to 5 paths + ticket numbers, status: done in engine (9b48000)
+
+- Split step: `branches` may have 2–5 entries `{ id, pct, next }` (weights need not add to 100).
+- Action `{ "kind": "ticket", "prefix": "NG-", "pad": 4, "start": 1, "counter": "ticket", "saveTo": "ticket" }` — per bot, per counter name,
+  +1 each time; saves e.g. `NG-0001` to `{{ticket}}` (or `saveTo`). Data out `{ ticket: "NG-0001" }`.
+
+## C13. Ask for address (WhatsApp address form, India), status: done in engine (9b48000)
+
+Question step `{ "type": "question", "kind": "address", "text": "Where should we deliver?", "saveTo": "addr", "prefill": { "name": "{{name}}", "phone_number": "{{phone}}" } }`.
+Sends WhatsApp's `address_message` (country IN; only Indian numbers can use it). The reply saves the one-line address to
+`{{addr}}` and parts to `{{addr_name}}`, `_phone`, `_pincode`, `_house`, `_floor`, `_tower`, `_building`, `_street`, `_area`, `_city`, `_state`.
+Retry / no-reply paths as for other questions. (Needs a live check on a real phone: Meta may limit this message to some accounts.)
+
+## C14. Abandoned cart for the order trigger, status: done in engine (9b48000)
+
+Order trigger status `"abandoned"` (Shopify `checkouts/create|update`, or any payload with `abandoned_checkout_url`, or `event: "abandoned_checkout"`).
+Trigger option `"abandonAfterMin": 60` (0–2880). The engine waits that long; if an order arrives for the same number on any order link of
+the channel's bots in the meantime, no reminder goes out. Saves `cart_url`, `cart_token`, `order_items`, `order_total`, `cart_completed` (yes/no).
+"Any status" (empty `statuses`) does **not** include abandoned — the trigger must list it.
+
+## C15. Usage numbers per bot, status: done in engine (9b48000)
+
+`GET /legacy/channels/:cid/bots/usage?days=30` (1–90) →
+`{ days, since, total: { runs, sent, finished, goals }, emailsToday, bots: [{ id, name, runs, sent, finished, goals, conversion (%), daily: [{ day, runs, sent, finished, goals }] }] }`.
+"Goals" (conversions): mark a step `"goal": true` in the builder; a run counts once when it reaches any goal step. Counting starts now (no history before 9b48000).
+
+## C16. Soak test, status: done (9b48000)
+
+Offline suite runs 1,000 contacts through a 6-step bot: ~130 ms, heap +5 MB, no new timers, every run finished.
