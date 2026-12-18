@@ -186,6 +186,7 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
         if ((t.audience ?? 'numbers') === 'numbers' && !(t.numbers ?? []).length) out.push({ step: t.id, level: 'error', text: 'The schedule has no numbers yet.' });
         if (t.audience === 'field' && !t.field) out.push({ step: t.id, level: 'error', text: 'The schedule needs the field that picks its contacts.' });
         if (t.repeat === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(t.date ?? '')) out.push({ step: t.id, level: 'error', text: 'Give the schedule’s date like 2026-12-25.' });
+        if (t.next && flow.steps[t.next]?.type === 'message' && !(flow.steps[t.next] as Extract<Step, { type: 'message' }>).items.some((i) => i.kind === 'template' || i.kind === 'carousel')) out.push({ step: t.id, level: 'warn', text: 'WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. For a scheduled start, make the first message an approved template or carousel, or the others will never receive it.' });
         if (t.repeat === 'weekly' && !(t.weekdays ?? ['mon']).length) out.push({ step: t.id, level: 'error', text: 'Pick at least one weekday for the schedule.' });
       }
       if (t.kind === 'keyword' && !(t.words ?? []).some((w) => w.trim())) out.push({ step: t.id, level: 'error', text: 'A keyword trigger has no words yet.' });
