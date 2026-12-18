@@ -412,15 +412,15 @@ export default function BotStudio() {
         </Text>
         <View style={{ flex: 1 }} />
         <AppsButton />
-        <TopBtn onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
-        <TopBtn onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
-        {desktop ? <TopBtn onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
-        {desktop ? <TopBtn onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primary} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
-        <TopBtn onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
-        <TopBtn onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
+        <TopBtn label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
+        <TopBtn label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
+        {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primary} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
+        <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
+        <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
           <Rocket size={15} color={colors.onPrimary} />
-          <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : 'Publish'}</Text>
+          <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'}</Text>
           {bot.publishedAt && bot.hasChanges ? <View style={[styles.changes, { backgroundColor: colors.warning, borderColor: colors.surface }]} /> : null}
         </Pressable>
       </View>
@@ -465,7 +465,8 @@ export default function BotStudio() {
             />
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              <Text tone="muted">This bot has no steps yet.</Text>
+              <Text variant="h3">Start your bot</Text>
+              <Text tone="muted" center style={{ maxWidth: 340 }}>Choose when it starts from the Triggers list, then add what it says. Or begin with a first message.</Text>
               <Pressable onPress={() => addAction(ACTION_GROUPS[0].items[0])} style={[styles.publish, { backgroundColor: colors.primary }]}>
                 <Plus size={15} color={colors.onPrimary} />
                 <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>Add the first message</Text>
@@ -552,10 +553,10 @@ export default function BotStudio() {
   );
 }
 
-function TopBtn({ onPress, disabled, on, children }: { onPress: () => void; disabled?: boolean; on?: boolean; children: React.ReactNode }) {
+function TopBtn({ onPress, disabled, on, label, children }: { onPress: () => void; disabled?: boolean; on?: boolean; label: string; children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={[styles.iconBtn, { opacity: disabled ? 0.35 : 1, backgroundColor: on ? colors.primarySoft : 'transparent' }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} {...(Platform.OS === 'web' ? ({ title: label } as object) : {})} style={[styles.iconBtn, { opacity: disabled ? 0.35 : 1, backgroundColor: on ? colors.primarySoft : 'transparent' }]}>
       {children}
     </Pressable>
   );
