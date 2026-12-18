@@ -213,7 +213,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
               : null}
             {(flow.triggers ?? []).map((t) =>
               pos[t.id] ? (
-                <View key={t.id} style={{ position: 'absolute', left: pos[t.id].x, top: pos[t.id].y, width: CARD_W }} onLayout={(e: LayoutChangeEvent) => setHeight(t.id, Math.round(e.nativeEvent.layout.height))}>
+                <View key={t.id} nativeID={`bot-card-${t.id}`} style={{ position: 'absolute', left: pos[t.id].x, top: pos[t.id].y, width: CARD_W }} onLayout={(e: LayoutChangeEvent) => setHeight(t.id, Math.round(e.nativeEvent.layout.height))}>
                   {grip(t.id)}
                   <TriggerCard
                     trigger={t}
@@ -233,6 +233,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
               pos[s.id] ? (
                 <View
                   key={s.id}
+                  nativeID={`bot-card-${s.id}`}
                   style={{ position: 'absolute', left: pos[s.id].x, top: pos[s.id].y, width: CARD_W }}
                   onLayout={(e: LayoutChangeEvent) => {
                     setHeight(s.id, Math.round(e.nativeEvent.layout.height));

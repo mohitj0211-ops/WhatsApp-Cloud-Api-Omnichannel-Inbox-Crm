@@ -7,12 +7,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFields } from '@/hooks/queries';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, GitBranch, History, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, GitBranch, History, Keyboard, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Canvas } from '@/components/bots/Canvas';
+import { FindStep, MOD, ShortcutSheet, copyStep, freshCopy, readClip, revealCard } from '@/components/bots/BuilderHelp';
 import { BotSettings } from '@/components/bots/BotSettings';
 import { AppsButton } from '@/components/bots/ConnectDrawer';
 import { Palette } from '@/components/bots/Palette';
@@ -64,6 +65,8 @@ export default function BotStudio() {
   const [paletteQ, setPaletteQ] = useState('');
   const [pTab, setPTab] = useState<'triggers' | 'actions'>('actions');
   const [previewKey, setPreviewKey] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const past = useRef<Flow[]>([]);
   const future = useRef<Flow[]>([]);
   const [hist, setHist] = useState({ p: 0, f: 0 });
@@ -153,8 +156,29 @@ export default function BotStudio() {
     const h = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+      if (mod && k === 's') { e.preventDefault(); toast('Your draft saves by itself. Tap Publish to make it live.'); return; }
+      if (mod && k === 'enter') { e.preventDefault(); publish(); return; }
+      if ((mod && k === 'k') || (!mod && k === '/')) { e.preventDefault(); setFindOpen(true); return; }
+      if (!mod && (e.key === '?' || (e.shiftKey && k === '/'))) { e.preventDefault(); setHelpOpen(true); return; }
+      if (e.key === 'Escape') { setSelected(null); setMenu(null); return; }
+      if (!mod && (k === '+' || k === '=')) { setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2))); return; }
+      if (!mod && (k === '-' || k === '_')) { setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2))); return; }
+      if (!mod && k === '0') { setZoom(1); return; }
+      if (mod && k === 'v') {
+        const clip = readClip();
+        if (!clip) return;
+        e.preventDefault();
+        pasteStep(clip);
+        return;
+      }
+      if (!selected) return;
+      if (mod && k === 'c' && flow.steps[selected]) { e.preventDefault(); copyStep(flow.steps[selected]); toast(`Copied “${flow.steps[selected].name ?? 'step'}”. Paste it here or in another bot with ${MOD} V.`); return; }
+      if (mod && k === 'd') { e.preventDefault(); duplicateStep(selected); return; }
+      if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); void deleteStep(selected); }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
@@ -226,6 +250,16 @@ export default function BotStudio() {
     }
     update({ ...flow, triggers: (flow.triggers ?? []).map((t) => ({ ...t, next: t.next === sid ? (t.more ?? []).find((m) => m !== sid) ?? null : t.next, more: (t.more ?? []).filter((m) => m !== sid && m !== ((t.next === sid ? (t.more ?? []).find((x) => x !== sid) : null) ?? '')) })), start: flow.start === sid ? Object.keys(steps)[0] ?? null : flow.start, steps });
     setSelected(null);
+  };
+  /** Pastes a copied step as a new, unconnected card next to the selected one. */
+  const pasteStep = (clip: Step) => {
+    const st = freshCopy(clip, flow);
+    const near = selected && flow.pos?.[selected];
+    update({ ...flow, steps: { ...flow.steps, [st.id]: st }, ...(near ? { pos: { ...(flow.pos ?? {}), [st.id]: { x: near.x + 40, y: near.y + 40 } } } : {}) });
+    setSelected(st.id);
+    setTab('edit');
+    revealCard(st.id);
+    toast('Pasted. Connect it with a “+” dot, or drag a line to it.');
   };
   const duplicateStep = (sid: string) => {
     if (isTrigger(sid)) {
@@ -427,7 +461,9 @@ export default function BotStudio() {
         {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
         {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
         <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
+        <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
         <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
           <Rocket size={15} color={colors.onPrimary} />
           <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'}</Text>
@@ -545,6 +581,8 @@ export default function BotStudio() {
         ]}
         onClose={() => setMenu(null)}
       />
+      <ShortcutSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <FindStep open={findOpen} flow={flow} onClose={() => setFindOpen(false)} onPick={(sid) => { setSelected(sid); setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); revealCard(sid); }} />
       <StepPicker
         open={!!issues}
         title={errorsCount ? `Fix ${errorsCount} thing${errorsCount === 1 ? '' : 's'} before publishing` : 'Check before publishing'}
@@ -553,7 +591,7 @@ export default function BotStudio() {
         actions={[
           ...(issues ?? []).map((i) => ({
             label: `${i.level === 'error' ? '⛔' : '⚠️'} ${i.text}`,
-            onPress: () => { if (i.step) { setSelected(i.step); setTab('edit'); } else if (/keyword/.test(i.text)) setTab('settings'); },
+            onPress: () => { if (i.step) { setSelected(i.step); setTab('edit'); revealCard(i.step); } else if (/keyword/.test(i.text)) setTab('settings'); },
           })),
           ...(errorsCount ? [] : [{ label: '🚀 Publish anyway', onPress: () => void doPublish() }]),
         ]}
