@@ -6,6 +6,7 @@
  * Desktop web: a page header with the main actions on the right, and each tab
  * laid out in columns; phones: a summary card and stacked tabs.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ExternalLink, Wallet } from 'lucide-react-native';
@@ -16,7 +17,7 @@ import { StyleSheet, View } from 'react-native';
 import { ChannelIcon, ChannelStateBadge, useKindLabel } from '@/components/channels/ChannelBits';
 import { ActivityTab, OverviewTab, ProfileTab, SettingsTab, WalletTab } from '@/components/channels/ChannelTabs';
 import { TemplateLibrary } from '@/components/whatsapp/TemplateLibrary';
-import { Button, Card, EmptyState, Loading, Row, Screen, Text, UnderlineTabs } from '@/components/ui';
+import { Button, Card, EmptyState, Row, Screen, Text, UnderlineTabs } from '@/components/ui';
 import { useChannel, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { useDesktop } from '@/hooks/useDesktop';
 import { showAlert } from '@/lib/dialog';
@@ -47,7 +48,7 @@ export default function ChannelScreen() {
   if (channel.isLoading)
     return (
       <Screen back title={t('channels.title')}>
-        <Loading />
+        <ListSkeleton rows={3} />
       </Screen>
     );
   const c = channel.data;

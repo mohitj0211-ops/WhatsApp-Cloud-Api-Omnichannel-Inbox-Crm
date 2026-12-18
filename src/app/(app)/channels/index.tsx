@@ -9,11 +9,12 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ChannelIcon, ChannelStateBadge, useKindLabel } from '@/components/channels/ChannelBits';
-import { Card, Chip, Divider, EmptyState, Loading, Row, Screen, Text } from '@/components/ui';
+import { Card, Chip, Divider, EmptyState, Row, Screen, Text } from '@/components/ui';
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useChannels, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { formatMoney } from '@/lib/money';
 import { rtlFlip } from '@/lib/rtl';
-import { channelColor, channelIdentity, channelName, channelType, sortKinds, type Channel, type ChannelKind } from '@/services/crm/channels';
+import { LOW_BALANCE, channelColor, channelIdentity, channelName, channelType, sortKinds, type Channel, type ChannelKind } from '@/services/crm/channels';
 import { useDesktop } from '@/hooks/useDesktop';
 import { describeCrmError } from '@/services/crm/client';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -56,7 +57,7 @@ function ChannelsScreen() {
         ) : null}
 
         {channels.isLoading ? (
-          <Loading />
+          <Card padded={false}><ListSkeleton rows={3} /></Card>
         ) : channels.isError ? (
           <EmptyState
             title={t('common.errorTitle')}
@@ -131,8 +132,8 @@ function ChannelMeta({ channel: c, isDefault }: { channel: Channel; isDefault: b
         </Row>
       ) : null}
       {balance != null ? (
-        <Text variant="micro" tone={balance < 0 ? 'danger' : 'faint'}>
-          {t('channels.balance', { amount: formatMoney(balance, currency) })}
+        <Text variant="micro" weight={balance < LOW_BALANCE ? '700' : undefined} tone={balance < 0 ? 'danger' : 'faint'} style={[{ fontVariant: ['tabular-nums'] }, balance >= 0 && balance < LOW_BALANCE ? { color: colors.signal } : null]}>
+          {t('channels.balance', { amount: formatMoney(balance, currency) })}{balance >= 0 && balance < LOW_BALANCE ? ` · ${t('channels.walletLow')}` : ''}
         </Text>
       ) : null}
     </Row>
@@ -178,7 +179,7 @@ function ChannelTile({ channel: c, isDefault }: { channel: Channel; isDefault: b
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  tile: { flexBasis: 300, flexGrow: 1, maxWidth: 380, gap: 12, padding: 18, borderWidth: 1 },
+  tile: { flexBasis: 300, flexGrow: 1, maxWidth: 380, gap: 12, padding: 16, borderWidth: 1 },
 });
 
 /** Members whose role can't open this page get a short explanation instead. */

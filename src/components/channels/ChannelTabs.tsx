@@ -2,6 +2,7 @@
  * The tabs of a channel's page: Overview, Profile (WhatsApp), Wallet, Activity
  * and Settings. Templates reuse `TemplateLibrary`.
  */
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { toast } from '@/lib/toast';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
@@ -124,7 +125,7 @@ export function OverviewTab({ channel }: { channel: Channel }) {
         {canFixDelivery ? (
           <Button
             title={t('channels.deliveryFix')}
-            icon={<Plug size={16} color="#fff" />}
+            icon={<Plug size={16} color={colors.onPrimary} />}
             onPress={() => void fixDelivery()}
             loading={fixing}
             style={{ alignSelf: 'flex-start' }}
@@ -235,7 +236,7 @@ function DetailsCard({ channel }: { channel: Channel }) {
   const optedOut = useQuery({ queryKey: ['campaigns', 'optedOut', channel.id], queryFn: () => countOptedOut(channel.id), enabled: wa, staleTime: 5 * 60_000 });
   return (
     <Card padded={false}>
-      <Text variant="micro" tone="faint" style={styles.cardTitle}>
+      <Text variant="bodyStrong" style={styles.cardTitle}>
         {t('channels.detailsTitle')}
       </Text>
       <Field label={t('channels.kind')} value={kindLabel(channelType(channel))} />
@@ -270,14 +271,14 @@ function WalletSummary({ channel }: { channel: Channel }) {
           <Text variant="caption" tone="muted">
             {t('channels.walletBalance')}
           </Text>
-          <Text variant="h2" tone={balance < 0 ? 'danger' : 'default'}>
+          <Text variant="h1" tone={balance < 0 ? 'danger' : 'default'} style={{ fontVariant: ['tabular-nums'] }}>
             {formatMoney(balance, wallet.currency)}
           </Text>
         </View>
         <Button title={t('channels.topUp')} size="sm" onPress={topUp} />
       </Row>
       {balance < LOW_BALANCE ? (
-        <Text variant="caption" tone="warning">
+        <Text variant="caption" weight="600" style={{ color: balance <= 0 ? colors.danger : colors.signal }}>
           {balance <= 0 ? t('channels.lowBalance') : t('channels.lowBalanceSoon', { amount: formatMoney(LOW_BALANCE, wallet.currency) })}
         </Text>
       ) : null}
@@ -353,7 +354,7 @@ export function ProfileTab({ channel }: { channel: Channel }) {
     });
   }
 
-  if (profile.isLoading) return <Loading />;
+  if (profile.isLoading) return <ListSkeleton rows={4} icon={false} />;
   if (profile.isError || !form)
     return (
       <EmptyState
@@ -521,7 +522,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
 
         {spend.data?.length ? (
           <Card padded={false}>
-            <Text variant="micro" tone="faint" style={styles.cardTitle}>
+            <Text variant="bodyStrong" style={styles.cardTitle}>
               {t('channels.last30')}
             </Text>
             {spend.data.map((g) => (
@@ -533,14 +534,14 @@ export function WalletTab({ channel }: { channel: Channel }) {
 
       {canSeeUsage ? (
         log.isLoading ? (
-          <Loading />
+          <ListSkeleton rows={4} />
         ) : log.isError ? (
           <EmptyState title={t('common.errorTitle')} body={describeCrmError(log.error)} action={t('common.retry')} onAction={() => void log.refetch()} />
         ) : !rows.length ? (
           <EmptyState title={t('channels.noTransactions')} />
         ) : (
           <Card padded={false}>
-            <Text variant="micro" tone="faint" style={styles.cardTitle}>
+            <Text variant="bodyStrong" style={styles.cardTitle}>
               {t('channels.transactions')}
             </Text>
             {rows.map((r, i) => {
@@ -560,10 +561,10 @@ export function WalletTab({ channel }: { channel: Channel }) {
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text variant="bodyStrong" tone={credit ? 'success' : 'default'}>
+                      <Text variant="bodyStrong" tone={credit ? 'success' : 'default'} style={{ fontVariant: ['tabular-nums'] }}>
                         {`${credit ? '+' : '−'}${formatMoney(fromLedger(r.amount), r.currency)}`}
                       </Text>
-                      <Text variant="micro" tone="faint">
+                      <Text variant="micro" tone="faint" style={{ fontVariant: ['tabular-nums'] }}>
                         {formatMoney(fromLedger(r.endBalance), r.currency)}
                       </Text>
                     </View>
@@ -600,7 +601,7 @@ export function ActivityTab({ channel }: { channel: Channel }) {
   });
   const rows = log.data?.pages.flatMap((p) => p.rows) ?? [];
   if (!canSee) return <EmptyState title={t('channels.noLogAccess')} />;
-  if (log.isLoading) return <Loading />;
+  if (log.isLoading) return <ListSkeleton rows={5} />;
   if (log.isError)
     return <EmptyState title={t('common.errorTitle')} body={describeCrmError(log.error)} action={t('common.retry')} onAction={() => void log.refetch()} />;
   if (!rows.length) return <EmptyState title={t('channels.noActivity')} />;
