@@ -5,7 +5,7 @@
  * Lines are drawn from each dot to the step it points at.
  */
 import { GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, HelpCircle, Trash2, Zap } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 
@@ -44,6 +44,9 @@ type Props = {
   onAddFrom: (stepId: string, out: Out, at?: { x: number; y: number }) => void;
   /** Remove one connection (the line's trash button). */
   onDisconnect?: (fromId: string, out: Out) => void;
+  /** Changes to this number ask the canvas for the zoom that shows every card; it answers through onFit. */
+  fitSignal?: number;
+  onFit?: (zoom: number) => void;
   onOutMenu: (stepId: string, out: Out) => void;
   onStepMenu: (stepId: string) => void;
   onDuplicate?: (stepId: string) => void;
@@ -56,7 +59,8 @@ type Props = {
   onMoveCard?: (id: string, p: { x: number; y: number }) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onDuplicate, onDelete, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onDuplicate, onDelete, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect, fitSignal, onFit }: Props) {
+  const [vp, setVp] = useState({ w: 0, h: 0 });
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   // A line being dragged from an output dot: start and pointer, in canvas units.
   const [wire, setWire] = useState<{ x1: number; y1: number; x2: number; y2: number; color: string } | null>(null);
@@ -180,8 +184,17 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
     }
   }
 
+  // "Fit to screen": the zoom at which every card fits the visible area.
+  const fitRef = useRef(fitSignal);
+  useEffect(() => {
+    if (fitSignal === undefined || fitSignal === fitRef.current) return;
+    fitRef.current = fitSignal;
+    if (!vp.w || !vp.h || !onFit) return;
+    const cw = maxX + PAD, ch = maxH + PAD;
+    onFit(Math.max(0.4, Math.min(1.2, +Math.min(vp.w / cw, vp.h / ch).toFixed(2))));
+  });
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ minHeight: '100%' }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ minHeight: '100%' }} onLayout={(e: LayoutChangeEvent) => { const { width: w, height: h } = e.nativeEvent.layout; setVp((v) => (v.w === w && v.h === h ? v : { w, h })); }}>
       <ScrollView horizontal contentContainerStyle={{ minWidth: '100%' }}>
         <Pressable onPress={() => onSelect(null)} style={{ width: width * zoom, height: height * zoom }}>
           <View ref={board as never} style={{ width, height, transform: [{ scale: zoom }], transformOrigin: 'top left' } as never}>

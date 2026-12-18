@@ -25,6 +25,7 @@ export const SHORTCUTS: [string, string][] = [
   [`${MOD} K  or  /`, 'Find a step'],
   ['+  /  −', 'Zoom in / out'],
   ['0', 'Zoom back to 100%'],
+  ['F', 'Fit the whole bot on screen'],
   ['Esc', 'Unselect, close pop-ups'],
   [`${MOD} Enter`, 'Publish'],
   ['?', 'Show these shortcuts'],

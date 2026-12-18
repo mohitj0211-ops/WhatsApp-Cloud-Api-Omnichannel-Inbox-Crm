@@ -55,6 +55,7 @@ export default function BotStudio() {
   const [pw, setPw] = useState<'normal' | 'wide' | 'hidden'>('normal');
   const [tab, setTab] = useState<Tab>('preview');
   const [zoom, setZoom] = useState(1);
+  const [fitSignal, setFitSignal] = useState(0);
   // Where a dragged line was dropped on empty canvas: the step added next is placed there.
   const [dropAt, setDropAt] = useState<{ x: number; y: number } | null>(null);
   const [numbers, setNumbers] = useState(false);
@@ -168,6 +169,7 @@ export default function BotStudio() {
       if (!mod && (k === '+' || k === '=')) { setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2))); return; }
       if (!mod && (k === '-' || k === '_')) { setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2))); return; }
       if (!mod && k === '0') { setZoom(1); return; }
+      if (!mod && k === 'f') { setFitSignal((n) => n + 1); return; }
       if (mod && k === 'v') {
         const clip = readClip();
         if (!clip) return;
@@ -521,6 +523,8 @@ export default function BotStudio() {
               onTriggerChange={(t) => putTrigger(t)}
               onConnect={(fromId, out, toId) => { connect({ stepId: fromId, out }, toId); toast(`Connected to “${flow.steps[toId]?.name || 'step'}”`); }}
               onMoveCard={(cid, p) => update({ ...flow, pos: { ...(flow.pos ?? {}), [cid]: p } }, `move:${cid}`)}
+              fitSignal={fitSignal}
+              onFit={(z) => { setZoom(z); toast(`Showing the whole bot (${Math.round(z * 100)}%)`); }}
             />
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
@@ -536,7 +540,8 @@ export default function BotStudio() {
             <Pressable onPress={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))} style={styles.zBtn}><Minus size={15} color={colors.text} /></Pressable>
             <Text variant="micro" weight="700" style={{ width: 40, textAlign: 'center' }}>{Math.round(zoom * 100)}%</Text>
             <Pressable onPress={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))} style={styles.zBtn}><Plus size={15} color={colors.text} /></Pressable>
-            <Pressable onPress={() => setZoom(1)} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
+            <Pressable onPress={() => setZoom(1)} accessibilityLabel="Zoom to 100%" {...(Platform.OS === 'web' ? ({ title: 'Zoom to 100% (0)' } as object) : {})} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
+            <Pressable onPress={() => setFitSignal((n) => n + 1)} accessibilityLabel="Fit the whole bot on screen" {...(Platform.OS === 'web' ? ({ title: 'Fit the whole bot on screen (F)' } as object) : {})} style={styles.zBtn}><Maximize2 size={14} color={colors.text} /></Pressable>
             <Pressable onPress={() => { if (flow.pos && Object.keys(flow.pos).length) { update({ ...flow, pos: {} }); toast('Flow arranged'); } else toast('Already arranged'); }} style={[styles.zBtn, { flexDirection: 'row', gap: 4, paddingHorizontal: 8 }]}>
               <Wand2 size={15} color={colors.primaryText} />
               <Text variant="micro" weight="700" tone="primary">Arrange</Text>
