@@ -1177,10 +1177,10 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
     if (!channelId) return;
     setBusy(true);
     try {
-      if (connected !== id) await connectCatalog(channelId, id);
+      const r = connected !== id ? await connectCatalog(channelId, id) : { ok: true, manual: false };
       onCatalog(id);
       await cq.refetch();
-      toast('Catalogue connected to this number');
+      toast(r.manual ? 'Catalogue chosen. Meta won’t let us attach it to this number from here: connect it once in WhatsApp Manager → Catalogue.' : 'Catalogue connected to this number');
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not connect the catalogue'); }
     setBusy(false);
   };
@@ -1193,7 +1193,7 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
       ) : (
         <>
           <SmallBtn label="Connect with Facebook" onPress={() => void fbLogin()} />
-          <Hint>{login?.error ? `${login.error} Connect again.` : 'Opens Facebook so you can share your catalogue. Until Meta approves the catalogue permission for this app, only people with a role on the app can use it.'}</Hint>
+          <Hint>{login?.error ? `${login.error} Connect again.` : login?.limited ? 'Meta is limiting requests for a few minutes. Your catalogues will load again shortly.' : 'Opens Facebook so you can share your catalogue. Until Meta approves the catalogue permission for this app, only people with a role on the app can use it.'}</Hint>
         </>
       )) : null}
       {cq.data?.available.length ? (

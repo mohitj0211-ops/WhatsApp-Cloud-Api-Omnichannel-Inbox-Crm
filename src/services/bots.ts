@@ -352,11 +352,11 @@ export const testStep = (c: string, action: unknown, sample?: Record<string, str
 
 
 // ---------- Meta catalogue, carousel templates, captured webhook events ----------
-export type CatalogInfo = { connected: { id: string; visible: boolean; cart: boolean } | null; available: { id: string; name: string; count?: number; business?: string }[]; note?: string; login?: { connected: boolean; user?: string; appId?: string; configId?: string; error?: string } };
+export type CatalogInfo = { connected: { id: string; visible: boolean; cart: boolean } | null; available: { id: string; name: string; count?: number; business?: string }[]; note?: string; login?: { limited?: boolean; connected: boolean; user?: string; appId?: string; configId?: string; error?: string } };
 export const getCatalog = (c: string) => call<CatalogInfo>(`${base(c)}/catalog`);
 export const catalogOauth = (c: string, code: string, redirectUri: string) => call<{ ok: boolean; user?: string }>(`${base(c)}/catalog/oauth`, { code, redirectUri });
 export const catalogLogout = (c: string) => call<{ ok: boolean }>(`${base(c)}/catalog/disconnect`, {});
-export const connectCatalog = (c: string, catalogId: string, visible = true, cart = true) => call<{ ok: boolean }>(`${base(c)}/catalog/connect`, { catalogId, visible, cart });
+export const connectCatalog = (c: string, catalogId: string, visible = true, cart = true) => call<{ ok: boolean; manual?: boolean }>(`${base(c)}/catalog/connect`, { catalogId, visible, cart });
 export type CatalogProduct = { id: string; name: string; price?: string; image?: string; availability?: string };
 export const catalogProducts = (c: string, catalogId: string) => call<{ products: CatalogProduct[] }>(`${base(c)}/catalog/products?catalogId=${encodeURIComponent(catalogId)}`);
 export type CarouselDraftCard = { mediaUrl: string; format: 'IMAGE' | 'VIDEO'; body: string; bodySamples?: string[]; buttons: { type: 'URL' | 'QUICK_REPLY' | 'PHONE_NUMBER'; text: string; url?: string; example?: string; phone?: string }[] };
