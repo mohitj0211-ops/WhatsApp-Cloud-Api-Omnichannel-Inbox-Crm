@@ -45,7 +45,7 @@ Behaviour:
 Saved as an action item:
 
 ```json
-{ "id": "a_x", "kind": "start_bot", "botId": "b_123", "botName": "Welcome menu" }
+{ "id": "a_x", "kind": "start_bot", "bot": "b_123", "botName": "Welcome menu" }
 ```
 
 Behaviour:
@@ -100,7 +100,7 @@ The New bot gallery shows them under "Your templates".
 
 ## C9. Question that takes several messages, status: done (a5d5c80 + df078a7, deployed)
 
-Question step option: `"multi": { "until": "done", "max": 10 }`. Every message the contact sends is
+Question step option: `"multi": { "doneWord": "done", "max": 10 }` (engine field names). Every message the contact sends is
 added to the saved field (texts joined with a new line; files as a list of links in `{{field}}_files`)
 until they send the word `until` (case-insensitive) or `max` messages, then the bot moves on.
 The question's wait time / no-reply path still applies. Typical use: "Send all your photos, then type DONE".
@@ -140,3 +140,9 @@ Full shapes in `starbuz-channel-mcp/docs/engine-capabilities.md`. Summary:
 8. **Lists** (data store): `/botlists` API + actions `list_take`, `list_find`, `list_add`.
 9. **Order** and **Missed call** triggers (`order` with `statuses`, `missed_call`), link `…/botevent/<channelId>/<botId>/<secret>`; secret auto-set on draft save; last event via `hook-last?secret=`.
 10. **System variables**: `{{tomorrow}}`, `{{time}}`, `{{weekday}}`, `{{last_message}}` (plus name, first_name, phone, now, today).
+
+---
+Engine extras already live (see starbuz-channel-mcp/docs/engine-capabilities.md): business-hours
+condition, goto maxLoops/after, delay untilOpen, math action, for-each step, lists (botlists) and
+list_take / list_find / list_add actions, human hand-over timeout. Builder UI: math and hand-over
+timeout done; for-each, lists, business hours, goto loop guard and wait-until-open in progress.
