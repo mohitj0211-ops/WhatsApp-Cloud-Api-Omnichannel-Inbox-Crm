@@ -150,7 +150,7 @@ export default function BotsScreen() {
 
 function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClose: () => void; channelId: string | null; onCreated: (id: string) => void }) {
   const { colors } = useTheme();
-  const [pick, setPick] = useState('welcome');
+  const [pick, setPick] = useState('blank');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const create = async () => {
@@ -161,6 +161,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
       const { flow, triggers } = st.build();
       const b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: flow, triggers, testNumbers: TEST_DEFAULT });
       setName('');
+      setPick('blank');
       onClose();
       onCreated(b.id);
     } catch (e) {
