@@ -565,7 +565,10 @@ export const chatAction = async (acct: string, chat: Chat, action: ChatAction) =
     else if (action === 'markRead') await inbox.chats.markAsRead(chat.id);
     else if (action === 'markUnread') await inbox.chats.markAsUnread(chat.id);
     else if (action === 'block' || action === 'unblock') await inbox.chats.block(chat.id, blocked);
-    else if (action === 'close') await inbox.chats.close(chat.id);
+    else if (action === 'close') {
+      await inbox.chats.close(chat.id);
+      void reportCrmEvent(chat.id, { kind: 'chat_closed', number: chat.profile?.whatsapp?.identifier ?? undefined });
+    }
     else await inbox.chats.delete(chat.id);
   } catch (e) {
     // Put the row back as it was.
