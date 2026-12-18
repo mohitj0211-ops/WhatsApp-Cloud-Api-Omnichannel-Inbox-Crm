@@ -601,7 +601,7 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
       <>
         <CrmFieldPicker value={a.key} onChange={(key) => onChange({ ...a, key })} />
         <TextWithFields value={a.value} placeholder="Value (can use {{fields}})" fields={fields} onChange={(value) => onChange({ ...a, value })} />
-        <Hint>Saves to the contact in the CRM, so it shows in Contacts, filters and broadcasts. A name not in the CRM yet is created as a text field.</Hint>
+        <Hint>Saves to the contact in the CRM, so it shows in Contacts, filters and broadcasts. Pick one of your CRM fields, or create a new one with the button.</Hint>
       </>
     );
   }
@@ -647,37 +647,50 @@ function HeaderFooter({ value, allowMedia, fields, onChange }: { value: { header
   );
 }
 
-// ---------- CRM field picker (create on the spot) ----------
+// ---------- CRM field picker (choose an existing field, or create one) ----------
 function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: string) => void }) {
   const fq = useFields();
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
   const [making, setMaking] = useState(false);
   const [type, setType] = useState<UserFieldType>('text');
   const all = fq.data ?? [];
   const cur = all.find((f) => f.slug === value);
   const list = all.filter((f) => !q || fieldLabel(f).toLowerCase().includes(q.toLowerCase()) || f.slug.includes(q.toLowerCase())).slice(0, 12);
+  const gone = !!value && !fq.isLoading && !cur;
   const make = async () => {
-    const name = q.trim();
-    if (!name) return;
+    const nm = name.trim();
+    if (!nm) return;
+    if (all.some((x) => fieldLabel(x).toLowerCase() === nm.toLowerCase())) return toast('You already have a field with that name. Pick it from the list.');
     setMaking(true);
     try {
-      const f = (await createField({ name, type, taken: all.map((x) => x.slug) })) as { slug?: string };
+      const f = (await createField({ name: nm, type, taken: all.map((x) => x.slug) })) as { slug?: string };
       await fq.refetch();
-      onChange(f.slug ?? name.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-      setQ('');
-      toast(`CRM field “${name}” created`);
+      onChange(f.slug ?? nm.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+      setName('');
+      setOpen(false);
+      toast(`Custom field “${nm}” created and selected`);
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not create the field'); }
     finally { setMaking(false); }
   };
   return (
     <View style={{ gap: 6 }}>
       {value ? <Pill on label={`${cur ? fieldLabel(cur) : value} ✕`} onPress={() => onChange('')} /> : null}
-      <Box value={q} placeholder={fq.isLoading ? 'Loading CRM fields…' : 'Search CRM fields, or type a new name'} onChangeText={setQ} />
+      {gone ? <Hint>Your CRM has no field called “{value}”. Pick another one below, or create it.</Hint> : null}
+      <Box value={q} placeholder={fq.isLoading ? 'Loading your CRM fields…' : 'Search your CRM fields'} onChangeText={setQ} />
       <View style={styles.wrap}>{list.filter((f) => f.slug !== value).map((f) => <Pill key={f.slug} label={fieldLabel(f)} onPress={() => { onChange(f.slug); setQ(''); }} />)}</View>
-      {q.trim() && !all.some((f) => fieldLabel(f).toLowerCase() === q.trim().toLowerCase()) ? (
+      {!fq.isLoading && !list.length ? <Hint>No field matches. Create it with the button below.</Hint> : null}
+      <Row>
+        <SmallBtn label={open ? 'Cancel' : '+ Create a new custom field'} onPress={() => setOpen((x) => !x)} />
+        <SmallBtn label={fq.isFetching ? 'Refreshing…' : 'Refresh list'} onPress={() => void fq.refetch()} />
+      </Row>
+      {open ? (
         <View style={{ gap: 6 }}>
+          <Box value={name} placeholder="Name of the new field, for example Lead status" onChangeText={setName} />
           <Chips value={type} options={USER_FIELD_TYPES.filter((t) => !['dropdown', 'multi_select', 'checkbox'].includes(t)).map((t) => [t, t.replace('_', ' ')] as [string, string])} onChange={(t) => setType(t as UserFieldType)} />
-          <SmallBtn label={making ? 'Creating…' : `+ Create CRM field “${q.trim()}”`} onPress={() => void make()} />
+          <SmallBtn label={making ? 'Creating…' : 'Create and use this field'} onPress={() => void make()} />
+          <Hint>The new field appears in your CRM, in Contacts and in filters. The bot fills it in whenever it runs.</Hint>
         </View>
       ) : null}
     </View>

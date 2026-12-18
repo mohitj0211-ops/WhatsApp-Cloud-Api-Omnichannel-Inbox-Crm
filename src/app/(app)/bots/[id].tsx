@@ -5,6 +5,7 @@
  * version, and only while the bot is switched on (Test or Live).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFields } from '@/hooks/queries';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertTriangle, BarChart3, GitBranch, History, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,6 +40,8 @@ export default function BotStudio() {
   const desktop = useDesktop();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
+  const crmFields = useFields();
+  const crmFieldSlugs = crmFields.data ? crmFields.data.flatMap((f) => [f.slug, f.name].filter(Boolean) as string[]) : undefined;
   const q = useQuery({ queryKey: botKeys.one(channelId, id), queryFn: () => getBot(channelId!, id), enabled: !!channelId && !!id, staleTime: Infinity });
   const list = qc.getQueryData<{ number: string }>(botKeys.list(channelId));
 
@@ -232,14 +235,14 @@ export default function BotStudio() {
     }
   };
   const publish = () => {
-    const found = checkFlow(flow, triggers);
+    const found = checkFlow(flow, triggers, crmFieldSlugs);
     if (found.length) { setIssues(found); toast(found.some((i) => i.level === 'error') ? 'Fix the problems listed first, then tap Publish again.' : 'Check the notes listed, then publish.'); }
     else void doPublish();
   };
   const setStatus = async (s: 'off' | 'test' | 'live') => {
     if (!bot) return;
     if (s !== 'off' && !bot.published && !bot.publishedAt) {
-      const found = checkFlow(flow, triggers);
+      const found = checkFlow(flow, triggers, crmFieldSlugs);
       if (found.length) { setIssues(found); toast('Fix these first, then switch it on.'); return; }
       await doPublish();
     }

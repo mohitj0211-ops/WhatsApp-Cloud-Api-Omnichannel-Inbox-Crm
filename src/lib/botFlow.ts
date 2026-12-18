@@ -175,8 +175,15 @@ export function layout(flow: Flow): { col: Record<string, number>; columns: stri
 
 export type Issue = { step?: string; level: 'error' | 'warn'; text: string };
 const WA_BUTTON_MAX = 20;
-export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
+const slugOfField = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+/** crmSlugs: the CRM fields that exist (pass undefined while they are still loading, so nothing is flagged by mistake). */
+export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): Issue[] {
   const out: Issue[] = [];
+  const have = crmSlugs ? new Set(crmSlugs.map(slugOfField)) : null;
+  const missing = (sid: string, nm: string, key?: string) => {
+    if (have && key && key.trim() && !have.has(slugOfField(key)))
+      out.push({ step: sid, level: 'error', text: `“${nm}”: your CRM has no field called “${key.trim()}” yet. Tap “Create a new custom field” on that step, then publish again.` });
+  };
   const trig = flow.triggers ?? [];
   if (trig.length) {
     for (const t of trig) {
@@ -220,6 +227,8 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
       if (!s.text.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}” has no question text.` });
       if (s.kind === 'choice' && !(s.choices ?? []).length) out.push({ step: s.id, level: 'error', text: `“${nm}” has no choices.` });
       if (s.kind === 'regex' && (() => { try { new RegExp(s.pattern || '.+', 'i'); return false; } catch { return true; } })()) out.push({ step: s.id, level: 'error', text: `“${nm}”: the answer pattern is not valid, so every answer would be accepted. Fix or clear it.` });
+      missing(s.id, nm, s.crmField);
+      for (const f of s.fields ?? []) missing(s.id, nm, f.crmField);
       if (s.kind === 'collect' && !(s.fields ?? []).some((f) => f.key.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one detail to collect.` });
       else if (s.kind !== 'collect' && !s.saveTo) out.push({ step: s.id, level: 'warn', text: `“${nm}” doesn't save the answer to a field.` });
     }
@@ -231,6 +240,7 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
         if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
         if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
+        if (a.kind === 'crm_field') missing(s.id, nm, a.key);
         if (a.kind === 'sheets' && a.mode === 'google' && !a.spreadsheetId) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the Google Sheet.` });
         if (a.kind === 'sheets' && a.mode !== 'google' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the Google Sheet's script link.` });
         if (a.kind === 'sheets' && a.op !== 'lookup' && !a.columns.some((c) => c.col)) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one column.` });
