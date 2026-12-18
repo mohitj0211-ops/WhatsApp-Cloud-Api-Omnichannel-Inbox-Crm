@@ -89,7 +89,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
     <View style={{ flex: 1, gap: 8 }}>
       <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
         <Search size={14} color={colors.textMuted} />
-        <TextInput ref={input} autoFocus={autoFocus} value={q} onChangeText={setQ} placeholder={`Search ${kind} or apps${hotkey ? '  ( / )' : ''}`} placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, paddingVertical: 7, fontSize: 13 }} />
+        <TextInput ref={input} autoFocus={autoFocus} value={q} onChangeText={setQ} placeholder={`Search ${kind === 'triggers' ? 'triggers' : 'steps'} or apps${hotkey ? '  ( / )' : ''}`} placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, paddingVertical: 7, fontSize: 13 }} />
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 20 }}>
         {needle ? (
@@ -117,7 +117,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
                   <Text variant="caption" weight="700" numberOfLines={1} style={{ textAlign: 'center' }}>{t.name}</Text>
                   <Text variant="micro" tone="muted" numberOfLines={2} style={{ textAlign: 'center' }}>{t.sub}</Text>
                   <View style={styles.meta}>
-                    <Text variant="micro" tone="faint">{t.items.length}</Text>
+                    <Text variant="micro" tone="faint">{t.items.length} {kind === 'triggers' ? (t.items.length === 1 ? 'trigger' : 'triggers') : t.items.length === 1 ? 'step' : 'steps'}</Text>
                     {t.conn ? <View style={[styles.dot, { backgroundColor: state[t.conn].connected ? colors.success : colors.textFaint }]} /> : null}
                   </View>
                 </Pressable>

@@ -13,7 +13,7 @@ export function Palette({ tab, onTab, triggerCount, onTrigger, onAction, hint }:
       <View style={[styles.ptabs, { backgroundColor: colors.surfaceAlt }]}>
         {(['triggers', 'actions'] as const).map((k) => (
           <Pressable key={k} onPress={() => onTab(k)} style={[styles.ptab, tab === k && { backgroundColor: colors.surface }]}>
-            <Text variant="caption" weight="700" tone={tab === k ? 'primary' : 'muted'}>{k === 'triggers' ? `Triggers${triggerCount ? ` · ${triggerCount}` : ''}` : 'Actions'}</Text>
+            <Text variant="caption" weight="700" tone={tab === k ? 'primary' : 'muted'}>{k === 'triggers' ? `Triggers${triggerCount ? ` (${triggerCount})` : ''}` : 'Steps'}</Text>
           </Pressable>
         ))}
       </View>
