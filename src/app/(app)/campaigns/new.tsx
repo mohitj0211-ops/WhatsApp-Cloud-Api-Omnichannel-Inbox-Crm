@@ -739,7 +739,7 @@ function NewCampaign() {
           />
         ) : (
           <EmptyState
-            icon={<Send size={26} color="#fff" />}
+            icon={<Send size={26} color={colors.onPrimary} />}
             title={t('camp.needChannel')}
             body={t('camp.needChannelBody')}
             action={t('channels.title')}
@@ -1610,9 +1610,9 @@ function Stepper({
                   ]}
                 >
                   {done ? (
-                    <Check size={14} color="#fff" strokeWidth={3} />
+                    <Check size={14} color={colors.onStatus} strokeWidth={3} />
                   ) : (
-                    <Text variant="caption" style={{ color: on ? '#fff' : colors.textMuted, fontWeight: '800' }}>
+                    <Text variant="caption" style={{ color: on ? colors.onPrimary : colors.textMuted, fontWeight: '800' }}>
                       {i + 1}
                     </Text>
                   )}

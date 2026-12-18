@@ -68,7 +68,7 @@ export default function QuickRepliesScreen() {
         {replies.isLoading && !replies.data ? <ListSkeleton rows={3} /> : null}
         {replies.data && !list.length ? (
           <EmptyState
-            icon={<Zap size={26} color="#fff" />}
+            icon={<Zap size={26} color={colors.onPrimary} />}
             title={t('quick.empty')}
             body={t('quick.emptyBody')}
             action={canCreate && !search.trim() ? t('quick.new') : undefined}

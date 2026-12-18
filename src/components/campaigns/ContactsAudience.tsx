@@ -219,7 +219,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
         <View style={{ gap: 6 }}>
           <Button
             title={t('aud.saveAndUse')}
-            icon={<Save size={16} color="#fff" />}
+            icon={<Save size={16} color={colors.onPrimary} />}
             loading={saving === 'new'}
             disabled={!newName.trim() || incomplete || !complete.length}
             onPress={() => void saveNew()}

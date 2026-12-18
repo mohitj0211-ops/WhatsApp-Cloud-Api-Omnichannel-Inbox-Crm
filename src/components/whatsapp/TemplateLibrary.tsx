@@ -644,8 +644,8 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       <View style={[styles.bulkBar, { backgroundColor: colors.heroTo }]}>
         {bulk ? (
           <Row gap={10} style={{ flex: 1 }}>
-            <ActivityIndicator size="small" color="#fff" />
-            <Text variant="caption" style={{ color: '#fff', fontWeight: '600' }}>
+            <ActivityIndicator size="small" color={colors.onHero} />
+            <Text variant="caption" style={{ color: colors.onHero, fontWeight: '600' }}>
               {bulk.label} · {bulk.done}/{bulk.total}
             </Text>
           </Row>
@@ -653,9 +653,9 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
           <>
             <Row gap={10} style={{ flex: 1, minWidth: 0 }}>
               <Pressable onPress={clearSelection} hitSlop={8} accessibilityLabel={t('bulkTpl.clear')}>
-                <X size={18} color="#fff" />
+                <X size={18} color={colors.onHero} />
               </Pressable>
-              <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
+              <Text variant="caption" style={{ color: colors.onHero, fontWeight: '700' }}>
                 {t('bulkTpl.selected', { count: selected.size })}
               </Text>
               {headerState !== 'on' && list.length > visibleSelected ? (
@@ -671,7 +671,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
                 <Button size="sm" variant="light" title={t('bulkTpl.moveTo')} icon={<FolderInput size={15} color={colors.text} />} onPress={() => setMoveSheet(true)} />
               ) : null}
               {can.delete ? (
-                <Button size="sm" variant="danger" title={t('common.delete')} icon={<Trash2 size={15} color="#fff" />} onPress={() => void bulkDelete()} />
+                <Button size="sm" variant="danger" title={t('common.delete')} icon={<Trash2 size={15} color={colors.onStatus} />} onPress={() => void bulkDelete()} />
               ) : null}
             </Row>
           </>
@@ -711,7 +711,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       ) : null}
       {!templates.isLoading && !list.length ? (
         <EmptyState
-          icon={<MessageSquareText size={26} color="#fff" />}
+          icon={<MessageSquareText size={26} color={colors.onPrimary} />}
           title={emptyFolder ? t('templateFolders.emptyFolder') : t('whatsapp.noTemplates')}
           body={emptyFolder ? t('templateFolders.emptyFolderBody') : t('whatsapp.noTemplatesBody')}
         />
@@ -800,7 +800,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       {templates.isLoading ? <ListSkeleton /> : null}
       {!templates.isLoading && !list.length ? (
         <Card style={{ flex: 1 }}>
-          <EmptyState icon={<MessageSquareText size={26} color="#fff" />} title={t('whatsapp.noTemplates')} body={scope === 'tm' ? 'Your TagMango templates appear here once they are synced. Tap Resync.' : t('whatsapp.noTemplatesBody')} />
+          <EmptyState icon={<MessageSquareText size={26} color={colors.onPrimary} />} title={t('whatsapp.noTemplates')} body={scope === 'tm' ? 'Your TagMango templates appear here once they are synced. Tap Resync.' : t('whatsapp.noTemplatesBody')} />
         </Card>
       ) : null}
       {list.map((tpl) => {
@@ -827,7 +827,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
     <Row gap={6} style={{ alignSelf: 'flex-end' }}>
       {(['list', 'cards'] as const).map((v) => (
         <Pressable key={v} onPress={() => setView(v)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: view === v ? colors.primary : colors.surfaceAlt }}>
-          <Text variant="caption" weight="700" style={{ color: view === v ? '#fff' : colors.textMuted }}>{v === 'list' ? 'List view' : 'Card view'}</Text>
+          <Text variant="caption" weight="700" style={{ color: view === v ? colors.onPrimary : colors.textMuted }}>{v === 'list' ? 'List view' : 'Card view'}</Text>
         </Pressable>
       ))}
     </Row>

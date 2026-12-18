@@ -72,7 +72,7 @@ export function SidebarWallet() {
         disabled={opening}
         style={(st) => [styles.topUp, { backgroundColor: hov(st) ? colors.primaryStrong : colors.primary, opacity: opening ? 0.6 : 1 }]}
       >
-        <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
+        <Text variant="caption" style={{ color: colors.onPrimary, fontWeight: '700' }}>
           {t('channels.topUp')}
         </Text>
       </Pressable>

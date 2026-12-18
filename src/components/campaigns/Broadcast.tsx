@@ -282,11 +282,11 @@ export function BroadcastView({ id }: { id: string }) {
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {plannedAt ? (
           <>
-            <Button title={t('bc.sendAt', { when: fmt(plannedAt) })} icon={<CalendarClock size={16} color="#fff" />} onPress={() => void send(new Date(plannedAt))} loading={busy} disabled={busy} />
+            <Button title={t('bc.sendAt', { when: fmt(plannedAt) })} icon={<CalendarClock size={16} color={colors.onPrimary} />} onPress={() => void send(new Date(plannedAt))} loading={busy} disabled={busy} />
             <Button variant="secondary" title={t('bc.sendNowInstead')} icon={<Send size={16} color={colors.primaryText} />} onPress={() => void send(null)} disabled={busy} />
           </>
         ) : (
-          <Button title={t('bc.sendNowCount', { count: b.receivers })} icon={<Send size={16} color="#fff" />} onPress={() => void send(null)} loading={busy} disabled={busy} />
+          <Button title={t('bc.sendNowCount', { count: b.receivers })} icon={<Send size={16} color={colors.onPrimary} />} onPress={() => void send(null)} loading={busy} disabled={busy} />
         )}
         <Button variant="ghost" title={t('bc.discard')} onPress={() => void discard()} disabled={busy} />
       </Row>
