@@ -49,17 +49,19 @@ function LeadsScreen() {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
   // Opened from Segments or Tags: start filtered to that segment or tag.
-  const from = useLocalSearchParams<{ segment?: string; tag?: string }>();
+  const from = useLocalSearchParams<{ segment?: string; tag?: string; q?: string }>();
   const [filter, setFilter] = useState<LeadFilter>(() => (from.segment ? { segment: from.segment } : from.tag ? { tags: [from.tag] } : {}));
+  const [search, setSearch] = useState(() => from.q ?? '');
   // Coming back from another segment or tag: switch to it.
-  const fromKey = `${from.segment ?? ''}|${from.tag ?? ''}`;
+  const fromKey = `${from.segment ?? ''}|${from.tag ?? ''}|${from.q ?? ''}`;
   const [seenFrom, setSeenFrom] = useState(fromKey);
   if (fromKey !== seenFrom) {
     setSeenFrom(fromKey);
     if (from.segment) setFilter({ segment: from.segment });
     else if (from.tag) setFilter({ tags: [from.tag] });
+    // From Search's "See all in Contacts": the same words in the search box.
+    if (from.q) setSearch(from.q);
   }
-  const [search, setSearch] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const [saveSegOpen, setSaveSegOpen] = useState(false);
   const [importing, setImporting] = useState(false);
