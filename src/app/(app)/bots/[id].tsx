@@ -343,6 +343,9 @@ export default function BotStudio() {
   const statusColor = !bot?.enabled ? colors.textFaint : bot.mode === 'live' ? colors.success : colors.warning;
   const outMenuStep = menu?.stepId ? flow.steps[menu.stepId] ?? (isTrigger(menu.stepId) ? ({ name: `Trigger: ${TRIGGER_DEF[flow.triggers!.find((t) => t.id === menu.stepId)!.kind]?.label}` } as Step) : null) : null;
   const errorsCount = useMemo(() => (issues ?? []).filter((i) => i.level === 'error').length, [issues]);
+  // Live check while editing, so problems show before Publish is tapped.
+  const liveIssues = useMemo(() => checkFlow(flow, triggers, crmFieldSlugs), [flow, crmFields.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveErrors = liveIssues.filter((i) => i.level === 'error').length;
 
   if (!channelId) return <Center text="Choose a WhatsApp channel first." />;
   if (q.isLoading || !bot) return q.error ? <Center text={(q.error as Error).message} /> : <Center loading />;
@@ -455,6 +458,16 @@ export default function BotStudio() {
           {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : 'Draft saved'}
         </Text>
         <View style={{ flex: 1 }} />
+        {liveIssues.length ? (
+          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} things to check before publishing`} {...(Platform.OS === 'web' ? ({ title: 'See what to fix before publishing' } as object) : {})} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
+            <AlertTriangle size={13} color={liveErrors ? colors.danger : colors.warning} />
+            <Text variant="micro" weight="700" style={{ color: liveErrors ? colors.danger : colors.warning }}>{liveErrors ? `${liveErrors} to fix` : `${liveIssues.length} to check`}</Text>
+          </Pressable>
+        ) : Object.keys(flow.steps).length ? (
+          <View style={[styles.status, { backgroundColor: colors.success + '1F' }]} {...(Platform.OS === 'web' ? ({ title: 'No problems found' } as object) : {})}>
+            <Text variant="micro" weight="700" style={{ color: colors.success }}>✓ Ready</Text>
+          </View>
+        ) : null}
         <AppsButton />
         <TopBtn label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>

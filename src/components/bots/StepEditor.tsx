@@ -356,8 +356,25 @@ const BASE_FIELDS: [string, string][] = [['contact.name', 'Name'], ['contact.num
 function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'condition' }>; fields: string[]; onChange: (s: Step) => void }) {
   const { colors } = useTheme();
   const setG = (gid: string, f: (g: (typeof step.groups)[number]) => (typeof step.groups)[number]) => onChange({ ...step, groups: step.groups.map((g) => (g.id === gid ? f(g) : g)) });
+  const PRESETS: [string, Cond[], 'all' | 'any'][] = [
+    ['Office hours (Mon–Sat, 10 am–7 pm)', [{ field: 'time.hour', op: 'between', value: '10, 18' }, { field: 'time.weekday', op: 'is_not', value: 'sun' }], 'all'],
+    ['Weekend', [{ field: 'time.weekday', op: 'is', value: 'sat' }, { field: 'time.weekday', op: 'is', value: 'sun' }], 'any'],
+    ['Morning (before 12 noon)', [{ field: 'time.hour', op: 'lt', value: '12' }], 'all'],
+    ['We know their name', [{ field: 'contact.name', op: 'is_set' }], 'all'],
+  ];
+  const addPreset = (conds: Cond[], match: 'all' | 'any', label: string) => {
+    const blank = step.groups.length === 1 && step.groups[0].conds.every((c) => !c.field || c.field === 'var:');
+    const g = { id: uid('g'), match, conds, next: blank ? step.groups[0].next ?? null : null };
+    onChange({ ...step, name: blank && (!step.name || /^Condition \d+$/.test(step.name)) ? label.replace(/ \(.*\)$/, '') + '?' : step.name, groups: blank ? [g] : [...step.groups, g] });
+  };
   return (
     <>
+      <Section title="Quick rules">
+        <View style={styles.wrap}>
+          {PRESETS.map(([label, conds, match]) => <Pill key={label} label={label} onPress={() => addPreset(conds, match, label)} />)}
+        </View>
+        <Hint>Tap one to add it as a rule. Times are India time.</Hint>
+      </Section>
       {step.groups.map((g, gi) => (
         <Section key={g.id} title={`Rule ${gi + 1}`} right={step.groups.length > 1 ? <IconBtn onPress={() => onChange({ ...step, groups: step.groups.filter((x) => x.id !== g.id) })}><Trash2 size={15} color={colors.danger} /></IconBtn> : undefined}>
           {g.conds.length > 1 ? <Chips value={g.match} options={[['all', 'All must match'], ['any', 'Any can match']]} onChange={(m) => setG(g.id, (x) => ({ ...x, match: m as 'all' | 'any' }))} /> : null}
@@ -375,7 +392,11 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
                 <View style={styles.wrap}>
                   {OPS.map((o) => <Pill key={o} on={c.op === o} label={opLabel(o)} onPress={() => setC({ op: o })} />)}
                 </View>
-                {c.op !== 'is_set' && c.op !== 'is_not_set' ? <Box value={c.value ?? ''} placeholder={c.op === 'between' ? 'e.g. 9-18' : 'Value'} onChangeText={(value) => setC({ value })} /> : null}
+                {c.field === 'time.weekday' && c.op !== 'is_set' && c.op !== 'is_not_set' ? (
+                  <View style={styles.wrap}>
+                    {[['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']].map(([v, l]) => <Pill key={v} on={c.value === v} label={l} onPress={() => setC({ value: v })} />)}
+                  </View>
+                ) : c.op !== 'is_set' && c.op !== 'is_not_set' ? <Box value={c.value ?? ''} placeholder={c.op === 'between' ? (c.field === 'time.hour' ? 'Hours, e.g. 10, 18 (10 am to 6:59 pm)' : 'e.g. 9-18') : c.field === 'time.hour' ? 'Hour 0–23, e.g. 18 for 6 pm' : 'Value'} onChangeText={(value) => setC({ value })} /> : null}
                 <Row>
                   <Text variant="micro" tone="muted" style={{ flex: 1 }}>{FIELD_LABEL(c.field)} {opLabel(c.op)} {c.value}</Text>
                   {g.conds.length > 1 ? <IconBtn onPress={() => setG(g.id, (x) => ({ ...x, conds: x.conds.filter((_, k) => k !== ci) }))}><Trash2 size={14} color={colors.danger} /></IconBtn> : null}
