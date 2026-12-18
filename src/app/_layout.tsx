@@ -155,9 +155,25 @@ const openFromNotification = (r: Notifications.NotificationResponse) => {
 /** Any render error below the root shows here instead of a blank or closed app (and is reported). */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   const [details, setDetails] = useState(false);
+  // After a new version goes live, a page opened earlier can ask for a file the update replaced.
+  // Reload once to pick up the new version instead of showing an error.
+  const stale =
+    Platform.OS === 'web' &&
+    /AsyncRequireError|Loading module .* failed|ChunkLoadError|Loading chunk/i.test(`${error?.name} ${error?.message}`);
   useEffect(() => {
+    if (stale) {
+      try {
+        const key = 'wa-stale-reload';
+        const last = Number(window.sessionStorage.getItem(key) || 0);
+        if (Date.now() - last > 30000) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {}
+    }
     reportCrash(error, 'screen');
-  }, [error]);
+  }, [error, stale]);
   return (
     <View style={{ flex: 1, padding: 24, paddingTop: 80, gap: 12, backgroundColor: '#FFFFFF' }}>
       <RNText style={{ fontSize: 20, fontWeight: '700', color: '#0E0E11' }}>Something went wrong on this screen</RNText>
