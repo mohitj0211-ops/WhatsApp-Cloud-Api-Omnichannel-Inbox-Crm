@@ -8,6 +8,7 @@
  * the new one. Sockets close when an account signs out or goes back to
  * phone-WhatsApp mode.
  */
+import { reportCrmEvent } from '@/services/crm/activity';
 import type { Chat, ChatListFilter, ContactFilterEntry, Message } from '@ab-ecosystem/cpaas';
 import { Inbox } from '@ab-ecosystem/cpaas/realtime';
 import * as Notifications from 'expo-notifications';
@@ -597,6 +598,7 @@ export const transferChat = async (acct: string, chat: Chat, memberId: string) =
   if (!inbox) throw new Error('Inbox is not connected');
   await inbox.chats.transfer(chat.id, memberId);
   upsertChat(acct, { ...chat, agent: memberId });
+  void reportCrmEvent(chat.id, { kind: 'agent_assigned', value: memberId, number: chat.profile?.whatsapp?.identifier ?? undefined });
 };
 
 /** A page of chats matching inbox views (assignment, read state…) and contact conditions, from the server. */
@@ -636,6 +638,7 @@ export const markDone = async (acct: string, chat: Chat) => {
   if (!inbox) throw new Error('Inbox is not connected');
   upsertChat(acct, { ...chat, agent: null, chat_metadata: { ...chat.chat_metadata, marked_as_done: true, new: false } });
   applyResult(acct, chat, await inbox.chats.done(chat.id, true));
+  void reportCrmEvent(chat.id, { kind: 'chat_closed', number: chat.profile?.whatsapp?.identifier ?? undefined });
 };
 
 /** Replaces the chat's tags with `tagIds`. */

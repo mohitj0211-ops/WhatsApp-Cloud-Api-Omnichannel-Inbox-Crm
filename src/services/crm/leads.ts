@@ -3,6 +3,7 @@
  * Custom field values are kept as they are, keyed by slug, and described by
  * the workspace's own field list (`useFields`).
  */
+import { reportCrmEvent } from '@/services/crm/activity';
 import type { Contact, ContactFilterEntry, ContactTag, CreateContactInput, UpdateContactInput } from '@ab-ecosystem/cpaas';
 
 import { FILTER_TAG } from '@/lib/filters';
@@ -94,6 +95,10 @@ export const updateLead = async (lead: Lead, input: LeadInput): Promise<Lead> =>
     // A cleared value removes the key rather than storing '' (which a number or date field may refuse).
     for (const [k, v] of Object.entries(merged)) if (v === '' || v == null || (Array.isArray(v) && !v.length)) delete merged[k];
     body.custom_field_hash = merged;
+    for (const [k, v] of Object.entries(input.fields)) {
+      const before = String(current?.[k] ?? ''), after = v == null ? '' : String(v);
+      if (before !== after) void reportCrmEvent(lead.id, { kind: 'field_changed', field: k, value: after, number: lead.phone, name: lead.name });
+    }
   }
   if (input.tags) body.tags = input.tags;
   return toLead(await crm().contacts.update(lead.id, body));

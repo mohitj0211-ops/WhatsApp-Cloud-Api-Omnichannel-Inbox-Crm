@@ -573,6 +573,10 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
   const summary =
     t.kind === 'no_match' ? (t.every ? `At most once every ${fmtMinutes(t.every)} per contact` : 'Every time')
     : t.kind === 'ctwa' ? (() => { const ids = [...(t.campaignIds ?? []), ...(t.adsetIds ?? []), ...(t.adIds ?? [])]; return ids.length ? ids.map((x) => t.adLabels?.[x] ?? x).join(', ') : 'Any ad'; })()
+    : t.kind === 'tag_added' || t.kind === 'tag_removed' ? `${t.kind === 'tag_added' ? 'Tag added' : 'Tag removed'}: ${t.tag || 'any tag'}`
+    : t.kind === 'field_changed' ? `${t.field || 'Any field'}${t.value ? ` becomes ${t.value}` : ' changes'}`
+    : t.kind === 'agent_assigned' ? 'When a chat is assigned'
+    : t.kind === 'chat_closed' ? 'When a chat is marked done'
     : t.kind === 'webhook' ? 'Link in the side panel'
     : t.kind === 'sheet_row' ? (t.spreadsheetId ? `${t.sheetTitle || 'Google Sheet'}${t.sheet ? ` · ${t.sheet}` : ''}${t.phoneCol ? ` · phone: ${t.phoneCol}` : ' · choose the phone column'}` : 'Choose the sheet →')
     : t.kind === 'template_delivered' ? `When a message is ${t.status ?? 'delivered'}`

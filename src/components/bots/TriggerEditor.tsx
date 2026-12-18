@@ -171,6 +171,22 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Hint>Starts the bot at that time (India time) for up to 500 people, one every 2 seconds. Each person starts it once a day. Only works while the bot is published and ON; a bot in test mode only reaches its test numbers. People outside the 24-hour window need the first step to be an approved template.</Hint>
         </Section>
       ) : null}
+      {t.kind === 'tag_added' || t.kind === 'tag_removed' ? (
+        <Section title="Which tag">
+          <Box value={t.tag ?? ''} placeholder="Tag name, e.g. Hot lead (leave empty for any tag)" onChangeText={(tag) => onChange({ ...t, tag })} />
+          <Hint>{`Starts when your team ${t.kind === 'tag_added' ? 'puts' : 'takes'} this tag ${t.kind === 'tag_added' ? 'on' : 'off'} a contact in WA Starbuz (the inbox, the contact page or a bulk edit). Changes made in the old panel are not seen here. Each contact starts it at most once a minute. The tag must be spelled the same as in your CRM; capital letters don’t matter.`}</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'field_changed' ? (
+        <Section title="Which field">
+          <Box value={t.field ?? ''} placeholder="Field name, e.g. lead_status (empty = any field)" onChangeText={(v) => onChange({ ...t, field: v.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_') })} />
+          <Box value={t.value ?? ''} placeholder="Only when it becomes this value, e.g. hot (empty = any value)" onChangeText={(value) => onChange({ ...t, value })} />
+          <Hint>Starts when your team changes that field on a contact in WA Starbuz. Changes made in the old panel or by a bot are not seen here.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'agent_assigned' || t.kind === 'chat_closed' ? (
+        <Section title="How it works"><Hint>{t.kind === 'agent_assigned' ? 'Starts when a chat is given to a team member in WA Starbuz.' : 'Starts when your team marks a chat as done in WA Starbuz.'} Changes made in the old panel are not seen here. Each contact starts it at most once a minute.</Hint></Section>
+      ) : null}
       {t.kind === 'date_based' ? (
         <Section title="Which date">
           <Box value={t.field ?? ''} placeholder="Field that holds the date, e.g. appointment_date" onChangeText={(v) => onChange({ ...t, field: v.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_') })} />

@@ -60,12 +60,12 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
   {
     title: 'Contact & chat',
     items: [
-      { kind: 'tag_added', label: 'Tag added', hint: 'A tag is put on the contact', Icon: Tag, color: O, soon: true },
-      { kind: 'tag_removed', label: 'Tag removed', hint: 'A tag is taken off', Icon: TagsIcon, color: O, soon: true },
-      { kind: 'field_changed', label: 'Field changed', hint: 'A contact field gets a new value', Icon: ListChecks, color: O, soon: true },
-      { kind: 'agent_assigned', label: 'Chat assigned', hint: 'The chat is given to an agent', Icon: UserCheck, color: O, soon: true },
+      { kind: 'tag_added', label: 'Tag added', hint: 'A tag is put on the contact', Icon: Tag, color: O },
+      { kind: 'tag_removed', label: 'Tag removed', hint: 'A tag is taken off', Icon: TagsIcon, color: O },
+      { kind: 'field_changed', label: 'Field changed', hint: 'A contact field gets a new value', Icon: ListChecks, color: O },
+      { kind: 'agent_assigned', label: 'Chat assigned', hint: 'The chat is given to an agent', Icon: UserCheck, color: O },
       { kind: 'chat_opened', label: 'Chat opened', hint: 'A conversation is opened', Icon: MessageSquarePlus, color: O, soon: true },
-      { kind: 'chat_closed', label: 'Chat closed', hint: 'A conversation is marked done', Icon: XCircle, color: O, soon: true },
+      { kind: 'chat_closed', label: 'Chat closed', hint: 'A conversation is marked done', Icon: XCircle, color: O },
     ],
   },
   {

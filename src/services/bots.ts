@@ -183,6 +183,8 @@ export type Trigger = {
   secret?: string;
   /** Template delivered: which report starts the bot. Date-based: field, days before/after, time of day (India). */
   status?: 'delivered' | 'read' | 'failed';
+  /** Tag added / removed: which tag (empty = any). */
+  tag?: string;
   field?: string;
   when?: 'before' | 'on' | 'after';
   days?: number;
