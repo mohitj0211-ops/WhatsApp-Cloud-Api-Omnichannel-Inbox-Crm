@@ -8,6 +8,7 @@
  *   edit is saved as a new segment).
  * - All contacts: add conditions to narrow it, or leave it empty.
  */
+import { toast } from '@/lib/toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, Layers, Plus, RotateCcw, Save, Search, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
@@ -121,7 +122,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
       setNewName('');
       setSegId(s.id);
       setLoadedFor(s.id);
-      showAlert(t('segments.saved'), undefined, 'success');
+      toast(t('segments.saved'));
     } catch (e) {
       showAlert(t('segBuilder.saveFailed'), describeCrmError(e));
     } finally {
@@ -304,7 +305,7 @@ function SegmentSelect({ value, onPick, open, setOpen, onNew }: { value?: Seg; o
           <Layers size={18} color={colors.primary} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="micro" tone="faint" style={{ }}>
+          <Text variant="micro" tone="faint">
             {t('aud.segment')}
           </Text>
           <Text variant="bodyStrong" numberOfLines={1} tone={value ? 'default' : 'muted'}>

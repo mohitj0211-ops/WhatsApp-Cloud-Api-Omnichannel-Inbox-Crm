@@ -807,7 +807,7 @@ function NewCampaign() {
           style={({ pressed }) => [styles.tile, !desktop && styles.tilePhone, { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md }]}
         >
           <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-            <Text variant="micro" tone="faint" style={{ }}>
+            <Text variant="micro" tone="faint">
               {x.label}
             </Text>
             <Text variant="h3" numberOfLines={2}>
@@ -840,7 +840,7 @@ function NewCampaign() {
         >
           <View style={[styles.sumIcon, { backgroundColor: colors.primarySoft }]}>{r.icon}</View>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text variant="micro" tone="faint" style={{ }}>
+            <Text variant="micro" tone="faint">
               {r.label}
             </Text>
             <Text variant="body" numberOfLines={2} style={{ fontWeight: '600' }}>
@@ -1369,7 +1369,7 @@ function NewCampaign() {
             <Card style={{ flex: 1, minWidth: 0, gap: 16, padding: 24 }}>{content}</Card>
             {cur.key === 'message' || cur.key === 'review' ? (
               <View style={[styles.side, Platform.OS === 'web' ? ({ position: 'sticky', top: 12 } as object) : null]}>
-                <Text variant="micro" tone="faint" style={{ }}>
+                <Text variant="micro" tone="faint">
                   {t('wiz.livePreview')}
                 </Text>
                 {previewCard}

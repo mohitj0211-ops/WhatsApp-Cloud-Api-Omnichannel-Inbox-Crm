@@ -2,6 +2,7 @@
  * The tabs of a channel's page: Overview, Profile (WhatsApp), Wallet, Activity
  * and Settings. Templates reuse `TemplateLibrary`.
  */
+import { toast } from '@/lib/toast';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
 import { ArrowDownLeft, ArrowUpRight, Camera, Check, ExternalLink, Plug, Send, TriangleAlert, Wallet } from 'lucide-react-native';
@@ -379,7 +380,7 @@ export function ProfileTab({ channel }: { channel: Channel }) {
         ...(form.vertical ? { vertical: form.vertical } : {}),
       });
       await profile.refetch();
-      showAlert(t('channels.profileSaved'), undefined, 'success');
+      toast(t('channels.profileSaved'));
     } catch (err) {
       fail(t('common.couldNotSave'))(err);
     } finally {

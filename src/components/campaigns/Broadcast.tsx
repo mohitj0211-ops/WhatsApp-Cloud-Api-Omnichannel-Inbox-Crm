@@ -3,6 +3,7 @@
  * page. Same look and wording as other campaigns: status, delivery numbers,
  * message, link clicks and replies.
  */
+import { toast } from '@/lib/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { CalendarClock, CheckCheck, Copy, Eye, FilePen, FileText, Megaphone, MessageCircleReply, Radio, Send, Trash2, Users, XCircle } from 'lucide-react-native';
@@ -172,7 +173,7 @@ function Stat({ label, value, pct, color }: { label: string; value: number; pct?
   const { colors, radius } = useTheme();
   return (
     <View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.md }]}>
-      <Text variant="micro" tone="faint" style={{ }}>
+      <Text variant="micro" tone="faint">
         {label}
       </Text>
       <Text style={{ fontSize: 24, fontWeight: '900', color }}>{value.toLocaleString()}</Text>
@@ -298,7 +299,7 @@ export function BroadcastView({ id }: { id: string }) {
     try {
       await cancelBroadcast(channelId, id);
       void qc.invalidateQueries({ queryKey: ['broadcasts'] });
-      showAlert(t('bc.cancelledDone'));
+      toast(t('bc.cancelledDone'));
     } catch (e) {
       showAlert(t('camp.actionFailed'), (e as Error).message);
     }
