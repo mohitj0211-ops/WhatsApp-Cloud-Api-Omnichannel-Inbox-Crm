@@ -130,12 +130,19 @@
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console",
+    "editElsewhere": "इस तरह की जानकारी अभी यहाँ बदली नहीं जा सकती।",
     "numberCopied": "Number copied",
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "ऑप्ट-इन"
+    "optIn": "ऑप्ट-इन",
+    "noMatchSearchBody": "स्पेलिंग जाँचें, या नाम या नंबर का कुछ हिस्सा लिखें।",
+    "notFoundBody": "हो सकता है इसे हटा दिया गया हो या ट्रैश में भेज दिया गया हो।",
+    "findField": "फ़ील्ड खोजें",
+    "emptyFields": "अभी नहीं भरे गए ({{count}})",
+    "hideEmpty": "छिपाएँ",
+    "showEmpty": "{{count}} खाली फ़ील्ड दिखाएँ",
+    "noFieldMatch": "\"{{query}}\" नाम का कोई फ़ील्ड नहीं है।"
   },
   "filter": {
     "title": "संपर्क फ़िल्टर",
@@ -543,7 +550,8 @@
       "unassigned": "किसी को नहीं सौंपे",
       "needs": "Needs reply",
       "closed": "बंद",
-      "broadcasts": "ब्रॉडकास्ट"
+      "broadcasts": "ब्रॉडकास्ट",
+      "tagmango": "TagMango"
     },
     "empty": "अभी कोई चैट नहीं",
     "emptyBody": "नई WhatsApp बातचीत आते ही यहाँ दिखेगी।",
@@ -826,7 +834,9 @@
     "channels": "चैनल",
     "filterByChannels": "चैनल से फ़िल्टर करें",
     "loadingPeriod": "इस अवधि की चैट लोड हो रही हैं…",
-    "startChatHint": "चैट खुल जाएगी। 24 घंटे की विंडो बंद हो तो बात शुरू करने के लिए टेम्पलेट भेजें।"
+    "startChatHint": "चैट खुल जाएगी। 24 घंटे की विंडो बंद हो तो बात शुरू करने के लिए टेम्पलेट भेजें।",
+    "markDoneHint": "\"जवाब बाकी\" से हट जाती है और जिसके पास थी उससे छूट जाती है। चैट खुली रहती है।",
+    "closeChatHint": "बातचीत खत्म करके इसे बंद चैट में भेज देता है।"
   },
   "quick": {
     "title": "क्विक रिप्लाई",
@@ -956,7 +966,7 @@
     "sending": "कैंपेन शुरू हो रहा है",
     "savedNotSent": "सहेजा गया, पर शुरू नहीं हुआ",
     "createFailed": "कैंपेन नहीं बन सका",
-    "webhookUnset": "इस WhatsApp चैनल पर वेबहुक सेट नहीं है, इसलिए डिलीवरी रिपोर्ट ट्रैक नहीं हो सकती। CPaaS में चैनल का वेबहुक सेट करें, फिर दोबारा भेजें।",
+    "webhookUnset": "इस WhatsApp नंबर के लिए डिलीवरी रिपोर्ट अभी चालू नहीं है, इसलिए इस कैंपेन को ट्रैक नहीं किया जा सकता। अपनी WA Starbuz टीम से इसे चालू करवाएँ, फिर दोबारा भेजें।",
     "actionFailed": "यह नहीं हो सका",
     "notFound": "कैंपेन नहीं मिला",
     "created": "बनाया गया",
@@ -1007,7 +1017,7 @@
     "allIncomplete": "सभी छूट गए: किसी भी प्राप्तकर्ता के लिए एक वेरिएबल का मान नहीं है। वेरिएबल मैपिंग जाँचें।",
     "retargetMsgHint": "मूल संदेश पहले से भरा है। कुछ अलग भेजने के लिए दूसरा टेम्पलेट चुनें।",
     "needChannel": "Connect a WhatsApp channel",
-    "needChannelBody": "Campaigns are sent from a WhatsApp Business API channel. Connect one in Channels to start.",
+    "needChannelBody": "कैंपेन आपके WhatsApp बिज़नेस नंबर से भेजे जाते हैं। नंबर जुड़ते ही वह चैनल में दिखेगा और आप उससे भेज सकेंगे।",
     "upTo_one": "Up to {{count}} recipient",
     "upTo_other": "Up to {{count}} recipients",
     "upToNote": "Contacts without a WhatsApp number, repeated numbers and anyone missing a value used in the message are skipped.",
@@ -1241,7 +1251,7 @@
     "provider": "प्रदाता",
     "speed": "कैंपेन की गति",
     "speedValue": "{{count}} संदेश प्रति सेकंड",
-    "emptyManaged": "No channels yet. WhatsApp numbers are connected from your CPaaS console; they appear here to manage once connected.",
+    "emptyManaged": "इस अकाउंट से अभी कोई WhatsApp नंबर नहीं जुड़ा है। जब आपकी WA Starbuz टीम आपका नंबर जोड़ देगी, वह यहाँ दिखेगा।",
     "checkHealth": "Check number health",
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
@@ -1279,7 +1289,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "इस अकाउंट के लिए फ़ोन अलर्ट अभी चालू नहीं हैं।",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1287,7 +1297,7 @@
     "registeredBody": "नए संदेश इस डिवाइस पर आएंगे।",
     "failed": "रजिस्टर नहीं हो सका",
     "needPermission": "पहले नोटिफ़िकेशन की अनुमति दें, फिर दोबारा कोशिश करें।",
-    "noToken": "इस डिवाइस को पुश टोकन नहीं मिला। पुश के लिए Firebase के साथ इंस्टॉल किया गया ऐप चाहिए (Expo Go या सिम्युलेटर नहीं)।",
+    "noToken": "इस डिवाइस पर अलर्ट सेट नहीं हो पाए। अपने फ़ोन पर इंस्टॉल किया हुआ WA Starbuz ऐप खोलें (टेस्ट वर्ज़न नहीं) और फिर से कोशिश करें।",
     "registerAgain": "फिर से रजिस्टर करें",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },

@@ -130,12 +130,19 @@
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console",
+    "editElsewhere": "ఈ రకమైన విలువను ఇంకా ఇక్కడ మార్చలేరు.",
     "numberCopied": "Number copied",
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "Opt-in"
+    "optIn": "Opt-in",
+    "noMatchSearchBody": "అక్షరక్రమం సరిచూడండి, లేదా పేరు లేదా నంబర్‌లో కొంత భాగం టైప్ చేయండి.",
+    "notFoundBody": "ఇది తొలగించబడి ఉండవచ్చు లేదా ట్రాష్‌కు తరలించబడి ఉండవచ్చు.",
+    "findField": "ఫీల్డ్ వెతకండి",
+    "emptyFields": "ఇంకా నింపలేదు ({{count}})",
+    "hideEmpty": "దాచు",
+    "showEmpty": "{{count}} ఖాళీ ఫీల్డ్‌లు చూపించు",
+    "noFieldMatch": "\"{{query}}\" పేరుతో ఫీల్డ్ లేదు."
   },
   "filter": {
     "title": "కాంటాక్ట్‌లు ఫిల్టర్",
@@ -543,7 +550,8 @@
       "unassigned": "కేటాయించనివి",
       "needs": "Needs reply",
       "closed": "Closed",
-      "broadcasts": "Broadcasts"
+      "broadcasts": "Broadcasts",
+      "tagmango": "TagMango"
     },
     "empty": "ఇంకా చాట్‌లు లేవు",
     "emptyBody": "కొత్త WhatsApp సంభాషణలు రాగానే ఇక్కడ కనిపిస్తాయి.",
@@ -826,7 +834,9 @@
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
     "loadingPeriod": "Loading chats from this period…",
-    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
+    "markDoneHint": "\"జవాబు కావాలి\" నుంచి తీసివేసి, ఎవరి దగ్గర ఉందో వారి నుంచి విడుదల చేస్తుంది. చాట్ తెరిచే ఉంటుంది.",
+    "closeChatHint": "సంభాషణను ముగించి మూసిన చాట్‌లకు తరలిస్తుంది."
   },
   "quick": {
     "title": "క్విక్ రిప్లైలు",
@@ -956,7 +966,7 @@
     "sending": "క్యాంపెయిన్ మొదలవుతోంది",
     "savedNotSent": "సేవ్ అయింది, కానీ మొదలవలేదు",
     "createFailed": "క్యాంపెయిన్ సృష్టించలేకపోయాం",
-    "webhookUnset": "ఈ WhatsApp ఛానెల్‌కు వెబ్‌హుక్ సెట్ చేయలేదు, కాబట్టి డెలివరీ నివేదికలు ట్రాక్ కావు. CPaaS లో ఛానెల్ వెబ్‌హుక్ సెట్ చేసి, మళ్లీ పంపండి.",
+    "webhookUnset": "ఈ WhatsApp నంబర్‌కు డెలివరీ రిపోర్ట్‌లు ఇంకా ఆన్ కాలేదు, కాబట్టి ఈ క్యాంపెయిన్‌ను ట్రాక్ చేయలేం. మీ WA Starbuz టీమ్‌ను ఆన్ చేయమని అడిగి, మళ్లీ పంపండి.",
     "actionFailed": "అది పని చేయలేదు",
     "notFound": "క్యాంపెయిన్ కనబడలేదు",
     "created": "సృష్టించబడింది",
@@ -1007,7 +1017,7 @@
     "allIncomplete": "అందరినీ వదిలేశాం: ఏ గ్రహీతకూ ఒక వేరియబుల్‌కు విలువ లేదు. వేరియబుల్ మ్యాపింగ్ చూడండి.",
     "retargetMsgHint": "అసలు సందేశం ముందే నింపబడింది. వేరేది పంపడానికి మరో టెంప్లేట్ ఎంచుకోండి.",
     "needChannel": "Connect a WhatsApp channel",
-    "needChannelBody": "Campaigns are sent from a WhatsApp Business API channel. Connect one in Channels to start.",
+    "needChannelBody": "క్యాంపెయిన్‌లు మీ WhatsApp బిజినెస్ నంబర్ నుంచి వెళ్తాయి. నంబర్ కనెక్ట్ అయిన వెంటనే అది ఛానెల్స్‌లో కనిపిస్తుంది, దాని నుంచి పంపవచ్చు.",
     "upTo_one": "Up to {{count}} recipient",
     "upTo_other": "Up to {{count}} recipients",
     "upToNote": "Contacts without a WhatsApp number, repeated numbers and anyone missing a value used in the message are skipped.",
@@ -1241,7 +1251,7 @@
     "provider": "ప్రొవైడర్",
     "speed": "క్యాంపెయిన్ వేగం",
     "speedValue": "సెకనుకు {{count}} సందేశాలు",
-    "emptyManaged": "No channels yet. WhatsApp numbers are connected from your CPaaS console; they appear here to manage once connected.",
+    "emptyManaged": "ఈ ఖాతాకు ఇంకా ఏ WhatsApp నంబర్ కనెక్ట్ కాలేదు. మీ WA Starbuz టీమ్ నంబర్‌ను కనెక్ట్ చేశాక ఇక్కడ కనిపిస్తుంది.",
     "checkHealth": "Check number health",
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
@@ -1279,7 +1289,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "ఈ ఖాతాకు ఫోన్ అలర్ట్‌లు ఇంకా ఆన్ కాలేదు.",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1287,7 +1297,7 @@
     "registeredBody": "కొత్త సందేశాలు ఈ పరికరానికి వస్తాయి.",
     "failed": "నమోదు కాలేదు",
     "needPermission": "ముందు నోటిఫికేషన్‌లను అనుమతించి, మళ్లీ ప్రయత్నించండి.",
-    "noToken": "ఈ పరికరానికి పుష్ టోకెన్ రాలేదు. పుష్‌కు Firebaseతో ఇన్‌స్టాల్ చేసిన యాప్ కావాలి (Expo Go లేదా సిమ్యులేటర్ కాదు).",
+    "noToken": "ఈ పరికరంలో అలర్ట్‌లు సెట్ చేయలేకపోయాం. మీ ఫోన్‌లో ఇన్‌స్టాల్ చేసిన WA Starbuz యాప్‌ను (టెస్ట్ వెర్షన్ కాదు) తెరిచి మళ్లీ ప్రయత్నించండి.",
     "registerAgain": "మళ్లీ నమోదు చేయి",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },

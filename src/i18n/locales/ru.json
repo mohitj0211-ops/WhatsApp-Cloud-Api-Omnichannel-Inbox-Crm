@@ -130,12 +130,19 @@
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console",
+    "editElsewhere": "Такое значение пока нельзя изменить здесь.",
     "numberCopied": "Number copied",
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "Opt-in"
+    "optIn": "Opt-in",
+    "noMatchSearchBody": "Проверьте написание или введите часть имени или номера.",
+    "notFoundBody": "Возможно, его удалили или переместили в корзину.",
+    "findField": "Найти поле",
+    "emptyFields": "Ещё не заполнены ({{count}})",
+    "hideEmpty": "Скрыть",
+    "showEmpty": "Показать пустые поля: {{count}}",
+    "noFieldMatch": "Нет поля с названием «{{query}}»."
   },
   "filter": {
     "title": "Фильтр контактов",
@@ -543,7 +550,8 @@
       "unassigned": "Без ответственного",
       "needs": "Needs reply",
       "closed": "Closed",
-      "broadcasts": "Broadcasts"
+      "broadcasts": "Broadcasts",
+      "tagmango": "TagMango"
     },
     "empty": "Чатов пока нет",
     "emptyBody": "Новые переписки в WhatsApp появятся здесь по мере поступления.",
@@ -826,7 +834,9 @@
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
     "loadingPeriod": "Loading chats from this period…",
-    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
+    "markDoneHint": "Убирает чат из «Ждут ответа» и снимает его с сотрудника. Чат остаётся открытым.",
+    "closeChatHint": "Завершает разговор и переносит его в закрытые чаты."
   },
   "quick": {
     "title": "Быстрые ответы",
@@ -956,7 +966,7 @@
     "sending": "Кампания запускается",
     "savedNotSent": "Сохранено, но не запущено",
     "createFailed": "Не удалось создать кампанию",
-    "webhookUnset": "Для этого канала WhatsApp не задан вебхук, поэтому отчёты о доставке недоступны. Задайте вебхук канала в CPaaS и отправьте снова.",
+    "webhookUnset": "Отчёты о доставке для этого номера WhatsApp ещё не включены, поэтому отследить рассылку нельзя. Попросите команду WA Starbuz включить их и отправьте снова.",
     "actionFailed": "Не получилось",
     "notFound": "Кампания не найдена",
     "created": "Создана",
@@ -1007,7 +1017,7 @@
     "allIncomplete": "Исключены все: ни у одного получателя нет значения для переменной. Проверьте сопоставление переменных.",
     "retargetMsgHint": "Заполнено исходным сообщением. Выберите другой шаблон, чтобы отправить что-то другое.",
     "needChannel": "Connect a WhatsApp channel",
-    "needChannelBody": "Campaigns are sent from a WhatsApp Business API channel. Connect one in Channels to start.",
+    "needChannelBody": "Рассылки отправляются с вашего номера WhatsApp Business. Когда номер подключат, он появится в разделе «Каналы», и с него можно будет отправлять.",
     "upTo_one": "Up to {{count}} recipient",
     "upTo_other": "Up to {{count}} recipients",
     "upToNote": "Contacts without a WhatsApp number, repeated numbers and anyone missing a value used in the message are skipped.",
@@ -1241,7 +1251,7 @@
     "provider": "Провайдер",
     "speed": "Скорость рассылки",
     "speedValue": "Сообщений в секунду: {{count}}",
-    "emptyManaged": "No channels yet. WhatsApp numbers are connected from your CPaaS console; they appear here to manage once connected.",
+    "emptyManaged": "К этому аккаунту ещё не подключён номер WhatsApp. Когда команда WA Starbuz подключит ваш номер, он появится здесь.",
     "checkHealth": "Check number health",
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
@@ -1279,7 +1289,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "Уведомления на телефон для этого аккаунта ещё не включены.",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1287,7 +1297,7 @@
     "registeredBody": "Новые сообщения будут приходить на это устройство.",
     "failed": "Не удалось зарегистрировать",
     "needPermission": "Сначала разрешите уведомления, затем попробуйте снова.",
-    "noToken": "Устройство не получило push-токен. Для push нужно установленное приложение (не Expo Go и не симулятор) с настроенным Firebase.",
+    "noToken": "Не удалось настроить уведомления на этом устройстве. Откройте установленное приложение WA Starbuz на телефоне (не тестовую версию) и попробуйте снова.",
     "registerAgain": "Зарегистрировать снова",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },

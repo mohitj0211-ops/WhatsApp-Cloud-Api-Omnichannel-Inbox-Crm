@@ -130,12 +130,19 @@
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console",
+    "editElsewhere": "Jenis nilai ini belum bisa diubah di sini.",
     "numberCopied": "Number copied",
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "Opt-in"
+    "optIn": "Opt-in",
+    "noMatchSearchBody": "Periksa ejaannya, atau ketik sebagian nama atau nomor.",
+    "notFoundBody": "Mungkin sudah dihapus atau dipindahkan ke tempat sampah.",
+    "findField": "Cari kolom",
+    "emptyFields": "Belum diisi ({{count}})",
+    "hideEmpty": "Sembunyikan",
+    "showEmpty": "Tampilkan {{count}} kolom kosong",
+    "noFieldMatch": "Tidak ada kolom bernama \"{{query}}\"."
   },
   "filter": {
     "title": "Filter kontak",
@@ -543,7 +550,8 @@
       "unassigned": "Belum ditugaskan",
       "needs": "Needs reply",
       "closed": "Closed",
-      "broadcasts": "Broadcasts"
+      "broadcasts": "Broadcasts",
+      "tagmango": "TagMango"
     },
     "empty": "Belum ada chat",
     "emptyBody": "Percakapan WhatsApp baru akan muncul di sini saat masuk.",
@@ -826,7 +834,9 @@
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
     "loadingPeriod": "Loading chats from this period…",
-    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
+    "markDoneHint": "Keluar dari \"Perlu dibalas\" dan dilepas dari orang yang memegangnya. Tetap terbuka.",
+    "closeChatHint": "Mengakhiri percakapan dan memindahkannya ke Chat ditutup."
   },
   "quick": {
     "title": "Balasan cepat",
@@ -956,7 +966,7 @@
     "sending": "Kampanye dimulai",
     "savedNotSent": "Disimpan, tetapi belum dimulai",
     "createFailed": "Gagal membuat kampanye",
-    "webhookUnset": "Channel WhatsApp ini belum memiliki webhook, sehingga laporan pengiriman tidak dapat dilacak. Atur webhook channel di CPaaS, lalu kirim lagi.",
+    "webhookUnset": "Laporan pengiriman belum diaktifkan untuk nomor WhatsApp ini, jadi kampanye ini tidak bisa dilacak. Minta tim WA Starbuz Anda mengaktifkannya, lalu kirim lagi.",
     "actionFailed": "Tindakan gagal",
     "notFound": "Kampanye tidak ditemukan",
     "created": "Dibuat",
@@ -1007,7 +1017,7 @@
     "allIncomplete": "Semua tidak disertakan: ada variabel yang tidak bernilai untuk penerima mana pun. Periksa pemetaan variabel.",
     "retargetMsgHint": "Sudah diisi dengan pesan asli. Pilih template lain untuk mengirim pesan berbeda.",
     "needChannel": "Connect a WhatsApp channel",
-    "needChannelBody": "Campaigns are sent from a WhatsApp Business API channel. Connect one in Channels to start.",
+    "needChannelBody": "Kampanye dikirim dari nomor WhatsApp Business Anda. Setelah nomor terhubung, nomor akan muncul di Saluran dan Anda bisa mengirim darinya.",
     "upTo_one": "Up to {{count}} recipient",
     "upTo_other": "Up to {{count}} recipients",
     "upToNote": "Contacts without a WhatsApp number, repeated numbers and anyone missing a value used in the message are skipped.",
@@ -1241,7 +1251,7 @@
     "provider": "Penyedia",
     "speed": "Kecepatan kampanye",
     "speedValue": "{{count}} pesan per detik",
-    "emptyManaged": "No channels yet. WhatsApp numbers are connected from your CPaaS console; they appear here to manage once connected.",
+    "emptyManaged": "Belum ada nomor WhatsApp yang terhubung ke akun ini. Setelah tim WA Starbuz menghubungkan nomor Anda, nomor akan muncul di sini.",
     "checkHealth": "Check number health",
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
@@ -1279,7 +1289,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "Notifikasi ponsel belum diaktifkan untuk akun ini.",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1287,7 +1297,7 @@
     "registeredBody": "Pesan baru akan dikirim ke perangkat ini.",
     "failed": "Tidak dapat mendaftar",
     "needPermission": "Izinkan notifikasi dulu, lalu coba lagi.",
-    "noToken": "Perangkat ini tidak mendapat token push. Push memerlukan aplikasi terpasang (bukan Expo Go atau simulator) dengan Firebase.",
+    "noToken": "Notifikasi tidak bisa disiapkan di perangkat ini. Buka aplikasi WA Starbuz yang terpasang di ponsel Anda (bukan versi uji coba) lalu coba lagi.",
     "registerAgain": "Daftarkan lagi",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },

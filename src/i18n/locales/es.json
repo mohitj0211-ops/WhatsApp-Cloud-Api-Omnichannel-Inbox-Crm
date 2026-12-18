@@ -130,12 +130,19 @@
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console",
+    "editElsewhere": "Este tipo de dato todavía no se puede cambiar aquí.",
     "numberCopied": "Number copied",
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "Opt-in"
+    "optIn": "Opt-in",
+    "noMatchSearchBody": "Revisa la ortografía o escribe parte del nombre o del número.",
+    "notFoundBody": "Puede que se haya eliminado o enviado a la papelera.",
+    "findField": "Buscar un campo",
+    "emptyFields": "Sin completar ({{count}})",
+    "hideEmpty": "Ocultar",
+    "showEmpty": "Mostrar {{count}} campos vacíos",
+    "noFieldMatch": "No hay ningún campo llamado \"{{query}}\"."
   },
   "filter": {
     "title": "Filtrar contactos",
@@ -543,7 +550,8 @@
       "unassigned": "Sin asignar",
       "needs": "Needs reply",
       "closed": "Closed",
-      "broadcasts": "Broadcasts"
+      "broadcasts": "Broadcasts",
+      "tagmango": "TagMango"
     },
     "empty": "Aún no hay chats",
     "emptyBody": "Las nuevas conversaciones de WhatsApp aparecen aquí a medida que llegan.",
@@ -826,7 +834,9 @@
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
     "loadingPeriod": "Loading chats from this period…",
-    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
+    "markDoneHint": "Sale de \"Por responder\" y queda libre de quien la tenía. Sigue abierta.",
+    "closeChatHint": "Termina la conversación y la pasa a Chats cerrados."
   },
   "quick": {
     "title": "Respuestas rápidas",
@@ -956,7 +966,7 @@
     "sending": "Campaña iniciando",
     "savedNotSent": "Guardada, pero no iniciada",
     "createFailed": "No se pudo crear la campaña",
-    "webhookUnset": "Este canal de WhatsApp no tiene webhook configurado, así que no se pueden seguir los informes de entrega. Configura el webhook del canal en CPaaS y vuelve a enviar.",
+    "webhookUnset": "Los informes de entrega aún no están activados para este número de WhatsApp, así que esta campaña no se puede seguir. Pide a tu equipo de WA Starbuz que los active y vuelve a enviarla.",
     "actionFailed": "No funcionó",
     "notFound": "Campaña no encontrada",
     "created": "Creada",
@@ -1007,7 +1017,7 @@
     "allIncomplete": "Se excluyó a todos: una variable no tiene valor para ningún destinatario. Revisa la asignación de variables.",
     "retargetMsgHint": "Precompletado con el mensaje original. Elige otra plantilla para enviar algo distinto.",
     "needChannel": "Connect a WhatsApp channel",
-    "needChannelBody": "Campaigns are sent from a WhatsApp Business API channel. Connect one in Channels to start.",
+    "needChannelBody": "Las campañas salen desde tu número de WhatsApp Business. Cuando el número esté conectado, aparecerá en Canales y podrás enviar desde él.",
     "upTo_one": "Up to {{count}} recipient",
     "upTo_other": "Up to {{count}} recipients",
     "upToNote": "Contacts without a WhatsApp number, repeated numbers and anyone missing a value used in the message are skipped.",
@@ -1241,7 +1251,7 @@
     "provider": "Proveedor",
     "speed": "Velocidad de campañas",
     "speedValue": "{{count}} mensajes por segundo",
-    "emptyManaged": "No channels yet. WhatsApp numbers are connected from your CPaaS console; they appear here to manage once connected.",
+    "emptyManaged": "Todavía no hay ningún número de WhatsApp conectado a esta cuenta. Cuando tu equipo de WA Starbuz conecte tu número, aparecerá aquí.",
     "checkHealth": "Check number health",
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
@@ -1279,7 +1289,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "Las alertas en el teléfono aún no están activadas para esta cuenta.",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1287,7 +1297,7 @@
     "registeredBody": "Los mensajes nuevos llegarán a este dispositivo.",
     "failed": "No se pudo registrar",
     "needPermission": "Permite las notificaciones y vuelve a intentarlo.",
-    "noToken": "Este dispositivo no obtuvo un token push. Push necesita la app instalada (no Expo Go ni un simulador) con Firebase configurado.",
+    "noToken": "No se pudieron configurar las alertas en este dispositivo. Abre la app WA Starbuz instalada en tu teléfono (no una versión de prueba) e inténtalo de nuevo.",
     "registerAgain": "Registrar de nuevo",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },

@@ -130,12 +130,19 @@
     "sectionFields": "Fields",
     "badValue": "\"{{field}}\" doesn't look right for that field. Check the value and try again.",
     "pickDate": "Pick a date",
-    "editElsewhere": "Edited in your CPaaS console",
+    "editElsewhere": "এই ধরনের তথ্য এখনও এখানে বদলানো যায় না।",
     "numberCopied": "Number copied",
     "openChat": "Open WhatsApp chat",
     "segmentsLabel": "Segments",
     "allContacts": "All contacts",
-    "optIn": "Opt-in"
+    "optIn": "Opt-in",
+    "noMatchSearchBody": "বানান দেখে নিন, বা নাম বা নম্বরের কিছু অংশ লিখুন।",
+    "notFoundBody": "হয়তো এটি মুছে ফেলা হয়েছে বা ট্র্যাশে সরানো হয়েছে।",
+    "findField": "ফিল্ড খুঁজুন",
+    "emptyFields": "এখনও পূরণ হয়নি ({{count}})",
+    "hideEmpty": "লুকান",
+    "showEmpty": "{{count}}টি খালি ফিল্ড দেখান",
+    "noFieldMatch": "\"{{query}}\" নামে কোনো ফিল্ড নেই।"
   },
   "filter": {
     "title": "কন্টাক্ট ফিল্টার করুন",
@@ -543,7 +550,8 @@
       "unassigned": "কাউকে দেওয়া হয়নি",
       "needs": "Needs reply",
       "closed": "Closed",
-      "broadcasts": "Broadcasts"
+      "broadcasts": "Broadcasts",
+      "tagmango": "TagMango"
     },
     "empty": "এখনও কোনো চ্যাট নেই",
     "emptyBody": "নতুন WhatsApp কথোপকথন আসার সাথে সাথে এখানে দেখা যাবে।",
@@ -826,7 +834,9 @@
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
     "loadingPeriod": "Loading chats from this period…",
-    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
+    "markDoneHint": "\"উত্তর বাকি\" থেকে সরে যায় এবং যার কাছে ছিল তার থেকে মুক্ত হয়। চ্যাট খোলা থাকে।",
+    "closeChatHint": "কথোপকথন শেষ করে এটিকে বন্ধ চ্যাটে সরিয়ে দেয়।"
   },
   "quick": {
     "title": "দ্রুত উত্তর",
@@ -956,7 +966,7 @@
     "sending": "ক্যাম্পেইন শুরু হচ্ছে",
     "savedNotSent": "সেভ হয়েছে, কিন্তু শুরু হয়নি",
     "createFailed": "ক্যাম্পেইন তৈরি করা যায়নি",
-    "webhookUnset": "এই WhatsApp চ্যানেলে কোনো webhook সেট নেই, তাই ডেলিভারি রিপোর্ট ট্র্যাক করা যাবে না। CPaaS-এ চ্যানেলের webhook সেট করুন, তারপর আবার পাঠান।",
+    "webhookUnset": "এই WhatsApp নম্বরের জন্য ডেলিভারি রিপোর্ট এখনও চালু হয়নি, তাই এই ক্যাম্পেন ট্র্যাক করা যাবে না। আপনার WA Starbuz টিমকে চালু করতে বলুন, তারপর আবার পাঠান।",
     "actionFailed": "এটি কাজ করেনি",
     "notFound": "ক্যাম্পেইন পাওয়া যায়নি",
     "created": "তৈরি হয়েছে",
@@ -1007,7 +1017,7 @@
     "allIncomplete": "সবাই বাদ পড়েছে: কোনো প্রাপকের জন্য একটি ভেরিয়েবলের মান নেই। ভেরিয়েবল ম্যাপিং দেখুন।",
     "retargetMsgHint": "মূল মেসেজ দিয়ে আগে থেকে পূরণ করা। ভিন্ন কিছু পাঠাতে অন্য টেমপ্লেট বেছে নিন।",
     "needChannel": "Connect a WhatsApp channel",
-    "needChannelBody": "Campaigns are sent from a WhatsApp Business API channel. Connect one in Channels to start.",
+    "needChannelBody": "ক্যাম্পেন আপনার WhatsApp বিজনেস নম্বর থেকে যায়। নম্বর যুক্ত হলে সেটি চ্যানেলে দেখা যাবে এবং আপনি সেখান থেকে পাঠাতে পারবেন।",
     "upTo_one": "Up to {{count}} recipient",
     "upTo_other": "Up to {{count}} recipients",
     "upToNote": "Contacts without a WhatsApp number, repeated numbers and anyone missing a value used in the message are skipped.",
@@ -1241,7 +1251,7 @@
     "provider": "প্রদানকারী",
     "speed": "ক্যাম্পেইনের গতি",
     "speedValue": "প্রতি সেকেন্ডে {{count}}টি বার্তা",
-    "emptyManaged": "No channels yet. WhatsApp numbers are connected from your CPaaS console; they appear here to manage once connected.",
+    "emptyManaged": "এই অ্যাকাউন্টে এখনও কোনো WhatsApp নম্বর যুক্ত হয়নি। আপনার WA Starbuz টিম নম্বর যুক্ত করলে এখানে দেখা যাবে।",
     "checkHealth": "Check number health",
     "checkAgain": "Check again",
     "healthHint": "Quality rating, daily limit and name status, fetched live from Meta.",
@@ -1279,7 +1289,7 @@
     "allow": "Allow notifications",
     "newMessages": "New WhatsApp messages",
     "newMessagesBody": "When a contact writes on a connected WhatsApp channel, the assigned member's devices are notified.",
-    "notConfigured": "Push is not configured on this workspace yet.",
+    "notConfigured": "এই অ্যাকাউন্টের জন্য ফোন অ্যালার্ট এখনও চালু হয়নি।",
     "thisDevice": "This device",
     "seen": "seen {{date}}",
     "register": "Register this device",
@@ -1287,7 +1297,7 @@
     "registeredBody": "নতুন বার্তা এই ডিভাইসে আসবে।",
     "failed": "নিবন্ধন করা যায়নি",
     "needPermission": "আগে নোটিফিকেশনের অনুমতি দিন, তারপর আবার চেষ্টা করুন।",
-    "noToken": "এই ডিভাইস পুশ টোকেন পায়নি। পুশের জন্য Firebase সহ ইনস্টল করা অ্যাপ দরকার (Expo Go বা সিমুলেটর নয়)।",
+    "noToken": "এই ডিভাইসে অ্যালার্ট সেট করা যায়নি। আপনার ফোনে ইনস্টল করা WA Starbuz অ্যাপ খুলুন (টেস্ট ভার্সন নয়) এবং আবার চেষ্টা করুন।",
     "registerAgain": "আবার নিবন্ধন করুন",
     "noDevices": "No phone or browser is registered for your messages yet. Tap \"Register this device\" below."
   },
