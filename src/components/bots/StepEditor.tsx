@@ -11,6 +11,7 @@ import type { ActionItem, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHead
 import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { crm } from '@/services/crm/client';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
 import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
@@ -587,16 +588,42 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
   const [nums, setNums] = useState(a.kind === 'notify' ? a.to.join(', ') : '');
   if (a.kind === 'tag') {
     const known = (tags.data ?? []).map((t) => t.name).filter((n) => !a.tags.includes(n));
+    // Keep each tag's id next to its name, so the bot changes exactly this tag (no look-alike duplicates).
+    const idsFor = (names: string[], extra?: Record<string, string>) => {
+      const out: Record<string, string> = {};
+      for (const n of names) {
+        const hit = (tags.data ?? []).find((t) => t.name.trim().toLowerCase() === n.trim().toLowerCase());
+        const id = extra?.[n] ?? hit?.id ?? a.tagIds?.[n];
+        if (id) out[n] = id;
+      }
+      return out;
+    };
+    const setTags = (names: string[], extra?: Record<string, string>) => onChange({ ...a, tags: names, tagIds: idsFor(names, extra) });
+    const addTyped = async () => {
+      const t = tagText.trim();
+      setTagText('');
+      if (!t || a.tags.includes(t)) return;
+      const hit = (tags.data ?? []).find((x) => x.name.trim().toLowerCase() === t.toLowerCase());
+      if (hit || a.op === 'remove') return setTags([...a.tags, hit?.name ?? t]);
+      try {
+        const made = (await crm().contactTags.create({ name: t, color: '#16A34A' })) as { id?: string; _id?: string };
+        void tags.refetch();
+        const id = made.id ?? made._id;
+        setTags([...a.tags, t], id ? { [t]: id } : undefined);
+      } catch {
+        setTags([...a.tags, t]);
+      }
+    };
     return (
       <>
         <Chips value={a.op} options={[['add', 'Add'], ['remove', 'Remove']]} onChange={(op) => onChange({ ...a, op: op as 'add' | 'remove' })} />
-        <View style={styles.wrap}>{a.tags.map((t) => <Pill key={t} on label={`${t} ✕`} onPress={() => onChange({ ...a, tags: a.tags.filter((x) => x !== t) })} />)}</View>
+        <View style={styles.wrap}>{a.tags.map((t) => <Pill key={t} on label={`${t} ✕`} onPress={() => setTags(a.tags.filter((x) => x !== t))} />)}</View>
         <Row>
-          <Box value={tagText} placeholder="Tag name" style={{ flex: 1 }} onChangeText={setTagText} />
-          <SmallBtn label="Add" onPress={() => { const t = tagText.trim(); if (t && !a.tags.includes(t)) onChange({ ...a, tags: [...a.tags, t] }); setTagText(''); }} />
+          <Box value={tagText} placeholder={a.op === 'add' ? 'Tag name (new or existing)' : 'Tag name'} style={{ flex: 1 }} onChangeText={setTagText} />
+          <SmallBtn label="Add" onPress={() => void addTyped()} />
         </Row>
-        {known.length ? <View style={styles.wrap}>{known.slice(0, 15).map((t) => <Pill key={t} label={t} onPress={() => onChange({ ...a, tags: [...a.tags, t] })} />)}</View> : null}
-        <Hint>{a.op === 'add' ? 'A new tag name is created in the CRM.' : 'Removes these tags from the contact’s chat.'} Applied by the dashboard within a minute while someone has it open.</Hint>
+        {known.length ? <View style={styles.wrap}>{known.slice(0, 15).map((t) => <Pill key={t} label={t} onPress={() => setTags([...a.tags, t])} />)}</View> : null}
+        <Hint>{a.op === 'add' ? 'Adds these tags to the contact. A new name is created as a tag right away.' : 'Takes these tags off the contact.'} Saved to the CRM straight away.</Hint>
       </>
     );
   }

@@ -99,7 +99,7 @@ export type ActionItem =
   | { id: string; kind: 'ai_extract'; fields: string[]; source?: string }
   | { id: string; kind: 'stay'; minutes?: number }
   | { id: string; kind: 'notify'; to: string[]; text: string }
-  | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[] }
+  | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[]; tagIds?: Record<string, string> }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
   | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string }
   | { id: string; kind: 'close' };
