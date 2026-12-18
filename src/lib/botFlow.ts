@@ -73,6 +73,7 @@ export function outputsOf(s: Step): Out[] {
       return [
         { key: 'next', label: 'Then', next: s.next, tone: 'main' },
         ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+        ...s.items.flatMap((a) => (a.kind === 'human' && a.timeoutMin ? [{ key: `h:${a.id}`, label: `Team didn't reply in ${fmtMinutes(a.timeoutMin)}`, next: a.timeoutNext ?? null, tone: 'warn' as const }] : [])),
       ];
     case 'delay':
       return [{ key: 'next', label: s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
@@ -96,6 +97,7 @@ export function setOut(s: Step, key: string, to: string | null): Step {
   } else if (k === 'g' && c.type === 'condition') c.groups = c.groups.map((g) => (g.id === id ? { ...g, next: to } : g));
   else if (k === 'b' && c.type === 'split') c.branches = c.branches.map((b) => (b.id === id ? { ...b, next: to } : b));
   else if (k === 'target' && c.type === 'goto') c.target = to;
+  else if (k === 'h' && c.type === 'action') c.items = c.items.map((a) => (a.id === id && a.kind === 'human' ? { ...a, timeoutNext: to } : a));
   else (c as Record<string, unknown>)[k] = to;
   return c;
 }
@@ -269,6 +271,9 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if ((a.kind === 'set_field' || a.kind === 'clear_field') && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a field.` });
         if (a.kind === 'tag' && !a.tags.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one tag.` });
         if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
+        if (a.kind === 'start_bot' && !a.bot) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which bot to start.` });
+        if (a.kind === 'math' && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to change.` });
+        if (a.kind === 'human' && a.timeoutMin && !a.timeoutNext) out.push({ step: s.id, level: 'warn', text: `“${nm}”: pick the step to run when the team doesn't reply in time.` });
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
         if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
         if (a.kind === 'crm_field') missing(s.id, nm, a.key);
@@ -713,6 +718,8 @@ export function actionSummary(a: ActionItem): string {
     case 'crm_field': return `CRM ${a.key || 'field'} = “${a.value}”`;
     case 'assign': return `Assign to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Close the chat';
+    case 'start_bot': return `Start bot “${a.botName || 'choose one'}”`;
+    case 'math': return `${({ add: 'Add', subtract: 'Subtract', multiply: 'Multiply', divide: 'Divide', set: 'Set' } as Record<string, string>)[a.op]} ${a.value} ${a.op === 'set' ? 'as' : a.op === 'add' ? 'to' : a.op === 'subtract' ? 'from' : 'on'} ${a.key || 'field'}`;
     case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
     case 'optout': return 'Opt the contact out';
     case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} ${a.sheetTitle || 'Google Sheet'}${a.sheet ? ` · ${a.sheet}` : ''}`;

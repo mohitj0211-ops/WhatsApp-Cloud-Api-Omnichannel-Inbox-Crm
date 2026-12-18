@@ -49,7 +49,7 @@ export type CondGroup = { id: string; match: 'all' | 'any'; conds: Cond[]; next?
 export type ActionItem =
   | { id: string; kind: 'set_field'; key: string; value: string }
   | { id: string; kind: 'clear_field'; key: string }
-  | { id: string; kind: 'human'; hours?: number }
+  | { id: string; kind: 'human'; hours?: number; /** If nobody from the team writes within this many minutes, continue at timeoutNext. */ timeoutMin?: number; timeoutNext?: string | null }
   | { id: string; kind: 'rzp_link'; amount: string; description?: string; expiryMin?: number; saveTo?: string }
   | { id: string; kind: 'rzp_order'; amount: string; saveTo?: string }
   | { id: string; kind: 'rzp_refund'; paymentId?: string; amount?: string }
@@ -102,7 +102,9 @@ export type ActionItem =
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[]; tagIds?: Record<string, string> }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
   | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string }
-  | { id: string; kind: 'close' };
+  | { id: string; kind: 'close' }
+  | { id: string; kind: 'start_bot'; bot: string; botName?: string }
+  | { id: string; kind: 'math'; key: string; op: 'add' | 'subtract' | 'multiply' | 'divide' | 'set'; value: string };
 
 type Base = { id: string; name?: string; note?: string; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };
 export type Step =

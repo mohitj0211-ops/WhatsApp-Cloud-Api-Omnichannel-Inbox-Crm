@@ -14,7 +14,7 @@ import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { crm } from '@/services/crm/client';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { botKeys, listBots, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
@@ -52,7 +52,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       {step.type === 'message' ? <MessageEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'question' ? <QuestionEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'condition' ? <ConditionEditor step={step} fields={upstream} onChange={onChange} /> : null}
-      {step.type === 'action' ? <ActionEditor key={step.id} step={step} fields={fields} onChange={onChange} /> : null}
+      {step.type === 'action' ? <ActionEditor key={step.id} step={step} flow={flow} botId={botId ?? ''} fields={fields} onChange={onChange} /> : null}
       {step.type === 'delay' ? <DelayEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'split' ? (
         <Section title="Paths">
@@ -443,12 +443,13 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['human', 'Talk to a human'], ['webhook', 'Send to another app'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
+  ['start_bot', 'Start another bot'], ['math', 'Number maths'],
 ];
 /** The "add an action" buttons, grouped by what they are about. */
 const ACTION_SETS: [string, ActionItem['kind'][]][] = [
   ['Contact and CRM', ['tag', 'crm_field', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
   ['Team and other apps', ['notify', 'sheets', 'webhook', 'meta_event']],
-  ['Timing and text', ['typing', 'stay', 'format']],
+  ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'start_bot']],
   ['AI', ['ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
   ['Payments', ['rzp_link', 'rzp_order', 'rzp_payment', 'rzp_refund']],
 ];
@@ -477,10 +478,12 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'rzp_order': return { id, kind: k, amount: '' };
     case 'rzp_refund': return { id, kind: k, paymentId: '{{ref}}' };
     case 'rzp_payment': return { id, kind: k, paymentId: '{{ref}}' };
+    case 'start_bot': return { id, kind: k, bot: '' };
+    case 'math': return { id, kind: k, key: '', op: 'add', value: '1' };
     default: return { id, kind: 'webhook', url: '', method: 'POST' };
   }
 };
-function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'action' }>; fields: string[]; onChange: (s: Step) => void }) {
+function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<Step, { type: 'action' }>; flow: Flow; botId: string; fields: string[]; onChange: (s: Step) => void }) {
   const { colors } = useTheme();
   const set = (id: string, a: ActionItem) => onChange({ ...step, items: step.items.map((x) => (x.id === id ? a : x)) });
   const own = fields.filter((f) => !['first_name', 'name', 'number'].includes(f));
@@ -511,6 +514,17 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
             <>
               <Hint>The bot stops and stays quiet for this contact, so your team can reply in the inbox.</Hint>
               <Chips value={String(a.hours ?? 12)} options={[['1', '1 hour'], ['12', '12 hours'], ['24', '24 hours'], ['72', '3 days']]} onChange={(v) => set(a.id, { ...a, hours: Number(v) })} />
+              <Text variant="caption" tone="muted">If nobody from the team replies…</Text>
+              <Chips value={a.timeoutMin ? String(a.timeoutMin) : 'off'} options={[['off', 'Just wait'], ['15', 'in 15 min'], ['30', 'in 30 min'], ['60', 'in 1 hour'], ['240', 'in 4 hours']]} onChange={(v) => set(a.id, { ...a, timeoutMin: v === 'off' ? undefined : Number(v), timeoutNext: v === 'off' ? null : a.timeoutNext ?? null })} />
+              {a.timeoutMin ? (
+                <>
+                  <Text variant="caption" tone="muted">…the bot continues at</Text>
+                  <View style={styles.wrap}>
+                    {Object.values(flow.steps).filter((x) => x.id !== step.id).map((x) => <Pill key={x.id} on={a.timeoutNext === x.id} label={x.name || STEP_META[x.type].label} onPress={() => set(a.id, { ...a, timeoutNext: x.id })} />)}
+                  </View>
+                  <Hint>{a.timeoutNext ? 'For example a “Sorry for the wait” message and an alert to your team.' : 'Pick the step to run (add it first, e.g. a “Sorry for the wait” message), or nothing happens.'} Your team counts as having replied when they send this person any message.</Hint>
+                </>
+              ) : null}
             </>
           ) : null}
           {a.kind === 'rzp_link' || a.kind === 'rzp_order' ? (
@@ -536,6 +550,7 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
           ) : null}
           <CrmActionEditor a={a} fields={fields} onChange={(x) => set(a.id, x)} />
           <DataActionEditor a={a} fields={fields} own={own} onChange={(x) => set(a.id, x)} />
+          <FlowActionEditor a={a} flow={flow} botId={botId} stepId={step.id} fields={fields} own={own} onChange={(x) => set(a.id, x)} />
         </Section>
       ))}
       <Section title={step.items.length ? 'Add another action' : 'Add an action'}>
@@ -552,6 +567,36 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
       </Section>
     </>
   );
+}
+
+/** Steps that change the flow itself: start another bot, number maths. */
+function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; flow: Flow; botId: string; stepId: string; fields: string[]; own: string[]; onChange: (a: ActionItem) => void }) {
+  const { channelId } = useWhatsAppConfig();
+  const bots = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: a.kind === 'start_bot' && !!channelId, staleTime: 60000 });
+  if (a.kind === 'start_bot') {
+    const others = (bots.data?.rows ?? []).filter((b) => b.id !== botId);
+    const picked = others.find((b) => b.id === a.bot);
+    return (
+      <>
+        <View style={styles.wrap}>
+          {others.map((b) => <Pill key={b.id} on={a.bot === b.id} label={`${b.name}${b.enabled ? '' : ' (Off)'}`} onPress={() => onChange({ ...a, bot: b.id, botName: b.name })} />)}
+          {bots.isLoading ? <Hint>Loading your bots…</Hint> : !others.length ? <Hint>You have no other bot on this number yet.</Hint> : null}
+        </View>
+        <Hint>{picked && !picked.enabled ? 'That bot is Off, so nothing will happen until you switch it to Test or Live. ' : ''}This bot ends here and the chosen bot starts from its first step. Good for keeping one bot per topic (menu, payments, support). Bots passing a person back and forth too quickly are stopped.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'math') {
+    return (
+      <>
+        <FieldInput value={a.key} fields={own} placeholder="Field to change, e.g. points" onChange={(key) => onChange({ ...a, key })} />
+        <Chips value={a.op} options={[['add', 'Add'], ['subtract', 'Subtract'], ['multiply', 'Multiply by'], ['divide', 'Divide by'], ['set', 'Set to']]} onChange={(op) => onChange({ ...a, op: op as typeof a.op })} />
+        <TextWithFields value={a.value} placeholder="Number, e.g. 10 or {{order_total}}" fields={fields} onChange={(value) => onChange({ ...a, value })} />
+        <Hint>{`Example: Add 10 to {{points}} each time they buy. An empty field counts as 0; the result keeps 2 decimals.`}</Hint>
+      </>
+    );
+  }
+  return null;
 }
 
 // ---------- template message ----------

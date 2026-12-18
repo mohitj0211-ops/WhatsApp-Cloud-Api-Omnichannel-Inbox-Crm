@@ -50,7 +50,7 @@ export function freshCopy(src: Step, flow: Flow): Step {
     if (Array.isArray(v)) return v.map(clear);
     if (v && typeof v === 'object') {
       const o = v as Record<string, unknown>;
-      for (const k of ['next', 'otherwise', 'failed', 'noMatch', 'noInput', 'target']) if (k in o && typeof o[k] === 'string' && !flow.steps[o[k] as string]) o[k] = null;
+      for (const k of ['next', 'otherwise', 'failed', 'noMatch', 'noInput', 'target', 'timeoutNext', 'body', 'after']) if (k in o && typeof o[k] === 'string' && !flow.steps[o[k] as string]) o[k] = null;
       for (const k of Object.keys(o)) if (typeof o[k] === 'object') o[k] = clear(o[k]);
       return o;
     }
@@ -217,7 +217,7 @@ export function duplicateBranch(flow: Flow, sid: string): { flow: Flow; first: s
     const src = flow.steps[id];
     let json = JSON.stringify(src).replace(/"id":"([a-z])[a-z0-9]+"/g, (_m, p: string) => `"id":"${uid(p)}"`);
     // Point links inside the branch at the copies.
-    json = json.replace(/"(next|otherwise|failed|noMatch|noInput|target)":"([a-z0-9_]+)"/g, (m, k: string, v: string) => (map.has(v) ? `"${k}":"${map.get(v)}"` : m));
+    json = json.replace(/"(next|otherwise|failed|noMatch|noInput|target|timeoutNext|body|after)":"([a-z0-9_]+)"/g, (m, k: string, v: string) => (map.has(v) ? `"${k}":"${map.get(v)}"` : m));
     const copy = JSON.parse(json) as Step;
     copy.id = map.get(id)!;
     copy.name = `${src.name ?? STEP_META[src.type].label} (copy)`;
