@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   halo: {
     padding: 10,
     borderRadius: 30,
-    backgroundColor: 'rgba(46,123,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     shadowColor: '#2BB38C',
     shadowOpacity: 0.45,
     shadowRadius: 24,

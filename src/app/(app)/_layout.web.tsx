@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: 'rgba(255,255,255,0.42)', paddingHorizontal: 12, marginBottom: 4, letterSpacing: 0.8 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10 },
-  sideActive: { backgroundColor: 'rgba(129,140,248,0.28)' },
+  sideActive: { backgroundColor: 'rgba(255,255,255,0.14)' },
   sideHover: { backgroundColor: 'rgba(255,255,255,0.07)' },
   footer: { padding: 10, gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.1)' },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 10 },

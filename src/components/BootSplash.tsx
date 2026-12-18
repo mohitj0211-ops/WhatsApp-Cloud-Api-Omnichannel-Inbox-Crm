@@ -33,7 +33,7 @@ export function BootSplash({ visible }: { visible: boolean }) {
   if (gone) return null;
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: fade, overflow: 'hidden' }]}>
-      <LinearGradient colors={['#020B24', '#05205A', '#0A47B8']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#05110D', '#0A2620', '#0E5A46']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
       <StarField dense />
       <View style={styles.center}>
         <Animated.View style={[styles.iconWrap, { transform: [{ scale: pop }] }]}>

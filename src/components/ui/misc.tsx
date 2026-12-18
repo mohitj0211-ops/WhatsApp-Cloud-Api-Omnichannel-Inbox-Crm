@@ -1,9 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, type ReactElement, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from './Button';
-import { GradientDisc } from './kit';
 import { Text } from './Text';
 
 export function Row({ children, style, gap = 8 }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
@@ -40,13 +39,12 @@ export function EmptyState({
   action?: string;
   onAction?: () => void;
 }) {
+  const { colors } = useTheme();
+  // A calm tile in the soft main colour; the icon takes the main colour whatever the caller passed.
+  const tinted = isValidElement(icon) ? cloneElement(icon as ReactElement<{ color?: string; size?: number }>, { color: colors.primary, size: 28 }) : icon;
   return (
     <View style={styles.empty}>
-      {icon ? (
-        <View style={{ marginBottom: 8 }}>
-          <GradientDisc size={76}>{icon}</GradientDisc>
-        </View>
-      ) : null}
+      {icon ? <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>{tinted}</View> : null}
       <Text variant="h2" center style={{ maxWidth: 360 }}>
         {title}
       </Text>
@@ -262,12 +260,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   emptyIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: 10,
   },
   loading: {
     alignItems: 'center',
