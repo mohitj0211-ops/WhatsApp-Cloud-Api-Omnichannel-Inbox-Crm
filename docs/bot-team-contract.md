@@ -193,10 +193,28 @@ the channel's bots in the meantime, no reminder goes out. Saves `cart_url`, `car
 
 Offline suite runs 1,000 contacts through a 6-step bot: ~130 ms, heap +5 MB, no new timers, every run finished.
 
-## C17. Bot folders and tags (gap study P1 #4), status: requested by builder
+## C17. Bot folders and tags (gap study P1 #4), status: done in engine (1420e4a, deployed)
 
 The Bots page groups bots into folders and shows tag chips. Please accept and return two fields:
 - `POST /legacy/channels/:cid/bots/:id { folder?: string, labels?: string[] }` — `folder` up to 40 chars ("" = no folder); `labels` up to 8, each up to 24 chars.
   Allowed even when the bot is locked (organising is not editing).
 - Include `folder` and `labels` in the bot list rows (`slim`) and keep them on duplicate/copy.
 The builder already sends these; until this is done they are not saved.
+
+Engine note (C17): `folder` is trimmed to 40 chars, `labels` de-duplicated, max 8 × 24 chars; both saved even on a locked bot (name/draft edits still get 423).
+
+## C-PROMPT. Create or change a bot from a description, status: done in engine (86b441c + 328c2d5, deployed)
+
+`POST /legacy/channels/:cid/bots/generate`
+- Request: `{ prompt, botId?, templates?: [{name, language, preview}], fields?: [name], tags?: [name], team?: [{userId, name, email}] }`. Send the channel's approved templates, CRM fields, tags and team so the draft only uses things that exist (templates are used by name only). Works in English, Hindi, Hinglish, Marathi.
+- Response 200: `{ bot: { name, draft }, summary, notes[], warnings[], repaired, changes? }`. `draft` is our saved format (triggers, steps, next/edges, `pos` kept in edit mode). **Nothing is saved** — show it as a draft; saving is the normal `POST /bots` or `POST /bots/:id { draft }`.
+- Edit mode: pass `botId` + e.g. "add a question asking city after name"; `changes = { summary, added[], removed[], changed[] }` (each `{ id, title }`).
+- `warnings[]` are plain sentences for the owner (things to connect or pick: Google Sheets, a template, a team member, an AI agent, a list to create; anything that was dropped).
+- Errors: `400 no_ai` + message "Connect an AI provider in Connections to create bots from a description." · `400 prompt_required` · `429 too_many` (40 a day per channel) · `502 ai_failed` · `422 ai_bad_answer` (the AI gave no usable bot after one repair).
+- Uses the channel's AI key saved for the AI reply step; the key never leaves the server. Takes 10–60 s: show a progress state.
+
+## AG-1. Bot step "Hand over to an AI agent", status: done (b797fe1 by agent team + 328c2d5)
+
+- Action item `{ kind: "agent", agentId, agentName }` — put it as the last item of its step. The bot run ends "Passed to an AI agent" and the agent takes the chat.
+- When the agent hands back to the **same** bot (agent skill "start a bot"), the bot continues at that step's `next` (within 7 days); empty `next` = bot ends. Handing to a different bot starts that bot from its start.
+- Builder: a picker of the channel's AI agents (`GET /legacy/channels/:cid/agents`), and a hint "When the agent is done, the bot continues from the next step".
