@@ -9,13 +9,13 @@ import type { ActionItem, Choice, Cond, Flow, MessageItem, Step, StepType, Trigg
 export const uid = (p = 'x') => `${p}${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
 
 export const STEP_META: Record<StepType, { label: string; color: string; hint: string }> = {
-  message: { label: 'Send message', color: '#0050C8', hint: 'Text, buttons, list, image, video, file or link' },
-  question: { label: 'Ask a question', color: '#7C3AED', hint: 'Wait for an answer and save it' },
-  condition: { label: 'Condition', color: '#0D9488', hint: 'Go different ways by what you know' },
-  action: { label: 'Action', color: '#D97706', hint: 'CRM fields and tags, Google Sheets, webhooks, team alerts and more' },
+  message: { label: 'Send message', color: '#0B7A5E', hint: 'Text, buttons, list, image, video, file or link' },
+  question: { label: 'Ask a question', color: '#6B4FC8', hint: 'Wait for an answer and save it' },
+  condition: { label: 'Condition', color: '#1B7F8C', hint: 'Go different ways by what you know' },
+  action: { label: 'Action', color: '#C2620A', hint: 'CRM fields and tags, Google Sheets, other apps, team alerts and more' },
   delay: { label: 'Wait', color: '#64748B', hint: 'Pause, then continue' },
-  split: { label: 'A/B split', color: '#DB2777', hint: 'Send people down random paths' },
-  goto: { label: 'Go to step', color: '#475569', hint: 'Jump to another step' },
+  split: { label: 'A/B split', color: '#B8437A', hint: 'Send people down random paths' },
+  goto: { label: 'Go to step', color: '#4F625C', hint: 'Jump to another step' },
 };
 export const STEP_ORDER: StepType[] = ['message', 'question', 'condition', 'action', 'delay', 'split', 'goto'];
 

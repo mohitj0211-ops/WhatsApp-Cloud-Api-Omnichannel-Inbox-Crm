@@ -17,7 +17,8 @@ const rule = () => ({ id: uid('g'), match: 'all' as const, conds: [{ field: 'var
 export type TriggerDef = { kind: TriggerKind; label: string; hint: string; Icon: LucideIcon; color: string; soon?: boolean };
 export type TriggerGroup = { title: string; items: TriggerDef[] };
 
-const G = '#059669', B = '#0050C8', P = '#7C3AED', O = '#D97706', T = '#0D9488', R = '#DB2777', S = '#475569';
+/** Step colours: one quiet family around the brand pine, so categories read apart without shouting. */
+const G = '#0B7A5E', B = '#2C6E9E', P = '#6B4FC8', O = '#C2620A', T = '#1B7F8C', R = '#B8437A', S = '#4F625C';
 
 export const TRIGGER_GROUPS: TriggerGroup[] = [
   {
