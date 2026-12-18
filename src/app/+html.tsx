@@ -29,12 +29,26 @@ export default function Root({ children }: PropsWithChildren) {
         <ScrollViewStyleReset />
         {/* The app is a fixed full-screen view: the page itself never scrolls or pans sideways (mobile browsers included). */}
         <style dangerouslySetInnerHTML={{ __html: 'html,body{overflow:hidden;overscroll-behavior:none;width:100%;height:100%}#root{overflow:hidden}' }} />
+        {/* Crisp type, quiet thin scrollbars, a pine text selection and a clear ring for keyboard focus. */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              'html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}' +
+              '::selection{background:rgba(11,122,94,0.22)}' +
+              '*{scrollbar-width:thin;scrollbar-color:rgba(79,98,92,0.35) transparent}' +
+              '::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}' +
+              '::-webkit-scrollbar-thumb{background:rgba(79,98,92,0.30);border-radius:8px;border:2px solid transparent;background-clip:padding-box}' +
+              '::-webkit-scrollbar-thumb:hover{background:rgba(79,98,92,0.5);background-clip:padding-box}' +
+              '[role=button]:focus-visible,[role=tab]:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid #0B7A5E;outline-offset:2px;border-radius:10px}' +
+              '@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation-duration:0s!important}}',
+          }}
+        />
         {headNodes}
 
         {hasTitle ? null : <title>{TITLE}</title>}
         {hasDescription ? null : <meta name="description" content={DESCRIPTION} />}
         <meta name="application-name" content="WA Starbuz" />
-        <meta name="theme-color" content="#020B24" />
+        <meta name="theme-color" content="#0C2A23" />
         <meta name="color-scheme" content="dark light" />
         <link rel="canonical" href={SITE} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

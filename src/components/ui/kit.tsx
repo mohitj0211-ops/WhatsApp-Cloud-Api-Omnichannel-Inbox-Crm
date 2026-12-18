@@ -51,7 +51,7 @@ export function StatusPill({ label, color, onPress, onHero }: { label: string; c
   return (
     <Pressable disabled={!onPress} onPress={onPress} style={[styles.pill, { backgroundColor: onHero ? colors.heroGlass : `${color}14` }]}>
       <StatusDot color={onHero ? '#fff' : color} size={6} />
-      <Text variant="micro" style={{ color: onHero ? colors.onHero : color, fontWeight: '500', letterSpacing: 0 }}>
+      <Text variant="micro" style={{ color: onHero ? colors.onHero : color, fontWeight: '600', letterSpacing: 0 }}>
         {label}
       </Text>
     </Pressable>

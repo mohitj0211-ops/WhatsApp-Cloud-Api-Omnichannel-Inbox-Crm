@@ -278,9 +278,9 @@ export function StarField({ dense = false }: { dense?: boolean }) {
   const stars = dense ? STARS : QUIET_STARS;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
-      <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: Platform.OS === 'web' ? 'rgba(46,123,255,0.55)' : 'rgba(46,123,255,0.22)' }} dx={-40} dy={30} duration={9000} />
+      <Drift style={{ width: 320, height: 320, top: -140, right: -90, backgroundColor: Platform.OS === 'web' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.08)' }} dx={-40} dy={30} duration={9000} />
       <Drift style={{ width: 220, height: 220, bottom: -90, left: -70, backgroundColor: Platform.OS === 'web' ? 'rgba(37,211,102,0.30)' : 'rgba(37,211,102,0.10)' }} dx={36} dy={-24} duration={11000} />
-      <Drift style={{ width: 140, height: 140, top: '35%', left: '45%', backgroundColor: Platform.OS === 'web' ? 'rgba(156,194,255,0.22)' : 'rgba(156,194,255,0.07)' }} dx={-30} dy={-20} duration={13000} />
+      <Drift style={{ width: 140, height: 140, top: '35%', left: '45%', backgroundColor: Platform.OS === 'web' ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.05)' }} dx={-30} dy={-20} duration={13000} />
       {stars.map((s, i) => (
         <Twinkle key={i} {...s} />
       ))}

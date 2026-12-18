@@ -112,17 +112,18 @@ export function FloatingTabBar() {
               }}
               style={styles.tab}
             >
-              <View>
-                <Icon size={22} color={focused ? colors.primary : colors.textFaint} strokeWidth={focused ? 2.2 : 1.8} />
+              {/* The open section sits on a soft pill, so it is clear at a glance where you are. */}
+              <View style={[styles.pill, focused ? { backgroundColor: colors.primarySoft } : null]}>
+                <Icon size={22} color={focused ? colors.primary : colors.textMuted} strokeWidth={focused ? 2.3 : 1.9} />
                 {name === 'inbox' && unread > 0 ? (
-                  <View style={[styles.badge, { backgroundColor: colors.danger, borderColor: colors.tabBar }]}>
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{unread > 99 ? '99+' : unread}</Text>
+                  <View style={[styles.badge, { backgroundColor: colors.signal, borderColor: colors.tabBar }]}>
+                    <Text style={{ color: '#1F1300', fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>
                   </View>
                 ) : null}
               </View>
               <Text
                 variant="micro"
-                style={{ color: focused ? colors.primary : colors.textMuted, fontWeight: focused ? '600' : '500', letterSpacing: 0 }}
+                style={{ color: focused ? colors.text : colors.textMuted, fontWeight: focused ? '700' : '500', letterSpacing: 0 }}
                 numberOfLines={1}
               >
                 {t(LABEL[name])}
@@ -145,10 +146,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
-    top: -5,
-    end: -10,
+    top: -4,
+    end: 4,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
