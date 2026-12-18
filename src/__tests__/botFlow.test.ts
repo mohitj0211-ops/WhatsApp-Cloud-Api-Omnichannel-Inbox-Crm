@@ -48,6 +48,29 @@ describe('bot flow', () => {
   });
 });
 
+describe('CRM field publish check', () => {
+  const trig = { keywords: [{ id: 'k', match: 'is' as const, words: ['hi'] }], fallback: false, fallbackEvery: 0, anyMessage: false };
+  const build = () => {
+    const f: Flow = { start: null, steps: {} };
+    const a = newStep('action', f) as any;
+    a.items = [{ id: 'x', kind: 'crm_field', key: 'Lead status', value: 'hot' }];
+    f.steps[a.id] = a;
+    f.start = a.id;
+    return f;
+  };
+  it('flags a CRM field the CRM does not have', () => {
+    const issues = checkFlow(build(), trig, ['city', 'lead_name']);
+    expect(issues.some((i) => i.level === 'error' && /no field called/.test(i.text))).toBe(true);
+  });
+  it('accepts a field that exists, by name or slug', () => {
+    expect(checkFlow(build(), trig, ['lead_status']).some((i) => /no field called/.test(i.text))).toBe(false);
+    expect(checkFlow(build(), trig, ['Lead status']).some((i) => /no field called/.test(i.text))).toBe(false);
+  });
+  it('does not flag anything while the field list is still loading', () => {
+    expect(checkFlow(build(), trig, undefined).some((i) => /no field called/.test(i.text))).toBe(false);
+  });
+});
+
 describe('bot flow preview state', () => {
   it('keeps going after a button tap on the welcome menu', () => {
     const { flow } = STARTERS.find((s) => s.key === 'welcome')!.build();
