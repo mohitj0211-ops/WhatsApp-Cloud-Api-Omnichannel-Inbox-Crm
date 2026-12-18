@@ -47,7 +47,7 @@ import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleShee
 import { PushPrompt } from '@/components/inbox/PushPrompt';
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
-import { Avatar, Button, Chip, EmptyState, Hero, HeroButton, Input, Row, SearchField, Sheet, Text } from '@/components/ui';
+import { Avatar, Button, Chip, EmptyState, Hero, HeroButton, Input, Row, SearchField, Sheet, Skeleton, Text } from '@/components/ui';
 import { formatPhone, phoneKey } from '@/lib/phone';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { BulkEditSheet } from '@/components/leads/BulkEditSheet';
@@ -189,6 +189,36 @@ const previewOf = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg 
 };
 
 // Keyed by account: selection, filters, search and the open chat never carry over to another account.
+/**
+ * The "needs you" colour (marigold in the design direction) for unread counts and waiting times.
+ * Falls back to the warning colour until the theme carries its own signal roles.
+ */
+const signalColors = (colors: Record<string, string>) => {
+  const c = colors as Partial<Record<'signal' | 'signalSoft' | 'onSignal', string>> & { warning: string; text: string; scheme?: string };
+  return { bg: c.signal ?? c.warning, text: c.signal ?? c.warning, on: c.onSignal ?? '#1F1400' };
+};
+
+/** Placeholder rows the shape of real chat rows while the inbox loads. */
+function ChatRowsSkeleton({ desktop }: { desktop?: boolean }) {
+  const size = desktop ? 40 : 46;
+  return (
+    <View accessibilityLabel="Loading chats" style={{ paddingTop: 4 }}>
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <View key={i} style={[styles.row, desktop && styles.rowDesk, { alignItems: 'center' }]}>
+          <Skeleton w={size} h={size} r={size / 2} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Skeleton w={`${45 + ((i * 17) % 30)}%` as `${number}%`} h={13} />
+              <Skeleton w={34} h={10} />
+            </Row>
+            <Skeleton w={`${60 + ((i * 23) % 30)}%` as `${number}%`} h={11} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function InboxScreen() {
   const acct = useAccountsStore((s) => s.activeId);
   return <InboxBody key={acct ?? 'none'} />;
@@ -694,6 +724,7 @@ function InboxBody() {
             </View>
           }
           renderItem={({ item: c }) => {
+            const signal = signalColors(colors);
             const unread = c.chat_metadata?.unread ?? 0;
             const flagged = unread > 0 || !!c.chat_metadata?.marked_as_unread;
             const isSelected = selected.has(c.id);
@@ -733,8 +764,8 @@ function InboxBody() {
                       {nameOf(c)}
                     </Text>
                     {tm.find(identifierOf(c)) ? (
-                      <View style={[styles.pill, { backgroundColor: '#FDEBDD', marginHorizontal: 4 }]}>
-                        <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#B84305' }}>TagMango</Text>
+                      <View style={[styles.pill, { backgroundColor: colors.surfaceAlt, marginHorizontal: 4 }]}>
+                        <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>TagMango</Text>
                       </View>
                     ) : null}
                     {c.chat_metadata?.blocked?.incoming || c.chat_metadata?.blocked?.outgoing ? (
@@ -749,7 +780,7 @@ function InboxBody() {
                         </Text>
                       </View>
                     ) : null}
-                    <Text variant="micro" style={{ color: flagged ? colors.primary : colors.textFaint, letterSpacing: 0 }}>
+                    <Text variant="micro" style={{ color: flagged ? signal.text : colors.textFaint, letterSpacing: 0, fontVariant: ['tabular-nums'] }}>
                       {when(c.last_seen, t('inbox.yesterday'))}
                     </Text>
                   </Row>
@@ -763,8 +794,8 @@ function InboxBody() {
                       {preview.text}
                     </Text>
                     {flagged ? (
-                      <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                        <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{unread || '•'}</Text>
+                      <View style={[styles.badge, { backgroundColor: signal.bg }]} accessibilityLabel={unread ? t('inbox.unreadCount', { count: unread, defaultValue: '{{count}} unread' }) : t('inbox.markedUnread', { defaultValue: 'Marked unread' })}>
+                        <Text style={{ color: signal.on, fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{unread || '•'}</Text>
                       </View>
                     ) : null}
                   </Row>
@@ -794,7 +825,7 @@ function InboxBody() {
           ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginStart: desktop ? 64 : 74 }} />}
           ListEmptyComponent={
             !inbox.loaded || (serverMode && server?.loading && !server.chats.length && !results) ? (
-              <ActivityIndicator style={{ padding: 32 }} color={colors.primary} />
+              <ChatRowsSkeleton desktop={desktop} />
             ) : (
               <View style={[{ margin: 16 }, shadow.card]}>
                 {filter === 'needs' && !results ? (

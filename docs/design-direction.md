@@ -89,3 +89,6 @@ Button (primary, secondary, ghost, danger; sm, md, lg), Input, Card, Chip, Badge
 ## Words
 
 Plain words a shop owner would use: "Contacts", "Send", "Needs reply", "Wallet balance". No product names of other tools, no technical terms (API, webhook, token, JSON) in the interface.
+
+## Requests
+- (Inbox/CRM, member 2) Please add colour roles `signal`, `signalSoft` and `onSignal` (dark text that reads on marigold, about #1F1400 light and dark). The inbox unread badge and waiting times already read `colors.signal`/`colors.onSignal` and fall back to `warning` until they exist.
