@@ -2,7 +2,7 @@
 import { ConnectNotice } from './ConnectDrawer';
 import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { FIELD_LABEL, OPS, STEP_META, availableData, fieldsIn, opLabel, uid, type DataItem } from '@/lib/botFlow';
@@ -291,16 +291,16 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
         )}
         {step.kind !== 'location' ? <HeaderFooter value={step} allowMedia fields={fields} onChange={(x) => onChange({ ...step, ...x })} /> : null}
       </Section>
-      <Section title="Save the answer to">
+      {step.kind !== 'collect' ? <Section title="Save the answer to">
         <FieldInput value={step.saveTo ?? ''} fields={fields.filter((f) => !['first_name', 'name', 'number'].includes(f))} onChange={(saveTo) => onChange({ ...step, saveTo })} />
         <Text variant="caption" tone="muted">Also save to a CRM contact field (optional)</Text>
         <CrmFieldPicker value={step.crmField ?? ''} onChange={(crmField) => onChange({ ...step, crmField })} />
-      </Section>
+      </Section> : null}
       <Section title="If the answer is wrong">
-        <Box value={step.retry ?? ''} placeholder="Retry message" multiline onChangeText={(retry) => onChange({ ...step, retry })} />
+        {step.kind !== 'collect' ? <Box value={step.retry ?? ''} placeholder="Retry message" multiline onChangeText={(retry) => onChange({ ...step, retry })} /> : <Hint>If someone replies without giving any new detail this many times in a row, the “Wrong answer” path runs (or the chat ends).</Hint>}
         <Row>
           <Text variant="caption" tone="muted">Attempts before “Wrong answer” path</Text>
-          <Chips value={String(step.attempts ?? 2)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(v) => onChange({ ...step, attempts: Number(v) })} />
+          <Chips value={String(step.attempts ?? (step.kind === 'collect' ? 4 : 2))} options={[['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]} onChange={(v) => onChange({ ...step, attempts: Number(v) })} />
         </Row>
       </Section>
       <Section title="If no reply">
@@ -1140,7 +1140,11 @@ function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { c
           ))}
         </View>
       ) : cq.isSuccess ? (
-        <Hint>{cq.data?.note ? `Meta says: ${cq.data.note}. ` : ''}No catalogue found for this number yet. Create one in Meta Commerce Manager (commerce.facebook.com → Catalogue), add your products, then come back and tap refresh. You can also paste the catalogue id below.</Hint>
+        <View style={{ gap: 6 }}>
+          <Hint>{cq.data?.note === 'gateway_limited' ? 'This number is connected through a partner panel that does not let us read or change its catalogue from here. Connect the catalogue once in Meta, then paste its id (and the product ids) below.' : cq.data?.note ? `Meta says: ${cq.data.note}` : 'No catalogue found for this number yet.'}</Hint>
+          <Hint>{'1. Open Meta Commerce Manager and create a catalogue (or pick yours); add your products.\n2. In WhatsApp Manager → Catalogue (or Commerce Manager → Settings → WhatsApp), connect the catalogue to this number and switch on “Show catalogue”.\n3. Copy the catalogue id and each product’s “Content ID”, and paste them in the boxes below.'}</Hint>
+          <SmallBtn label="Open Meta Commerce Manager" onPress={() => void Linking.openURL('https://business.facebook.com/commerce/')} />
+        </View>
       ) : null}
       <SmallBtn label="Refresh" onPress={() => void cq.refetch()} />
       {pq.isLoading ? <Hint>Loading products…</Hint> : null}

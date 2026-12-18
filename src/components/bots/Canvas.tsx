@@ -503,7 +503,7 @@ function StepCard({
               />
             </View>
             <Text variant="micro" tone="muted">
-              Waits for {step.kind === 'choice' ? 'a choice' : `a ${step.kind}`}
+              {step.kind === 'collect' ? `Collects ${(step.fields ?? []).map((f) => f.label || f.key).filter(Boolean).join(', ') || 'details'}` : `Waits for ${step.kind === 'choice' ? 'a choice' : `a ${step.kind}`}`}
               {step.saveTo ? ` · saves to {{${step.saveTo}}}` : ''}
             </Text>
           </>
