@@ -221,7 +221,7 @@ export function Composer({
             style={[styles.round, { backgroundColor: colors.primary }]}
             accessibilityLabel={t('inbox.sendVoice')}
           >
-            <Send size={20} color="#fff" />
+            <Send size={20} color={colors.onPrimary} />
           </Pressable>
         </View>
       ) : (
@@ -285,7 +285,7 @@ export function Composer({
               accessibilityLabel={t('inbox.send')}
               accessibilityHint={t('inbox.longPressSchedule')}
             >
-              <Send size={20} color="#fff" />
+              <Send size={20} color={colors.onPrimary} />
             </Pressable>
           ) : null}
           {/* Computer: schedule is a click (phones long-press the send button). */}
@@ -306,7 +306,7 @@ export function Composer({
               style={[styles.round, { backgroundColor: colors.primary, opacity: disabled ? 0.5 : 1 }]}
               accessibilityLabel={t('inbox.recordVoice')}
             >
-              <Mic size={20} color="#fff" />
+              <Mic size={20} color={colors.onPrimary} />
             </Pressable>
           )}
         </View>
@@ -314,13 +314,13 @@ export function Composer({
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={t('inbox.attach')}>
         <View style={styles.menu}>
-          <MenuItem icon={<Images size={24} color="#7C3AED" />} label={t('inbox.photosVideos')} onPress={() => void pick('gallery')} />
+          <MenuItem icon={<Images size={22} color={colors.primary} />} label={t('inbox.photosVideos')} onPress={() => void pick('gallery')} />
           {Platform.OS !== 'web' ? (
-            <MenuItem icon={<Camera size={24} color="#DB2777" />} label={t('inbox.camera')} onPress={() => void pick('camera')} />
+            <MenuItem icon={<Camera size={22} color={colors.primary} />} label={t('inbox.camera')} onPress={() => void pick('camera')} />
           ) : null}
-          <MenuItem icon={<FileText size={24} color="#2563EB" />} label={t('inbox.documents')} onPress={() => void pick('files')} />
+          <MenuItem icon={<FileText size={22} color={colors.primary} />} label={t('inbox.documents')} onPress={() => void pick('files')} />
           <MenuItem
-            icon={<LayoutTemplate size={24} color="#0D9488" />}
+            icon={<LayoutTemplate size={22} color={colors.primary} />}
             label={t('inbox.sendTemplate')}
             onPress={() => {
               setMenu(false);
@@ -329,7 +329,7 @@ export function Composer({
             }}
           />
           <MenuItem
-            icon={<Sticker size={24} color="#059669" />}
+            icon={<Sticker size={22} color={colors.primary} />}
             label={t('inbox.sticker')}
             onPress={() => {
               setMenu(false);
@@ -504,13 +504,15 @@ function MenuItem({ icon, label, onPress }: { icon: React.ReactNode; label: stri
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.menuItem,
         { backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderColor: colors.border, borderRadius: radius.lg },
       ]}
     >
-      {icon}
-      <Text variant="caption" center style={{ fontWeight: '500' }}>
+      <View style={[styles.menuIcon, { backgroundColor: colors.primarySoft }]}>{icon}</View>
+      <Text variant="caption" center style={{ fontWeight: '600' }}>
         {label}
       </Text>
     </Pressable>
@@ -522,6 +524,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   emojiPad: { position: 'absolute', bottom: 54, start: 0, width: 330, flexDirection: 'row', flexWrap: 'wrap', padding: 8, borderWidth: 1, zIndex: 20 },
   emojiBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  menuIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   inputBox: { flex: 1, borderWidth: 1, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   input: { fontSize: 15, maxHeight: 120, paddingVertical: 10 },
