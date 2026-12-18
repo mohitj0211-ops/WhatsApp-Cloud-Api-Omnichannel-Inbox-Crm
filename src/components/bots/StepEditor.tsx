@@ -1,12 +1,12 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
 import { ConnectNotice } from './ConnectDrawer';
 import { PabblyAction } from './PabblySimple';
-import { ArrowDown, ArrowUp, Braces, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Braces, ChevronDown, ChevronRight, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { FIELD_LABEL, OPS, STEP_META, availableData, fieldsIn, opLabel, uid, type DataItem } from '@/lib/botFlow';
+import { FIELD_LABEL, OPS, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, uid, type DataItem } from '@/lib/botFlow';
 import type { ActionItem, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
 import * as Clipboard from 'expo-clipboard';
 
@@ -43,7 +43,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={[styles.icon, { backgroundColor: meta.color + '1A' }]}><Icon size={18} color={meta.color} /></View>
         <View style={{ flex: 1 }}>
-          <Text variant="h3">{step.name || meta.label}</Text>
+          <Text variant="h3">{step.type === 'action' && step.items.length > 1 && isAutoActionName(step.name) ? actionStepTitle(step.items) : step.name || meta.label}</Text>
           <Text variant="caption" tone="muted">{meta.hint}</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
@@ -52,7 +52,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       {step.type === 'message' ? <MessageEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'question' ? <QuestionEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'condition' ? <ConditionEditor step={step} fields={upstream} onChange={onChange} /> : null}
-      {step.type === 'action' ? <ActionEditor step={step} fields={fields} onChange={onChange} /> : null}
+      {step.type === 'action' ? <ActionEditor key={step.id} step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'delay' ? <DelayEditor step={step} fields={fields} onChange={onChange} /> : null}
       {step.type === 'split' ? (
         <Section title="Paths">
@@ -400,6 +400,14 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
 ];
+/** The "add an action" buttons, grouped by what they are about. */
+const ACTION_SETS: [string, ActionItem['kind'][]][] = [
+  ['Contact and CRM', ['tag', 'crm_field', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
+  ['Team and other apps', ['notify', 'sheets', 'webhook', 'meta_event']],
+  ['Timing and text', ['typing', 'stay', 'format']],
+  ['AI', ['ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
+  ['Payments', ['rzp_link', 'rzp_order', 'rzp_payment', 'rzp_refund']],
+];
 export const newActionItem = (k: ActionItem['kind']): ActionItem => {
   const id = uid('a');
   switch (k) {
@@ -432,10 +440,22 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
   const { colors } = useTheme();
   const set = (id: string, a: ActionItem) => onChange({ ...step, items: step.items.map((x) => (x.id === id ? a : x)) });
   const own = fields.filter((f) => !['first_name', 'name', 'number'].includes(f));
+  // With several actions, only one is open at a time so the panel stays short; a new one opens by itself.
+  const [open, setOpen] = useState<string | null>(() => step.items.at(-1)?.id ?? null);
+  const add = (k: ActionItem['kind']) => { const it = newActionItem(k); onChange({ ...step, items: [...step.items, it] }); setOpen(it.id); };
+  const many = step.items.length > 1;
   return (
     <>
-      {step.items.map((a) => (
-        <Section key={a.id} title={ACTIONS.find((x) => x[0] === a.kind)?.[1] ?? a.kind} right={<IconBtn onPress={() => onChange({ ...step, items: step.items.filter((x) => x.id !== a.id) })}><Trash2 size={15} color={colors.danger} /></IconBtn>}>
+      {many ? <Hint>{step.items.length} actions run one after another, top to bottom. Tap one to change it.</Hint> : null}
+      {step.items.map((a, idx) => (
+        <Section
+          key={a.id}
+          title={`${many ? `${idx + 1}. ` : ''}${ACTIONS.find((x) => x[0] === a.kind)?.[1] ?? a.kind}`}
+          subtitle={many && open !== a.id ? actionSummary(a) : undefined}
+          collapsed={many && open !== a.id}
+          onToggle={many ? () => setOpen((o) => (o === a.id ? null : a.id)) : undefined}
+          right={<IconBtn label="Remove this action" onPress={() => onChange({ ...step, items: step.items.filter((x) => x.id !== a.id) })}><Trash2 size={15} color={colors.danger} /></IconBtn>}
+        >
           {a.kind === 'set_field' ? (
             <>
               <FieldInput value={a.key} fields={own} onChange={(key) => set(a.id, { ...a, key })} />
@@ -474,11 +494,18 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
           <DataActionEditor a={a} fields={fields} own={own} onChange={(x) => set(a.id, x)} />
         </Section>
       ))}
-      <View style={styles.wrap}>
-        {ACTIONS.map(([k, l]) => (
-          <SmallBtn key={k} label={`+ ${l}`} onPress={() => onChange({ ...step, items: [...step.items, newActionItem(k)] })} />
+      <Section title={step.items.length ? 'Add another action' : 'Add an action'}>
+        {ACTION_SETS.map(([title, kinds]) => (
+          <View key={title} style={{ gap: 6 }}>
+            <Text variant="micro" weight="600" tone="muted">{title}</Text>
+            <View style={styles.wrap}>
+              {kinds.map((k) => (
+                <SmallBtn key={k} label={`+ ${ACTIONS.find((x) => x[0] === k)?.[1] ?? k}`} onPress={() => add(k)} />
+              ))}
+            </View>
+          </View>
         ))}
-      </View>
+      </Section>
     </>
   );
 }
@@ -1070,15 +1097,28 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
 }
 
 // ---------- small parts ----------
-function Section({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+function Section({ title, subtitle, right, collapsed, onToggle, children }: { title: string; subtitle?: string; right?: ReactNode; collapsed?: boolean; onToggle?: () => void; children: ReactNode }) {
   const { colors } = useTheme();
+  const head = (
+    <>
+      {onToggle ? (collapsed ? <ChevronRight size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />) : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="caption" weight="700" style={{ color: onToggle ? colors.text : colors.textMuted }}>{title}</Text>
+        {subtitle ? <Text variant="micro" tone="muted" numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+    </>
+  );
   return (
     <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Row>
-        <Text variant="caption" weight="700" style={{ flex: 1, color: colors.textMuted }}>{title}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {onToggle ? (
+          <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: !collapsed }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
+            {head}
+          </Pressable>
+        ) : head}
         {right}
-      </Row>
-      {children}
+      </View>
+      {collapsed ? null : children}
     </View>
   );
 }
@@ -1188,7 +1228,7 @@ function AddLink({ label, onPress }: { label: string; onPress: () => void }) {
     </Pressable>
   );
 }
-const IconBtn = ({ onPress, children }: { onPress: () => void; children: ReactNode }) => <Pressable onPress={onPress} hitSlop={6} style={{ padding: 4 }}>{children}</Pressable>;
+const IconBtn = ({ onPress, label, children }: { onPress: () => void; label?: string; children: ReactNode }) => <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} {...(label && Platform.OS === 'web' ? ({ title: label } as object) : {})} style={{ padding: 4 }}>{children}</Pressable>;
 function FootBtn({ icon, label, onPress, danger }: { icon: ReactNode; label: string; onPress: () => void; danger?: boolean }) {
   return (
     <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>

@@ -559,6 +559,19 @@ export function actionSummary(a: ActionItem): string {
   }
 }
 
+/** Names the builder gives action steps by itself (so they can be renamed from their contents). */
+const AUTO_ACTION_NAMES = new Set(['', 'action', 'actions', 'tag', 'crm field', 'save field', 'clear field', 'assign', 'close chat', 'hand over', 'alert team', 'opt out', 'google sheet', 'format', 'typing', 'meta event', 'webhook', 'send to another app', 'pause automation', 'stay in this bot']);
+const CRM_KINDS = new Set(['tag', 'crm_field', 'assign', 'close', 'set_field', 'clear_field']);
+/** True when an action step still has a name the builder chose, not one the person typed. */
+export const isAutoActionName = (name?: string) => AUTO_ACTION_NAMES.has((name ?? '').trim().toLowerCase()) || /^crm: \d+ changes$/i.test((name ?? '').trim()) || / \+ \d+ more$/.test(name ?? '');
+/** A name for an action step from what it does: "Add tag Hot lead", "CRM: 5 changes", "Alert team + 1 more". */
+export function actionStepTitle(items: ActionItem[]): string {
+  if (!items.length) return 'Action';
+  if (items.length === 1) return actionSummary(items[0]).slice(0, 48);
+  if (items.every((a) => CRM_KINDS.has(a.kind))) return `CRM: ${items.length} changes`;
+  return `${actionSummary(items[0]).slice(0, 36)} + ${items.length - 1} more`;
+}
+
 /** Every step a trigger starts, in order: its first connection, then the extra ones. */
 export const triggerTargets = (t: Trigger): { key: string; next: string | null }[] => [
   { key: 'next', next: t.next ?? null },

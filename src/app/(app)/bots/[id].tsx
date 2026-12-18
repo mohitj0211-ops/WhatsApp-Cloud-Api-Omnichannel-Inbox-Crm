@@ -21,7 +21,7 @@ import { StepEditor } from '@/components/bots/StepEditor';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
-import { STEP_META, checkFlow, entryPoints, outputsOf, setOut, setTriggerOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
+import { STEP_META, actionStepTitle, actionSummary, checkFlow, isAutoActionName, entryPoints, outputsOf, setOut, setTriggerOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
 import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef, type TriggerDef } from '@/components/bots/catalog';
 import { TriggerEditor } from '@/components/bots/TriggerEditor';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -162,7 +162,17 @@ export default function BotStudio() {
 
   // ---------- flow edits ----------
   const isTrigger = (sid: string) => !!flow.triggers?.some((t) => t.id === sid);
-  const putStep = (st: Step, key?: string) => update({ ...flow, steps: { ...flow.steps, [st.id]: st } }, key ?? `step:${st.id}`);
+  const putStep = (st: Step, key?: string) => {
+    // An action step keeps a name that says what it does, until the person types their own.
+    if (st.type === 'action' && isAutoActionName(st.name) && st.items.length) {
+      const items = st.items;
+      const prev = flow.steps[st.id];
+      const before = prev?.type === 'action' ? prev.items : null;
+      const changed = !before || before.length !== items.length || before.some((x, i) => x.kind !== items[i]?.kind || actionSummary(x) !== actionSummary(items[i]));
+      if (changed) st = { ...st, name: actionStepTitle(items) };
+    }
+    update({ ...flow, steps: { ...flow.steps, [st.id]: st } }, key ?? `step:${st.id}`);
+  };
   const putTrigger = (t: Trigger, key?: string) => update({ ...flow, triggers: (flow.triggers ?? []).map((x) => (x.id === t.id ? t : x)) }, key ?? `trigger:${t.id}`);
   /** Points one output (of a step or a trigger card) at a step. */
   const linkOut = (f: Flow, from: { stepId: string; out: Out }, to: string | null): Flow =>

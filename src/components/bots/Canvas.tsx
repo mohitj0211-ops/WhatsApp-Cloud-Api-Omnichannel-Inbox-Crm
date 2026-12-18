@@ -11,7 +11,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
 import { STEP_META, choiceList, fmtMinutes, layout, outputsOf, reachable, uid, type Out } from '@/lib/botFlow';
-import { actionSummary, triggerTargets } from '@/lib/botFlow';
+import { actionStepTitle, actionSummary, isAutoActionName, triggerTargets } from '@/lib/botFlow';
 import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } from '@/services/bots';
 import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -412,7 +412,7 @@ function StepCard({
           <Icon size={15} color={meta.color} />
         </View>
         <TextInput
-          value={step.name ?? ''}
+          value={step.type === 'action' && step.items.length > 1 && isAutoActionName(step.name) ? actionStepTitle(step.items) : step.name ?? ''}
           placeholder={meta.label}
           placeholderTextColor={colors.textFaint}
           onChangeText={(name) => onChange({ ...step, name })}
