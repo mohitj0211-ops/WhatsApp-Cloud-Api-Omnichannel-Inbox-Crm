@@ -12,21 +12,24 @@ import { Text } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ACTION_GROUPS, TRIGGER_GROUPS, type ActionDef, type TriggerDef } from './catalog';
 import { useConnections, type AppKey } from './ConnectDrawer';
+import { BrandLogo } from './BrandLogo';
 
 type Item = TriggerDef | ActionDef;
-type Tile = { id: string; name: string; sub: string; color: string; Icon: ComponentType<{ size?: number; color?: string }>; items: Item[]; conn?: AppKey };
+type Tile = { id: string; name: string; sub: string; color: string; brand?: string; Icon: ComponentType<{ size?: number; color?: string }>; items: Item[]; conn?: AppKey };
 const idOf = (i: Item) => ('kind' in i ? i.kind : i.key);
 
 /** Which app an item belongs to (others stay in their own group). */
-const APP_OF: Record<string, string> = { sheet_row: 'google', sheets: 'google', ctwa: 'meta', meta_event: 'meta', ai_reply: 'ai', ai_intent: 'ai', ai_language: 'ai', ai_extract: 'ai', ai_router: 'ai', ai_agent: 'ai', webhook: 'webhook' };
+const APP_OF: Record<string, string> = { sheet_row: 'google', sheets: 'google', ctwa: 'meta', meta_event: 'meta', ai_reply: 'ai', ai_intent: 'ai', ai_language: 'ai', ai_extract: 'ai', ai_router: 'ai', ai_agent: 'ai', webhook: 'webhook', razorpay_received: 'razorpay', razorpay_failed: 'razorpay', pabbly: 'pabbly', pabbly_send: 'pabbly', ask_collect: 'ai' };
 const APPS: Record<string, Omit<Tile, 'items' | 'id'>> = {
-  google: { name: 'Google Sheets', sub: 'Rows in and out', color: '#16A34A', Icon: FileSpreadsheet, conn: 'google' },
-  meta: { name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', Icon: Megaphone, conn: 'meta' },
+  google: { name: 'Google Sheets', sub: 'Rows in and out', color: '#16A34A', brand: 'sheets', Icon: FileSpreadsheet, conn: 'google' },
+  meta: { name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', brand: 'meta', Icon: Megaphone, conn: 'meta' },
+  razorpay: { name: 'Razorpay', sub: 'Payments', color: '#0C2451', brand: 'razorpay', Icon: Blocks },
+  pabbly: { name: 'Pabbly Connect', sub: 'Automation workflows', color: '#2563EB', brand: 'pabbly', Icon: Webhook },
   ai: { name: 'AI', sub: 'Answers and understanding', color: '#7C3AED', Icon: Sparkles, conn: 'ai' },
   webhook: { name: 'Webhook / API', sub: 'Connect any other app', color: '#0891B2', Icon: Webhook },
 };
 const GROUP_LOOK: Record<string, Omit<Tile, 'items' | 'id'>> = {
-  Messages: { name: 'WhatsApp messages', sub: 'Texts, media, buttons, lists', color: '#059669', Icon: MessageCircle },
+  Messages: { name: 'WhatsApp messages', sub: 'Texts, media, buttons, lists', color: '#059669', brand: 'whatsapp', Icon: MessageCircle },
   Ask: { name: 'Ask the customer', sub: 'Collect answers', color: '#7C3AED', Icon: Blocks },
   'Ads & broadcasts': { name: 'Broadcasts', sub: 'Template buttons and delivery', color: '#0050C8', Icon: Radio },
   'Logic & flow': { name: 'Logic & flow', sub: 'Conditions, waits, splits', color: '#0D9488', Icon: Workflow },
@@ -74,7 +77,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
   }, [hotkey]);
   const row = (i: Item, t: Tile) => (
     <Pressable key={idOf(i)} onPress={() => onPick(i)} style={[styles.pal, { borderColor: colors.border, backgroundColor: colors.surface, opacity: i.soon ? 0.55 : 1 }]}>
-      <View style={[styles.palIcon, { backgroundColor: i.color + '1A' }]}><i.Icon size={15} color={i.color} /></View>
+      {t.brand && t.id !== 'Messages' ? <BrandLogo brand={t.brand} size={30} /> : <View style={[styles.palIcon, { backgroundColor: i.color + '1A' }]}><i.Icon size={15} color={i.color} /></View>}
       <View style={{ flex: 1 }}>
         <Text variant="caption" weight="700" numberOfLines={1}>{i.label}</Text>
         <Text variant="micro" tone="muted" numberOfLines={needle ? 1 : 2}>{needle ? `${t.name} · ${i.hint}` : i.hint}</Text>
@@ -97,7 +100,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
               <ChevronLeft size={15} color={colors.primary} /><Text variant="caption" tone="primary" weight="700">All apps</Text>
             </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-              <View style={[styles.palIcon, { backgroundColor: tile.color + '1A' }]}><tile.Icon size={16} color={tile.color} /></View>
+              {tile.brand ? <BrandLogo brand={tile.brand} size={30} /> : <View style={[styles.palIcon, { backgroundColor: tile.color + '1A' }]}><tile.Icon size={16} color={tile.color} /></View>}
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{tile.name}</Text>
                 {tile.conn ? <Text variant="micro" style={{ color: state[tile.conn].connected ? '#059669' : colors.textMuted }}>{state[tile.conn].connected ? `Connected · ${state[tile.conn].detail}` : 'Not connected yet. You will be asked to connect when you add one.'}</Text> : null}
@@ -110,7 +113,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
             <View style={styles.grid}>
               {tiles.map((t) => (
                 <Pressable key={t.id} onPress={() => setOpen(t.id)} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                  <View style={[styles.tileIcon, { backgroundColor: t.color + '1A' }]}><t.Icon size={20} color={t.color} /></View>
+                  {t.brand ? <View style={{ marginBottom: 2 }}><BrandLogo brand={t.brand} size={40} /></View> : <View style={[styles.tileIcon, { backgroundColor: t.color + '1A' }]}><t.Icon size={20} color={t.color} /></View>}
                   <Text variant="caption" weight="700" numberOfLines={1} style={{ textAlign: 'center' }}>{t.name}</Text>
                   <Text variant="micro" tone="muted" numberOfLines={2} style={{ textAlign: 'center' }}>{t.sub}</Text>
                   <View style={styles.meta}>

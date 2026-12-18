@@ -211,7 +211,8 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
     if (s.type === 'question') {
       if (!s.text.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}” has no question text.` });
       if (s.kind === 'choice' && !(s.choices ?? []).length) out.push({ step: s.id, level: 'error', text: `“${nm}” has no choices.` });
-      if (!s.saveTo) out.push({ step: s.id, level: 'warn', text: `“${nm}” doesn't save the answer to a field.` });
+      if (s.kind === 'collect' && !(s.fields ?? []).some((f) => f.key.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one detail to collect.` });
+      else if (s.kind !== 'collect' && !s.saveTo) out.push({ step: s.id, level: 'warn', text: `“${nm}” doesn't save the answer to a field.` });
     }
     if (s.type === 'condition' && s.groups.some((g) => g.conds.some((c) => !c.field || c.field === 'var:'))) out.push({ step: s.id, level: 'error', text: `“${nm}” has a rule without a field.` });
     if (s.type === 'action')
@@ -230,6 +231,7 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
     if (s.type === 'delay' && !s.until) wait += s.minutes;
     if (s.type === 'delay' && s.until && !(s.until.field || s.until.date)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the date to wait for.` });
     if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: add the catalogue id and product id(s).` });
+    if (s.type === 'message') for (const it of s.items) if (it.kind === 'carousel' && (!it.name || it.cards.filter((c) => c.image.trim()).length < 2)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a carousel template and add a picture link on each card.` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });
     if (s.type === 'goto' && !s.target) out.push({ step: s.id, level: 'error', text: `“${nm}” doesn't say where to jump.` });
     if (s.type === 'split' && s.branches.reduce((a, b) => a + b.pct, 0) !== 100) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the paths don't add up to 100%.` });
@@ -243,6 +245,7 @@ export function fieldsIn(flow: Flow): string[] {
   const f = new Set<string>();
   for (const s of Object.values(flow.steps)) {
     if (s.type === 'question' && s.saveTo) f.add(s.saveTo);
+    if (s.type === 'question' && s.kind === 'collect') for (const c of s.fields ?? []) if (c.key) f.add(c.key);
     if (s.type === 'action') for (const a of s.items) if ((a.kind === 'set_field' || a.kind === 'clear_field') && a.key) f.add(a.key);
     if (s.type === 'action')
       for (const a of s.items) {
@@ -310,6 +313,7 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
   if (it.kind === 'location') return [{ id, from: 'bot', text: `📍 ${it.name || 'Location'}${it.address ? ` · ${it.address}` : ''}`, step }];
   if (it.kind === 'contact') return [{ id, from: 'bot', text: `👤 ${fillVars(it.name, vars) || 'Contact'} · +${fillVars(it.phone, vars).replace(/\D/g, '')}`, step }];
   if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
+  if (it.kind === 'carousel') return [{ id, from: 'bot', text: `${(it.preview || 'Carousel').replace(/\{\{\s*(\d+)\s*\}\}/g, (_, k: string) => fillVars(it.params?.[Number(k) - 1] ?? '', vars))} · ▤ ${it.cards.length} swipeable cards`, step }];
   if (it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog') return [{ id, from: 'bot', text: `🛍️ ${it.kind === 'catalog' ? 'Catalogue' : it.kind === 'product' ? 'Product' : 'Products'}${it.text ? ` · ${fillVars(it.text, vars)}` : ''}`, step }];
   const bt = (it.buttons ?? []).map((b) => b.title);
   if (bt.length > 3) return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: 'Choose', rows: bt }, step }];
@@ -383,6 +387,16 @@ export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimStat
     if (pick) return simRun(flow, st, pick.next);
     if (s.otherwise) return simRun(flow, st, s.otherwise);
     return { st, out: [{ id: uid('n'), from: 'note', text: 'Waiting for a button tap' }] };
+  }
+  if (s.type === 'question' && s.kind === 'collect') {
+    const keys = (s.fields ?? []).map((f) => f.key).filter(Boolean);
+    const vars = { ...st.vars };
+    const first = keys.find((k) => !String(vars[k] ?? '').trim());
+    if (first) vars[first] = text.trim();
+    const missing = (s.fields ?? []).filter((f) => f.key && !String(vars[f.key] ?? '').trim());
+    if (!missing.length) return simRun(flow, { ...st, vars }, s.next);
+    const list = missing.map((f) => f.label || f.key).join(', ');
+    return { st: { ...st, vars }, out: [{ id: uid('n'), from: 'note', text: `✎ ${first} = ${text.trim()} (the live bot lets the AI read every detail from one message)` }, { id: uid('m'), from: 'bot', text: fillVars((s.ask || 'Thanks! I still need your {missing}.').replace(/\{missing\}/g, list), vars) }] };
   }
   if (s.type === 'question') {
     if (s.skip && norm(text) === norm(s.skip)) return simRun(flow, st, s.next);
@@ -544,6 +558,7 @@ const QUESTION_SAMPLE: Record<string, string> = { email: 'rahul@example.com', ph
 /** What one step puts into the contact's fields (name shown, sample value). */
 export function producedBy(s: Step): { field: string; label: string; sample?: string }[] {
   const out: { field: string; label: string; sample?: string }[] = [];
+  if (s.type === 'question' && s.kind === 'collect') for (const c of s.fields ?? []) if (c.key) out.push({ field: c.key, label: `${c.label || prettyName(c.key)} (collected)`, sample: undefined });
   if (s.type === 'question' && s.saveTo) {
     const q = (s.text || '').replace(/\s+/g, ' ').slice(0, 36);
     out.push({ field: s.saveTo, label: q ? `Answer to “${q}”` : prettyName(s.saveTo), sample: QUESTION_SAMPLE[s.kind] ?? 'Their answer' });
@@ -575,7 +590,14 @@ function triggerData(t: Trigger): DataItem[] {
   const mk = (field: string, label: string, sample?: string): DataItem => ({ field, label, sample, group: 'trigger', source: src, stepId: t.id });
   if (t.kind === 'ctwa') return [mk('ad_headline', 'Headline of the ad they clicked', 'Genius Baby Masterclass'), mk('ad_id', 'Ad id', '1200000000000'), mk('ad_url', 'Link of the ad', 'https://fb.me/…'), mk('ad_source', 'Where it was clicked (ad or post)', 'ad')];
   if (t.kind === 'phone_received') return [mk('phone_found', 'The phone number they sent', '919876543210')];
-  if (t.preset) return [mk('amount', 'Amount paid', '999'), mk('status', 'Payment status', t.preset === 'payment_failed' ? 'failed' : 'paid'), mk('ref', 'Payment or order reference', 'pay_ABC123')];
+  if (t.kind === 'webhook') {
+    const seen = Object.entries(t.samples ?? {}).map(([k, v]) => mk(k, prettyName(k), v));
+    if (t.provider === 'razorpay' || t.preset) {
+      const base = [['amount', 'Amount paid', '999'], ['currency', 'Currency', 'INR'], ['status', 'Payment status', t.preset === 'payment_failed' ? 'failed' : 'captured'], ['ref', 'Payment id', 'pay_ABC123'], ['order_id', 'Order id', 'order_XYZ'], ['email', 'Customer email', 'name@example.com'], ['method', 'Payment method', 'upi'], ['error', 'Reason it failed', '']] as const;
+      return [...base.filter(([k]) => !seen.find((x) => x.field === k)).map(([k, l, v]) => mk(k, l, v || undefined)), ...seen];
+    }
+    return seen;
+  }
   return [];
 }
 const TRIGGER_DATA_SRC: Record<string, string> = { ctwa: 'Click-to-WhatsApp ad', phone_received: 'Phone number received', webhook: 'Inbound webhook' };

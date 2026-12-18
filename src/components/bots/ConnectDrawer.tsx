@@ -13,17 +13,18 @@ import { aiGet, googleStatus, metaStatus } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AiSettingsCard } from './AiSettingsCard';
+import { BrandLogo } from './BrandLogo';
 import { GooglePanel, MetaPanel, metaKeys } from './ConnectPanels';
 
 export type AppKey = 'meta' | 'google' | 'ai';
-type AppDef = { key: AppKey; name: string; sub: string; color: string; Icon: ComponentType<{ size?: number; color?: string }>; events: { label: string; where: string }[] };
+type AppDef = { key: AppKey; brand?: string; name: string; sub: string; color: string; Icon: ComponentType<{ size?: number; color?: string }>; events: { label: string; where: string }[] };
 
 export const CONNECT_APPS: AppDef[] = [
-  { key: 'google', name: 'Google Sheets', sub: 'Rows in, rows out', color: '#16A34A', Icon: FileSpreadsheet, events: [
+  { key: 'google', brand: 'sheets', name: 'Google Sheets', sub: 'Rows in, rows out', color: '#16A34A', Icon: FileSpreadsheet, events: [
     { label: 'New row in a sheet', where: 'Starts a bot when a row is added (trigger “New Google Sheet row”)' },
     { label: 'Add / update / find a row', where: 'Step “Google Sheets” (add the action to any step)' },
   ] },
-  { key: 'meta', name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', Icon: Megaphone, events: [
+  { key: 'meta', brand: 'meta', name: 'Meta Ads', sub: 'Click-to-WhatsApp ads', color: '#2563EB', Icon: Megaphone, events: [
     { label: 'Pick campaigns, ad sets or ads', where: 'Trigger “Click-to-WhatsApp ad”' },
     { label: 'Tell Meta about a lead or a sale', where: 'Action “Tell Meta (ads)”' },
   ] },
@@ -86,7 +87,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
           <View style={styles.grid}>
             {shown.map((x) => (
               <Pressable key={x.key} onPress={() => setPick(x.key)} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                <View style={[styles.icon, { backgroundColor: x.color + '1A' }]}><x.Icon size={22} color={x.color} /></View>
+                {x.brand ? <BrandLogo brand={x.brand} size={44} /> : <View style={[styles.icon, { backgroundColor: x.color + '1A' }]}><x.Icon size={22} color={x.color} /></View>}
                 <Text variant="caption" weight="700" style={{ textAlign: 'center' }}>{x.name}</Text>
                 <Text variant="micro" tone="muted" style={{ textAlign: 'center' }}>{x.sub}</Text>
                 {state[x.key].connected ? <View style={styles.badge}><Check size={11} color="#fff" /></View> : null}

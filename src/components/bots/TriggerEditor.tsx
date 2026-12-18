@@ -12,7 +12,8 @@ import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
 import { router } from 'expo-router';
 
-import { metaAds, metaDisconnect, metaStatus, recentAds, type Flow, type SheetInfo, type Trigger } from '@/services/bots';
+import { hookLast, metaAds, metaDisconnect, metaStatus, recentAds, type Flow, type SheetInfo, type Trigger } from '@/services/bots';
+import { BrandLogo } from './BrandLogo';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
 import { SheetPicker } from './SheetPicker';
@@ -174,6 +175,21 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Box value={raw} placeholder="Any button (or titles: Yes I'm in, Interested)" onChangeText={(v) => { setRaw(v); onChange({ ...t, buttons: list(v) }); }} />
         </Section>
       ) : null}
+      {t.kind === 'webhook' && t.provider === 'razorpay' ? (
+        <Section title="Connect Razorpay">
+          <Row2><BrandLogo brand="razorpay" size={30} /><Text variant="caption" weight="700">Razorpay dashboard → Settings → Webhooks</Text></Row2>
+          <Hint>{`1. Add a webhook and paste the link below.\n2. Tick the event ${t.preset === 'payment_failed' ? '“payment.failed”' : '“payment.captured”' + ' (and “payment_link.paid” if you use payment links)'}.\n3. Choose a webhook secret in Razorpay and paste the same secret here, so only real Razorpay events are accepted.\n4. Ask for the customer’s phone at checkout (or put it in the order notes as “phone”) so the bot knows who to message.`}</Hint>
+          <Box value={t.signSecret ?? ''} placeholder="Razorpay webhook secret (the one you set there)" onChangeText={(signSecret) => onChange({ ...t, signSecret })} />
+          <Hint>These become fields in the next steps: amount, currency, status, ref (payment id), order_id, email, method, error, and every note you attach to the payment.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'webhook' && t.provider === 'pabbly' ? (
+        <Section title="Connect Pabbly Connect">
+          <Row2><BrandLogo brand="pabbly" size={30} /><Text variant="caption" weight="700">In your Pabbly workflow</Text></Row2>
+          <Hint>{'1. Add an action step: “API by Pabbly” → POST.\n2. Paste the link below as the URL.\n3. Body (JSON): at least "number" (with country code); add any other values you want, e.g. "name", "course", "amount". Every simple value becomes a field in the next steps.\n4. Run the Pabbly step once, then come back and tap “Check for the latest event” to pick the fields.'}</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'webhook' ? <HookCapture channelId={channelId} botId={botId} t={t} onChange={onChange} /> : null}
       {t.kind === 'webhook' ? (
         <Section title="Webhook link">
           <View style={[styles.code, { backgroundColor: colors.surfaceAlt }]}>
@@ -202,6 +218,37 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
         <Text variant="caption" weight="600" tone="danger">Remove this trigger</Text>
       </Pressable>
     </View>
+  );
+}
+
+function Row2({ children }: { children: React.ReactNode }) { return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{children}</View>; }
+
+/** Shows the newest real event this link received, so the next steps can pick its fields by name. */
+function HookCapture({ channelId, botId, t, onChange }: { channelId: string; botId: string; t: Trigger; onChange: (t: Trigger) => void }) {
+  const { colors } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<{ at: number; number: string; name: string; fields: Record<string, string> } | null | undefined>(undefined);
+  const check = async () => {
+    setBusy(true);
+    try { const r = await hookLast(channelId, botId, t.secret ?? ''); setLast(r.last); if (!r.last) toast('Nothing received yet. Send a test from the other app, then check again.'); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not check'); }
+    setBusy(false);
+  };
+  const use = () => { if (!last) return; onChange({ ...t, samples: { ...(last.name ? { name: last.name } : {}), ...last.fields } }); toast('Fields saved. They now appear in “Insert data” for the next steps.'); };
+  const saved = Object.keys(t.samples ?? {});
+  return (
+    <Section title="Test with a real event">
+      <Hint>Send one test from the other app (the bot must be saved as a draft; publishing is only needed to really start conversations). Then check here to see exactly what arrived.</Hint>
+      <Pressable onPress={() => void check()} disabled={busy} style={[styles.copy, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">{busy ? 'Checking…' : 'Check for the latest event'}</Text></Pressable>
+      {last ? (
+        <View style={[styles.code, { backgroundColor: colors.surfaceAlt, gap: 2 }]}>
+          <Text variant="micro" tone="muted">Received {new Date(last.at).toLocaleTimeString()}{last.number ? ` · number ${last.number}` : ' · no phone number found'}</Text>
+          {Object.entries(last.fields).slice(0, 14).map(([k, v]) => <Text key={k} variant="micro" style={{ fontFamily: 'monospace', color: colors.text }}>{`{{${k}}} = ${v.slice(0, 60)}`}</Text>)}
+        </View>
+      ) : null}
+      {last ? <Pressable onPress={use} style={[styles.copy, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">Use these fields in my steps</Text></Pressable> : null}
+      {saved.length ? <Hint>{`Fields available to the next steps: ${saved.join(', ')}`}</Hint> : null}
+    </Section>
   );
 }
 

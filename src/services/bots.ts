@@ -24,6 +24,7 @@ export type MessageItem =
   | { id: string; kind: 'product'; catalogId: string; productId: string; text: string; footer?: string }
   | { id: string; kind: 'products'; catalogId: string; productIds: string; title?: string; text: string; sectionTitle?: string; footer?: string }
   | { id: string; kind: 'catalog'; text: string; thumbnailId?: string; footer?: string }
+  | { id: string; kind: 'carousel'; name: string; language?: string; /** Body blanks above the cards. */ params?: string[]; preview?: string; cards: CarouselCard[] }
   | {
       id: string;
       kind: 'template';
@@ -39,7 +40,9 @@ export type MessageItem =
       preview?: string;
       buttons?: Choice[];
     };
-export type QuestionKind = 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice' | 'location' | 'media' | 'regex';
+export type CarouselCard = { id: string; image: string; video?: boolean; params?: string[]; buttonParams?: string[] };
+export type CollectField = { key: string; label: string; crmField?: string };
+export type QuestionKind = 'collect' | 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice' | 'location' | 'media' | 'regex';
 export type CondOp = 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'gt' | 'lt' | 'is_set' | 'is_not_set' | 'between';
 export type Cond = { field: string; op: CondOp; value?: string };
 export type CondGroup = { id: string; match: 'all' | 'any'; conds: Cond[]; next?: string | null };
@@ -114,6 +117,9 @@ export type Step =
       dynamic?: { field: string; path?: string } | null;
       media?: 'any' | 'image' | 'document' | 'video' | 'audio';
       pattern?: string;
+      /** AI data collector: the details to gather, and what to say while some are missing. */
+      fields?: CollectField[];
+      ask?: string;
       /** Also save the answer to this CRM custom field. */
       crmField?: string;
       next?: string | null;
@@ -127,7 +133,7 @@ export type Step =
   | (Base & { type: 'goto'; target?: string | null });
 
 export type TriggerKind =
-  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed'
+  | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed' | 'razorpay_received' | 'razorpay_failed' | 'pabbly'
   // not running yet (shown locked in the Triggers column)
   | 'template_delivered' | 'sheet_row' | 'order' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'missed_call' | 'incoming_call';
 export type Trigger = {
@@ -136,6 +142,11 @@ export type Trigger = {
   /** Own name shown on the card (e.g. Payment received); `preset` marks a ready-made webhook. */
   title?: string;
   preset?: 'payment_received' | 'payment_failed';
+  /** Ready-made webhook for an app: Razorpay payments (checked with signSecret) or Pabbly Connect. */
+  provider?: 'razorpay' | 'pabbly';
+  signSecret?: string;
+  /** Field names and sample values of the latest real event received, so later steps can pick them. */
+  samples?: Record<string, string>;
   next?: string | null;
   /** More steps this trigger runs, one after another (fan-out). */
   more?: string[];
@@ -324,4 +335,15 @@ export const aiGet = (c: string) => call<AiSettings>(`${base(c)}/botai`);
 export const aiSave = (c: string, body: Partial<Omit<AiSettings, 'hasKey' | 'defaults'>> & { key?: string; clearKey?: boolean }) => call<AiSettings>(`${base(c)}/botai`, body);
 export const aiTest = (c: string, question: string) => call<{ ok: boolean; reply: string }>(`${base(c)}/botai/test`, { question });
 
-export const testStep = (c: string, action: unknown, sample?: Record<string, string>) => call<{ ok: boolean; status?: number; response?: string; raw?: string; found?: boolean; saved?: Record<string, string> | null; error?: string }>(`${base(c)}/bots/test-step`, { action, sample });
+export const testStep = (c: string, action: unknown, sample?: Record<string, string>, confirmWrite?: boolean) => call<{ ok: boolean; status?: number; response?: string; raw?: string; found?: boolean; saved?: Record<string, string> | null; error?: string }>(`${base(c)}/bots/test-step`, { action, sample, confirmWrite });
+
+
+// ---------- Meta catalogue, carousel templates, captured webhook events ----------
+export type CatalogInfo = { connected: { id: string; visible: boolean; cart: boolean } | null; available: { id: string; name: string; count?: number }[]; note?: string };
+export const getCatalog = (c: string) => call<CatalogInfo>(`${base(c)}/catalog`);
+export const connectCatalog = (c: string, catalogId: string, visible = true, cart = true) => call<{ ok: boolean }>(`${base(c)}/catalog/connect`, { catalogId, visible, cart });
+export type CatalogProduct = { id: string; name: string; price?: string; image?: string; availability?: string };
+export const catalogProducts = (c: string, catalogId: string) => call<{ products: CatalogProduct[] }>(`${base(c)}/catalog/products?catalogId=${encodeURIComponent(catalogId)}`);
+export type CarouselDraftCard = { mediaUrl: string; format: 'IMAGE' | 'VIDEO'; body: string; bodySamples?: string[]; buttons: { type: 'URL' | 'QUICK_REPLY' | 'PHONE_NUMBER'; text: string; url?: string; example?: string; phone?: string }[] };
+export const createCarouselTemplate = (c: string, d: { name: string; language: string; body: string; bodySamples?: string[]; cards: CarouselDraftCard[] }) => call<{ ok: boolean; id?: string; status?: string; name?: string }>(`${base(c)}/templates/carousel`, d);
+export const hookLast = (c: string, botId: string, secret: string) => call<{ last: { at: number; number: string; name: string; fields: Record<string, string> } | null }>(`${base(c)}/bots/${botId}/hook-last?secret=${encodeURIComponent(secret)}`);

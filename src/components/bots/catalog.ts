@@ -45,6 +45,9 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
     items: [
       { kind: 'webhook', label: 'Inbound webhook', hint: 'Another app (Pabbly, a form) starts the bot', Icon: Webhook, color: P },
       { kind: 'sheet_row', label: 'New Google Sheet row', hint: 'Message people as rows are added to a sheet', Icon: FileSpreadsheet, color: P },
+      { kind: 'razorpay_received', label: 'Razorpay: payment received', hint: 'A customer pays through Razorpay', Icon: ShoppingBag, color: P },
+      { kind: 'razorpay_failed', label: 'Razorpay: payment failed', hint: 'A Razorpay payment did not go through', Icon: XCircle, color: P },
+      { kind: 'pabbly', label: 'Pabbly Connect: new event', hint: 'A Pabbly workflow sends data to start the bot', Icon: Webhook, color: P },
       { kind: 'payment_received', label: 'Payment received', hint: 'Razorpay, Pabbly or your server reports a paid order', Icon: ShoppingBag, color: P },
       { kind: 'payment_failed', label: 'Payment failed', hint: 'A payment did not go through', Icon: XCircle, color: P },
       { kind: 'order', label: 'New order or payment', hint: 'Shop order, payment done or failed', Icon: ShoppingBag, color: P, soon: true },
@@ -81,6 +84,8 @@ export function newTrigger(kind: TriggerKind): Trigger {
   if (kind === 'ctwa') return { ...base, adIds: [] };
   if (kind === 'template_button') return { ...base, buttons: [] };
   if (kind === 'webhook') return { ...base, secret: hex(24) };
+  if (kind === 'razorpay_received' || kind === 'razorpay_failed') return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: kind === 'razorpay_received' ? 'payment_received' : 'payment_failed', title: kind === 'razorpay_received' ? 'Razorpay: payment received' : 'Razorpay: payment failed', signSecret: '' };
+  if (kind === 'pabbly') return { ...base, kind: 'webhook', secret: hex(24), provider: 'pabbly', title: 'Pabbly Connect' };
   if (kind === 'payment_received' || kind === 'payment_failed') return { ...base, kind: 'webhook', secret: hex(24), preset: kind, title: kind === 'payment_received' ? 'Payment received' : 'Payment failed' };
   return base;
 }
@@ -107,6 +112,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'template', label: 'Send template', hint: 'An approved template, works after 24 h', Icon: Send, color: B, make: (f) => msg(f, { kind: 'template', name: '', language: 'en', params: [] }, 'Template') },
       { key: 'location', label: 'Location pin', hint: 'Send your shop or venue on the map', Icon: MapPin, color: B, make: (f) => msg(f, { kind: 'location', lat: '', lng: '' }, 'Location') },
       { key: 'contact', label: 'Contact card', hint: 'Share a number they can save', Icon: Contact, color: B, make: (f) => msg(f, { kind: 'contact', name: '', phone: '' }, 'Contact card') },
+      { key: 'carousel', label: 'Carousel (swipe cards)', hint: 'Picture cards with buttons, from an approved template', Icon: Columns3, color: B, make: (f) => msg(f, { kind: 'carousel', name: '', language: 'en', params: [], cards: [] }, 'Carousel') },
       { key: 'product', label: 'Single product', hint: 'One product from your WhatsApp catalogue', Icon: ShoppingBag, color: B, make: (f) => msg(f, { kind: 'product', catalogId: '', productId: '', text: '' }, 'Product') },
       { key: 'products', label: 'Several products', hint: 'Up to 30 products in one message', Icon: ShoppingBag, color: B, make: (f) => msg(f, { kind: 'products', catalogId: '', productIds: '', text: '' }, 'Products') },
       { key: 'catalog', label: 'Catalogue', hint: 'A button that opens your whole catalogue', Icon: ShoppingBag, color: B, make: (f) => msg(f, { kind: 'catalog', text: '' }, 'Catalogue') },
@@ -115,6 +121,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     title: 'Ask',
     items: [
+      { key: 'ask_collect', label: 'AI collects details', hint: 'Asks until it has name, city, budget… in any order', Icon: Brain, color: P, make: (f) => ({ ...(newStep('question', f) as object), name: 'Collect details', kind: 'collect', text: 'Please tell me your name, city and what you are looking for.', fields: [{ key: 'name', label: 'Name' }, { key: 'city', label: 'City' }], saveTo: '' } as Step) },
       { key: 'ask_text', label: 'Ask a question', hint: 'Any text answer, saved to a field', Icon: MessageCircle, color: P, make: (f) => ask(f, 'text', '', '', 'Question') },
       { key: 'ask_choice', label: 'Ask with choices', hint: 'Buttons or a list to pick from', Icon: ListChecks, color: P, make: (f) => ({ ...ask(f, 'choice', '', '', 'Choice'), choices: [{ id: uid('c'), title: '', next: null }, { id: uid('c'), title: '', next: null }] } as Step) },
       { key: 'ask_email', label: 'Ask for email', hint: 'Checks it is a real email', Icon: AtSign, color: P, make: (f) => ask(f, 'email', 'What’s your email address?', 'email', 'Email') },
@@ -164,6 +171,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     title: 'Data & apps',
     items: [
+      { key: 'pabbly_send', label: 'Send to Pabbly Connect', hint: 'Posts this contact’s details to a Pabbly workflow', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Send to Pabbly Connect') },
       { key: 'webhook', label: 'Webhook / API', hint: 'Send data to Pabbly, Zapier, Make, any app; save the reply', Icon: Webhook, color: R, make: (f) => act(f, { kind: 'webhook', url: '', method: 'POST' }, 'Webhook') },
       { key: 'sheets', label: 'Google Sheets', hint: 'Add, update or find a row', Icon: FileSpreadsheet, color: R, make: (f) => act(f, { kind: 'sheets', url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] }, 'Google Sheet') },
       { key: 'meta_event', label: 'Tell Meta (ads)', hint: 'Report a lead / purchase to Meta for CTWA ads', Icon: Megaphone, color: R, make: (f) => act(f, { kind: 'meta_event', event: 'LeadSubmitted' }, 'Meta event') },

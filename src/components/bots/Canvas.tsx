@@ -468,10 +468,10 @@ function StepCard({
                     {it.preview ? <Text variant="caption" numberOfLines={4}>{it.preview}</Text> : null}
                   </View>
                 ) : null}
-                {it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' || it.kind === 'location' || it.kind === 'contact' ? (
+                {it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' || it.kind === 'location' || it.kind === 'contact' || it.kind === 'carousel' ? (
                   <View style={[styles.bubble, { backgroundColor: bubble }]}>
-                    <Text variant="micro" tone="primary" weight="700">{it.kind === 'product' ? 'PRODUCT' : it.kind === 'products' ? 'PRODUCTS' : it.kind === 'catalog' ? 'CATALOGUE' : it.kind === 'location' ? 'LOCATION' : 'CONTACT CARD'}</Text>
-                    <Text variant="caption" numberOfLines={2}>{it.kind === 'location' ? it.name || `${it.lat}, ${it.lng}` : it.kind === 'contact' ? `${it.name} · ${it.phone}` : it.text || 'Add the ids in the panel →'}</Text>
+                    <Text variant="micro" tone="primary" weight="700">{it.kind === 'product' ? 'PRODUCT' : it.kind === 'products' ? 'PRODUCTS' : it.kind === 'catalog' ? 'CATALOGUE' : it.kind === 'location' ? 'LOCATION' : it.kind === 'carousel' ? 'CAROUSEL' : 'CONTACT CARD'}</Text>
+                    <Text variant="caption" numberOfLines={2}>{it.kind === 'location' ? it.name || `${it.lat}, ${it.lng}` : it.kind === 'contact' ? `${it.name} · ${it.phone}` : it.kind === 'carousel' ? (it.name ? `${it.name} · ${it.cards.length} cards` : 'Choose a carousel template →') : it.text || 'Add the ids in the panel →'}</Text>
                   </View>
                 ) : null}
                 {it.kind === 'cta' ? (

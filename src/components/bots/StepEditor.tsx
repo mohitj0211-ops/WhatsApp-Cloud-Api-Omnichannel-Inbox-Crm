@@ -6,12 +6,14 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { Text } from '@/components/ui';
 import { FIELD_LABEL, OPS, STEP_META, availableData, fieldsIn, opLabel, uid, type DataItem } from '@/lib/botFlow';
-import type { ActionItem, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
+import type { ActionItem, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
 import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
-import { googleStatus, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { confirmAction } from '@/lib/dialog';
+import { catalogProducts, connectCatalog, getCatalog, googleStatus, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
 import { SheetPicker } from './SheetPicker';
 import { useQuery } from '@tanstack/react-query';
@@ -135,7 +137,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
       {step.items.map((it, i) => (
         <Section
           key={it.id}
-          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.media[0].toUpperCase() + it.media.slice(1)}
+          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.kind === 'carousel' ? 'Carousel' : it.media[0].toUpperCase() + it.media.slice(1)}
           right={
             <Row>
               {step.items.length > 1 ? <IconBtn onPress={() => move(i, -1)}><ArrowUp size={15} color={colors.textMuted} /></IconBtn> : null}
@@ -151,6 +153,8 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               {it.media !== 'audio' ? <TextWithFields value={it.caption ?? ''} placeholder="Caption (optional)" fields={fields} onChange={(caption) => set(i, { ...it, caption })} /> : null}
               {it.media === 'document' ? <Box value={it.filename ?? ''} placeholder="File name shown, e.g. Brochure.pdf" onChangeText={(filename) => set(i, { ...it, filename })} /> : null}
             </>
+          ) : it.kind === 'carousel' ? (
+            <CarouselItemEditor item={it} fields={fields} onChange={(t) => set(i, t)} />
           ) : it.kind === 'template' ? (
             <TemplateItemEditor item={it} fields={fields} onChange={(t) => set(i, t)} />
           ) : it.kind === 'location' ? (
@@ -165,6 +169,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
             </>
           ) : it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' ? (
             <>
+              <CatalogPanel catalogId={it.kind === 'catalog' ? '' : it.catalogId} multi={it.kind === 'products'} selected={it.kind === 'product' ? [it.productId] : it.kind === 'products' ? it.productIds.split(',').map((x) => x.trim()).filter(Boolean) : it.thumbnailId ? [it.thumbnailId] : []} onCatalog={(catalogId) => it.kind !== 'catalog' && set(i, { ...it, catalogId } as MessageItem)} onProducts={(ids) => set(i, it.kind === 'product' ? { ...it, productId: ids[0] ?? '' } : it.kind === 'products' ? { ...it, productIds: ids.join(', ') } : { ...it, thumbnailId: ids[0] ?? '' })} />
               {it.kind !== 'catalog' ? <Box value={it.catalogId} placeholder="Catalogue id (from WhatsApp Manager → Catalogue)" onChangeText={(catalogId) => set(i, { ...it, catalogId } as MessageItem)} /> : null}
               {it.kind === 'product' ? <Box value={it.productId} placeholder="Product id (the “content id” / retailer id)" onChangeText={(productId) => set(i, { ...it, productId })} /> : null}
               {it.kind === 'products' ? <Box value={it.productIds} placeholder="Product ids, separated by commas" onChangeText={(productIds) => set(i, { ...it, productIds })} /> : null}
@@ -211,6 +216,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           <SmallBtn label="+ File" onPress={() => add({ id: uid('i'), kind: 'media', media: 'document', url: '' })} />
           <SmallBtn label="+ Audio" onPress={() => add({ id: uid('i'), kind: 'media', media: 'audio', url: '' })} />
           <SmallBtn label="+ Template" onPress={() => add({ id: uid('i'), kind: 'template', name: '', language: 'en', params: [] })} />
+          <SmallBtn label="+ Carousel" onPress={() => add({ id: uid('i'), kind: 'carousel', name: '', language: 'en', params: [], cards: [] })} />
           <SmallBtn label="+ Location" onPress={() => add({ id: uid('i'), kind: 'location', lat: '', lng: '' })} />
           <SmallBtn label="+ Contact" onPress={() => add({ id: uid('i'), kind: 'contact', name: '', phone: '' })} />
           <SmallBtn label="+ List" onPress={() => add({ id: uid('i'), kind: 'list', text: '', button: 'View options', rows: [{ id: uid('c'), title: '', next: null }] })} />
@@ -246,7 +252,7 @@ function ChoicesEditor({ label, choices, max, hint, withDesc, onChange }: { labe
 }
 
 // ---------- question ----------
-const KINDS: [QuestionKind, string][] = [['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern']];
+const KINDS: [QuestionKind, string][] = [['collect', 'AI collects details'], ['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern']];
 function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'question' }>; fields: string[]; onChange: (s: Step) => void }) {
   return (
     <>
@@ -255,7 +261,9 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
       </Section>
       <Section title="Answer type">
         <Chips value={step.kind} options={KINDS} onChange={(kind) => onChange({ ...step, kind: kind as QuestionKind, choices: kind === 'choice' ? step.choices?.length ? step.choices : [{ id: uid('c'), title: '', next: null }, { id: uid('c'), title: '', next: null }] : step.choices })} />
-        {step.kind === 'choice' ? (
+        {step.kind === 'collect' ? (
+          <CollectEditor step={step} fields={fields} onChange={onChange} />
+        ) : step.kind === 'choice' ? (
           <>
             <Chips value={step.dynamic ? 'dynamic' : step.display ?? 'buttons'} options={[['buttons', 'Buttons'], ['list', 'List'], ['dynamic', 'From a field']]} onChange={(d) => onChange(d === 'dynamic' ? { ...step, dynamic: { field: step.dynamic?.field ?? '' } } : { ...step, dynamic: null, display: d as 'buttons' | 'list' })} />
             {step.dynamic ? (
@@ -649,12 +657,17 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   };
   const [stest, setStest] = useState<{ ok: boolean; found?: boolean; saved?: Record<string, string> | null; error?: string } | null>(null);
   const [sampleNum, setSampleNum] = useState('');
-  const runSheetTest = async () => {
+  const runSheetWrite = async () => {
+    if (a.kind !== 'sheets') return;
+    const ok = await confirmAction({ title: 'Add a real test row?', message: a.op === 'update' ? 'This updates the first row where the match column equals the sample number, in your real sheet, using sample values for the contact details.' : 'This adds one real row to your Google Sheet, filled with sample contact details (name “Sample Contact”). You can delete it afterwards.', confirmText: 'Run it', cancelText: 'Cancel' });
+    if (ok) await runSheetTest(true);
+  };
+  const runSheetTest = async (writeOk?: boolean) => {
     if (!channelId || a.kind !== 'sheets') return;
     setTesting(true);
     setStest(null);
     try {
-      const res = await testStep(channelId, a, sampleNum.trim() ? { number: sampleNum.trim().replace(/\D/g, '') } : undefined);
+      const res = await testStep(channelId, a, sampleNum.trim() ? { number: sampleNum.trim().replace(/\D/g, '') } : undefined, writeOk);
       setStest(res);
       if (res.ok && res.saved) onChange({ ...a, saveRow: true, samples: res.saved });
     } catch (e) { setStest({ ok: false, error: e instanceof Error ? e.message : 'Could not run the test.' }); }
@@ -783,7 +796,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
             <Chips value={a.saveRow ? 'y' : 'n'} options={[['y', 'Save every column to fields'], ['n', 'Only check it exists']]} onChange={(v) => onChange({ ...a, saveRow: v === 'y' })} />
             <Hint>Columns are saved as fields named like the column (“Full Name” → {'{{full_name}}'}). Use a Condition on them next.</Hint>
             <Box value={sampleNum} placeholder="Try with a phone number from your sheet (optional)" onChangeText={setSampleNum} />
-            <Pressable onPress={runSheetTest} disabled={testing} style={[styles.testBtn, { opacity: testing ? 0.5 : 1 }]}>
+            <Pressable onPress={() => void runSheetTest()} disabled={testing} style={[styles.testBtn, { opacity: testing ? 0.5 : 1 }]}>
               <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : 'Test this step'}</Text>
             </Pressable>
             {stest ? (
@@ -807,6 +820,15 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
             ))}
             <AddLink label="Add column" onPress={() => onChange({ ...a, columns: [...a.columns, { col: '', value: '' }] })} />
             <Hint>Missing columns are added to the sheet’s first row automatically.</Hint>
+            <Pressable onPress={() => void runSheetWrite()} disabled={testing} style={[styles.testBtn, { opacity: testing ? 0.5 : 1, backgroundColor: '#B45309' }]}>
+              <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : a.op === 'update' ? 'Update a real test row (asks first)' : 'Add a real test row (asks first)'}</Text>
+            </Pressable>
+            {stest ? (
+              <View style={[styles.dataBox, { borderColor: stest.ok ? '#05966955' : '#DC262655', backgroundColor: stest.ok ? '#05966910' : '#DC262610' }]}>
+                <Text variant="caption" weight="700">{stest.ok ? 'It worked. Check your sheet.' : 'It did not work'}</Text>
+                {stest.error ? <Text variant="micro">{stest.error}</Text> : null}
+              </View>
+            ) : null}
           </>
         )}
         {google ? null : <>
@@ -1081,4 +1103,157 @@ function StepRuns({ botId, stepId }: { botId: string; stepId: string }) {
       {rows.find((r) => r.error) ? <Text variant="micro" style={{ color: '#DC2626' }}>{rows.find((r) => r.error)?.error}</Text> : null}
     </Section>
   );
+}
+
+
+// ---------- Meta catalogue: connect it and pick products by tapping ----------
+function CatalogPanel({ catalogId, multi, selected, onCatalog, onProducts }: { catalogId: string; multi: boolean; selected: string[]; onCatalog: (id: string) => void; onProducts: (ids: string[]) => void }) {
+  const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
+  const [busy, setBusy] = useState(false);
+  const cq = useQuery({ queryKey: ['bots', 'catalog', channelId], queryFn: () => getCatalog(channelId!), enabled: !!channelId });
+  const activeId = catalogId || cq.data?.connected?.id || '';
+  const pq = useQuery({ queryKey: ['bots', 'catalog', channelId, activeId, 'products'], queryFn: () => catalogProducts(channelId!, activeId), enabled: !!channelId && !!activeId });
+  const connected = cq.data?.connected?.id;
+  const use = async (id: string) => {
+    if (!channelId) return;
+    setBusy(true);
+    try {
+      if (connected !== id) await connectCatalog(channelId, id);
+      onCatalog(id);
+      await cq.refetch();
+      toast('Catalogue connected to this number');
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not connect the catalogue'); }
+    setBusy(false);
+  };
+  return (
+    <View style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface, gap: 8 }]}>
+      <Row><BrandLogo brand="meta" size={26} /><Text variant="caption" weight="700">Your Meta catalogue</Text></Row>
+      {cq.isLoading ? <Hint>Looking for your catalogues…</Hint> : null}
+      {cq.data?.available.length ? (
+        <View style={{ gap: 6 }}>
+          {cq.data.available.map((c) => (
+            <Pressable key={c.id} onPress={() => void use(c.id)} disabled={busy} style={[styles.pick, { borderColor: activeId === c.id ? colors.primary : colors.border, backgroundColor: activeId === c.id ? colors.primarySoft : colors.surface }]}>
+              <Text variant="caption" weight="600">{c.name}</Text>
+              <Text variant="micro" tone="muted">{connected === c.id ? 'Connected to this number' : 'Tap to connect to this number'}{c.count != null ? ` · ${c.count} products` : ''}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : cq.isSuccess ? (
+        <Hint>{cq.data?.note ? `Meta says: ${cq.data.note}. ` : ''}No catalogue found for this number yet. Create one in Meta Commerce Manager (commerce.facebook.com → Catalogue), add your products, then come back and tap refresh. You can also paste the catalogue id below.</Hint>
+      ) : null}
+      <SmallBtn label="Refresh" onPress={() => void cq.refetch()} />
+      {pq.isLoading ? <Hint>Loading products…</Hint> : null}
+      {pq.data?.products.length ? (
+        <>
+          <Text variant="micro" tone="muted">{multi ? 'Tap the products to show (up to 30)' : 'Tap the product to show'}</Text>
+          <View style={styles.wrap}>
+            {pq.data.products.map((p) => {
+              const on = selected.includes(p.id);
+              return (
+                <Pressable key={p.id} onPress={() => onProducts(multi ? (on ? selected.filter((x) => x !== p.id) : [...selected, p.id].slice(0, 30)) : on ? [] : [p.id])} style={[styles.pick, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface, minWidth: 120 }]}>
+                  <Text variant="micro" weight="700" numberOfLines={1}>{p.name}</Text>
+                  <Text variant="micro" tone="muted" numberOfLines={1}>{p.price ?? ''}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+// ---------- AI data collector ----------
+function CollectEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'question' }>; fields: string[]; onChange: (s: Step) => void }) {
+  const list = step.fields ?? [];
+  const set = (n: typeof list) => onChange({ ...step, fields: n });
+  return (
+    <View style={{ gap: 8 }}>
+      <Hint>The customer can answer in their own words, in one message or several. The AI picks out each detail and the bot keeps asking only for what is still missing. It moves on when everything is filled. Details you already know (from an earlier step) are not asked again.</Hint>
+      {list.map((f, i) => (
+        <View key={i} style={{ gap: 6 }}>
+          <Row>
+            <Box value={f.label} placeholder="What to ask for, e.g. City" style={{ flex: 1 }} onChangeText={(label) => set(list.map((x, k) => (k === i ? { ...x, label, key: x.key || label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') } : x)))} />
+            <Box value={f.key} placeholder="field name" style={{ width: 120 }} onChangeText={(key) => set(list.map((x, k) => (k === i ? { ...x, key: key.toLowerCase().replace(/[^a-z0-9_]+/g, '_') } : x)))} />
+            <Pressable onPress={() => set(list.filter((_, k) => k !== i))} hitSlop={8}><Trash2 size={15} color="#DC2626" /></Pressable>
+          </Row>
+        </View>
+      ))}
+      {list.length < 12 ? <AddLink label="Add a detail to collect" onPress={() => set([...list, { key: '', label: '' }])} /> : null}
+      <Chips value="" options={[['name', 'Name'], ['city', 'City'], ['budget', 'Budget'], ['email', 'Email'], ['phone', 'Phone'], ['requirement', 'Requirement']]} onChange={(k) => !list.find((x) => x.key === k) && set([...list, { key: k, label: k[0].toUpperCase() + k.slice(1) }])} />
+      <Box value={step.ask ?? ''} placeholder="When something is missing, say (use {missing}), e.g. Thanks! I still need your {missing}." multiline onChangeText={(ask) => onChange({ ...step, ask })} />
+      <Hint>The collected details are saved as fields ({fields.length ? 'for example {{city}}' : '{{field}}'}) and usable in every later step. Needs the AI assistant set up in Connections; without it, each reply fills the next missing detail as typed.</Hint>
+    </View>
+  );
+}
+
+// ---------- Carousel message ----------
+function CarouselItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'carousel' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
+  const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
+  const tq = useTemplates(channelId, 'approved');
+  const [open, setOpen] = useState(!item.name);
+  const list = useMemo(() => (tq.data ?? []).filter((t) => ((t.components ?? []) as Comp[]).some((c) => (c as { type: string }).type === 'CAROUSEL')), [tq.data]);
+  type CC = { type: string; text?: string; cards?: { components: Comp[] }[] };
+  const pick = (t: NonNullable<typeof tq.data>[number]) => {
+    const comps = (t.components ?? []) as unknown as CC[];
+    const body = comps.find((c) => c.type === 'BODY');
+    const cards = comps.find((c) => c.type === 'CAROUSEL')?.cards ?? [];
+    onChange({
+      ...item, name: t.name, language: t.language, preview: body?.text ?? '',
+      params: Array.from({ length: blanks(body?.text) }, (_, k) => item.params?.[k] ?? (k === 0 ? '{{first_name}}' : '')),
+      cards: cards.map((c, k) => {
+        const cb = c.components.find((x) => x.type === 'BODY');
+        const bt = c.components.find((x) => x.type === 'BUTTONS')?.buttons ?? [];
+        const old = item.cards[k];
+        return { id: old?.id ?? uid('k'), image: old?.image ?? '', video: c.components.some((x) => x.type === 'HEADER' && x.format === 'VIDEO'), params: Array.from({ length: blanks(cb?.text) }, (_, j) => old?.params?.[j] ?? ''), buttonParams: bt.map((b, j) => (b.type === 'URL' && blanks(b.url) ? old?.buttonParams?.[j] ?? '' : '')) };
+      }),
+    });
+    setOpen(false);
+  };
+  const tpl = list.find((t) => t.name === item.name && t.language === item.language);
+  const setCard = (i: number, p: Partial<CarouselCard>) => onChange({ ...item, cards: item.cards.map((c, k) => (k === i ? { ...c, ...p } : c)) });
+  return (
+    <View style={{ gap: 8 }}>
+      {item.name && !open ? (
+        <Pressable onPress={() => setOpen(true)} style={[styles.pick, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}>
+          <Text variant="bodyStrong">{item.name}</Text>
+          <Text variant="micro" tone="muted">{item.language} · {item.cards.length} cards · tap to change</Text>
+        </Pressable>
+      ) : (
+        <>
+          {list.length ? list.map((t) => (
+            <Pressable key={t.id} onPress={() => pick(t)} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <Text variant="caption" weight="600">{t.name}</Text>
+              <Text variant="micro" tone="muted">carousel · {t.language}</Text>
+            </Pressable>
+          )) : <Hint>{tq.isLoading ? 'Loading templates…' : 'No approved carousel template yet. Create one (Meta reviews it, usually within minutes to a day), then it appears here.'}</Hint>}
+          <SmallBtn label="Create a carousel template" onPress={() => router.push('/(app)/bots/carousel-template' as never)} />
+        </>
+      )}
+      {tpl || item.cards.length ? (
+        <>
+          {item.preview ? <Text variant="micro" tone="muted" numberOfLines={3}>{item.preview}</Text> : null}
+          {(item.params ?? []).map((p, k) => (
+            <TextWithFields key={k} value={p} placeholder={`Text blank {{${k + 1}}}`} fields={fields} onChange={(v) => onChange({ ...item, params: (item.params ?? []).map((x, j) => (j === k ? v : x)) })} />
+          ))}
+          {item.cards.map((c, i) => (
+            <View key={c.id} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface, gap: 6 }]}>
+              <Text variant="caption" weight="700">Card {i + 1}</Text>
+              <Box value={c.image} placeholder={c.video ? 'https://… video link for this card' : 'https://… image link for this card'} onChangeText={(image) => setCard(i, { image })} />
+              {(c.params ?? []).map((p, j) => <Box key={j} value={p} placeholder={`Card text blank {{${j + 1}}}`} onChangeText={(v) => setCard(i, { params: (c.params ?? []).map((x, k) => (k === j ? v : x)) })} />)}
+              {(c.buttonParams ?? []).map((p, j) => (p !== undefined && tplBtnIsUrl(tpl, i, j) ? <Box key={`b${j}`} value={p} placeholder="Link ending for the button (the part after the fixed address)" onChangeText={(v) => setCard(i, { buttonParams: (c.buttonParams ?? []).map((x, k) => (k === j ? v : x)) })} /> : null))}
+            </View>
+          ))}
+          <Hint>Each card needs its own picture or video link (https). Cards can be up to 10; WhatsApp shows them side by side.</Hint>
+        </>
+      ) : null}
+    </View>
+  );
+}
+function tplBtnIsUrl(tpl: { components?: unknown } | undefined, card: number, btn: number): boolean {
+  const car = ((tpl?.components ?? []) as { type: string; cards?: { components: { type: string; buttons?: { type: string; url?: string }[] }[] }[] }[]).find((c) => c.type === 'CAROUSEL');
+  const b = car?.cards?.[card]?.components.find((c) => c.type === 'BUTTONS')?.buttons?.[btn];
+  return b?.type === 'URL' && blanks(b.url) > 0;
 }

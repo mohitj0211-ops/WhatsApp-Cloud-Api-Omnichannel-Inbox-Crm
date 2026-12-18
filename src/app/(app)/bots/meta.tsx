@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BrandLogo } from '@/components/bots/BrandLogo';
 import { CONNECT_APPS, ConnectDrawer, useConnections, type AppKey } from '@/components/bots/ConnectDrawer';
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -25,7 +26,7 @@ export default function ConnectionsPage() {
         </Card>
         {CONNECT_APPS.map((a) => (
           <Pressable key={a.key} onPress={() => setOpen(a.key)} style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-            <View style={[styles.icon, { backgroundColor: a.color + '1A' }]}><a.Icon size={22} color={a.color} /></View>
+            {a.brand ? <BrandLogo brand={a.brand} size={46} /> : <View style={[styles.icon, { backgroundColor: a.color + '1A' }]}><a.Icon size={22} color={a.color} /></View>}
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="bodyStrong">{a.name}</Text>
               <Text variant="micro" tone="muted">{state[a.key].detail}</Text>
