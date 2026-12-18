@@ -33,15 +33,16 @@ type Props = {
   showLogo?: boolean;
 };
 
-const SKY = ['#020B24', '#05205A', '#0A47B8'] as const;
+/** Deep pine night: the menu rail's ink, lifting into the brand green. */
+const SKY = ['#04120E', '#0C2A23', '#0B5E4A'] as const;
 
 /** The three things WA Starbuz does, as clear glass pills. */
 function Features({ stacked }: { stacked?: boolean }) {
   const { t } = useTranslation();
   const items: { Icon: LucideIcon; label: string; hint: string; tint: string }[] = [
     { Icon: MessageCircle, label: t('brand.featInbox'), hint: t('brand.featInboxHint'), tint: '#25D366' },
-    { Icon: Users, label: t('brand.featCrm'), hint: t('brand.featCrmHint'), tint: '#9CC2FF' },
-    { Icon: Megaphone, label: t('brand.featCampaigns'), hint: t('brand.featCampaignsHint'), tint: '#FFC857' },
+    { Icon: Users, label: t('brand.featCrm'), hint: t('brand.featCrmHint'), tint: '#9FE3CB' },
+    { Icon: Megaphone, label: t('brand.featCampaigns'), hint: t('brand.featCampaignsHint'), tint: '#F5B23D' },
   ];
   return (
     <View style={stacked ? { gap: 12 } : styles.pills}>
@@ -84,8 +85,8 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
         { backgroundColor: colors.surface, borderRadius: radius.xl, borderColor: colors.border },
       ]}
     >
-      {/* A thin brand line along the top of the card: royal blue into WhatsApp green. */}
-      <LinearGradient colors={['#2E7BFF', '#0050C8', '#25D366']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.cardLine} />
+      {/* A thin brand line along the top of the card. */}
+      <LinearGradient colors={[colors.primaryStrong, colors.primary, colors.primaryStrong]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.cardLine} />
       {children}
     </Reveal>
   );
@@ -190,7 +191,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 30,
     backgroundColor: 'rgba(46,123,255,0.12)',
-    shadowColor: '#2E7BFF',
+    shadowColor: '#2BB38C',
     shadowOpacity: 0.45,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 8 },

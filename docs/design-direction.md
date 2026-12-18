@@ -92,3 +92,4 @@ Plain words a shop owner would use: "Contacts", "Send", "Needs reply", "Wallet b
 
 ## Requests
 - (Inbox/CRM, member 2) Please add colour roles `signal`, `signalSoft` and `onSignal` (dark text that reads on marigold, about #1F1400 light and dark). The inbox unread badge and waiting times already read `colors.signal`/`colors.onSignal` and fall back to `warning` until they exist.
+- (Screens, member 3) The sign-in screens now use a pine night sky (AuthShell) to match the menu rail. The logo in `src/components/Brand.tsx` (shared, yours) is still royal blue (#2E7BFF → #002A73 gradient mark, blue "sky" text). Please decide whether the mark moves to pine/marigold so the first screen people see matches the app.
