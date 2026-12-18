@@ -1,0 +1,91 @@
+# WA Starbuz design direction
+
+Who uses it: small-business owners and their staff in India (coaches, clinics, shops, academies) who answer customers on WhatsApp all day, often on a phone, often not technical. They open the app to see who wrote, reply fast, tag the lead, and send the next campaign.
+
+The job of the design: make a busy inbox feel calm and in control. Fewer boxes, clearer type, one obvious next action per screen.
+
+## The idea: "Pine and marigold"
+
+A calm, deep pine-green base that says "WhatsApp business" without copying WhatsApp, warmed by one marigold signal colour that only appears where something needs the person (unread, waiting, needs reply, low wallet). Everything else is quiet neutrals. The memorable thing is the contrast between the dark pine menu and a bright, airy working area, plus the marigold "needs you" signal. Nothing else competes with it.
+
+Each account can still have its own colour (Settings > account colour). When set, it replaces pine everywhere the primary colour is used, including the menu rail. Marigold stays fixed: it means "needs you" in every account.
+
+## Colour
+
+Semantic roles only. Screens never use raw hex; they use `colors.<role>` from `useTheme()`.
+
+| Role | Light | Dark | Use |
+|---|---|---|---|
+| background | #F4F6F5 | #0A1311 | App canvas |
+| surface | #FFFFFF | #111C19 | Cards, sheets, inputs |
+| surfaceAlt | #EDF1EF | #18251F | Inset fills, secondary buttons, chips |
+| surfacePressed | #E2E8E5 | #213129 | Pressed / hover |
+| border | #E1E7E4 | #22312C | Hairlines |
+| borderStrong | #C9D3CE | #33463F | Input outlines, focus-adjacent |
+| text | #0F1F1B | #EEF4F1 | Body and headings |
+| textMuted | #4F625C | #A9BAB3 | Secondary text |
+| textFaint | #8A9A94 | #74867F | Hints, timestamps |
+| primary (pine) | #0B7A5E | #2BB38C | Main actions, selection, links |
+| primaryStrong | #075C47 | #4CCBA4 | Pressed primary |
+| primarySoft | #E3F3EC | #0F2C24 | Selected rows, soft buttons |
+| signal (marigold) | #E8920C | #F5B23D | Unread, waiting, needs reply |
+| signalSoft | #FFF3DD | #33260C | Background of signal badges |
+| success / warning / danger | green / amber / red, soft variants | | Status only |
+| rail | #0C2A23 | #07130F | Desktop menu rail |
+
+Rules
+- One primary button per view. Everything else is secondary (surfaceAlt) or ghost.
+- Status colours (success, warning, danger) are for status, never decoration.
+- Marigold only for "needs your attention". Never for buttons.
+- Contrast: text on surface at least 4.5:1. White on primary at least 4.5:1 (pine #0B7A5E passes).
+
+## Type
+
+One family: **Figtree** (friendly, very legible at small sizes on cheap Android phones, clear numerals). Weights 400, 500, 600, 700, 800.
+
+| Token | Size / line | Weight | Use |
+|---|---|---|---|
+| display | 30 / 36 | 800 | Rare: empty-state headlines, onboarding |
+| h1 | 24 / 30 | 700 | Page titles |
+| h2 | 18 / 24 | 700 | Section titles, sheet titles |
+| h3 | 16 / 22 | 600 | Card titles, list names |
+| body | 15 / 22 | 400 | Default text |
+| bodyStrong | 15 / 22 | 600 | Emphasis inside body |
+| caption | 13 / 18 | 500 | Secondary lines, timestamps |
+| micro | 11 / 14 | 600 | Badges, tiny counts. Sentence case, never all caps |
+
+Rules
+- Sentence case everywhere ("Save changes", not "SAVE CHANGES"). No tracked-out caps labels.
+- Numbers that line up (money, counts, times) use tabular figures.
+- Line length under 80 characters for any paragraph.
+
+## Space, shape, depth
+
+- Spacing scale: 4, 8, 12, 16, 20, 24, 32, 48. Page side padding 16 on phone, 24 on desktop.
+- Radius has hierarchy, not one value for everything: controls (inputs, buttons) 12, chips and badges pill, cards 16, sheets and dialogs 22.
+- Depth: cards are flat with a hairline border; shadows are only for things that float (menus, sheets, toasts, the open rail).
+- Touch targets at least 44 px tall.
+
+## Icons
+
+lucide icons, 20 px in lists and menus, 18 px inside buttons, stroke 2 (1.75 at 24 px and above). Icon colour follows text colour; never colour icons for decoration.
+
+## Motion
+
+Only in answer to the person: sheets slide, toasts rise, the rail widens on hover, pressed things dip slightly (scale 0.98). 150 to 220 ms, ease-out. No entrance animations on page load. Respect reduced motion.
+
+## States
+
+- Loading: skeleton rows the shape of the real content (not spinners) for lists; a spinner only inside a button that is working.
+- Empty: one plain sentence saying what will appear here, and one button for the next action. No sad illustrations.
+- Error: say what happened and what to do, in plain words, with a "Try again" button. Never show codes, JSON or stack traces.
+- Success: a toast at the bottom ("Chat transferred to Pooja"), never a blocking "OK" dialog.
+- Confirm dialogs only for things that cannot be undone, with the action named on the button ("Delete contact").
+
+## Components (shared, in `src/components/ui`)
+
+Button (primary, secondary, ghost, danger; sm, md, lg), Input, Card, Chip, Badge, Avatar, Sheet, Dialog, Toast, Skeleton, EmptyState, Screen + page header, Tabs/segmented. Screens compose these; they do not restyle them locally.
+
+## Words
+
+Plain words a shop owner would use: "Contacts", "Send", "Needs reply", "Wallet balance". No product names of other tools, no technical terms (API, webhook, token, JSON) in the interface.
