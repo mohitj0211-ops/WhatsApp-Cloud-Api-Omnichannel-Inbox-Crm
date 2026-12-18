@@ -236,8 +236,8 @@ All under `/legacy/channels/:cid/agents` (app helpers in `src/services/agents.ts
 
 ## AG-3. How agents and bots share a chat, status: done
 
-- Bots always go first. An agent starts only when: a keyword of the agent matches (beats bot soft starts), a bot hands over (AG-1), or no bot answered and the agent has "every new chat" / "any message no bot answers" on.
-- While an agent holds the chat (until hand-over, hand-back, STOP, switch-off, or its idle time, default 60 min), bot soft starts are skipped; a bot keyword still wins and ends the agent conversation.
+- Bots always go first. An agent starts only when: a keyword of the agent matches (checked before bot keywords and starts), a bot hands over (AG-1), or no bot answered and the agent has "every new chat" / "any message no bot answers" on.
+- While an agent holds the chat (until hand-over, hand-back, STOP, switch-off, or its idle time, default 60 min), every message goes to the agent (bot keywords and starts are not checked). A waiting bot question still gets its answer first. Agent keywords are checked before bot keywords.
 - Agent hand-back to a bot = `startBot` (same bot continues after the AI step, see AG-1). Agent hand-over to people = assign (optional member) + bots quiet for the chosen hours, same as the bot "Talk to a person" action.
 - Test mode: the agent only ever answers its test numbers; everyone else falls through to bots/team.
 - UI rule kept: the screens say "AI provider", never the vendor's name.
