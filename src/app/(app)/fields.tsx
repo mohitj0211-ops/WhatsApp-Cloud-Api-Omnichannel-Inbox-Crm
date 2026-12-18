@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, EmptyState, IconButton, Input, Loading, Row, Screen, Sheet, Switch, Text } from '@/components/ui';
+import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { keys, useFields } from '@/hooks/queries';
 import { ON_OPEN, useFieldValues, useWarmFieldValues } from '@/hooks/useFieldValues';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -62,8 +63,10 @@ export default function FieldsScreen() {
       }
     >
       <View style={{ gap: 14, marginTop: 8 }}>
-        {fields.isLoading ? <Loading /> : null}
-        {fields.isError ? <Text tone="danger">{describeCrmError(fields.error)}</Text> : null}
+        {fields.isLoading ? <ListSkeleton label="Loading fields" /> : null}
+        {fields.isError ? (
+          <EmptyState title={t('fields.loadFailed', { defaultValue: 'Fields could not be loaded' })} body={describeCrmError(fields.error)} action={t('common.retry')} onAction={() => void fields.refetch()} />
+        ) : null}
         {fields.data && !all.length ? (
           <EmptyState
             title={t('fields.noneYet')}

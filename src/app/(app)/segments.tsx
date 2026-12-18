@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MatchCount, SegmentBuilder, useDescribeConditions, useMatchCount } from '@/components/leads/SegmentBuilder';
 import { Button, Card, EmptyState, Loading, Row, Screen, SearchField, Text } from '@/components/ui';
+import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { keys, useSegments } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -116,8 +117,10 @@ export default function SegmentsScreen() {
     >
       <View style={{ gap: 12, marginTop: 8 }}>
         {(segments.data?.length ?? 0) > 6 ? <SearchField value={search} onChangeText={setSearch} placeholder={t('segPage.search')} /> : null}
-        {segments.isLoading ? <Loading /> : null}
-        {segments.isError ? <Text tone="danger">{describeCrmError(segments.error)}</Text> : null}
+        {segments.isLoading ? <ListSkeleton label="Loading segments" /> : null}
+        {segments.isError ? (
+          <EmptyState title={t('segPage.loadFailed', { defaultValue: 'Segments could not be loaded' })} body={describeCrmError(segments.error)} action={t('common.retry')} onAction={() => void segments.refetch()} />
+        ) : null}
         {segments.data && !segments.data.length ? (
           <EmptyState
             icon={<Layers size={26} color="#fff" />}

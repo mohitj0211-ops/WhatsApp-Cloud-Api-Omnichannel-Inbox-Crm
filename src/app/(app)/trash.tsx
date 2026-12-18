@@ -11,6 +11,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 
 import { useTabBarInset } from '@/components/navigation/FloatingTabBar';
 import { Avatar, EmptyState, Screen, SearchField, Text } from '@/components/ui';
+import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { formatPhone } from '@/lib/phone';
 import { describeCrmError } from '@/services/crm/client';
@@ -118,7 +119,9 @@ export default function TrashScreen() {
         ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginStart: 68 }} />}
         ListEmptyComponent={
           q.isLoading ? (
-            <ActivityIndicator style={{ padding: 32 }} color={colors.primary} />
+            <View style={{ padding: 16 }}>
+              <ListSkeleton avatar label="Loading deleted contacts" />
+            </View>
           ) : (
             <EmptyState icon={<Trash2 size={26} color="#fff" />} title={t('trash.empty')} body={t('trash.emptyBody')} />
           )

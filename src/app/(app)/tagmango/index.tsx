@@ -48,7 +48,7 @@ export default function TagMangoScreen() {
   if (!tagmangoEnabled()) body = <EmptyState title="Not available" body="This app is not linked to the server that runs Tag Mango." />;
   else if (!channelId) body = <EmptyState title="Choose a WhatsApp number" body="Messages go out from your own number. Pick the channel above first." />;
   else if (st.isLoading) body = <Loading />;
-  else if (st.error) body = <EmptyState title="Could not load" body={st.error instanceof Error ? st.error.message : 'Try again in a moment.'} />;
+  else if (st.error) body = <EmptyState title="TagMango could not be loaded" body="Check your internet connection, then pull down or reopen this page to try again." />;
   else if (!st.data?.connected) body = <Connect />;
   else {
     const s = st.data;

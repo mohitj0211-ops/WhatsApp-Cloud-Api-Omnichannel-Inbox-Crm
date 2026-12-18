@@ -11,6 +11,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
 import { Button, Card, Chip, EmptyState, Hero, HeroButton, Input, Loading, Row, Sheet, Text } from '@/components/ui';
+import { ListSkeleton } from '@/components/leads/ListSkeleton';
 import { keys, useFields } from '@/hooks/queries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
@@ -72,7 +73,7 @@ function BoardsScreen() {
       />
       {/* Desktop: the boards as a grid of cards. */}
       <View style={[styles.body, desktop && styles.grid]}>
-        {isLoading ? <Loading /> : null}
+        {isLoading ? <ListSkeleton rows={3} label="Loading boards" /> : null}
         {!isLoading && !boards.length ? (
           <View style={{ gap: 12 }}>
             <EmptyState

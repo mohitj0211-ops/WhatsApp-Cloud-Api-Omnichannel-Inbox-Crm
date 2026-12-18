@@ -47,7 +47,7 @@ export default function TagsScreen() {
   const remove = async (id: string, label: string) => {
     const ok = await confirmAction({
       title: `Delete “${label}”?`,
-      message: 'Leads keep a dangling reference until re-tagged.',
+      message: 'Contacts lose this tag. This cannot be undone.',
       confirmText: t('common.delete'),
       cancelText: t('common.cancel'),
       destructive: true,
@@ -55,7 +55,7 @@ export default function TagsScreen() {
     if (!ok) return;
     await crm()
       .contactTags.delete(id)
-      .catch((e: unknown) => showAlert('Failed', describeCrmError(e)));
+      .catch((e: unknown) => showAlert('Could not delete tag', describeCrmError(e)));
     void qc.invalidateQueries({ queryKey: keys.tags });
   };
 

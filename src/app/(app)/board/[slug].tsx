@@ -237,7 +237,7 @@ function BoardCard({ lead, onMove }: { lead: Lead; onMove: () => void }) {
       </View>
       <Row gap={8} style={{ marginTop: 8 }}>
         <CardBtn
-          icon={<MessageCircle size={15} color="#128C7E" />}
+          icon={<MessageCircle size={15} color={colors.primary} />}
           label={t('common.whatsapp')}
           bg={colors.whatsappSoft}
           onPress={() => (lead.phone ? messageOnWhatsApp({ phone: lead.phone, leadId: lead.id }) : undefined)}
