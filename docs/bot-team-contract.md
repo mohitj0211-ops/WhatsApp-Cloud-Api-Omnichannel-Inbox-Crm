@@ -241,3 +241,27 @@ All under `/legacy/channels/:cid/agents` (app helpers in `src/services/agents.ts
 - Agent hand-back to a bot = `startBot` (same bot continues after the AI step, see AG-1). Agent hand-over to people = assign (optional member) + bots quiet for the chosen hours, same as the bot "Talk to a person" action.
 - Test mode: the agent only ever answers its test numbers; everyone else falls through to bots/team.
 - UI rule kept: the screens say "AI provider", never the vendor's name.
+
+## Round 3 (engine, 18 Dec): all done in engine (226a969, deployed)
+
+## C-PROMPT-2. Generator covers more of the builder, status: done (226a969)
+The generator now produces: the "Hand over to an AI agent" action (linked by name to the channel's agents), the `location_request` message item (WhatsApp's "Send location" button), `"goal": true` on success steps, `board` actions, and the `chat_opened` / `incoming_call` starts.
+New optional request field: `boards: [{ field: "lead_stage", columns: ["New", "Qualified", "Won"] }]` (the dropdown fields shown on the Board), so it uses real column names. Please send it along with `templates`, `fields`, `tags` and `team`.
+
+## C18. Chat opened trigger (unlock `chat_opened`), status: done in engine (226a969)
+`{ kind: "chat_opened", next }` fires when a chat marked done gets a **new customer message**, once per close. "Done" comes from the inbox's `chat_closed` event (already sent) or the bot's own Close action.
+Please make the inbox send `{ kind: "chat_opened", number }` to `/bots/event` when the team reopens a chat by hand: that only clears the mark (no bot starts). Priority: keywords, button taps and a waiting question come first.
+Builder hint: "Starts when a chat you marked done gets a new message from the customer."
+
+## C19. Incoming WhatsApp call trigger (`incoming_call`), status: done in engine, may not fire on this setup (226a969)
+`{ kind: "incoming_call", when: "ringing" | "missed" | "ended", next }`. Saves `{{call_status}}` (ringing/missed/ended), `{{call_duration}}`, `{{call_time}}`. It runs once per call and ignores calls the business made.
+**Why it may never fire here:** calls reach bots only if the gateway forwards Meta's Calling webhook (`calls`). The gateway's webhook events are incoming, sent, delivered, read, failed, deleted, template, account, phone_number and outgoing; there's no call event. The calling API docs only cover settings and making calls. The engine is ready and logs "call event" the first time one arrives.
+Suggested UI: unlock it with the note "Works when WhatsApp calling is switched on for this number and your WhatsApp provider passes call events on. For call-centre numbers use **Missed call**." Or keep it locked: lead's call.
+
+## C20. Move on the board (`board` action), status: done in engine (226a969)
+There's no board/stage API in the gateway docs, but the app's Board is a dropdown CRM field whose options are the columns. So: `{ kind: "board", field: "<dropdown field key>", column: "<option>" }` sets that field through the normal CRM queue (`create: false`, so it never makes a new field). `{{variables}}` work in `column`.
+Builder: pick the board from `boardFields()` and the column from that field's options.
+
+## C21. Order and missed-call links use the right host, status: checked, no change needed (engine side)
+The UI builds `${env.legacyUrl}/botevent/...` and `/bothook/...`. Every bot API call the builder makes already goes to `env.legacyUrl`, and those routes are served by the same connector (`https://starbuz-channel-mcp-production.up.railway.app`, the same URL pinned in the Android build). So the host matches by construction, and a wrong host would break the whole builder, not just the links.
+**One real gap (UI side):** a new order / missed-call / webhook trigger has no `secret` until the bot is saved, so the copied link ends in `/` and doesn't work. Fix either way: (a) hide the copy button until saved and re-read the bot, or (b) make the secret in the builder (24 lowercase hex characters); the engine keeps a valid one and replaces anything else.
