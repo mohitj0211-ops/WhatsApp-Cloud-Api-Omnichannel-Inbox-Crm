@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
+import { BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -10,7 +10,7 @@ import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
+import { getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
 import { useWaChannels } from '@/hooks/queries';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -179,6 +179,10 @@ export default function BotsScreen() {
               const b = menu!; setMenu(null);
               try { await lockBot(channelId!, b.id, !b.locked); refresh(); toast(b.locked ? 'Unlocked: the bot can be edited again' : 'Locked: no one can edit or publish it until it is unlocked'); } catch (e) { showAlert('Failed', (e as Error).message); }
             }} />
+            <MenuRow icon={<BookmarkPlus size={16} color={colors.text} />} label="Save as my template" onPress={async () => {
+              const b = menu!; setMenu(null);
+              try { await saveAsTemplate(channelId!, b.id, { name: b.name }); void qc.invalidateQueries({ queryKey: ['bot-templates'] }); toast('Saved. Find it under “My templates” when you make a new bot, on any of your numbers.'); } catch (e) { showAlert('Failed', (e as Error).message); }
+            }} />
             {(channels.data ?? []).filter((c) => c.id !== channelId).length ? (
               <MenuRow icon={<ArrowRightLeft size={16} color={colors.text} />} label="Copy to another WhatsApp number" onPress={() => { const b = menu!; setMenu(null); setCopying(b); }} />
             ) : null}
@@ -198,16 +202,24 @@ export default function BotsScreen() {
 function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClose: () => void; channelId: string | null; onCreated: (id: string) => void }) {
   const { colors } = useTheme();
   const [pick, setPick] = useState('blank');
-  const [group, setGroup] = useState<'All' | 'Start' | 'Sales' | 'Support' | 'Engage'>('All');
+  const [group, setGroup] = useState<'All' | 'Start' | 'Sales' | 'Support' | 'Engage' | 'Mine'>('All');
+  const mine = useQuery({ queryKey: tplKeys.all(channelId), queryFn: () => listTemplates(channelId!), enabled: open && !!channelId });
+  const qcl = useQueryClient();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const create = async () => {
     if (!channelId) return;
     setBusy(true);
     try {
-      const st = STARTERS.find((s) => s.key === pick)!;
-      const { flow, triggers } = st.build();
-      const b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: flow, triggers, testNumbers: TEST_DEFAULT });
+      let b;
+      if (pick.startsWith('t_')) {
+        const t = await getTemplate(channelId, pick);
+        b = await createBot(channelId, { name: name.trim() || t.template.name, draft: t.draft, triggers: t.triggers, testNumbers: TEST_DEFAULT });
+      } else {
+        const st = STARTERS.find((s) => s.key === pick)!;
+        const { flow, triggers } = st.build();
+        b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: flow, triggers, testNumbers: TEST_DEFAULT });
+      }
       setName('');
       setPick('blank');
       onClose();
@@ -229,14 +241,27 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
           <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
           <Text variant="caption" weight="700" tone="muted">Start from</Text>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-            {(['All', 'Start', 'Sales', 'Support', 'Engage'] as const).map((g) => (
+            {(['All', 'Start', 'Sales', 'Support', 'Engage', ...((mine.data ?? []).length ? ['Mine' as const] : [])] as const).map((g) => (
               <Pressable key={g} onPress={() => setGroup(g)} accessibilityRole="button" accessibilityState={{ selected: group === g }} style={[styles.chip, { borderColor: group === g ? colors.primary : colors.border, backgroundColor: group === g ? colors.primarySoft : colors.surface }]}>
-                <Text variant="caption" weight="700" style={{ color: group === g ? colors.primaryText : colors.textMuted }}>{g === 'Start' ? 'Basics' : g}</Text>
+                <Text variant="caption" weight="700" style={{ color: group === g ? colors.primaryText : colors.textMuted }}>{g === 'Start' ? 'Basics' : g === 'Mine' ? `My templates (${mine.data?.length ?? 0})` : g}</Text>
               </Pressable>
             ))}
           </View>
           <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={styles.starters}>
-            {STARTERS.filter((s) => s.key === 'blank' || group === 'All' || s.group === group).map((s) => (
+            {(group === 'All' || group === 'Mine' ? mine.data ?? [] : []).map((t) => (
+              <Pressable key={t.id} onPress={() => setPick(t.id)} accessibilityRole="radio" accessibilityState={{ selected: pick === t.id }} style={[styles.starter, { borderColor: pick === t.id ? colors.primary : colors.border, backgroundColor: pick === t.id ? colors.primarySoft : colors.surface }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 18 }}>{t.emoji || '⭐'}</Text>
+                  <Text variant="bodyStrong" style={{ flex: 1 }}>{t.name}</Text>
+                  <Pressable hitSlop={8} onPress={async () => {
+                    if (!(await confirmAction({ title: `Remove the template “${t.name}”?`, message: 'Bots made from it stay as they are.', confirmText: 'Remove', cancelText: 'Keep', destructive: true }))) return;
+                    try { await removeTemplate(channelId!, t.id); if (pick === t.id) setPick('blank'); void qcl.invalidateQueries({ queryKey: ['bot-templates'] }); } catch (e) { showAlert('Failed', (e as Error).message); }
+                  }}><Trash2 size={14} color={colors.textMuted} /></Pressable>
+                </View>
+                <Text variant="micro" tone="muted">{t.blurb || `Your template · ${t.steps} step${t.steps === 1 ? '' : 's'}`}</Text>
+              </Pressable>
+            ))}
+            {STARTERS.filter((s) => group !== 'Mine' && (s.key === 'blank' || group === 'All' || s.group === group)).map((s) => (
               <Pressable key={s.key} onPress={() => setPick(s.key)} accessibilityRole="radio" accessibilityState={{ selected: pick === s.key }} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {s.key === 'blank' ? <Plus size={18} color={colors.primaryText} /> : s.emoji ? <Text style={{ fontSize: 18 }}>{s.emoji}</Text> : <Sparkles size={18} color={colors.primaryText} />}
