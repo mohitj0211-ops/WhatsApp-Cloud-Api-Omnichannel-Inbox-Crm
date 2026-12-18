@@ -311,10 +311,10 @@ function MoveSheet({ lead, board, onClose }: { lead: Lead; board: Board; onClose
               onPress={() => void move(o)}
               style={[styles.option, { borderRadius: radius.md, backgroundColor: on ? colors.primarySoft : colors.surfaceAlt }]}
             >
-              <Text variant="bodyStrong" style={{ flex: 1, color: on ? colors.primary : o ? colors.text : colors.textMuted }}>
+              <Text variant="bodyStrong" style={{ flex: 1, color: on ? colors.primaryText : o ? colors.text : colors.textMuted }}>
                 {o || t('board.notSet')}
               </Text>
-              {busy === o ? <ActivityIndicator color={colors.primary} /> : on ? <Text tone="primary">✓</Text> : null}
+              {busy === o ? <ActivityIndicator color={colors.primaryText} /> : on ? <Text tone="primary">✓</Text> : null}
             </Pressable>
           );
         })}

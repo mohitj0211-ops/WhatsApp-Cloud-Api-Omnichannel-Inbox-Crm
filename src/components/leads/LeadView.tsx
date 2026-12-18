@@ -183,16 +183,16 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
     >
       <Row style={{ justifyContent: 'space-between' }}>
         <GlassButton label={inPanel ? t('common.close') : t('common.back')} onPress={close}>
-          {inPanel ? <X size={20} color="#fff" /> : <ArrowLeft size={20} color="#fff" style={rtlFlip()} />}
+          {inPanel ? <X size={20} color={colors.onHero} /> : <ArrowLeft size={20} color={colors.onHero} style={rtlFlip()} />}
         </GlassButton>
         <Row gap={8}>
           {can.update ? (
             <GlassButton label={t('leads.editDetails')} onPress={edit}>
-              <Pencil size={18} color="#fff" />
+              <Pencil size={18} color={colors.onHero} />
             </GlassButton>
           ) : null}
           <GlassButton label={t('leads.moreActions')} onPress={() => setSheet('more')}>
-            <MoreHorizontal size={20} color="#fff" />
+            <MoreHorizontal size={20} color={colors.onHero} />
           </GlassButton>
         </Row>
       </Row>
@@ -202,7 +202,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
           <Avatar name={l.name} uri={l.avatarUrl} size={60} />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="h2" style={{ color: '#fff' }} numberOfLines={2} accessibilityRole="header">
+          <Text variant="h2" style={{ color: colors.onHero }} numberOfLines={2} accessibilityRole="header">
             {l.name}
           </Text>
           <Pressable
@@ -220,7 +220,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
           </Pressable>
           {!optedIn ? (
             <View style={[styles.optBadge, { backgroundColor: colors.danger }]}>
-              <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{t('optout.badgeLong')}</Text>
+              <Text style={{ color: colors.onStatus, fontSize: 11, fontWeight: '800' }}>{t('optout.badgeLong')}</Text>
             </View>
           ) : null}
         </View>
@@ -326,7 +326,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
                 {t('leads.optIn')}
               </Text>
               <View style={[styles.checkBox, optedIn ? { backgroundColor: colors.success, borderColor: colors.success } : { borderColor: colors.border }]}>
-                {optedIn ? <Check size={14} color="#fff" strokeWidth={3} /> : null}
+                {optedIn ? <Check size={14} color={colors.onStatus} strokeWidth={3} /> : null}
               </View>
             </Pressable>
           </Card>
@@ -445,7 +445,7 @@ function BoardChip({ board, value, disabled, onPress }: { board: Board; value: s
       <Text variant="caption" style={{ color: colors.onHeroMuted }}>
         {board.label}
       </Text>
-      <Text variant="bodyStrong" style={{ color: '#fff' }} numberOfLines={1}>
+      <Text variant="bodyStrong" style={{ color: colors.onHero }} numberOfLines={1}>
         {value || t('board.notSet')}
       </Text>
       {disabled ? null : <ChevronDown size={16} color="#fff" />}
@@ -489,10 +489,10 @@ function BoardPicker({ lead, board, onClose }: { lead: Lead; board: Board; onClo
               style={[styles.option, { borderRadius: radius.md, backgroundColor: on ? colors.primarySoft : colors.surfaceAlt }]}
             >
               <View style={[styles.boardDot, { backgroundColor: optionColor(o), width: 12, height: 12, borderRadius: 6 }]} />
-              <Text variant="bodyStrong" style={{ flex: 1, color: on ? colors.primary : o ? colors.text : colors.textMuted }}>
+              <Text variant="bodyStrong" style={{ flex: 1, color: on ? colors.primaryText : o ? colors.text : colors.textMuted }}>
                 {o || t('board.notSet')}
               </Text>
-              {busy === o ? <ActivityIndicator color={colors.primary} /> : on ? <Text tone="primary">✓</Text> : null}
+              {busy === o ? <ActivityIndicator color={colors.primaryText} /> : on ? <Text tone="primary">✓</Text> : null}
             </Pressable>
           );
         })}

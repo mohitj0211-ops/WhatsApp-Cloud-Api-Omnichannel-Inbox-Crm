@@ -70,7 +70,7 @@ export function PhoneContactsView() {
       <View style={{ padding: 12, gap: 8 }}>
         <SearchField value={q} onChangeText={setQ} placeholder="Search your phone contacts by name or number" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pressable onPress={toggleAll}><Text weight="700" style={{ color: colors.primary }}>{allOn ? 'Clear selection' : `Select all ${list.length}`}</Text></Pressable>
+          <Pressable onPress={toggleAll}><Text weight="700" style={{ color: colors.primaryText }}>{allOn ? 'Clear selection' : `Select all ${list.length}`}</Text></Pressable>
           <Text variant="caption" tone="muted">{contacts.length} on this phone · {picked.size} picked</Text>
         </View>
       </View>
@@ -83,7 +83,7 @@ export function PhoneContactsView() {
           return (
             <Pressable onPress={() => toggle(c.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                {on ? <Check size={14} color="#fff" /> : null}
+                {on ? <Check size={14} color={colors.onPrimary} /> : null}
               </View>
               <View style={{ flex: 1 }}>
                 <Text weight="700" numberOfLines={1}>{c.name}</Text>

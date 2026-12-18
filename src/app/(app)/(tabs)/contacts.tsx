@@ -228,32 +228,32 @@ function LeadsScreen() {
                 label={t('camp.short')}
                 onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { filter: JSON.stringify(effective) } })}
               >
-                <Megaphone size={18} color="#fff" />
+                <Megaphone size={18} color={colors.onHero} />
               </HeroButton>
             ) : null}
             {can.create ? (
               <HeroButton label={t('leads.addLead')} primary onPress={() => router.push('/(app)/lead/new')}>
-                <UserPlus size={16} color={colors.primary} />
+                <UserPlus size={16} color={colors.primaryText} />
               </HeroButton>
             ) : null}
             {desktop && can.create ? (
               <HeroButton label={t('io.import')} onPress={() => setImporting(true)}>
-                <Upload size={16} color="#fff" />
+                <Upload size={16} color={colors.onHero} />
               </HeroButton>
             ) : null}
             {desktop ? (
               <HeroButton label={exporter.busy != null ? t('io.exporting', { count: exporter.busy }) : t('io.export')} onPress={() => void exporter.run(effective)}>
-                <Download size={16} color="#fff" />
+                <Download size={16} color={colors.onHero} />
               </HeroButton>
             ) : null}
             {desktop && can.trash ? (
               <HeroButton label={t('trash.title')} onPress={() => router.push('/(app)/trash')}>
-                <Trash2 size={16} color="#fff" />
+                <Trash2 size={16} color={colors.onHero} />
               </HeroButton>
             ) : null}
             {!desktop ? (
               <HeroButton label={t('leads.moreActions')} onPress={() => setMoreOpen(true)}>
-                <EllipsisVertical size={18} color="#fff" />
+                <EllipsisVertical size={18} color={colors.onHero} />
               </HeroButton>
             ) : null}
           </Row>
@@ -277,7 +277,7 @@ function LeadsScreen() {
               <ListFilter size={20} color={activeCount ? colors.onPrimary : colors.text} />
               {activeCount ? (
                 <View style={[styles.badge, { backgroundColor: colors.danger }]}>
-                  <Text variant="micro" style={{ color: '#fff' }}>
+                  <Text variant="micro" style={{ color: colors.onStatus }}>
                     {activeCount}
                   </Text>
                 </View>
@@ -433,7 +433,7 @@ function LeadsScreen() {
               style={(st) => [styles.segRow, { backgroundColor: on ? colors.primarySoft : (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
             >
               {sg.id ? <Layers size={15} color={on ? colors.primary : colors.accent} /> : <Users size={15} color={on ? colors.primary : colors.textMuted} />}
-              <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+              <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primaryText : colors.text }}>
                 {sg.name}
               </Text>
             </Pressable>
@@ -453,7 +453,7 @@ function LeadsScreen() {
               style={(st) => [styles.segRow, { backgroundColor: on ? colors.primarySoft : (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
             >
               <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: hex(tg.color) ? tg.color : colors.textFaint, marginHorizontal: 3 }} />
-              <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.text }}>
+              <Text variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: on ? '700' : '500', color: on ? colors.primaryText : colors.text }}>
                 {tagLabel(tg)}
               </Text>
             </Pressable>

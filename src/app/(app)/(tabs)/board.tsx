@@ -66,7 +66,7 @@ function BoardsScreen() {
         right={
           canCreate ? (
             <HeroButton label={t('board.add')} primary onPress={() => setAdding(true)}>
-              <Plus size={16} color={colors.primary} />
+              <Plus size={16} color={colors.primaryText} />
             </HeroButton>
           ) : undefined
         }
@@ -202,7 +202,7 @@ function AddBoardSheet({ onClose }: { onClose: () => void }) {
               returnKeyType="done"
             />
           </View>
-          <Button icon={<Plus size={16} color="#fff" />} onPress={addStage} style={{ width: 48, paddingHorizontal: 0 }} />
+          <Button icon={<Plus size={16} color={colors.onPrimary} />} onPress={addStage} style={{ width: 48, paddingHorizontal: 0 }} />
         </Row>
       </View>
     </Sheet>

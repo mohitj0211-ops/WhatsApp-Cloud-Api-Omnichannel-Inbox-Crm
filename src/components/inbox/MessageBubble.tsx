@@ -172,7 +172,7 @@ function Body({
   const darkMine = mine && colors.scheme === 'dark';
   const text = colors.text;
   const muted = colors.textMuted;
-  const link = colors.primary;
+  const link = colors.primaryText;
   void lookup;
 
   switch (r.kind) {
@@ -299,7 +299,7 @@ function Body({
           {r.footer ? <Text style={{ color: muted, fontSize: 12 }}>{r.footer}</Text> : null}
           {r.buttons.map((b, i) => (
             <View key={i} style={[styles.ibtn, { borderTopColor: mine ? (darkMine ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)') : colors.border }]}>
-              <Text style={{ color: colors.primary, fontWeight: '600' }}>{b}</Text>
+              <Text style={{ color: colors.primaryText, fontWeight: '600' }}>{b}</Text>
             </View>
           ))}
         </View>
@@ -309,7 +309,7 @@ function Body({
         <View style={{ gap: 4 }}>
           <View style={[styles.clicked, { backgroundColor: mine ? colors.surface : colors.primarySoft }]}>
             <MousePointerClick size={14} color={colors.primary} />
-            <Text variant="micro" style={{ color: colors.primary, letterSpacing: 0 }}>
+            <Text variant="micro" style={{ color: colors.primaryText, letterSpacing: 0 }}>
               {r.via === 'list' ? t('inbox.pickedFromList') : t('inbox.tappedButton')}
             </Text>
           </View>
@@ -400,13 +400,13 @@ function MessageBubbleInner({
         ]}
       >
         {sender && mine ? (
-          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+          <Text style={{ color: colors.primaryText, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
             {sender}
           </Text>
         ) : null}
         {quoted ? (
           <View style={[styles.quote, { borderStartColor: colors.primary, backgroundColor: mine ? colors.surface : colors.surfaceAlt }]}>
-            <Text variant="micro" style={{ color: colors.primary, letterSpacing: 0 }}>
+            <Text variant="micro" style={{ color: colors.primaryText, letterSpacing: 0 }}>
               {quoted.direction === 'outbound' || quoted.status !== 'received' ? '↩ You' : '↩'}
             </Text>
             <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 13 }}>

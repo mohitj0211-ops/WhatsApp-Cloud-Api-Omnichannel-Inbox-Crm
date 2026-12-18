@@ -161,7 +161,7 @@ export function ThreadComposer({
             }}
             hitSlop={6}
           >
-            <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+            <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
               {t('bthread.editAudience')}
             </Text>
           </Pressable>
@@ -223,7 +223,7 @@ export function ThreadComposer({
             <Pressable onPress={() => setTpl(null)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
               <Row gap={4}>
                 <ArrowLeft size={14} color={colors.primary} />
-                <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+                <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
                   {t('bthread.otherTemplate')}
                 </Text>
               </Row>

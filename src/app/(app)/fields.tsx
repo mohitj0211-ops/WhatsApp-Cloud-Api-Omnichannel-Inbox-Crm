@@ -59,9 +59,7 @@ export default function FieldsScreen() {
       maxWidth={900}
       onRefresh={() => fields.refetch()}
       // New field at the top, not under a long list.
-      right={
-        canCreate ? <Button size="sm" title={t('fields.add')} icon={<Plus size={16} color={colors.onPrimary} />} onPress={() => setAdding(true)} /> : undefined
-      }
+      action={canCreate ? { label: t('fields.add'), icon: <Plus size={18} color={colors.onPrimary} />, onPress: () => setAdding(true) } : undefined}
     >
       <View style={{ gap: 14, marginTop: 8 }}>
         {fields.isLoading ? <ListSkeleton label="Loading fields" /> : null}
@@ -218,7 +216,7 @@ function FieldValues({ field }: { field: CustomField }) {
       ) : null}
       {d.values.length > 10 ? (
         <Pressable onPress={() => setAll(!all)} style={{ paddingVertical: 8 }}>
-          <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+          <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
             {all ? t('fieldVals.less') : t('fieldVals.more', { count: d.values.length })}
           </Text>
         </Pressable>
@@ -238,7 +236,7 @@ function Meta({ text, tone }: { text: string; tone?: 'primary' }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.meta, { backgroundColor: tone === 'primary' ? colors.primarySoft : colors.surfaceAlt }]}>
-      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: tone === 'primary' ? colors.primary : colors.textMuted }}>{text}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: tone === 'primary' ? colors.primaryText : colors.textMuted }}>{text}</Text>
     </View>
   );
 }

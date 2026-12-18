@@ -557,7 +557,7 @@ function InboxBody() {
                   }}
                   style={(st) => [styles.menuItem, (hov(st) || sort === k) && { backgroundColor: colors.surfaceAlt }]}
                 >
-                  <Text variant="caption" style={{ fontWeight: sort === k ? '700' : '500', color: sort === k ? colors.primary : colors.text }}>
+                  <Text variant="caption" style={{ fontWeight: sort === k ? '700' : '500', color: sort === k ? colors.primaryText : colors.text }}>
                     {label}
                   </Text>
                 </Pressable>
@@ -676,7 +676,7 @@ function InboxBody() {
                 right={
                   desktop ? (
                     <HeroButton label={t('trash.title')} onPress={() => router.push('/(app)/trash')}>
-                      <Trash2 size={16} color="#fff" />
+                      <Trash2 size={16} color={colors.onHero} />
                     </HeroButton>
                   ) : undefined
                 }
@@ -693,8 +693,8 @@ function InboxBody() {
                   accessibilityLabel={t('inbox.filters')}
                   style={[styles.advBtn, { backgroundColor: quickCount || MORE_VIEWS.includes(filter) ? colors.primary : colors.surface, borderColor: colors.border }]}
                 >
-                  <ListFilter size={15} color={quickCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text} />
-                  <Text style={{ color: quickCount || MORE_VIEWS.includes(filter) ? '#fff' : colors.text, fontSize: 12, fontWeight: '700' }}>
+                  <ListFilter size={15} color={quickCount || MORE_VIEWS.includes(filter) ? colors.onPrimary : colors.text} />
+                  <Text style={{ color: quickCount || MORE_VIEWS.includes(filter) ? colors.onPrimary : colors.text, fontSize: 12, fontWeight: '700' }}>
                     {MORE_VIEWS.includes(filter) ? t(viewLabel(filter)) : t('inbox.filters')}
                     {quickCount ? ` · ${quickCount}` : ''}
                   </Text>
@@ -754,7 +754,7 @@ function InboxBody() {
                   <Avatar name={nameOf(c)} uri={c.profile?.whatsapp?.profile_pic} size={desktop ? 40 : 46} />
                   {isSelected ? (
                     <View style={[styles.check, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
-                      <Check size={12} color="#fff" strokeWidth={3} />
+                      <Check size={12} color={colors.onPrimary} strokeWidth={3} />
                     </View>
                   ) : null}
                 </View>
@@ -867,8 +867,8 @@ function InboxBody() {
           accessibilityLabel={t('inbox.newChat', { defaultValue: 'New chat' })}
           style={[styles.newBtn, shadow.floating, { backgroundColor: colors.primary, bottom: TAB_BAR_SPACE + 14 }]}
         >
-          <Plus size={17} color="#fff" />
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
+          <Plus size={17} color={colors.onPrimary} />
+          <Text style={{ color: colors.onPrimary, fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
         </Pressable>
       ) : null}
       {!desktop && askNumber ? (
@@ -886,8 +886,8 @@ function InboxBody() {
       ) : null}
       {desktop && !selecting ? (
         <Pressable onPress={() => setAskNumber(true)} style={[styles.newBtn, shadow.floating, { backgroundColor: colors.primary }]}>
-          <Plus size={17} color="#fff" />
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
+          <Plus size={17} color={colors.onPrimary} />
+          <Text style={{ color: colors.onPrimary, fontWeight: '700', fontSize: 13.5 }}>{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>
         </Pressable>
       ) : null}
       {viewsOpen ? (
@@ -1271,7 +1271,7 @@ function InboxBody() {
                         accessibilityState={{ selected: on }}
                         style={(st) => [styles.stateRow, { backgroundColor: on ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
                       >
-                        <Text variant="caption" style={{ flex: 1, fontSize: 13.5, fontWeight: on ? '700' : '500', color: on ? colors.primary : colors.textMuted }}>
+                        <Text variant="caption" style={{ flex: 1, fontSize: 13.5, fontWeight: on ? '700' : '500', color: on ? colors.primaryText : colors.textMuted }}>
                           {v.label}
                         </Text>
                         {g.sc === 'all' && v.n ? (
@@ -1366,12 +1366,12 @@ function InboxBody() {
               style={(st) => [styles.viewRow, { backgroundColor: x.active ? colors.primarySoft : hov(st) ? colors.surfaceAlt : 'transparent' }]}
             >
               {x.icon}
-              <Text variant="caption" style={{ flex: 1, color: x.active ? colors.primary : colors.text, fontWeight: x.active ? '700' : '500' }}>
+              <Text variant="caption" style={{ flex: 1, color: x.active ? colors.primaryText : colors.text, fontWeight: x.active ? '700' : '500' }}>
                 {x.label}
               </Text>
               {x.n > 0 ? (
                 <View style={[styles.stateCount, { backgroundColor: colors.primarySoft }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary, fontVariant: ['tabular-nums'] }}>{x.n}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primaryText, fontVariant: ['tabular-nums'] }}>{x.n}</Text>
                 </View>
               ) : null}
             </Pressable>
@@ -1389,7 +1389,7 @@ function InboxBody() {
               style={styles.viewRow}
             >
               <X size={16} color={colors.primary} />
-              <Text variant="caption" style={{ color: colors.primary, fontWeight: '600' }}>
+              <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '600' }}>
                 {t('inbox.clearFilters')}
               </Text>
             </Pressable>
@@ -1535,7 +1535,7 @@ function FilterDrop({
                     style={(st) => [styles.dropRow, hov(st) && { backgroundColor: colors.surfaceAlt }]}
                   >
                     {o.color ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: o.color }} /> : null}
-                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 13.5, color: on ? colors.primary : colors.text, fontWeight: on ? '700' : '400' }}>
+                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 13.5, color: on ? colors.primaryText : colors.text, fontWeight: on ? '700' : '400' }}>
                       {o.label}
                     </Text>
                     {on ? <Check size={14} color={colors.primary} /> : null}

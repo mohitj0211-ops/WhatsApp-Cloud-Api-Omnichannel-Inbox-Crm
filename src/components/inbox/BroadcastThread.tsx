@@ -149,7 +149,7 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
               <View style={{ alignSelf: 'flex-end', maxWidth: desktop ? '70%' : '88%', gap: 3 }}>
                 <Row gap={5} style={{ alignSelf: 'flex-end', paddingHorizontal: 4 }}>
                   <Megaphone size={12} color={colors.primary} />
-                  <Text variant="micro" style={{ color: colors.primary, fontWeight: '700', letterSpacing: 0 }} numberOfLines={1}>
+                  <Text variant="micro" style={{ color: colors.primaryText, fontWeight: '700', letterSpacing: 0 }} numberOfLines={1}>
                     {b.name}
                   </Text>
                 </Row>
@@ -210,7 +210,7 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                   hitSlop={6}
                   style={{ alignSelf: 'flex-start' }}
                 >
-                  <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+                  <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
                     {t('bthread.fullReport')} →
                   </Text>
                 </Pressable>
@@ -315,7 +315,7 @@ function AudiencePanel({
         <Pressable onPress={onEdit} hitSlop={6} accessibilityRole="button">
           <Row gap={4}>
             <Pencil size={13} color={colors.primary} />
-            <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+            <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
               {t('bthread.editAudience')}
             </Text>
           </Row>

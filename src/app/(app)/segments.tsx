@@ -113,7 +113,7 @@ export default function SegmentsScreen() {
       scroll
       maxWidth={1100}
       onRefresh={() => segments.refetch()}
-      right={can.create ? <Button size="sm" title={t('segments.new')} icon={<Plus size={16} color={colors.onPrimary} />} onPress={() => setCreating(true)} /> : undefined}
+      action={can.create ? { label: t('segments.new'), icon: <Plus size={18} color={colors.onPrimary} />, onPress: () => setCreating(true) } : undefined}
     >
       <View style={{ gap: 12, marginTop: 8 }}>
         {(segments.data?.length ?? 0) > 6 ? <SearchField value={search} onChangeText={setSearch} placeholder={t('segPage.search')} /> : null}

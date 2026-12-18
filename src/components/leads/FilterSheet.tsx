@@ -125,7 +125,7 @@ function FilterForm({ value, onClose, onApply, title, mode: initialMode = 'filte
               <MatchCount count={matches} />
               {savable ? (
                 <Pressable onPress={() => setMode('segment')} hitSlop={6}>
-                  <Text variant="bodyStrong" style={{ color: colors.primary }}>
+                  <Text variant="bodyStrong" style={{ color: colors.primaryText }}>
                     {t('segments.saveAs')}
                   </Text>
                 </Pressable>

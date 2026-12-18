@@ -178,7 +178,7 @@ function Select({ label, value, options, onChange, width, searchable, recent }: 
                   }}
                   style={({ pressed }) => [styles.option, { backgroundColor: o.value === value ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent', borderRadius: radius.sm }]}
                 >
-                  <Text style={{ color: o.value === value ? colors.primary : colors.text, fontWeight: o.value === value ? '700' : '500' }}>{o.label}</Text>
+                  <Text style={{ color: o.value === value ? colors.primaryText : colors.text, fontWeight: o.value === value ? '700' : '500' }}>{o.label}</Text>
                 </Pressable>
               </View>
             ))}
@@ -254,7 +254,7 @@ function ValueCombo({ field, value, onChange, numeric }: { field: CustomField; v
           <ScrollView style={{ maxHeight: 420, marginTop: 8 }} keyboardShouldPersistTaps="handled">
             {q.trim() && !exact ? (
               <Pressable onPress={() => pick(q.trim())} style={({ pressed }) => [styles.option, { backgroundColor: pressed ? colors.surfaceAlt : 'transparent', borderRadius: radius.sm }]}>
-                <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('segBuilder.useTyped', { value: q.trim() })}</Text>
+                <Text style={{ color: colors.primaryText, fontWeight: '700' }}>{t('segBuilder.useTyped', { value: q.trim() })}</Text>
               </Pressable>
             ) : null}
             {shown.map((v) => (
@@ -263,7 +263,7 @@ function ValueCombo({ field, value, onChange, numeric }: { field: CustomField; v
                 onPress={() => pick(v.value)}
                 style={({ pressed }) => [styles.option, styles.valueOption, { backgroundColor: v.value === value ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent', borderRadius: radius.sm }]}
               >
-                <Text numberOfLines={1} style={{ flex: 1, color: v.value === value ? colors.primary : colors.text, fontWeight: v.value === value ? '700' : '500' }}>
+                <Text numberOfLines={1} style={{ flex: 1, color: v.value === value ? colors.primaryText : colors.text, fontWeight: v.value === value ? '700' : '500' }}>
                   {v.value}
                 </Text>
                 <Text variant="caption" tone="muted">
@@ -285,7 +285,7 @@ function ValueCombo({ field, value, onChange, numeric }: { field: CustomField; v
             ) : null}
             {matching.length > limit ? (
               <Pressable onPress={() => setLimit(limit + PAGE)} style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
-                <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+                <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
                   {t('segBuilder.loadMore', { count: matching.length - limit })}
                 </Text>
               </Pressable>
