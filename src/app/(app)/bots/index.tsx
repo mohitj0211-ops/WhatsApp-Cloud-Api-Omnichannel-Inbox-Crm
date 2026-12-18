@@ -249,17 +249,19 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
           </View>
           <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={styles.starters}>
             {(group === 'All' || group === 'Mine' ? mine.data ?? [] : []).map((t) => (
-              <Pressable key={t.id} onPress={() => setPick(t.id)} accessibilityRole="radio" accessibilityState={{ selected: pick === t.id }} style={[styles.starter, { borderColor: pick === t.id ? colors.primary : colors.border, backgroundColor: pick === t.id ? colors.primarySoft : colors.surface }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={{ fontSize: 18 }}>{t.emoji || '⭐'}</Text>
-                  <Text variant="bodyStrong" style={{ flex: 1 }}>{t.name}</Text>
-                  <Pressable hitSlop={8} onPress={async () => {
-                    if (!(await confirmAction({ title: `Remove the template “${t.name}”?`, message: 'Bots made from it stay as they are.', confirmText: 'Remove', cancelText: 'Keep', destructive: true }))) return;
-                    try { await removeTemplate(channelId!, t.id); if (pick === t.id) setPick('blank'); void qcl.invalidateQueries({ queryKey: ['bot-templates'] }); } catch (e) { showAlert('Failed', (e as Error).message); }
-                  }}><Trash2 size={14} color={colors.textMuted} /></Pressable>
-                </View>
-                <Text variant="micro" tone="muted">{t.blurb || `Your template · ${t.steps} step${t.steps === 1 ? '' : 's'}`}</Text>
-              </Pressable>
+              <View key={t.id} style={{ flexGrow: 1, flexBasis: 250 }}>
+                <Pressable onPress={() => setPick(t.id)} accessibilityRole="radio" accessibilityState={{ selected: pick === t.id }} style={[styles.starter, { borderColor: pick === t.id ? colors.primary : colors.border, backgroundColor: pick === t.id ? colors.primarySoft : colors.surface }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 24 }}>
+                    <Text style={{ fontSize: 18 }}>{t.emoji || '⭐'}</Text>
+                    <Text variant="bodyStrong" style={{ flex: 1 }}>{t.name}</Text>
+                  </View>
+                  <Text variant="micro" tone="muted">{t.blurb || `Your template · ${t.steps} step${t.steps === 1 ? '' : 's'}`}</Text>
+                </Pressable>
+                <Pressable hitSlop={8} accessibilityLabel={`Remove the template ${t.name}`} style={{ position: 'absolute', top: 12, right: 12 }} onPress={async () => {
+                  if (!(await confirmAction({ title: `Remove the template “${t.name}”?`, message: 'Bots made from it stay as they are.', confirmText: 'Remove', cancelText: 'Keep', destructive: true }))) return;
+                  try { await removeTemplate(channelId!, t.id); if (pick === t.id) setPick('blank'); void qcl.invalidateQueries({ queryKey: ['bot-templates'] }); } catch (e) { showAlert('Failed', (e as Error).message); }
+                }}><Trash2 size={14} color={colors.textMuted} /></Pressable>
+              </View>
             ))}
             {STARTERS.filter((s) => group !== 'Mine' && (s.key === 'blank' || group === 'All' || s.group === group)).map((s) => (
               <Pressable key={s.key} onPress={() => setPick(s.key)} accessibilityRole="radio" accessibilityState={{ selected: pick === s.key }} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>

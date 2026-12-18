@@ -75,7 +75,7 @@ export function outputsOf(s: Step): Out[] {
     case 'action':
       return [
         { key: 'next', label: 'Then', next: s.next, tone: 'main' },
-        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify', 'list_take'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify', 'list_take', 'email'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
         ...s.items.flatMap((a) => (a.kind === 'human' && a.timeoutMin ? [{ key: `h:${a.id}`, label: `Team didn't reply in ${fmtMinutes(a.timeoutMin)}`, next: a.timeoutNext ?? null, tone: 'warn' as const }] : [])),
       ];
     case 'delay':
@@ -314,6 +314,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (a.kind === 'start_bot' && !a.bot) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which bot to start.` });
         if ((a.kind === 'list_take' || a.kind === 'list_find' || a.kind === 'list_add') && !a.list) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which list to use.` });
         if (a.kind === 'list_find' && a.list && !a.col) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the column to look in.` });
+        if (a.kind === 'email' && !a.to.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: who should the email go to?` });
         if (a.kind === 'math' && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to change.` });
         if (a.kind === 'human' && a.timeoutMin && !a.timeoutNext) out.push({ step: s.id, level: 'warn', text: `“${nm}”: pick the step to run when the team doesn't reply in time.` });
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
@@ -782,6 +783,8 @@ export function actionSummary(a: ActionItem): string {
     case 'assign': return `Assign to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Close the chat';
     case 'start_bot': return `Start bot “${a.botName || 'choose one'}”`;
+    case 'email': return `Email ${a.to || '…'}: ${a.subject || ''}`;
+    case 'ticket': return `Ticket number ${a.prefix ?? ''}${'0'.repeat(Math.max(0, (a.pad ?? 4) - 1))}1… as {{${a.saveTo || 'ticket'}}}`;
     case 'list_take': return `Give the next ${a.list || 'item'}${a.col ? ` where ${a.col} = ${a.value || '…'}` : ''}`;
     case 'list_find': return `Look up ${a.col || '…'} = ${a.value || '…'} in ${a.list || 'a list'}`;
     case 'list_add': return `Add a row to ${a.list || 'a list'}`;
@@ -848,6 +851,7 @@ export function producedBy(s: Step): { field: string; label: string; sample?: st
   if (s.type === 'question' && s.saveTo) {
     const q = (s.text || '').replace(/\s+/g, ' ').slice(0, 36);
     out.push({ field: s.saveTo, label: q ? `Answer to “${q}”` : prettyName(s.saveTo), sample: QUESTION_SAMPLE[s.kind] ?? 'Their answer' });
+    if (s.kind === 'address') for (const [k, l, v] of [['pincode', 'PIN code', '431001'], ['city', 'City', 'Aurangabad'], ['state', 'State', 'Maharashtra'], ['house', 'House / flat', 'B-12'], ['area', 'Area', 'CIDCO'], ['street', 'Street', 'Jalna Road']]) out.push({ field: `${s.saveTo}_${k}`, label: `${l} (from the address)`, sample: v });
     if (s.kind === 'location') out.push({ field: `${s.saveTo}_address`, label: 'Address of the location', sample: 'Chhatrapati Sambhajinagar' });
     if (s.multi) out.push({ field: `${s.saveTo}_count`, label: 'How many messages they sent', sample: '3' });
   }
@@ -871,6 +875,7 @@ export function producedBy(s: Step): { field: string; label: string; sample?: st
       if (a.kind === 'rzp_order') out.push({ field: a.saveTo || 'order_id', label: 'Razorpay order id', sample: 'order_Nabc123' });
       if (a.kind === 'rzp_refund') { out.push({ field: 'refund_id', label: 'Refund id', sample: 'rfnd_abc123' }); out.push({ field: 'refund_status', label: 'Refund status', sample: 'processed' }); }
       if (a.kind === 'rzp_payment') for (const [f, l, s] of [['pay_status', 'Payment status', 'captured'], ['pay_amount', 'Payment amount', '499'], ['pay_method', 'Payment method', 'upi'], ['pay_email', 'Payer email', 'a@b.com']]) out.push({ field: f, label: l, sample: s });
+      if (a.kind === 'ticket') out.push({ field: a.saveTo || 'ticket', label: 'Ticket number', sample: `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 4, '0')}` });
       if (a.kind === 'list_take' || a.kind === 'list_find') {
         const pre = a.saveTo ? `${a.saveTo}_` : '';
         for (const c of a.cols ?? []) out.push({ field: `${pre}${c}`, label: `${prettyName(c)} (from the ${a.list} list)` });
@@ -885,6 +890,7 @@ function triggerData(t: Trigger): DataItem[] {
   const src = t.title ?? TRIGGER_DATA_SRC[t.kind] ?? 'The trigger';
   const mk = (field: string, label: string, sample?: string): DataItem => ({ field, label, sample, group: 'trigger', source: src, stepId: t.id });
   if (t.kind === 'ctwa') return [mk('ad_headline', 'Headline of the ad they clicked', 'Genius Baby Masterclass'), mk('ad_id', 'Ad id', '1200000000000'), mk('ad_url', 'Link of the ad', 'https://fb.me/…'), mk('ad_source', 'Where it was clicked (ad or post)', 'ad')];
+  if (t.kind === 'order' && (t.statuses ?? []).includes('abandoned')) return [mk('cart_url', 'Link to finish the order', 'https://shop…/checkout'), mk('order_items', 'Items in the cart', '2 × Cotton kurta'), mk('order_total', 'Cart total', '1499'), mk('cart_completed', 'Did they order since? (yes / no)', 'no'), mk('order_id', 'Order number', '#1042'), mk('order_status', 'Order status', 'paid')];
   if (t.kind === 'order') return [mk('order_id', 'Order number', '#1042'), mk('order_total', 'Order total', '1499'), mk('order_currency', 'Currency', 'INR'), mk('order_status', 'Order status', 'paid'), mk('order_items', 'Items ordered', '2 × Cotton kurta'), mk('order_url', 'Order link', 'https://shop…'), mk('order_tracking', 'Tracking link', 'https://track…'), ...Object.entries(t.samples ?? {}).filter(([k]) => !k.startsWith('order_')).map(([k, v]) => mk(k, prettyName(k), v))];
   if (t.kind === 'missed_call') return [mk('call_time', 'Time of the call', '18 Dec, 2:09 pm'), mk('call_to', 'Number they called', '918000000000')];
   if (t.kind === 'phone_received') return [mk('phone_found', 'The phone number they sent', '919876543210')];

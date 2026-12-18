@@ -268,11 +268,18 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           {t.kind === 'order' ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               <Pill on={!(t.statuses ?? []).length} label="Any" onPress={() => onChange({ ...t, statuses: [] })} />
-              {([['created', 'New order'], ['paid', 'Paid'], ['fulfilled', 'Shipped'], ['cancelled', 'Cancelled'], ['updated', 'Changed']] as const).map(([v, l]) => {
+              {([['created', 'New order'], ['paid', 'Paid'], ['fulfilled', 'Shipped'], ['cancelled', 'Cancelled'], ['updated', 'Changed'], ['abandoned', 'Cart left without ordering']] as const).map(([v, l]) => {
                 const on = (t.statuses ?? []).includes(v);
                 return <Pill key={v} on={on} label={l} onPress={() => onChange({ ...t, statuses: on ? (t.statuses ?? []).filter((x) => x !== v) : [...(t.statuses ?? []), v] })} />;
               })}
             </View>
+          ) : null}
+          {t.kind === 'order' && (t.statuses ?? []).includes('abandoned') ? (
+            <>
+              <Text variant="caption" weight="700">Remind them about the cart after</Text>
+              <Chips value={String(t.abandonAfterMin ?? 60)} options={[['30', '30 min'], ['60', '1 hour'], ['180', '3 hours'], ['720', '12 hours'], ['1440', '1 day']]} onChange={(v) => onChange({ ...t, abandonAfterMin: Number(v) })} />
+              <Hint>{'If they place the order before then, no reminder goes out. Send them {{cart_url}} so they can finish in one tap. “Any” does not include left carts; tick it here.'}</Hint>
+            </>
           ) : null}
           <Hint>{t.kind === 'order'
             ? 'In your shop or store app (or Pabbly), send each order to the link below with the customer’s phone. The bot gets {{order_id}}, {{order_total}}, {{order_status}}, {{order_items}}, {{order_url}} and {{order_tracking}}.'

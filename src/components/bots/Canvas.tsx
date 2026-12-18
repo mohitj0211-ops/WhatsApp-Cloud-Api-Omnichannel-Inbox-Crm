@@ -16,7 +16,7 @@ import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } fro
 import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const ORDER_ST: Record<string, string> = { created: 'new', paid: 'paid', fulfilled: 'shipped', cancelled: 'cancelled', updated: 'changed' };
+const ORDER_ST: Record<string, string> = { created: 'new', paid: 'paid', fulfilled: 'shipped', cancelled: 'cancelled', updated: 'changed', abandoned: 'cart left' };
 export const CARD_W = 300;
 /** When a line drag just ended (so the dot's tap doesn't also open a menu). */
 let lastWire = 0;

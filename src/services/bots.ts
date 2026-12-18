@@ -42,7 +42,7 @@ export type MessageItem =
     };
 export type CarouselCard = { id: string; image: string; video?: boolean; params?: string[]; buttonParams?: string[] };
 export type CollectField = { key: string; label: string; crmField?: string };
-export type QuestionKind = 'collect' | 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice' | 'location' | 'media' | 'regex';
+export type QuestionKind = 'collect' | 'text' | 'number' | 'email' | 'phone' | 'date' | 'choice' | 'location' | 'media' | 'regex' | 'address';
 export type CondOp =
   | 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'ends' | 'in_list' | 'gt' | 'lt' | 'gte' | 'lte' | 'is_set' | 'is_not_set' | 'between'
   | 'date_before' | 'date_after' | 'date_on' | 'within_days' | 'ago_days' | 'is_open' | 'is_closed';
@@ -112,9 +112,11 @@ export type ActionItem =
   /** Small in-app lists (coupons, slots, branches). `cols` remembers the list's columns so later steps can pick them. */
   | { id: string; kind: 'list_take'; list: string; col?: string; value?: string; saveTo?: string; oncePerContact?: boolean; cols?: string[] }
   | { id: string; kind: 'list_find'; list: string; col: string; value: string; saveTo?: string; cols?: string[] }
+  | { id: string; kind: 'email'; to: string; subject: string; body: string; html?: boolean; replyTo?: string }
+  | { id: string; kind: 'ticket'; prefix?: string; pad?: number; start?: number; counter?: string; saveTo?: string }
   | { id: string; kind: 'list_add'; list: string; values: Record<string, string>; cols?: string[] };
 
-type Base = { id: string; name?: string; note?: string; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };
+type Base = { id: string; name?: string; note?: string; /** Counts as a goal (conversion) when a run reaches it. */ goal?: boolean; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };
 export type Step =
   | (Base & { type: 'message'; items: MessageItem[]; next?: string | null; otherwise?: string | null; failed?: string | null })
   | (Base & {
@@ -133,6 +135,8 @@ export type Step =
       footer?: string;
       /** Choices built from a field (a list saved by a webhook, a sheet…). */
       dynamic?: { field: string; path?: string } | null;
+      /** Address form: filled in for them (name, phone_number…). */
+      prefill?: Record<string, string>;
       media?: 'any' | 'image' | 'document' | 'video' | 'audio';
       pattern?: string;
       /** AI data collector: the details to gather, and what to say while some are missing. */
@@ -201,7 +205,9 @@ export type Trigger = {
   adLabels?: Record<string, string>;
   buttons?: string[];
   /** Order trigger: which order updates start it (empty = any). */
-  statuses?: ('created' | 'paid' | 'fulfilled' | 'cancelled' | 'updated')[];
+  statuses?: ('created' | 'paid' | 'fulfilled' | 'cancelled' | 'updated' | 'abandoned')[];
+  /** Abandoned cart: minutes to wait for the order before reminding (0–2880). */
+  abandonAfterMin?: number;
   /** Inbound webhook: the secret part of its link. */
   secret?: string;
   /** Template delivered: which report starts the bot. Date-based: field, days before/after, time of day (India). */
@@ -443,3 +449,14 @@ export const saveAsTemplate = (c: string, id: string, t: { name: string; blurb?:
 export const listTemplates = (c: string) => call<{ templates: BotTemplateInfo[] }>(`${base(c)}/bot-templates`).then((r) => r.templates);
 export const getTemplate = (c: string, tid: string) => call<{ template: { id: string; name: string; blurb: string; emoji: string }; draft: Flow; triggers: Triggers }>(`${base(c)}/bot-templates/${tid}`);
 export const removeTemplate = (c: string, tid: string) => call(`${base(c)}/bot-templates/${tid}/remove`, {});
+
+// ---------- email (the channel's own SMTP) ----------
+export type BotMail = { host: string; port: number; user: string; fromName: string; fromEmail: string; replyTo: string; hasPassword: boolean; ready: boolean; shared: boolean };
+export const getBotMail = (c: string) => call<{ mail: BotMail }>(`${base(c)}/botmail`).then((r) => r.mail);
+export const saveBotMail = (c: string, m: { host: string; port: number; user: string; pass?: string; fromName: string; fromEmail: string; replyTo: string } | { clear: true }) => call<{ mail?: BotMail }>(`${base(c)}/botmail`, m);
+export const testBotMail = (c: string, to: string) => call<{ ok: boolean }>(`${base(c)}/botmail/test`, { to });
+
+// ---------- usage numbers ----------
+export type BotUsageRow = { id: string; name: string; runs: number; sent: number; finished: number; goals: number; conversion: number; daily: { day: string; runs: number; sent: number; finished: number; goals: number }[] };
+export type BotUsage = { days: number; since: number; total: { runs: number; sent: number; finished: number; goals: number }; emailsToday: number; bots: BotUsageRow[] };
+export const getBotUsage = (c: string, days = 30) => call<BotUsage>(`${base(c)}/bots/usage?days=${days}`);

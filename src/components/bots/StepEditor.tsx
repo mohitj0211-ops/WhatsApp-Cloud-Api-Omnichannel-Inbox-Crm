@@ -14,7 +14,7 @@ import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { crm } from '@/services/crm/client';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { botKeys, listBots, listKeys, listLists, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { botKeys, getBotMail, listBots, listKeys, listLists, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
@@ -110,6 +110,11 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
           {flow.errorStep === step.id ? <Hint>This step runs once when any other step fails for good. {'{{error_message}}'} and {'{{error_step}}'} hold what went wrong.</Hint> : null}
         </Section>
       ) : null}
+
+      <Section title="Goal">
+        <Chips value={step.goal ? 'yes' : 'no'} options={[['no', 'Not a goal'], ['yes', 'Count reaching this step as a goal']]} onChange={(v) => onChange({ ...step, goal: v === 'yes' || undefined })} />
+        <Hint>Mark the step that means success (paid, booked, registered). Bot numbers then show how many people got there.</Hint>
+      </Section>
 
       <Section title="Note">
         <Box value={step.note ?? ''} multiline placeholder="A note for your team about this step (never sent to customers)" onChangeText={(note) => onChange({ ...step, note })} />
@@ -294,7 +299,7 @@ function ChoicesEditor({ label, choices, max, hint, withDesc, onChange }: { labe
 }
 
 // ---------- question ----------
-const KINDS: [QuestionKind, string][] = [['collect', 'AI collects details'], ['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern']];
+const KINDS: [QuestionKind, string][] = [['collect', 'AI collects details'], ['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern'], ['address', 'Delivery address']];
 const RETRY_BY: Partial<Record<QuestionKind, string>> = {
   text: "Sorry, I didn't get that. Please try again.",
   number: 'Please reply with a number only.',
@@ -304,6 +309,7 @@ const RETRY_BY: Partial<Record<QuestionKind, string>> = {
   choice: 'Please tap one of the options.',
   location: 'Please share your location using the button.',
   media: 'Please send a photo or a file.',
+  address: 'Please fill in the address form.',
 };
 const isDefaultRetry = (r?: string) => !r || Object.values(RETRY_BY).includes(r) || /^Please type your /.test(r);
 function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'question' }>; fields: string[]; onChange: (s: Step) => void }) {
@@ -329,6 +335,11 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
           </>
         ) : step.kind === 'location' ? (
           <Hint>Shows a “Send location” button. The pin is saved as “lat,long” and the address to {'{{field_address}}'}.</Hint>
+        ) : step.kind === 'address' ? (
+          <>
+            <Hint>{'Opens WhatsApp’s address form (works for Indian numbers). The full address is saved, and its parts as {{…_pincode}}, {{…_city}}, {{…_state}}, {{…_house}}, {{…_area}} and more.'}</Hint>
+            <Chips value={step.prefill ? 'yes' : 'no'} options={[['yes', 'Fill in their name and phone'], ['no', 'Leave the form empty']]} onChange={(v) => onChange({ ...step, prefill: v === 'yes' ? { name: '{{name}}', phone_number: '{{phone}}' } : undefined })} />
+          </>
         ) : step.kind === 'media' ? (
           <>
             <Chips value={step.media ?? 'any'} options={[['any', 'Any file'], ['image', 'Photo'], ['document', 'Document'], ['video', 'Video'], ['audio', 'Voice / audio']]} onChange={(m) => onChange({ ...step, media: m as 'any' })} />
@@ -499,13 +510,14 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
   ['start_bot', 'Start another bot'], ['math', 'Number maths'],
+  ['email', 'Send an email'], ['ticket', 'Ticket number'],
   ['list_take', 'Give the next item (coupon, slot…)'], ['list_find', 'Look up in a list'], ['list_add', 'Add a row to a list'],
 ];
 /** The "add an action" buttons, grouped by what they are about. */
 const ACTION_SETS: [string, ActionItem['kind'][]][] = [
   ['Contact and CRM', ['tag', 'crm_field', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
-  ['Team and other apps', ['notify', 'sheets', 'webhook', 'meta_event']],
-  ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'start_bot']],
+  ['Team and other apps', ['notify', 'email', 'sheets', 'webhook', 'meta_event']],
+  ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'ticket', 'start_bot']],
   ['Your lists', ['list_take', 'list_find', 'list_add']],
   ['AI', ['ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
   ['Payments', ['rzp_link', 'rzp_order', 'rzp_payment', 'rzp_refund']],
@@ -537,6 +549,8 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'rzp_payment': return { id, kind: k, paymentId: '{{ref}}' };
     case 'start_bot': return { id, kind: k, bot: '' };
     case 'math': return { id, kind: k, key: '', op: 'add', value: '1' };
+    case 'email': return { id, kind: k, to: '', subject: 'New lead: {{name}}', body: 'Name: {{name}}\nPhone: +{{number}}', html: true };
+    case 'ticket': return { id, kind: k, prefix: 'T-', pad: 4, start: 1, counter: 'ticket', saveTo: 'ticket' };
     case 'list_take': return { id, kind: k, list: '', oncePerContact: true };
     case 'list_find': return { id, kind: k, list: '', col: '', value: '' };
     case 'list_add': return { id, kind: k, list: '', values: {} };
@@ -656,8 +670,44 @@ function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; 
       </>
     );
   }
+  if (a.kind === 'email') {
+    return (
+      <>
+        <EmailReady />
+        <TextWithFields value={a.to} placeholder="To: team@yourshop.com, {{email}}" fields={fields} onChange={(to) => onChange({ ...a, to })} />
+        <TextWithFields value={a.subject} placeholder="Subject" fields={fields} onChange={(subject) => onChange({ ...a, subject })} />
+        <TextWithFields value={a.body} placeholder="Message" fields={fields} onChange={(body) => onChange({ ...a, body })} />
+        <Chips value={a.html === false ? 'plain' : 'nice'} options={[['nice', 'Neat (bold and line breaks)'], ['plain', 'Plain text']]} onChange={(v) => onChange({ ...a, html: v === 'nice' })} />
+        <Hint>Up to 10 addresses, separated by commas. Write **word** for bold. Up to 500 bot emails a day per number.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'ticket') {
+    const sample = `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 0, '0')}`;
+    return (
+      <>
+        <Row>
+          <Box value={a.prefix ?? ''} placeholder="Starts with, e.g. NG-" style={{ flex: 1 }} onChangeText={(prefix) => onChange({ ...a, prefix })} />
+          <Box value={String(a.start ?? 1)} keyboard="numeric" placeholder="First number" style={{ width: 110 }} onChangeText={(v) => onChange({ ...a, start: parseInt(v, 10) || 1 })} />
+        </Row>
+        <Chips value={String(a.pad ?? 4)} options={[['0', '1, 2, 3'], ['3', '001'], ['4', '0001'], ['6', '000001']]} onChange={(v) => onChange({ ...a, pad: Number(v) })} />
+        <FieldInput value={a.saveTo ?? 'ticket'} fields={[]} placeholder="Save as, e.g. ticket" onChange={(saveTo) => onChange({ ...a, saveTo })} />
+        <Hint>{`Each time this runs the number goes up by one: ${sample}, then the next. Use it as {{${a.saveTo || 'ticket'}}} in messages and sheets.`}</Hint>
+      </>
+    );
+  }
   if (a.kind === 'list_take' || a.kind === 'list_find' || a.kind === 'list_add') return <ListActionEditor a={a} fields={fields} onChange={onChange} />;
   return null;
+}
+
+/** Tells whether email is set up for this number, with a link to set it up. */
+function EmailReady() {
+  const { channelId } = useWhatsAppConfig();
+  const q = useQuery({ queryKey: ['botmail', channelId], queryFn: () => getBotMail(channelId!), enabled: !!channelId, staleTime: 60000 });
+  if (!q.data) return null;
+  return q.data.ready
+    ? <Hint>{`Sent from ${q.data.fromName ? `${q.data.fromName} ` : ''}<${q.data.fromEmail || q.data.user}>.`}</Hint>
+    : <Pill label="Email isn’t set up yet: set it up" onPress={() => router.push('/(app)/bots/email' as never)} />;
 }
 
 function ListActionEditor({ a, fields, onChange }: { a: Extract<ActionItem, { kind: 'list_take' | 'list_find' | 'list_add' }>; fields: string[]; onChange: (a: ActionItem) => void }) {
