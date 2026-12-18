@@ -155,8 +155,8 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
   const details: [string, string, string][] = [
     ['__phone', t('auth.mobile'), l.phone ? formatPhone(l.phone) : ''],
     ...Object.entries(l.raw.profile ?? {})
-      .filter(([kind, p]) => kind !== 'whatsapp' && p?.identifier)
-      .map(([kind, p]): [string, string, string] => [`__profile:${kind}`, kindLabel(kind), p.identifier]),
+      .filter(([kind, p]) => kind !== 'whatsapp' && !isBlank(p?.identifier))
+      .map(([kind, p]): [string, string, string] => [`__profile:${kind}`, profileLabel(kind, String(p.identifier), kindLabel, t), String(p.identifier)]),
     // Opt out shows as a badge at the top instead; "0" in a text field is the old panel's "not set".
     ...(fields.data ?? [])
       .filter((f) => f.slug !== OPT_OUT_FIELD)
@@ -165,12 +165,12 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
         return [f.slug, fieldLabel(f), f.dataType !== 'number' && v.trim() === '0' ? '' : v];
       }),
     ...Object.entries(l.fields)
-      .filter(([slug]) => !known.has(slug) && slug !== OPT_OUT_FIELD)
+      .filter(([slug]) => !known.has(slug) && slug !== OPT_OUT_FIELD && !isBlank(slug))
       .map(([slug, v]): [string, string, string] => [`__extra:${slug}`, humanizeKind(slug), loose(v)]),
     ['__tags', t('leads.tags'), l.tags.map(tagLabel).join(', ')],
     ['__created', t('leads.created'), formatWhen(l.createdAt)],
     ['__updated', t('leads.updated'), formatWhen(l.updatedAt)],
-  ];
+  ].map(([k, label, v]): [string, string, string] => [k, label, isBlank(v) ? '' : v]);
 
   // Desktop web, full page: the contact on the left, its details on the right, each scrolling on its own.
   const split = desktop && !inPanel;
@@ -597,6 +597,20 @@ function GlassButton({ label, onPress, children }: { label: string; onPress: () 
 }
 
 /** One of the ways to message the contact: equal width, icon and label, thumb-sized. */
+/** Leftover placeholders from the server ("undefined", "null") are treated as no value at all. */
+const isBlank = (v: unknown) => v == null || (typeof v === 'string' && /^\s*(undefined|null)?\s*$/i.test(v));
+
+/**
+ * A label for one of the contact's other ways to reach them. Some contacts carry a channel saved
+ * under a broken name (literally "undefined"); those are named from what the value looks like.
+ */
+function profileLabel(kind: string, value: string, kindLabel: (k: never) => string, t: (k: string, o?: Record<string, unknown>) => string) {
+  if (!isBlank(kind) && kind !== 'unknown') return kindLabel(kind as never);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return t('leads.email', { defaultValue: 'Email' });
+  if (/^\+?[\d\s()-]{7,}$/.test(value)) return t('leads.otherPhone', { defaultValue: 'Other number' });
+  return t('leads.otherContact', { defaultValue: 'Other contact' });
+}
+
 /** The contact's shape (name, number, buttons, a few fields) while it loads. */
 function LeadViewSkeleton() {
   return (
