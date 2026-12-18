@@ -156,7 +156,7 @@ export function RailWallet() {
         <View style={card.head}>
           <Wallet size={14} color={lowCount ? colors.signal : 'rgba(255,255,255,0.6)'} />
           <Text style={card.label} numberOfLines={1}>
-            {multi ? 'WALLETS' : 'WALLET'}
+            {multi ? 'Wallets' : 'Wallet'}
           </Text>
           {lowCount ? (
             <View style={card.lowPill}>
