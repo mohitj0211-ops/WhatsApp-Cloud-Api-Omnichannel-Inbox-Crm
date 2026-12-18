@@ -708,6 +708,8 @@ function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; 
   return null;
 }
 
+/** Turn on once the AI agents page (src/app/(app)/agents) is in the app. */
+const AGENTS_PAGE = false;
 function AgentPicker({ a, onChange }: { a: Extract<ActionItem, { kind: 'agent' }>; onChange: (a: ActionItem) => void }) {
   const { channelId } = useWhatsAppConfig();
   const q = useQuery({ queryKey: agentKeys.list(channelId), queryFn: () => listAgents(channelId!), enabled: !!channelId, staleTime: 30000 });
@@ -718,9 +720,9 @@ function AgentPicker({ a, onChange }: { a: Extract<ActionItem, { kind: 'agent' }
       <View style={styles.wrap}>
         {agents.map((g) => <Pill key={g.id} on={a.agentId === g.id} label={`${g.name}${g.mode === 'off' ? ' (Off)' : ''}`} onPress={() => onChange({ ...a, agentId: g.id, agentName: g.name })} />)}
         {q.isLoading ? <Hint>Loading your AI agents…</Hint> : null}
-        <Pill label={agents.length ? '+ Make or edit agents' : '+ Make an AI agent'} onPress={() => router.push('/(app)/agents' as never)} />
+        {AGENTS_PAGE ? <Pill label={agents.length ? '+ Make or edit agents' : '+ Make an AI agent'} onPress={() => router.push('/(app)/agents' as never)} /> : null}
       </View>
-      {!q.isLoading && !agents.length ? <Hint>You have no AI agent on this number yet. An agent chats on its own using your business knowledge, then hands back.</Hint> : null}
+      {!q.isLoading && !agents.length ? <Hint>{`You have no AI agent on this number yet. An agent chats on its own using your business knowledge, then hands back.${AGENTS_PAGE ? '' : ' The page to make agents is coming soon.'}`}</Hint> : null}
       {q.data && !q.data.aiReady ? <ConnectNotice app="ai" text="AI agents need your AI key. Connect it once." /> : null}
       {picked && picked.mode === 'off' ? <Hint>That agent is Off, so it won’t answer until you switch it on.</Hint> : null}
       <Hint>The agent takes over the chat here. When the agent is done and hands back to this bot, the bot continues from the next step. If nothing comes next, the bot ends. Keep this as the last action of the step.</Hint>

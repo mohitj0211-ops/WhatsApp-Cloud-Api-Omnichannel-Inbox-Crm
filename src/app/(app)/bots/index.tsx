@@ -34,6 +34,14 @@ export default function BotsScreen() {
   const [show, setShow] = useState<'all' | 'live' | 'test' | 'off'>('all');
   const [sort, setSort] = useState<'recent' | 'name' | 'busy'>('recent');
   const [folder, setFolder] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const pageLinks: { label: string; icon: (c: string) => React.ReactNode; go: () => void }[] = [
+    { label: 'Run history', icon: (c) => <History size={18} color={c} />, go: () => router.push('/(app)/bots/runs') },
+    { label: 'Bot numbers', icon: (c) => <BarChart3 size={18} color={c} />, go: () => router.push('/(app)/bots/usage' as never) },
+    { label: 'Email for bots', icon: (c) => <Mail size={18} color={c} />, go: () => router.push('/(app)/bots/email' as never) },
+    { label: 'Lists (coupons, slots)', icon: (c) => <ListIcon size={18} color={c} />, go: () => router.push('/(app)/bots/lists' as never) },
+    { label: 'Connections', icon: (c) => <Plug size={18} color={c} />, go: () => router.push('/(app)/bots/meta') },
+  ];
   const [organise, setOrganise] = useState<BotSummary | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
 
@@ -63,13 +71,7 @@ export default function BotsScreen() {
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
       action={{ label: 'New bot', icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => setNewOpen(true) }}
-      actions={[
-        { label: 'Run history', icon: <History size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/runs') },
-        { label: 'Bot numbers', icon: <BarChart3 size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/usage' as never) },
-        { label: 'Email for bots', icon: <Mail size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/email' as never) },
-        { label: 'Lists (coupons, slots)', icon: <ListIcon size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/lists' as never) },
-        { label: 'Connections', icon: <Plug size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/meta') },
-      ]}>
+      actions={desktop ? pageLinks.map((l) => ({ label: l.label, icon: l.icon(colors.text), onPress: l.go })) : [{ label: 'More', icon: <MoreHorizontal size={18} color={colors.onHero} />, onPress: () => setMoreOpen(true) }]}>
       <View style={{ gap: 14, marginTop: 8 }}>
         <ChannelSwitcher />
         {q.data?.off ? (
@@ -194,6 +196,13 @@ export default function BotsScreen() {
       }} /> : null}
       <NewBot open={newOpen} onClose={() => setNewOpen(false)} channelId={channelId} onCreated={(id) => { refresh(); router.push(`/(app)/bots/${id}`); }} />
 
+      <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
+        <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={() => setMoreOpen(false)}>
+          <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+            {pageLinks.map((l) => <MenuRow key={l.label} icon={l.icon(colors.text)} label={l.label} onPress={() => { setMoreOpen(false); l.go(); }} />)}
+          </View>
+        </Pressable>
+      </Modal>
       <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
         <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={() => setMenu(null)}>
           <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
