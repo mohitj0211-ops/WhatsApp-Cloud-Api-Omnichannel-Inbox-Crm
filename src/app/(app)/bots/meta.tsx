@@ -33,7 +33,7 @@ export default function MetaAdsPage() {
   const [busy, setBusy] = useState(false);
   const [choose, setChoose] = useState<MetaChoice['choose'] | null>(null);
   const [dataset, setDataset] = useState('');
-  const [howTo, setHowTo] = useState(false);
+  const [howTo, setHowTo] = useState(true);
 
   const done = (r: MetaStatus | MetaChoice) => {
     if ('choose' in r) { setChoose(r.choose); return; }
@@ -117,7 +117,7 @@ export default function MetaAdsPage() {
               <Pressable onPress={() => setHowTo((x) => !x)}><Text variant="caption" tone="primary" weight="600">{howTo ? 'Hide' : 'How do I get a token?'}</Text></Pressable>
               {howTo ? (
                 <Text variant="caption" tone="muted">
-                  {'1. business.facebook.com → Business settings → Users → System users → Add (Admin).\n2. Assign assets → Ad accounts → pick the account → “View performance”.\n3. Generate new token → your app → tick ads_read and business_management → Generate → copy.\nA system-user token does not expire. The token is kept only on the WA Starbuz server and is never shown again.'}
+                  {'Use this when you cannot use “Continue with Facebook”. You need to be an admin of the client’s Meta Business account.\n\n1. Open business.facebook.com → Business settings (gear icon) → Users → System users → Add. Give it a name (e.g. “WA Starbuz bot”) and the role Admin.\n2. Click the system user → Add assets → Ad accounts → switch on the ad account that runs the Click-to-WhatsApp ads → give it “View performance” (or Manage) → Save.\n3. Add the Meta app to the business if it is not there: Business settings → Accounts → Apps → Add → the “WA Starbuz” app. Then, on the system user, Add assets → Apps.\n4. Click “Generate new token” → choose the app “WA Starbuz” → token expiry: Never → tick ads_read and business_management → Generate token → copy it.\n5. Come back here, paste it in the box above (“Paste a Meta access token”) and press Connect. The ad account then shows as connected.\n\nThe token is kept only on the WA Starbuz server and is never shown again. If Connect says it cannot read the ad account, the ad account was not assigned to the system user in step 2.'}
                 </Text>
               ) : null}
             </View>
