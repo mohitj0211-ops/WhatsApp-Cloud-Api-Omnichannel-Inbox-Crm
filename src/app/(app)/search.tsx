@@ -95,12 +95,17 @@ export default function SearchScreen() {
     ...chatList.map((c) => ({ key: `c:${c.id}`, open: () => openChat(c.id) })),
     ...messages.map((m) => ({ key: `m:${m.chat.id}:${m.id}`, open: () => openChat(m.chat.id) })),
   ];
-  const [active, setActive] = useState(-1);
-  useEffect(() => setActive(-1), [term]);
+  // The keyboard highlight belongs to the current search; new words start with nothing highlighted.
+  const [pick, setPick] = useState<{ term: string; i: number }>({ term, i: -1 });
+  const active = pick.term === term ? pick.i : -1;
   const hitsRef = useRef(hits);
-  hitsRef.current = hits;
   const activeRef = useRef(active);
-  activeRef.current = active;
+  const termRef = useRef(term);
+  useEffect(() => {
+    hitsRef.current = hits;
+    activeRef.current = active;
+    termRef.current = term;
+  });
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
@@ -112,7 +117,8 @@ export default function SearchScreen() {
       if (!n) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setActive((i) => (e.key === 'ArrowDown' ? Math.min(n - 1, i + 1) : Math.max(0, i - 1)));
+        const i = activeRef.current;
+        setPick({ term: termRef.current, i: e.key === 'ArrowDown' ? Math.min(n - 1, i + 1) : Math.max(0, i - 1) });
       } else if (e.key === 'Enter') {
         const h = hitsRef.current[Math.max(0, activeRef.current)];
         if (h) {

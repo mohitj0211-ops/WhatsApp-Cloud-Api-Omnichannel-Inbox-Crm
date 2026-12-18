@@ -39,14 +39,20 @@ export function QuickReplySuggest({ text, onPick, allowCanned = true }: { text: 
           // Names that start with what was typed come first.
           .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
           .slice(0, 8);
-  const [active, setActive] = useState(0);
-  useEffect(() => setActive(0), [q]);
+  // The highlight belongs to what was typed: a new letter starts again at the top.
+  const [pick, setPick] = useState<{ q: string | null; i: number }>({ q, i: 0 });
+  const active = pick.q === q ? pick.i : 0;
+  const setActive = (f: number | ((i: number) => number)) => setPick((cur) => ({ q, i: typeof f === 'function' ? f(cur.q === q ? cur.i : 0) : f }));
 
   // Computer: arrow keys move through the list, Enter or Tab picks, Escape leaves it.
   const listRef = useRef(list);
-  listRef.current = list;
   const activeRef = useRef(active);
-  activeRef.current = active;
+  const setActiveRef = useRef(setActive);
+  useEffect(() => {
+    listRef.current = list;
+    activeRef.current = active;
+    setActiveRef.current = setActive;
+  });
   const open = q !== null;
   useEffect(() => {
     if (Platform.OS !== 'web' || !open || typeof window === 'undefined') return;
@@ -55,7 +61,7 @@ export function QuickReplySuggest({ text, onPick, allowCanned = true }: { text: 
       if (!n) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % n : (i - 1 + n) % n));
+        setActiveRef.current((i) => (e.key === 'ArrowDown' ? (i + 1) % n : (i - 1 + n) % n));
       } else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
         e.preventDefault();
         const r = listRef.current[Math.min(activeRef.current, n - 1)];

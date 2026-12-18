@@ -58,7 +58,7 @@ function PickStep({ channelId, onPick }: { channelId: string; onPick: (t: Templa
   const templates = useTemplates(channelId, 'approved');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('');
-  const all = templates.data ?? [];
+  const all = useMemo(() => templates.data ?? [], [templates.data]);
   // Only the categories this number actually has, each with its count.
   const cats = useMemo(() => {
     const m = new Map<string, number>();
