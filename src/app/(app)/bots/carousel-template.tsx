@@ -3,24 +3,27 @@
  * for review. Once approved it appears in the bot builder's Carousel message.
  */
 import { router } from 'expo-router';
-import { Plus, Trash2 } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { ExternalLink, Plus, Reply, Trash2, Upload } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
+import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
+import { toast } from '@/lib/toast';
 import { createCarouselTemplate, type CarouselDraftCard } from '@/services/bots';
-import { fetchAndCacheTemplates, templateName } from '@/services/crm/whatsapp';
+import { fetchAndCacheTemplates, templateName, uploadSendMedia } from '@/services/crm/whatsapp';
 import { waKeys } from '@/hooks/queries';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const blank = (): CarouselDraftCard => ({ mediaUrl: '', format: 'IMAGE', body: '', buttons: [{ type: 'URL', text: 'View', url: '' }] });
+const blank = (): CarouselDraftCard => ({ mediaUrl: '', format: 'IMAGE', body: '', buttons: [{ type: 'URL', text: '', url: '' }] });
 const vars = (t: string) => [...t.matchAll(/\{\{(\d+)\}\}/g)].length;
 
 export default function CarouselTemplate() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { channelId } = useWhatsAppConfig();
   const [name, setName] = useState('');
   const [language, setLanguage] = useState('en');
@@ -30,12 +33,23 @@ export default function CarouselTemplate() {
   const [cards, setCards] = useState<CarouselDraftCard[]>([blank(), blank()]);
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<number | null>(null);
   const setCard = (i: number, p: Partial<CarouselDraftCard>) => setCards((c) => c.map((x, k) => (k === i ? { ...x, ...p } : x)));
   // Every card must have the same buttons: the first card's type and count decide for all.
   const setBtn = (i: number, j: number, p: Partial<CarouselDraftCard['buttons'][number]>) => setCards((c) => c.map((x, k) => (k === i ? { ...x, buttons: x.buttons.map((b, m) => (m === j ? { ...b, ...p } : b)) } : x)));
   const input = (value: string, set: (v: string) => void, placeholder: string, multiline?: boolean) => (
     <TextInput value={value} onChangeText={set} placeholder={placeholder} placeholderTextColor={colors.textFaint} multiline={multiline} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface, minHeight: multiline ? 70 : undefined }]} />
   );
+  const kind = format === 'IMAGE' ? 'picture' : 'video';
+  const upload = async (i: number) => {
+    const f = await pickForFormat(format);
+    if (!f) return;
+    if (f.size && f.size > MAX_BYTES[format]) { toast(`That ${kind} is too big (up to ${Math.round(MAX_BYTES[format] / 1048576)} MB).`); return; }
+    setUploading(i);
+    try { setCard(i, { mediaUrl: await uploadSendMedia(format, f) }); toast(`Card ${i + 1}: ${kind} uploaded.`); } catch { toast(`Could not upload that ${kind}. Please try again.`); }
+    setUploading(null);
+  };
+  const fill = (t: string) => t.replace(/\{\{1\}\}/g, bodySample || 'Priya');
   const submit = async () => {
     if (!channelId) return;
     setBusy(true);
@@ -57,7 +71,14 @@ export default function CarouselTemplate() {
           <View style={{ gap: 8 }}>
             {input(name, setName, 'Template name, e.g. new_courses_carousel')}
             <Text variant="micro" tone="muted">{name ? `Saved as: ${templateName(name)}` : 'Lowercase letters, numbers and underscores.'}</Text>
-            {input(language, setLanguage, 'Language code, e.g. en, hi, mr')}
+            <Text variant="micro" tone="muted">Language of the message</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {([['en', 'English'], ['hi', 'Hindi'], ['mr', 'Marathi']] as const).map(([code, label]) => (
+                <Pressable key={code} onPress={() => setLanguage(code)} style={[styles.chip, { borderColor: language === code ? colors.primary : colors.border, backgroundColor: language === code ? colors.primarySoft : colors.surface }]}>
+                  <Text variant="caption" weight="600">{label}</Text>
+                </Pressable>
+              ))}
+            </View>
             {input(body, setBody, 'Message above the cards. Use {{1}} for the customer’s name.', true)}
             {vars(body) ? input(bodySample, setBodySample, 'Example for {{1}}, e.g. Priya') : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -69,6 +90,31 @@ export default function CarouselTemplate() {
             </View>
           </View>
         </Card>
+        <Card>
+          <View style={{ gap: 8 }}>
+            <Text variant="bodyStrong">Preview</Text>
+            <Text variant="micro" tone="muted">This is how your customer will see it. Swipe the cards sideways.</Text>
+            <View style={[styles.wall, { backgroundColor: scheme === 'dark' ? '#0B141A' : '#EFE7DE' }]}>
+              <View style={[styles.bubble, { backgroundColor: scheme === 'dark' ? '#202C33' : '#FFFFFF' }]}>
+                <Text variant="body">{body ? fill(body) : 'Your message above the cards…'}</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 6 }}>
+                {cards.map((c, i) => (
+                  <View key={i} style={[styles.pcard, { backgroundColor: scheme === 'dark' ? '#202C33' : '#FFFFFF' }]}>
+                    {c.mediaUrl && format === 'IMAGE' ? <Image source={{ uri: c.mediaUrl }} style={styles.pimg} contentFit="cover" /> : <View style={[styles.pimg, styles.pempty, { backgroundColor: colors.surface }]}><Text variant="micro" tone="muted">{c.mediaUrl ? 'Video added' : `Card ${i + 1} ${kind}`}</Text></View>}
+                    <Text variant="caption" style={{ padding: 8 }}>{c.body ? fill(c.body) : 'Card text…'}</Text>
+                    {c.buttons.map((b, j) => (
+                      <View key={j} style={[styles.pbtn, { borderTopColor: colors.border }]}>
+                        {b.type === 'URL' ? <ExternalLink size={13} color="#027EB5" /> : <Reply size={13} color="#027EB5" />}
+                        <Text variant="caption" weight="600" style={{ color: '#027EB5' }}>{b.text || 'Button'}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        </Card>
         {cards.map((c, i) => (
           <Card key={i}>
             <View style={{ gap: 8 }}>
@@ -76,7 +122,11 @@ export default function CarouselTemplate() {
                 <Text variant="bodyStrong" style={{ flex: 1 }}>{`Card ${i + 1}`}</Text>
                 {cards.length > 2 ? <Pressable onPress={() => setCards((x) => x.filter((_, k) => k !== i))} hitSlop={8}><Trash2 size={16} color={colors.danger} /></Pressable> : null}
               </View>
-              {input(c.mediaUrl, (v) => setCard(i, { mediaUrl: v }), `https://… ${format === 'IMAGE' ? 'picture' : 'video'} link (all cards the same shape)`)}
+              <Pressable onPress={() => { if (uploading === null) void upload(i); }} style={[styles.upload, { borderColor: c.mediaUrl ? colors.success : colors.primary }]}>
+                <Upload size={16} color={c.mediaUrl ? colors.success : colors.primary} />
+                <Text variant="caption" weight="700" style={{ color: c.mediaUrl ? colors.success : colors.primary }}>{uploading === i ? 'Uploading…' : c.mediaUrl ? `Change the ${kind}` : `Upload a ${kind}`}</Text>
+              </Pressable>
+              {input(c.mediaUrl, (v) => setCard(i, { mediaUrl: v }), `…or paste a link to the ${kind} (https)`)}
               {input(c.body, (v) => setCard(i, { body: v }), 'Card text (max 160). Use {{1}} for a variable.', true)}
               {c.buttons.map((b, j) => (
                 <View key={j} style={{ gap: 6 }}>
@@ -87,7 +137,7 @@ export default function CarouselTemplate() {
                       </Pressable>
                     ))}
                   </View>
-                  {input(b.text, (v) => setBtn(i, j, { text: v }), 'Button text (max 25)')}
+                  {input(b.text, (v) => setBtn(i, j, { text: v }), 'Button text, e.g. View plan (max 25)')}
                   {b.type === 'URL' ? input(b.url ?? '', (v) => setBtn(i, j, { url: v }), 'https://… (end with {{1}} to change per contact)') : null}
                 </View>
               ))}
@@ -109,5 +159,12 @@ export default function CarouselTemplate() {
 const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  wall: { borderRadius: 12, padding: 10 },
+  bubble: { borderRadius: 10, padding: 10, alignSelf: 'flex-start', maxWidth: '90%' },
+  pcard: { width: 200, borderRadius: 10, overflow: 'hidden' },
+  pimg: { width: 200, height: 120 },
+  pempty: { alignItems: 'center', justifyContent: 'center' },
+  pbtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth },
+  upload: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 10, paddingVertical: 12 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
 });
