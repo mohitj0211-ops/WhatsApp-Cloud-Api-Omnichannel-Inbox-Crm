@@ -219,6 +219,7 @@ export function checkFlow(flow: Flow, triggers: Triggers): Issue[] {
     if (s.type === 'question') {
       if (!s.text.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}” has no question text.` });
       if (s.kind === 'choice' && !(s.choices ?? []).length) out.push({ step: s.id, level: 'error', text: `“${nm}” has no choices.` });
+      if (s.kind === 'regex' && (() => { try { new RegExp(s.pattern || '.+', 'i'); return false; } catch { return true; } })()) out.push({ step: s.id, level: 'error', text: `“${nm}”: the answer pattern is not valid, so every answer would be accepted. Fix or clear it.` });
       if (s.kind === 'collect' && !(s.fields ?? []).some((f) => f.key.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one detail to collect.` });
       else if (s.kind !== 'collect' && !s.saveTo) out.push({ step: s.id, level: 'warn', text: `“${nm}” doesn't save the answer to a field.` });
     }
