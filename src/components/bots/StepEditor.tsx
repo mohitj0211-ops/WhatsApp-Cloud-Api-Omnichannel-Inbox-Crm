@@ -726,6 +726,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   if (a.kind === 'webhook') {
     return (
       <>
+        {!a.url || /pabbly\.com/i.test(a.url) ? <Pressable onPress={() => onChange({ ...a, provider: 'pabbly', method: 'POST' })} style={[styles.testBtn, { backgroundColor: '#2563EB' }]}><Text variant="caption" weight="700" style={{ color: '#fff' }}>Use the simple Pabbly setup</Text></Pressable> : null}
         <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your CRM or server)" onChangeText={(url) => onChange({ ...a, url })} />
         <Chips value={a.method ?? 'POST'} options={[['POST', 'POST'], ['GET', 'GET'], ['PUT', 'PUT']]} onChange={(m) => onChange({ ...a, method: m as 'POST' })} />
         <Pressable onPress={runWebhookTest} disabled={testing || !a.url} style={[styles.testBtn, { opacity: testing || !a.url ? 0.5 : 1 }]}>
@@ -1009,6 +1010,7 @@ export function Box({ value, onChangeText, placeholder, multiline, keyboard, max
 }
 /** What the step being edited can use: set by StepEditor from the steps that come before it. */
 const DataContext = createContext<DataItem[] | null>(null);
+export const useDataItems = (): DataItem[] => useContext(DataContext) ?? [];
 /** A text box with an "Insert data" picker: only data that exists at this point, grouped by where it comes from, with examples. */
 export function TextWithFields({ value, placeholder, fields, onChange }: { value: string; placeholder: string; fields: string[]; onChange: (v: string) => void }) {
   const { colors } = useTheme();

@@ -9,7 +9,7 @@ import { toast } from '@/lib/toast';
 import { hookLast, type ActionItem, type Trigger } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BrandLogo } from './BrandLogo';
-import { Box, Hint, Pill, TextWithFields } from './StepEditor';
+import { Box, Hint, Pill, TextWithFields, useDataItems } from './StepEditor';
 
 function Step({ n, title, children, done }: { n: number; title: string; children?: React.ReactNode; done?: boolean }) {
   const { colors } = useTheme();
@@ -112,6 +112,11 @@ export function PabblyAction({ a, fields, onChange, testing, onTest, result }: {
   const send = a.send ?? {};
   const set = (p: Partial<NonNullable<typeof a.send>>) => onChange({ ...a, send: { ...send, ...p } });
   const extra = a.extra ?? [];
+  const items = useDataItems();
+  const [pick, setPick] = useState(false);
+  const addData = (field: string, label: string) => { onChange({ ...a, extra: [...extra, { k: slug(label) || field, v: `{{${field}}}` }] }); setPick(false); };
+  const groups: { title: string; rows: typeof items }[] = [];
+  for (const d of items) { if (['name', 'number'].includes(d.field)) continue; const title = d.group === 'contact' ? 'About the contact' : d.group === 'trigger' ? `From the trigger · ${d.source}` : `From step · ${d.source}`; const g = groups.find((x) => x.title === title); if (g) g.rows.push(d); else groups.push({ title, rows: [d] }); }
   const okUrl = /^https:\/\/\S+/.test(a.url.trim());
   return (
     <View style={{ gap: 14 }}>
@@ -131,13 +136,29 @@ export function PabblyAction({ a, fields, onChange, testing, onTest, result }: {
         {extra.map((x, i) => (
           <View key={i} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-              <Box value={x.k} placeholder="Label, e.g. interest" onChangeText={(k) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, k } : y)) })} style={{ flex: 1 }} />
+              <Box value={x.k} placeholder="Name Pabbly will show, e.g. interest" onChangeText={(k) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, k } : y)) })} style={{ flex: 1 }} />
               <Pressable onPress={() => onChange({ ...a, extra: extra.filter((_, j) => j !== i) })} hitSlop={6}><Text variant="micro" tone="danger" weight="700">Remove</Text></Pressable>
             </View>
-            <TextWithFields value={x.v} placeholder="Value (pick from Insert data)" fields={fields} onChange={(v) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, v } : y)) })} />
+            <TextWithFields value={x.v} placeholder="Value: pick with Insert data, or type text" fields={fields} onChange={(v) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, v } : y)) })} />
           </View>
         ))}
-        <Pill label="+ Add another detail" onPress={() => onChange({ ...a, extra: [...extra, { k: '', v: '' }] })} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Pill on={pick} label="+ Pick data to send" onPress={() => setPick(!pick)} />
+          <Pill label="+ Own label and value" onPress={() => onChange({ ...a, extra: [...extra, { k: '', v: '' }] })} />
+        </View>
+        {pick ? (
+          <View style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface, flexDirection: 'column', alignItems: 'stretch' }]}>
+            <Hint>Tap anything to send it. Data from earlier steps shows up here once those steps are connected before this one.</Hint>
+            {groups.map((g) => (
+              <View key={g.title} style={{ gap: 4 }}>
+                <Text variant="micro" weight="700" tone="muted" style={{ textTransform: 'uppercase' }}>{g.title}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {g.rows.map((d) => <Pill key={d.source + d.field} label={d.sample ? `${d.label} · ${d.sample.slice(0, 18)}` : d.label} onPress={() => addData(d.field, d.label)} />)}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </Step>
       <Step n={4} title="Send a test" done={!!result?.ok}>
         <Pressable onPress={onTest} disabled={testing || !okUrl} style={[styles.big, { backgroundColor: colors.primary, opacity: testing || !okUrl ? 0.5 : 1 }]}>
