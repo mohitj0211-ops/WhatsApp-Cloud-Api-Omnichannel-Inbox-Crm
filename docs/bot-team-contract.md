@@ -8,7 +8,7 @@ Status values: `requested` → `in progress` → `done (commit)`.
 
 ---
 
-## C1. Trigger "No reply from the team" (`sla`), status: requested
+## C1. Trigger "No reply from the team" (`sla`), status: done (423632c, deployed)
 
 Saved on the trigger card:
 
@@ -26,7 +26,7 @@ Behaviour:
 
 Typical use: "Sorry for the wait, our team will reply soon" + alert the team.
 
-## C2. Question reminder, status: requested
+## C2. Question reminder, status: done (423632c, deployed)
 
 Saved on a question step (optional):
 
@@ -40,7 +40,7 @@ Behaviour:
 - The question keeps waiting afterwards (its own expiry / "no reply" path unchanged).
 - Run history: the reminder appears as a sent message on the same step.
 
-## C3. Action "Start another bot" (`start_bot`), status: requested
+## C3. Action "Start another bot" (`start_bot`), status: done (423632c, deployed)
 
 Saved as an action item:
 
@@ -62,12 +62,12 @@ Builder side notes:
 - C1 is already in the Triggers column as a locked card ("No reply from the team").
 - C2 and C3 UI will be added behind "coming soon" until marked done.
 
-## C4. More keyword match types, status: requested
+## C4. More keyword match types, status: done (fa725d8, deployed)
 
 Keyword trigger `match` gains: `"ends"`, `"not_contains"`, `"regex"` (besides `is`, `contains`, `starts`).
 `regex` is case-insensitive; an invalid pattern never matches (builder validates it before saving).
 
-## C5. Trigger "They send a photo, file or voice note" (`media_received`), status: requested
+## C5. Trigger "They send a photo, file or voice note" (`media_received`), status: done (fa725d8, deployed)
 
 ```json
 { "id": "t_x", "kind": "media_received", "mediaTypes": ["image", "document", "audio", "video", "location"], "next": "s_y" }
@@ -76,21 +76,21 @@ Starts when an incoming message is one of `mediaTypes` (empty = any of them) and
 trigger matched it. Saves `media_url`, `media_type`, `media_caption` (and `location`, `location_address`
 for a location) so later steps can use them. Run history: `Photo received`.
 
-## C6. Lock a bot (`locked`), status: requested
+## C6. Lock a bot (`locked`), status: done (fa725d8, deployed)
 
 `PATCH /bots/:id { "locked": true|false }` stored on the bot and returned in the list and the bot.
 While locked the connector refuses draft saves and publishes with
 `{ error: "locked", message: "This bot is locked. Unlock it to edit." }`. Switching Off/Test/Live
 still works (so a live bot can always be stopped).
 
-## C7. Copy a bot to another channel, status: requested
+## C7. Copy a bot to another channel, status: done (fa725d8, deployed)
 
 `POST /legacy/channels/:channelId/bots/:id/copy { "toChannelId": "..." }` (only channels of the same
 owner). Creates a new bot on the target channel from the source draft: Off, same test numbers,
 `name + " (copy)"`, webhook trigger secrets regenerated, Google Sheet / Razorpay / Pabbly connections
 cleared (the target must connect its own). Returns the new bot summary.
 
-## C8. Save a bot as a template for this account, status: requested
+## C8. Save a bot as a template for this account, status: done (df078a7, deployed)
 
 `POST /legacy/channels/:channelId/bots/:id/template { "name": "Clinic booking", "blurb": "…", "emoji": "🩺" }`
 stores a copy of the draft (connections and secrets stripped, test numbers removed) under the bot
@@ -98,9 +98,45 @@ owner. `GET /legacy/channels/:channelId/bot-templates` lists them (`[{ id, name,
 `GET …/bot-templates/:tid` returns `{ draft, triggers }`, `DELETE …/bot-templates/:tid` removes one.
 The New bot gallery shows them under "Your templates".
 
-## C9. Question that takes several messages, status: requested
+## C9. Question that takes several messages, status: done (a5d5c80 + df078a7, deployed)
 
 Question step option: `"multi": { "until": "done", "max": 10 }`. Every message the contact sends is
 added to the saved field (texts joined with a new line; files as a list of links in `{{field}}_files`)
 until they send the word `until` (case-insensitive) or `max` messages, then the bot moves on.
 The question's wait time / no-reply path still applies. Typical use: "Send all your photos, then type DONE".
+
+
+---
+
+## Engine notes on C1–C9 (engine team, 18 Dec)
+
+- C1: also counts the team's replies seen in WhatsApp delivery reports. For best results the inbox should
+  `POST /legacy/channels/:cid/bots/event { "kind": "agent_replied", "number" }` after an agent sends a message.
+  Not fired while a bot is actively handling the chat (but fired during a human hand-over). Trigger line: `sla: no reply for 30 min`.
+- C3: accepts `botId` (and old `bot`). Optional `step` to start the other bot at a given step. Data out: `started: "Started bot “X”"`.
+- C4: `not_contains` is checked like a soft trigger (after taps and waiting questions), so it never interrupts a question.
+- C5: `media_url` is the gateway's link when it gives one, else `whatsapp-media:<id>`; also `media_id`. Stickers are ignored.
+- C6: the connector only accepts GET/POST from the app, so it's `POST /legacy/channels/:cid/bots/:id/lock { "locked": true|false }`.
+  Refusals are HTTP 423 with the agreed body. Revert/restore is refused too.
+- C7: also clears CTWA ad picks, tag ids and the assignee (they belong to the other channel); order / missed-call secrets regenerated.
+- C8: remove is `POST /legacy/channels/:cid/bot-templates/:tid/remove` (no DELETE). `GET …/bot-templates/:tid` returns
+  `{ template, draft, triggers }` with fresh secrets each time. Templates are shared by all channels of the same owner.
+- C9: accepts `until` (or `doneWord`). Texts go to `{{field}}`, photos/files to `{{field}}_files` (one per line), total in
+  `{{field}}_count`. When the wait time ends with something collected, it moves on (not the no-reply path).
+
+## C10. Ready in the engine, needs UI (status: done in engine — UI requested)
+
+Full shapes in `starbuz-channel-mcp/docs/engine-capabilities.md`. Summary:
+
+1. **Condition operators**: `equals`, `not_equals`, `starts_with`, `ends_with`, `in_list` ("a, b, c"), `gte`, `lte`,
+   `is_empty`, `not_empty`, `date_before`, `date_after`, `date_on`, `within_days`, `ago_days`; values may use `{{fields}}`.
+   New fields: `last_message`, `time.hhmm`, `time.date`, `time.day`, `time.month`. AND/OR: groups are OR'd, each group `match: all|any` (already supported).
+2. **Business hours** condition: `{ field: "business_hours", op: "is_open"|"is_closed", hours: { mon: "09:00-18:00", …, sun: "closed", holidays: ["2026-12-25"] } }`.
+3. **Delay until open**: `{ type: "delay", untilOpen: true, hours }`.
+4. **Jump back limit**: goto `maxLoops` (default 3) + `after` step.
+5. **Hand-over timeout**: human action `timeoutMin` + `timeoutNext`.
+6. **Number maths**: action `{ kind: "math", key, op: add|subtract|multiply|divide|set, value }`.
+7. **For each**: step `{ type: "foreach", list, path?, max?, body, next }` with `{{item}}`, `{{item.x}}`, `{{item_index}}`, `{{item_count}}`.
+8. **Lists** (data store): `/botlists` API + actions `list_take`, `list_find`, `list_add`.
+9. **Order** and **Missed call** triggers (`order` with `statuses`, `missed_call`), link `…/botevent/<channelId>/<botId>/<secret>`; secret auto-set on draft save; last event via `hook-last?secret=`.
+10. **System variables**: `{{tomorrow}}`, `{{time}}`, `{{weekday}}`, `{{last_message}}` (plus name, first_name, phone, now, today).
