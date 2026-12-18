@@ -81,7 +81,7 @@ export function ReactionPills({ reactions, mine }: { reactions: Reaction[]; mine
   return (
     <View style={[styles.pills, { alignSelf: mine ? 'flex-end' : 'flex-start' }]}>
       <View
-        style={[styles.pill, { backgroundColor: scheme === 'dark' ? '#202C33' : '#FFFFFF', borderColor: scheme === 'dark' ? '#0B141A' : '#EFE7DE' }]}
+        style={[styles.pill, { backgroundColor: colors.surface, borderColor: colors.background }]}
         accessibilityLabel={reactions.map((r) => r.emoji).join(' ')}
       >
         {reactions.map((r, i) => (

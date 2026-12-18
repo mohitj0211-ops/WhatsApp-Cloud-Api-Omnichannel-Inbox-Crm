@@ -39,11 +39,12 @@ const time = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: 
 
 /** A bubble's colours, shared with the album card. */
 export const useBubbleColors = (mine: boolean) => {
-  const { colors, scheme } = useTheme();
-  const dark = scheme === 'dark';
+  const { colors } = useTheme();
+  // Own messages sit on the soft brand tint; theirs on a plain card with a hairline. Both follow the theme.
   return {
-    bg: mine ? (dark ? '#005C4B' : '#D9FDD3') : dark ? '#202C33' : '#FFFFFF',
-    meta: mine ? (dark ? 'rgba(255,255,255,0.6)' : '#667781') : colors.textFaint,
+    bg: mine ? colors.primarySoft : colors.surface,
+    border: mine ? colors.primarySoft : colors.border,
+    meta: mine ? colors.textMuted : colors.textFaint,
   };
 };
 
@@ -167,11 +168,11 @@ function Body({
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
-  // Own messages sit on WhatsApp's green: light text on the dark-mode green, dark text on the light one.
+  // Both sides use theme text colours: the own-message tint is light enough for normal text in either scheme.
   const darkMine = mine && colors.scheme === 'dark';
-  const text = mine ? (darkMine ? '#E9EDEF' : '#0E0E11') : colors.text;
-  const muted = mine ? (darkMine ? 'rgba(233,237,239,0.72)' : '#4B5563') : colors.textMuted;
-  const link = mine ? (darkMine ? '#53BDEB' : '#027EB5') : colors.primary;
+  const text = colors.text;
+  const muted = colors.textMuted;
+  const link = colors.primary;
   void lookup;
 
   switch (r.kind) {
@@ -212,7 +213,7 @@ function Body({
             </Pressable>
           ) : r.media === 'audio' || r.media === 'voice' ? (
             <View>
-              <AudioChip link={r.link} tint={mine ? '#128C7E' : colors.primary} />
+              <AudioChip link={r.link} tint={colors.primary} />
               {uploading ? <UploadSpinner /> : null}
             </View>
           ) : (
@@ -220,9 +221,9 @@ function Body({
               onLongPress={onLongPress}
               delayLongPress={250}
               onPress={() => (onOpen ? onOpen(r) : open(r.link))}
-              style={[styles.doc, { backgroundColor: mine ? 'rgba(0,0,0,0.06)' : colors.surfaceAlt, borderRadius: radius.sm }]}
+              style={[styles.doc, { backgroundColor: mine ? colors.surface : colors.surfaceAlt, borderRadius: radius.sm }]}
             >
-              {uploading ? <ActivityIndicator color={mine ? '#128C7E' : colors.primary} /> : <FileText size={22} color={mine ? '#128C7E' : colors.primary} />}
+              {uploading ? <ActivityIndicator color={colors.primary} /> : <FileText size={22} color={colors.primary} />}
               <Text numberOfLines={2} style={{ flex: 1, color: text, fontWeight: '500' }}>
                 {r.filename || t('inbox.document')}
               </Text>
@@ -298,7 +299,7 @@ function Body({
           {r.footer ? <Text style={{ color: muted, fontSize: 12 }}>{r.footer}</Text> : null}
           {r.buttons.map((b, i) => (
             <View key={i} style={[styles.ibtn, { borderTopColor: mine ? (darkMine ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)') : colors.border }]}>
-              <Text style={{ color: colors.scheme === 'dark' ? '#53BDEB' : '#027EB5', fontWeight: '600' }}>{b}</Text>
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>{b}</Text>
             </View>
           ))}
         </View>
@@ -306,9 +307,9 @@ function Body({
     case 'reply':
       return (
         <View style={{ gap: 4 }}>
-          <View style={[styles.clicked, { backgroundColor: mine ? 'rgba(0,0,0,0.06)' : colors.primarySoft }]}>
-            <MousePointerClick size={14} color={mine ? '#128C7E' : colors.primary} />
-            <Text variant="micro" style={{ color: mine ? '#128C7E' : colors.primary, letterSpacing: 0 }}>
+          <View style={[styles.clicked, { backgroundColor: mine ? colors.surface : colors.primarySoft }]}>
+            <MousePointerClick size={14} color={colors.primary} />
+            <Text variant="micro" style={{ color: colors.primary, letterSpacing: 0 }}>
               {r.via === 'list' ? t('inbox.pickedFromList') : t('inbox.tappedButton')}
             </Text>
           </View>
@@ -365,7 +366,7 @@ function MessageBubbleInner({
   const mine = isMine(m);
   const r = useMemo(() => renderContent(m.content, lookup), [m.content, lookup]);
   const dark = scheme === 'dark';
-  const { bg, meta: metaColor } = useBubbleColors(mine);
+  const { bg, border, meta: metaColor } = useBubbleColors(mine);
   // A sticker floats on the wallpaper, as on WhatsApp; its time sits on a small pill.
   const bare = r.kind === 'media' && r.media === 'sticker';
   const meta = bare ? colors.textMuted : metaColor;
@@ -392,8 +393,8 @@ function MessageBubbleInner({
         delayLongPress={250}
         style={[
           styles.bubble,
-          { backgroundColor: bg, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, flexShrink: 1 },
-          bare && { backgroundColor: 'transparent', paddingHorizontal: 0 },
+          { backgroundColor: bg, borderColor: border, borderWidth: StyleSheet.hairlineWidth, borderTopEndRadius: mine ? 4 : 16, borderTopStartRadius: mine ? 16 : 4, flexShrink: 1 },
+          bare && { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 0 },
         ]}
       >
         {sender && mine ? (
@@ -402,11 +403,11 @@ function MessageBubbleInner({
           </Text>
         ) : null}
         {quoted ? (
-          <View style={[styles.quote, { borderStartColor: colors.primary, backgroundColor: mine ? 'rgba(0,0,0,0.05)' : colors.surfaceAlt }]}>
+          <View style={[styles.quote, { borderStartColor: colors.primary, backgroundColor: mine ? colors.surface : colors.surfaceAlt }]}>
             <Text variant="micro" style={{ color: colors.primary, letterSpacing: 0 }}>
               {quoted.direction === 'outbound' || quoted.status !== 'received' ? '↩ You' : '↩'}
             </Text>
-            <Text numberOfLines={2} style={{ color: mine && !dark ? '#4B5563' : colors.textMuted, fontSize: 13 }}>
+            <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 13 }}>
               {previewText(quoted.content, lookup)}
             </Text>
           </View>

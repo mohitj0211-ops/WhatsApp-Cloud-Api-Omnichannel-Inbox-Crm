@@ -90,8 +90,8 @@ const dayKey = (ts: number) => dayjs(ts * 1000).format('YYYY-MM-DD');
 function DayChip({ label }: { label: string }) {
   const { colors, scheme } = useTheme();
   return (
-    <View style={[styles.dayChip, { backgroundColor: scheme === 'dark' ? '#182229' : '#FFFFFF', shadowColor: colors.text }]}>
-      <Text variant="caption" style={{ color: scheme === 'dark' ? '#8696A0' : '#54656F', fontWeight: '600' }}>
+    <View style={[styles.dayChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text variant="caption" style={{ color: colors.textMuted, fontWeight: '600' }}>
         {label}
       </Text>
     </View>
@@ -101,8 +101,8 @@ function DayChip({ label }: { label: string }) {
 function EventChip({ text }: { text: string }) {
   const { colors, scheme } = useTheme();
   return (
-    <View style={[styles.eventChip, { backgroundColor: scheme === 'dark' ? '#182229' : '#FFFFFF', shadowColor: colors.text }]}>
-      <Text variant="caption" style={{ color: scheme === 'dark' ? '#8696A0' : '#54656F', textAlign: 'center' }}>
+    <View style={[styles.eventChip, { backgroundColor: colors.surfaceAlt }]}>
+      <Text variant="caption" style={{ color: colors.textMuted, textAlign: 'center' }}>
         {text}
       </Text>
     </View>
@@ -378,7 +378,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'web' ? undefined : 'padding'}
-      style={{ flex: 1, backgroundColor: scheme === 'dark' ? '#0B141A' : '#EFE7DE' }}
+      style={{ flex: 1, backgroundColor: colors.background }}
     >
       {selecting ? (
         <View
@@ -813,17 +813,14 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
 const VIEWABILITY = { itemVisiblePercentThreshold: 10 };
 
 const styles = StyleSheet.create({
-  eventChip: { alignSelf: 'center', maxWidth: '80%', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8, marginVertical: 6, shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  eventChip: { alignSelf: 'center', maxWidth: '80%', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, marginVertical: 6 },
   dayChip: {
     alignSelf: 'center',
     paddingHorizontal: 12,
     paddingVertical: 5,
-    borderRadius: 8,
-    marginVertical: 8,
-    shadowOpacity: 0.08,
-    shadowRadius: 1,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    borderRadius: 999,
+    marginVertical: 10,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   floatingDay: { position: 'absolute', top: 2, start: 0, end: 0, alignItems: 'center' },
   botMark: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

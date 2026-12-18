@@ -73,7 +73,7 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
   });
   const [composer, setComposer] = useState<null | 'now' | 'later'>(null);
   const [audOpen, setAudOpen] = useState(false);
-  const wall = scheme === 'dark' ? '#0B141A' : '#EFE7DE';
+  const wall = colors.background;
 
   if (list.isLoading || !channelId) return <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />;
   if (!root)
@@ -139,8 +139,8 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
           return (
             <View key={b.id} style={{ gap: 6 }}>
               {day(when) !== prevDay ? (
-                <View style={[styles.chip, { backgroundColor: scheme === 'dark' ? '#182229' : '#FFFFFF' }]}>
-                  <Text variant="caption" style={{ color: scheme === 'dark' ? '#8696A0' : '#54656F', fontWeight: '600' }}>
+                <View style={[styles.chip, { backgroundColor: colors.surface }]}>
+                  <Text variant="caption" style={{ color: colors.textMuted, fontWeight: '600' }}>
                     {day(when)}
                   </Text>
                 </View>
@@ -154,7 +154,7 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                   </Text>
                 </Row>
                 {parsed ? (
-                  <View style={[styles.bubble, { backgroundColor: scheme === 'dark' ? '#005C4B' : '#D9FDD3' }]}>
+                  <View style={[styles.bubble, { backgroundColor: colors.primarySoft }]}>
                     <TemplatePreview
                       template={parsed}
                       bare
@@ -162,14 +162,14 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                       headerValues={(n) => vals?.[`header:${n}`] || undefined}
                       mediaUri={b.header ?? undefined}
                       meta={
-                        <Text variant="micro" style={{ color: scheme === 'dark' ? '#8696A0' : '#667781', letterSpacing: 0 }}>
+                        <Text variant="micro" style={{ color: colors.textMuted, letterSpacing: 0 }}>
                           {time(when)}
                         </Text>
                       }
                     />
                   </View>
                 ) : (
-                  <View style={[styles.plain, { backgroundColor: scheme === 'dark' ? '#005C4B' : '#D9FDD3' }]}>
+                  <View style={[styles.plain, { backgroundColor: colors.primarySoft }]}>
                     <Text variant="caption">{t('bthread.templateNamed', { name: b.template })}</Text>
                   </View>
                 )}
@@ -196,10 +196,10 @@ export function BroadcastThread({ id, onClose }: { id: string; onClose?: () => v
                       </Text>
                     </Row>
                     <Bar label={t('bthread.sent')} n={s.sent} total={total} color={colors.primary} />
-                    <Bar label={t('bthread.delivered')} n={s.delivered} total={total} color="#0E9F6E" />
-                    <Bar label={t('bthread.read')} n={s.read} total={total} color="#027EB5" />
-                    <Bar label={t('bthread.replied')} n={s.replied} total={total} color="#7C3AED" />
-                    {c?.tracked ? <Bar label={t('bthread.clicks')} n={c.people} total={total} color="#D97706" /> : null}
+                    <Bar label={t('bthread.delivered')} n={s.delivered} total={total} color={colors.success} />
+                    <Bar label={t('bthread.read')} n={s.read} total={total} color={colors.primary} />
+                    <Bar label={t('bthread.replied')} n={s.replied} total={total} color={colors.accent} />
+                    {c?.tracked ? <Bar label={t('bthread.clicks')} n={c.people} total={total} color={colors.warning} /> : null}
                     <Bar label={t('bthread.failed')} n={s.failed} total={total} color={colors.danger} />
                   </View>
                 ) : (
