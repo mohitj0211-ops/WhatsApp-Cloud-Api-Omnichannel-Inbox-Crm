@@ -2118,5 +2118,21 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "Get started",
+    "progress": "{{done}} of {{total}} done",
+    "hide": "Hide this checklist",
+    "number": { "title": "Connect your WhatsApp number", "hint": "Messages to and from customers arrive here once a number is connected." },
+    "contacts": { "title": "Bring in your contacts", "hint": "Import a file or add people, so you can message and tag them." },
+    "template": { "title": "Get a template approved", "hint": "WhatsApp needs an approved template to message people who have not written in the last day." },
+    "bot": { "title": "Make your first bot", "hint": "Answer common questions and collect details automatically." },
+    "campaign": { "title": "Send your first campaign", "hint": "Message many contacts at once with an approved template." }
+  },
+  "lowWallet": {
+    "title": "Wallet balance is low: {{amount}}",
+    "body": "Messages stop sending when it runs out. Top up to keep campaigns and bots going.",
+    "action": "Top up",
+    "dismiss": "Hide for now"
   }
 }

@@ -1,6 +1,7 @@
 /**
  * More. Profile hero card, then grouped settings rows with coloured icons.
  */
+import { GetStarted } from '@/components/GetStarted';
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
 import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle, Boxes } from 'lucide-react-native';
@@ -106,6 +107,7 @@ export default function MoreScreen() {
       </Hero>
 
       <View style={[styles.body, desktop && styles.bodyWide]}>
+        <View style={{ width: '100%' }}><GetStarted /></View>
         <Group style={half}>
           <GroupRow
             last
