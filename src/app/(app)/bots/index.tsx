@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Bot as BotIcon, Copy, History, MoreHorizontal, Plug, Plus, Power, Sparkles, Trash2, X } from 'lucide-react-native';
+import { Bot as BotIcon, Copy, History, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -26,6 +26,9 @@ export default function BotsScreen() {
   const q = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: !!channelId && botsEnabled(), refetchInterval: 30000 });
   const [newOpen, setNewOpen] = useState(false);
   const [menu, setMenu] = useState<BotSummary | null>(null);
+  const [find, setFind] = useState('');
+  const [show, setShow] = useState<'all' | 'live' | 'test' | 'off'>('all');
+  const [sort, setSort] = useState<'recent' | 'name' | 'busy'>('recent');
   const refresh = () => void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
 
   const allOff = async () => {
@@ -42,6 +45,13 @@ export default function BotsScreen() {
     refresh();
   };
 
+  const all = q.data?.rows ?? [];
+  const fq = find.trim().toLowerCase();
+  const rows = all
+    .filter((b) => show === 'all' || (show === 'off' ? !b.enabled : b.enabled && b.mode === show))
+    .filter((b) => !fq || `${b.name} ${b.triggers.keywords.flatMap((k) => k.words).join(' ')}`.toLowerCase().includes(fq))
+    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'busy' ? b.started - a.started : b.updatedAt - a.updatedAt));
+
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
       action={{ label: 'New bot', icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => setNewOpen(true) }}
@@ -57,13 +67,36 @@ export default function BotsScreen() {
             <Text variant="caption" weight="600" tone="danger" style={{ flex: 1 }}>All bots are paused on this channel. Tap to resume.</Text>
           </Pressable>
         ) : null}
+        {all.length >= 4 ? (
+          <View style={styles.tools}>
+            <View style={[styles.findBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <Search size={15} color={colors.textMuted} />
+              <TextInput value={find} onChangeText={setFind} placeholder="Find a bot by name or keyword" placeholderTextColor={colors.textFaint} accessibilityLabel="Find a bot" style={{ flex: 1, color: colors.text, paddingVertical: 8, fontSize: 14 }} />
+              {find ? <Pressable onPress={() => setFind('')} hitSlop={8} accessibilityLabel="Clear"><X size={15} color={colors.textMuted} /></Pressable> : null}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {([['all', 'All'], ['live', 'Live'], ['test', 'Test'], ['off', 'Off']] as const).map(([v, l]) => {
+                const n = v === 'all' ? all.length : all.filter((b) => (v === 'off' ? !b.enabled : b.enabled && b.mode === v)).length;
+                return (
+                  <Pressable key={v} onPress={() => setShow(v)} accessibilityRole="button" accessibilityState={{ selected: show === v }} style={[styles.chip, { borderColor: show === v ? colors.primary : colors.border, backgroundColor: show === v ? colors.primarySoft : colors.surface }]}>
+                    <Text variant="caption" weight="700" style={{ color: show === v ? colors.primaryText : colors.textMuted }}>{l} {n}</Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable onPress={() => setSort((x) => (x === 'recent' ? 'name' : x === 'name' ? 'busy' : 'recent'))} accessibilityRole="button" style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                <Text variant="caption" weight="700" tone="muted">Sort: {sort === 'recent' ? 'Recently edited' : sort === 'name' ? 'Name' : 'Most conversations'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+        {all.length && !rows.length ? <Text tone="muted">No bot matches. Try another word or show All.</Text> : null}
         <View style={styles.grid}>
           <Pressable onPress={() => setNewOpen(true)} style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft }]}>
             <View style={[styles.ic, { backgroundColor: colors.primary }]}><Plus size={20} color={colors.onPrimary} /></View>
             <Text variant="h3" tone="primary">New bot</Text>
             <Text variant="caption" tone="muted" center>Start from a template or a blank canvas</Text>
           </Pressable>
-          {(q.data?.rows ?? []).map((b) => {
+          {rows.map((b) => {
             const st = !b.enabled ? { l: 'Off', c: colors.textFaint } : b.mode === 'live' ? { l: 'Live', c: colors.success } : { l: 'Test', c: colors.warning };
             const words = b.triggers.keywords.flatMap((k) => k.words).filter(Boolean);
             return (
@@ -245,6 +278,8 @@ const styles = StyleSheet.create({
   newBox: { width: '100%', maxWidth: 620, borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tools: { gap: 10 },
+  findBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, maxWidth: 520 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   starter: { flexGrow: 1, flexBasis: 250, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 4 },
 });
