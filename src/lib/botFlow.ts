@@ -300,6 +300,7 @@ export function fillVars(text: string, vars: Record<string, string>) {
   });
 }
 
+const numOf = (t: string) => { const x = String(t ?? '').replace(/[₹$,\s]/g, ''); return x === '' ? NaN : Number(x); };
 function matchCond(c: Cond, vars: Record<string, string>) {
   const now = new Date();
   const raw =
@@ -307,16 +308,16 @@ function matchCond(c: Cond, vars: Record<string, string>) {
   const a = (raw ?? '').toLowerCase().trim();
   const b = (c.value ?? '').toLowerCase().trim();
   switch (c.op) {
-    case 'is': return a === b;
-    case 'is_not': return a !== b;
+    case 'is': return a === b || (!Number.isNaN(numOf(a)) && numOf(a) === numOf(b));
+    case 'is_not': return !(a === b || (!Number.isNaN(numOf(a)) && numOf(a) === numOf(b)));
     case 'contains': return a.includes(b);
     case 'not_contains': return !a.includes(b);
     case 'starts': return a.startsWith(b);
-    case 'gt': return Number(a) > Number(b);
-    case 'lt': return Number(a) < Number(b);
+    case 'gt': return numOf(a) > numOf(b);
+    case 'lt': return numOf(a) < numOf(b);
     case 'is_set': return a !== '';
     case 'is_not_set': return a === '';
-    case 'between': { const [x, y] = b.split(/[-,]/).map(Number); return Number(a) >= x && Number(a) < y; }
+    case 'between': { const [x, y] = b.split(/\s*(?:,|to|(?<=\d)\s*-)\s*/).map(numOf); return numOf(a) >= x && numOf(a) <= y; }
   }
 }
 
