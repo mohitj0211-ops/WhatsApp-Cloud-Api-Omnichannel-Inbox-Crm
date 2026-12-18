@@ -143,7 +143,7 @@ export function LegacyCard({ channelId, c, cost, nextAt, startOpen }: { channelI
   const pct = (n: number) => (base ? Math.round((n / base) * 100) : 0);
 
   return (
-    <Pressable onPress={() => setOpen((o) => !o)}>
+    <Pressable onPress={() => setOpen((o) => !o)} hitSlop={8}>
       <Card style={{ gap: 10 }}>
         <Row gap={10} style={{ alignItems: 'center' }}>
           <View style={[styles.icon, { backgroundColor: `${tone}1F`, borderRadius: radius.md }]}>

@@ -101,7 +101,7 @@ function MultiList({ title, options, value, onChange, search, maxHeight = 200 }:
   const flip = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
     <View style={{ gap: 8 }}>
-      <Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Pressable onPress={() => setOpen(!open)} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
         <Text weight="700" style={{ flex: 1 }}>{title}{value.length ? ` · ${value.length} picked` : ''}</Text>
         {value.length ? <Pressable onPress={() => onChange([])} hitSlop={8}><Text variant="caption" style={{ color: A.orangeDark }} weight="600">Clear</Text></Pressable> : null}
         {open ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
@@ -231,7 +231,7 @@ export function FilterEditor({ value, onChange, compact }: { value: TmFilter; on
               {([['all', 'Any'], ['organic', 'From TagMango'], ['imported', 'Imported by CSV']] as const).map(([v, l]) => <Chip key={v} label={l} selected={(d.source ?? 'all') === v} small onPress={() => dset({ source: v })} />)}
             </View>
           </View>
-          <Pressable onPress={() => dset({ noService: !d.noService })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Pressable onPress={() => dset({ noService: !d.noService })} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>
             <TmCheck on={!!d.noService} onPress={() => dset({ noService: !d.noService })} />
             <Text style={{ flex: 1 }}>Only people who never purchased</Text>
           </Pressable>

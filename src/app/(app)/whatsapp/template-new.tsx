@@ -257,7 +257,7 @@ export default function TemplateNew() {
           <Row gap={8}>
             <ToolBtn onPress={() => wrapSelection('*')} icon={<Bold size={16} color={colors.text} />} />
             <ToolBtn onPress={() => wrapSelection('_')} icon={<Italic size={16} color={colors.text} />} />
-            <Pressable onPress={addVariable} style={[styles.varBtn, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
+            <Pressable onPress={addVariable} hitSlop={4} style={[styles.varBtn, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
               <Braces size={15} color={colors.primaryText} />
               <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
                 {t('wa.addVariable')}
@@ -391,7 +391,7 @@ function Field({ label, children }: { label?: string; children: React.ReactNode 
 function ToolBtn({ icon, onPress }: { icon: React.ReactNode; onPress: () => void }) {
   const { colors, radius } = useTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.tool, { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm }]}>
+    <Pressable onPress={onPress} hitSlop={4} style={[styles.tool, { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm }]}>
       {icon}
     </Pressable>
   );

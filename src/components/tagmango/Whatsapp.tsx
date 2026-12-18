@@ -1,4 +1,5 @@
 /** WhatsApp for TagMango: ready-made messages per event (like TagMango's Events), the templates behind them, and the activity log. */
+import { useDesktop } from '@/hooks/useDesktop';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react-native';
 import { useState } from 'react';
@@ -72,6 +73,7 @@ function Bubble({ text }: { text: string }) {
 
 export function Automations({ seed }: { seed: { event?: string; webinar?: string } | null }) {
   const channelId = useTmChannel();
+  const wide = useDesktop();
   const qc = useQueryClient();
   const [view, setView] = useState<View_>(seed ? 'custom' : 'events');
   const [open, setOpen] = useState<TmPackRow | null>(null);
@@ -153,17 +155,18 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
             <Card padded={false}>
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8 }}>
                 <Text variant="caption" tone="muted" weight="700" style={{ flex: 1 }}>WhatsApp message</Text>
-                <Text variant="caption" tone="muted" weight="700" style={{ width: 150 }}>Status</Text>
+                {wide ? <Text variant="caption" tone="muted" weight="700" style={{ width: 150 }}>Status</Text> : null}
                 <Text variant="caption" tone="muted" weight="700" style={{ width: 60, textAlign: 'center' }}>ON</Text>
                 <View style={{ width: 36 }} />
               </View>
               {rows.map((r) => (
                 <Pressable key={r.key} onPress={() => setOpen(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderColor: 'rgba(128,128,128,0.18)' }}>
                   <View style={{ flex: 1 }}>
-                    <Text weight="600">{r.title}</Text>
+                    <Text weight="600" numberOfLines={2}>{r.title}</Text>
+                    {wide ? null : <View style={{ alignSelf: 'flex-start', marginVertical: 2 }}><TmPill label={stateOf(r.status).label} kind={stateOf(r.status).kind} /></View>}
                     <Text variant="caption" tone="muted" numberOfLines={1}>{r.hint}{r.status === 'APPROVED' && r.category === 'MARKETING' ? ' · Marketing rate' : ''}{r.sent ? ` · ${r.sent} sent` : ''}</Text>
                   </View>
-                  <View style={{ width: 150, alignItems: 'flex-start' }}><TmPill label={stateOf(r.status).label} kind={stateOf(r.status).kind} /></View>
+                  {wide ? <View style={{ width: 150, alignItems: 'flex-start' }}><TmPill label={stateOf(r.status).label} kind={stateOf(r.status).kind} /></View> : null}
                   <View style={{ width: 60, alignItems: 'center' }}>
                     <Switch value={r.on} onValueChange={() => void toggle(r)} trackColor={{ true: TM.orange, false: '#D0D5DD' }} thumbColor="#fff" />
                   </View>
@@ -174,7 +177,7 @@ export function Automations({ seed }: { seed: { event?: string; webinar?: string
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
               {rows.map((r) => (
-                <Pressable key={r.key} onPress={() => setOpen(r)} style={{ flexGrow: 1, flexBasis: 300, maxWidth: 420, gap: 8 }}>
+                <Pressable key={r.key} onPress={() => setOpen(r)} style={{ flexGrow: 1, flexBasis: 280, maxWidth: 420, minWidth: 0, gap: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Text weight="700" style={{ flex: 1 }} numberOfLines={1}>{r.title}</Text>
                     <TmPill label={stateOf(r.status).label} kind={stateOf(r.status).kind} />
