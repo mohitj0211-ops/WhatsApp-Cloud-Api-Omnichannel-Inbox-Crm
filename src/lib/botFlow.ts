@@ -456,7 +456,7 @@ function dynSample(raw: string | undefined): Choice[] {
 }
 
 // ---------- starters ----------
-export type Starter = { key: string; name: string; blurb: string; build: () => { flow: Flow; triggers: Triggers } };
+export type Starter = { key: string; name: string; blurb: string; /** Small picture for the gallery. */ emoji?: string; /** What it is for, to group the gallery. */ group?: 'Start' | 'Sales' | 'Support' | 'Engage'; build: () => { flow: Flow; triggers: Triggers } };
 const kw = (...words: string[]): Triggers => ({ keywords: [{ id: uid('k'), match: 'is', words }], fallback: false, fallbackEvery: 60, anyMessage: false });
 
 export const STARTERS: Starter[] = [
@@ -464,6 +464,8 @@ export const STARTERS: Starter[] = [
   {
     key: 'welcome',
     name: 'Welcome menu',
+    emoji: '👋',
+    group: 'Start',
     blurb: 'Greets people and offers 3 choices',
     build: () => {
       const a = uid('s'), b = uid('s'), c = uid('s'), d = uid('s'), h = uid('s');
@@ -484,6 +486,8 @@ export const STARTERS: Starter[] = [
   {
     key: 'lead',
     name: 'Lead qualifier',
+    emoji: '🔥',
+    group: 'Sales',
     blurb: 'Asks name, city and interest, then hands over hot leads',
     build: () => {
       const a = uid('s'), b = uid('s'), c = uid('s'), d = uid('s'), e = uid('s'), f2 = uid('s'), g = uid('s');
@@ -506,6 +510,8 @@ export const STARTERS: Starter[] = [
   {
     key: 'webinar',
     name: 'Webinar registration',
+    emoji: '🎥',
+    group: 'Engage',
     blurb: 'Collects an email, confirms and sends the link',
     build: () => {
       const a = uid('s'), b = uid('s'), c = uid('s'), n = uid('s');
@@ -519,6 +525,134 @@ export const STARTERS: Starter[] = [
         },
       };
       return { flow, triggers: kw('webinar') };
+    },
+  },
+  {
+    key: 'appointment',
+    name: 'Book an appointment',
+    blurb: 'Asks name, day and time, saves the request and hands it to your team',
+    emoji: '📅',
+    group: 'Sales',
+    build: () => {
+      const a = uid('s'), b = uid('s'), c = uid('s'), d = uid('s'), e = uid('s');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'Ask name', type: 'question', kind: 'text', text: 'Hi! Happy to book a slot for you 🙂 May I know your name?', saveTo: 'lead_name', crmField: 'lead_name', retry: 'Please type your name.', attempts: 2, expiry: 1440, next: b, noMatch: null, noInput: null },
+          [b]: { id: b, name: 'Which day', type: 'question', kind: 'choice', text: 'Thanks {{lead_name}}! Which day suits you?', choices: [{ id: uid('c'), title: 'Today', next: c }, { id: uid('c'), title: 'Tomorrow', next: c }, { id: uid('c'), title: 'Later this week', next: c }], saveTo: 'appt_day', retry: 'Please tap one of the options.', attempts: 2, expiry: 1440, next: null, noMatch: null, noInput: null },
+          [c]: { id: c, name: 'Which time', type: 'question', kind: 'choice', text: 'And what time of day?', choices: [{ id: uid('c'), title: 'Morning', next: d }, { id: uid('c'), title: 'Afternoon', next: d }, { id: uid('c'), title: 'Evening', next: d }], saveTo: 'appt_time', retry: 'Please tap one of the options.', attempts: 2, expiry: 1440, next: null, noMatch: null, noInput: null },
+          [d]: { id: d, name: 'Request noted', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Done ✅ We have noted {{appt_day}}, {{appt_time}}. Our team will confirm the exact time here shortly.', buttons: [] }], next: e },
+          [e]: { id: e, name: 'Save and hand over', type: 'action', items: [{ id: uid('a'), kind: 'crm_field', key: 'appointment', value: '{{appt_day}}, {{appt_time}}' }, { id: uid('a'), kind: 'tag', op: 'add', tags: ['Appointment request'] }, { id: uid('a'), kind: 'human', hours: 12 }], next: null },
+        },
+      };
+      return { flow, triggers: kw('book', 'appointment', 'slot') };
+    },
+  },
+  {
+    key: 'faq',
+    name: 'FAQ menu',
+    blurb: 'A list of common questions with answers, and a way back to the menu',
+    emoji: '❓',
+    group: 'Support',
+    build: () => {
+      const m = uid('s'), t = uid('s'), l = uid('s'), f = uid('s'), h = uid('s'), hh = uid('s');
+      const back = () => [{ id: uid('c'), title: 'Main menu', next: m }, { id: uid('c'), title: 'Talk to us', next: h }];
+      const flow: Flow = {
+        start: m,
+        steps: {
+          [m]: { id: m, name: 'FAQ menu', type: 'question', kind: 'choice', display: 'list', listButton: 'See questions', text: 'Hi {{first_name}} 👋 What would you like to know?', choices: [
+            { id: uid('c'), title: 'Timings', next: t }, { id: uid('c'), title: 'Location', next: l }, { id: uid('c'), title: 'Fees', next: f }, { id: uid('c'), title: 'Talk to us', next: h }], saveTo: 'faq_topic', retry: 'Please pick one from the list.', attempts: 2, expiry: 1440, next: null, noMatch: h, noInput: null },
+          [t]: { id: t, name: 'Timings', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'We are open Monday to Saturday, 10 am to 7 pm.', buttons: back() }] },
+          [l]: { id: l, name: 'Location', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'You can find us at: (your address here).', buttons: back() }] },
+          [f]: { id: f, name: 'Fees', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Our fees start at ₹… Ask us for the full price list.', buttons: back() }] },
+          [h]: { id: h, name: 'Talk to us', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Sure! Someone from our team will reply here shortly 🙂', buttons: [] }], next: hh },
+          [hh]: { id: hh, name: 'Hand over', type: 'action', items: [{ id: uid('a'), kind: 'human', hours: 12 }], next: null },
+        },
+      };
+      return { flow, triggers: kw('faq', 'help', 'questions') };
+    },
+  },
+  {
+    key: 'feedback',
+    name: 'Feedback and rating',
+    blurb: 'Asks for a rating; happy customers get your review link, unhappy ones reach your team',
+    emoji: '⭐',
+    group: 'Engage',
+    build: () => {
+      const a = uid('s'), c = uid('s'), good = uid('s'), bad = uid('s'), why = uid('s'), save = uid('s');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'Ask rating', type: 'question', kind: 'choice', display: 'list', listButton: 'Rate us', text: 'Hi {{first_name}}! How was your experience with us?', choices: [
+            { id: uid('c'), title: '5 - Excellent', next: c }, { id: uid('c'), title: '4 - Good', next: c }, { id: uid('c'), title: '3 - Okay', next: c }, { id: uid('c'), title: '2 - Poor', next: c }, { id: uid('c'), title: '1 - Very poor', next: c }], saveTo: 'rating', crmField: 'rating', retry: 'Please pick a rating from the list.', attempts: 2, expiry: 2880, next: null, noMatch: null, noInput: null },
+          [c]: { id: c, name: 'Happy?', type: 'condition', groups: [{ id: uid('g'), match: 'any', conds: [{ field: 'var:rating', op: 'starts', value: '5' }, { field: 'var:rating', op: 'starts', value: '4' }], next: good }], otherwise: bad },
+          [good]: { id: good, name: 'Thank you', type: 'message', items: [{ id: uid('i'), kind: 'cta', text: 'Thank you so much 🙏 It would mean a lot if you shared this on Google.', title: 'Leave a review', url: 'https://g.page/r/your-review-link' }], next: null },
+          [bad]: { id: bad, name: 'Sorry', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'We are sorry it wasn’t great 😔', buttons: [] }], next: why },
+          [why]: { id: why, name: 'What went wrong', type: 'question', kind: 'text', text: 'Could you tell us what went wrong? Our team will look into it personally.', saveTo: 'feedback', crmField: 'feedback', retry: 'Please type a few words.', attempts: 2, expiry: 2880, next: save, noMatch: save, noInput: null },
+          [save]: { id: save, name: 'Flag for the team', type: 'action', items: [{ id: uid('a'), kind: 'tag', op: 'add', tags: ['Unhappy customer'] }, { id: uid('a'), kind: 'human', hours: 24 }], next: null },
+        },
+      };
+      return { flow, triggers: kw('feedback', 'rate') };
+    },
+  },
+  {
+    key: 'hours',
+    name: 'Office-hours reply',
+    blurb: 'Answers messages nothing else matched: “we’ll reply soon” during hours, “we’re closed” after',
+    emoji: '🕘',
+    group: 'Support',
+    build: () => {
+      const c = uid('s'), open = uid('s'), closed = uid('s');
+      const flow: Flow = {
+        start: c,
+        steps: {
+          [c]: { id: c, name: 'Open now?', type: 'condition', groups: [{ id: uid('g'), match: 'all', conds: [{ field: 'time.hour', op: 'between', value: '10, 18' }, { field: 'time.weekday', op: 'is_not', value: 'sun' }], next: open }], otherwise: closed },
+          [open]: { id: open, name: 'We are open', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Thanks for your message 🙂 Someone from our team will reply here shortly.', buttons: [] }], next: null },
+          [closed]: { id: closed, name: 'We are closed', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Thanks for writing to us! We are closed right now (open Mon–Sat, 10 am–7 pm). We will reply first thing when we open.', buttons: [] }], next: null },
+        },
+      };
+      return { flow, triggers: { keywords: [], fallback: true, fallbackEvery: 360, anyMessage: false } };
+    },
+  },
+  {
+    key: 'order',
+    name: 'Order help',
+    blurb: 'Asks the order number and what they need, then hands it to your team',
+    emoji: '📦',
+    group: 'Support',
+    build: () => {
+      const a = uid('s'), b = uid('s'), done = uid('s'), act = uid('s');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'Order number', type: 'question', kind: 'text', text: 'Sure, I can help with your order. What is your order number?', saveTo: 'order_id', crmField: 'order_id', retry: 'Please type your order number.', attempts: 2, expiry: 1440, next: b, noMatch: null, noInput: null },
+          [b]: { id: b, name: 'What they need', type: 'question', kind: 'choice', text: 'Thanks! What do you need help with?', choices: [{ id: uid('c'), title: 'Where is my order', next: done }, { id: uid('c'), title: 'Change or cancel', next: done }, { id: uid('c'), title: 'Something else', next: done }], saveTo: 'order_issue', crmField: 'order_issue', retry: 'Please tap one of the options.', attempts: 2, expiry: 1440, next: null, noMatch: null, noInput: null },
+          [done]: { id: done, name: 'We are on it', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Got it ✅ Order {{order_id}}: {{order_issue}}. Our team will update you here shortly.', buttons: [] }], next: act },
+          [act]: { id: act, name: 'Hand over', type: 'action', items: [{ id: uid('a'), kind: 'tag', op: 'add', tags: ['Order help'] }, { id: uid('a'), kind: 'human', hours: 12 }], next: null },
+        },
+      };
+      return { flow, triggers: kw('order', 'track', 'delivery') };
+    },
+  },
+  {
+    key: 'offer',
+    name: 'Offer follow-up',
+    blurb: 'Shares an offer; interested people are tagged and passed to your team',
+    emoji: '🎁',
+    group: 'Sales',
+    build: () => {
+      const a = uid('s'), yes = uid('s'), no = uid('s'), yesA = uid('s'), noA = uid('s');
+      const flow: Flow = {
+        start: a,
+        steps: {
+          [a]: { id: a, name: 'The offer', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Hi {{first_name}}! 🎁 This week only: (your offer here). Would you like the details?', buttons: [{ id: uid('c'), title: 'Yes, tell me', next: yes }, { id: uid('c'), title: 'Not now', next: no }] }] },
+          [yes]: { id: yes, name: 'Interested', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Wonderful! Our team will share the details with you here shortly.', buttons: [] }], next: yesA },
+          [yesA]: { id: yesA, name: 'Tag and hand over', type: 'action', items: [{ id: uid('a'), kind: 'tag', op: 'add', tags: ['Offer interested'] }, { id: uid('a'), kind: 'crm_field', key: 'lead_status', value: 'hot' }, { id: uid('a'), kind: 'human', hours: 24 }], next: null },
+          [no]: { id: no, name: 'Not now', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'No problem 🙂 Reply OFFER any time if you change your mind.', buttons: [] }], next: noA },
+          [noA]: { id: noA, name: 'Tag', type: 'action', items: [{ id: uid('a'), kind: 'tag', op: 'add', tags: ['Offer not now'] }], next: null },
+        },
+      };
+      return { flow, triggers: kw('offer') };
     },
   },
 ];

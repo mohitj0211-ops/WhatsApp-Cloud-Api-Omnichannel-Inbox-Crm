@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Bot as BotIcon, Copy, History, MoreHorizontal, Plug, Plus, Power, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen, Skeleton, Text } from '@/components/ui';
 import { TRIGGER_DEF } from '@/components/bots/catalog';
@@ -138,6 +138,7 @@ export default function BotsScreen() {
 function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClose: () => void; channelId: string | null; onCreated: (id: string) => void }) {
   const { colors } = useTheme();
   const [pick, setPick] = useState('blank');
+  const [group, setGroup] = useState<'All' | 'Start' | 'Sales' | 'Support' | 'Engage'>('All');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const create = async () => {
@@ -167,15 +168,24 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
           </View>
           <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
           <Text variant="caption" weight="700" tone="muted">Start from</Text>
-          <View style={styles.starters}>
-            {STARTERS.map((s) => (
-              <Pressable key={s.key} onPress={() => setPick(s.key)} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>
-                {s.key === 'blank' ? <Plus size={18} color={colors.primary} /> : <Sparkles size={18} color={colors.primary} />}
-                <Text variant="bodyStrong">{s.name}</Text>
-                <Text variant="micro" tone="muted">{s.blurb}</Text>
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            {(['All', 'Start', 'Sales', 'Support', 'Engage'] as const).map((g) => (
+              <Pressable key={g} onPress={() => setGroup(g)} accessibilityRole="button" accessibilityState={{ selected: group === g }} style={[styles.chip, { borderColor: group === g ? colors.primary : colors.border, backgroundColor: group === g ? colors.primarySoft : colors.surface }]}>
+                <Text variant="caption" weight="700" style={{ color: group === g ? colors.primaryText : colors.textMuted }}>{g === 'Start' ? 'Basics' : g}</Text>
               </Pressable>
             ))}
           </View>
+          <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={styles.starters}>
+            {STARTERS.filter((s) => s.key === 'blank' || group === 'All' || s.group === group).map((s) => (
+              <Pressable key={s.key} onPress={() => setPick(s.key)} accessibilityRole="radio" accessibilityState={{ selected: pick === s.key }} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {s.key === 'blank' ? <Plus size={18} color={colors.primaryText} /> : s.emoji ? <Text style={{ fontSize: 18 }}>{s.emoji}</Text> : <Sparkles size={18} color={colors.primaryText} />}
+                  <Text variant="bodyStrong" style={{ flex: 1 }}>{s.name}</Text>
+                </View>
+                <Text variant="micro" tone="muted">{s.blurb}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
           <Text variant="micro" tone="muted">New bots start switched off, with test numbers +91 97676 10197 and +91 74994 10659.</Text>
           <Button title={busy ? 'Creating…' : 'Create and open'} onPress={() => void create()} disabled={busy} />
         </Pressable>
@@ -235,5 +245,6 @@ const styles = StyleSheet.create({
   newBox: { width: '100%', maxWidth: 620, borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   starter: { flexGrow: 1, flexBasis: 250, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 4 },
 });
