@@ -302,7 +302,7 @@ function CampaignsScreen() {
         {loading && !rows.length ? <ListSkeleton /> : null}
         {!loading && !rows.length ? (
           <EmptyState
-            icon={<Megaphone size={26} color="#fff" />}
+            icon={<Megaphone size={26} color={colors.primaryText} />}
             title={term || tab !== 'all' ? t('camp.noMatch') : t('camp.empty')}
             body={term || tab !== 'all' ? undefined : t('camp.emptyBody')}
             action={canCreate && !term && tab === 'all' ? t('camp.new') : undefined}

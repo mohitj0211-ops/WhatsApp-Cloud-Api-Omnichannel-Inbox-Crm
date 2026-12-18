@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AccountBadge } from '@/components/accounts/AccountSwitcher';
 import { AppLockSetting, VerifyPinSheet } from '@/components/accounts/AppLock';
 import { useHasPin } from '@/stores/appLock';
-import { Button, Card, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, Row, Screen, SectionHeader, Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { ACCOUNT_COLORS, useAccountsStore, type AccountSession } from '@/stores/accounts';
 import { useAuthStore } from '@/stores/auth';
@@ -28,15 +28,16 @@ export default function AccountsSettings() {
   const beginAddAccount = useAuthStore((s) => s.beginAddAccount);
 
   return (
-    <Screen title={t('accounts.manage')} subtitle={t('accounts.manageSub')} back scroll>
-      <View style={{ gap: 14, marginTop: 8 }}>
+    <Screen title={t('accounts.manage')} subtitle={t('accounts.manageSub')} back scroll maxWidth={640}>
+      <View style={{ gap: 12, marginTop: 8 }}>
+        <SectionHeader title={t('accounts.signedIn', { defaultValue: 'Signed in on this device' })} />
         {sessions.map((s) => (
           <AccountCard key={s.id} session={s} active={s.id === activeId} />
         ))}
         <Button
           title={t('accounts.add')}
           variant="secondary"
-          icon={<Plus size={18} color={colors.primary} />}
+          icon={<Plus size={18} color={colors.primaryText} />}
           onPress={() => {
             beginAddAccount();
             router.push(ACCESS_LOCKED ? '/(auth)/login' : '/(auth)/access');
@@ -102,7 +103,7 @@ function AccountCard({ session, active }: { session: AccountSession; active: boo
       </Row>
 
       <View style={{ gap: 8 }}>
-        <Text variant="caption" tone="muted">
+        <Text variant="bodyStrong">
           {t('accounts.color')}
         </Text>
         <Text variant="micro" tone="faint">
@@ -113,6 +114,8 @@ function AccountCard({ session, active }: { session: AccountSession; active: boo
             <Pressable
               key={c}
               accessibilityLabel={c}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: session.color === c }}
               onPress={() => setColor(session.id, c)}
               style={[styles.swatch, { backgroundColor: c, borderRadius: radius.sm, borderColor: session.color === c ? colors.text : 'transparent' }]}
             >

@@ -5,7 +5,8 @@ import { reloadAppAsync } from 'expo';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { confirmAction } from '@/lib/dialog';
-import { Card, Row, Screen, Text } from '@/components/ui';
+import { Card, Row, Screen, SectionHeader, Text } from '@/components/ui';
+import { toast } from '@/lib/toast';
 import { applyLanguage, LANGUAGES, type LanguageCode } from '@/i18n';
 import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -23,6 +24,8 @@ export default function LanguageScreen() {
     setLanguage(code);
     const needsReload = await applyLanguage(code);
     setBusy(null);
+    const picked = LANGUAGES.find((l) => l.code === code);
+    if (!needsReload) toast(t('language.saved', { defaultValue: 'The app is now in {{name}}.', name: picked?.native ?? code }), { tone: 'success' });
     if (needsReload && Platform.OS !== 'web') {
       const ok = await confirmAction({
         title: t('language.reloadTitle'),
@@ -36,14 +39,21 @@ export default function LanguageScreen() {
   };
 
   return (
-    <Screen title={t('language.title')} subtitle={t('language.subtitle')} back scroll>
-      <Card padded={false} style={{ marginTop: 8 }}>
+    <Screen title={t('language.title')} subtitle={t('language.subtitle')} back scroll maxWidth={640}>
+      <SectionHeader title={t('language.appLanguage', { defaultValue: 'Language of the app' })} style={{ marginTop: 8 }} />
+      <Text variant="caption" tone="muted" style={{ marginBottom: 8, paddingHorizontal: 4 }}>
+        {t('language.hint', { defaultValue: 'Changes the words you see in WA Starbuz on this device. Messages to your customers are not changed.' })}
+      </Text>
+      <Card padded={false}>
         {LANGUAGES.map((l, i) => {
           const active = l.code === language;
           return (
             <Pressable
               key={l.code}
               onPress={() => void pick(l.code)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`${l.native} (${l.name})`}
               style={({ pressed }) => [
                 styles.row,
                 {
@@ -62,7 +72,7 @@ export default function LanguageScreen() {
                   },
                 ]}
               >
-                <Languages size={18} color={active ? colors.primary : colors.textMuted} />
+                <Languages size={18} color={active ? colors.primaryText : colors.textMuted} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{l.native}</Text>
@@ -71,7 +81,7 @@ export default function LanguageScreen() {
                   {l.rtl ? ' · RTL' : ''}
                 </Text>
               </View>
-              {busy === l.code ? null : active ? <Check size={18} color={colors.primary} /> : null}
+              {busy === l.code ? null : active ? <Check size={18} color={colors.primaryText} /> : null}
             </Pressable>
           );
         })}

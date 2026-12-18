@@ -650,6 +650,7 @@ export function SettingsTab({ channel }: { channel: Channel }) {
     try {
       await updateChannel(channel.id, input);
       await refresh();
+      toast(t('channels.saved', { defaultValue: 'Saved' }), { tone: 'success' });
       if (isDefault && input.name && accountId) setConfig(accountId, { channelId: channel.id, channelName: input.name });
     } catch (err) {
       fail(t('common.couldNotSave'))(err);
@@ -664,6 +665,12 @@ export function SettingsTab({ channel }: { channel: Channel }) {
         <Stack>
           {canUpdate ? (
             <Card style={{ gap: 12 }}>
+              <View style={{ gap: 2 }}>
+                <Text variant="h3">{t('channels.detailsTitle', { defaultValue: 'Name and colour' })}</Text>
+                <Text variant="caption" tone="muted">
+                  {t('channels.detailsHint', { defaultValue: 'How this number appears to your team in the inbox, filters and reports. Customers do not see it.' })}
+                </Text>
+              </View>
               <Input label={t('channels.name')} value={name} onChangeText={setName} maxLength={120} />
               <View style={{ gap: 6 }}>
                 <Text variant="caption" tone="muted">

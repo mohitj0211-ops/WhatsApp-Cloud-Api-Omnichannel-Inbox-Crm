@@ -99,7 +99,7 @@ export default function SendWhatsApp() {
           <EmptyState title={t('common.errorTitle')} body={describeCrmError(channels.error)} action={t('common.retry')} onAction={() => void channels.refetch()} />
         ) : (
           <EmptyState
-            icon={<Send size={26} color="#fff" />}
+            icon={<Send size={26} color={colors.primaryText} />}
             title={t('wa.noChannelTitle')}
             body={t('wa.noChannelBody')}
             action={t('channels.title')}
@@ -149,7 +149,7 @@ export default function SendWhatsApp() {
         {templates.error ? <Text tone="danger">{describeCrmError(templates.error)}</Text> : null}
         {!templates.isLoading && !list.length ? (
           <EmptyState
-            icon={<Search size={26} color="#fff" />}
+            icon={<Search size={26} color={colors.primaryText} />}
             title={t('wa.noApproved')}
             body={t('wa.noApprovedBody')}
             action={canCreateTemplate ? t('whatsapp.newTemplate') : undefined}
@@ -231,7 +231,7 @@ function MessageCompose({ header, lead, channelId }: { header: React.ReactNode; 
       footer={
         <Button
           title={scheduleAt ? t('wa.scheduleFor', { when: scheduleAt.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }) : t('wa.sendNow')}
-          icon={scheduleAt ? <CalendarClock size={18} color="#fff" /> : <Send size={18} color="#fff" />}
+          icon={scheduleAt ? <CalendarClock size={18} color={colors.onPrimary} /> : <Send size={18} color={colors.onPrimary} />}
           loading={sending}
           disabled={!lead || !isSessionReady(message)}
           onPress={() => void send()}
@@ -341,7 +341,7 @@ function Compose({
       footer={
         <Button
           title={scheduleAt ? t('wa.scheduleFor', { when: scheduleAt.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }) : t('wa.sendNow')}
-          icon={scheduleAt ? <CalendarClock size={18} color="#fff" /> : <Send size={18} color="#fff" />}
+          icon={scheduleAt ? <CalendarClock size={18} color={colors.onPrimary} /> : <Send size={18} color={colors.onPrimary} />}
           loading={sending}
           disabled={!lead}
           onPress={() => void send()}

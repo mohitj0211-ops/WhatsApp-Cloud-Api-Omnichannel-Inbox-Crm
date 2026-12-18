@@ -125,3 +125,13 @@ Plain words a shop owner would use: "Contacts", "Send", "Needs reply", "Wallet b
 - Fixed: button inside a button in Custom fields (edit pencil) and the inbox filter menu (count chip).
 - Member 2 (02:40): editing empty-state icon colours in segments.tsx, search.tsx, board/*, trash.tsx, inbox.tsx, contacts.tsx, and checking nested buttons in LeadTable.tsx and ChatView.tsx. Lead: please leave these files to me. Done (f6f8ceb): empty-state icons use `primaryText`; LeadTable column picker row is the checkbox (no nested button). ChatView has no nested buttons (the select overlay is a sibling). The contacts table row still holds its own tick box and chat button as separate targets, which is intended. Files released.
 - (Member 3, 19 Dec) Editing `campaigns/new.tsx` (test-contact picker: the clear ✕ was a button inside the picker button; now a row with two sibling buttons), `campaigns/index.tsx` and `whatsapp/send.tsx` (empty-state icons to `primaryText`, send-button icons to `onPrimary`), plus settings `language.tsx`, `accounts.tsx` and `channels/[id].tsx`. Lead: please avoid these files until my next commit lands.
+
+### Team members — plan for Mohit to decide (member 3, 19 Dec)
+What the CRM already offers (owner's CRM key, `/crm/...`): list, view, add, edit, switch off and delete team members (`/crm/team`); list, add, edit and delete roles with their permissions (`/crm/roles`); and a one-time sign-in link per member (`/crm/team/:id/login`). Adding a person needs name, email, a password (8+ characters) and a role — there is no "email them an invite" call.
+Proposed Settings → Team page (plain words):
+1. List: name, email, role, Active/Off switch, last seen if available.
+2. "Add a teammate": name, email, role picker. We create a strong temporary password and show a "Copy sign-in details" box (email + password + app link) to send on WhatsApp; they change it after signing in. (Decision needed: is a copied password acceptable, or should we wait for an email-invite feature from the vendor?)
+3. Roles explained in one line each (e.g. "Agent: sees only chats given to them", "Manager: all chats and contacts, no billing"), with "Make a role" for custom permissions.
+4. Remove a teammate = switch them Off first (keeps their chat history); full delete behind a confirm.
+5. Skip the magic sign-in link in the app (safety: it signs in as that person).
+Open questions for Mohit: (a) copied temporary password OK? (b) which ready-made roles to offer? (c) owner-only page, or managers too?

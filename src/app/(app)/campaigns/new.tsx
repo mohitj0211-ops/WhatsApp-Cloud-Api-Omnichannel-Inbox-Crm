@@ -1216,25 +1216,29 @@ function NewCampaign() {
               placeholder={t('camp.testNumberPh')}
               keyboardType="phone-pad"
             />
-            <Pressable
-              onPress={() => setPickingTest(true)}
-              style={[styles.drop, { borderColor: testLead ? colors.success : colors.border, borderRadius: radius.md, borderStyle: 'solid' }]}
-            >
-              <UserRound size={18} color={testLead ? colors.success : colors.primary} />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {testLead ? testLead.name || formatPhone(testLead.phone) : t('camp.orPickTestLead')}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {testLead ? `${formatPhone(testLead.phone)} · ${t('camp.previewFor')}` : t('camp.pickTestLeadHint')}
-                </Text>
-              </View>
+            <View style={[styles.drop, { borderColor: testLead ? colors.success : colors.border, borderRadius: radius.md, borderStyle: 'solid' }]}>
+              <Pressable
+                onPress={() => setPickingTest(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('camp.orPickTestLead')}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' }}
+              >
+                <UserRound size={18} color={testLead ? colors.success : colors.primaryText} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {testLead ? testLead.name || formatPhone(testLead.phone) : t('camp.orPickTestLead')}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {testLead ? `${formatPhone(testLead.phone)} · ${t('camp.previewFor')}` : t('camp.pickTestLeadHint')}
+                  </Text>
+                </View>
+              </Pressable>
               {testLead ? (
-                <Pressable onPress={() => setTestLead(null)} hitSlop={10}>
+                <Pressable onPress={() => setTestLead(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.clear', { defaultValue: 'Clear' })}>
                   <X size={16} color={colors.textMuted} />
                 </Pressable>
               ) : null}
-            </Pressable>
+            </View>
             <Button
               variant="secondary"
               size="sm"
