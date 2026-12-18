@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, Button, Card, Chip, EmptyState, GroupRow, Input, Loading, Row, Screen, Sheet, Text, UnderlineTabs, useOptionColor } from '@/components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, GroupRow, Input, Loading, Row, Screen, Sheet, Skeleton, Text, UnderlineTabs, useOptionColor } from '@/components/ui';
 import { useFields, useLead, useTags, useUpdateLead } from '@/hooks/queries';
 import { useBoards, type Board } from '@/hooks/boards';
 import { callPhone, copyPhone, messageOnWhatsApp } from '@/lib/actions';
@@ -77,10 +77,10 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
 
   if (lead.isLoading)
     return inPanel ? (
-      <Loading label={t('common.loading')} />
+      <LeadViewSkeleton />
     ) : (
       <Screen back>
-        <Loading label={t('common.loading')} />
+        <LeadViewSkeleton />
       </Screen>
     );
   // Gone from the server (deleted or trashed elsewhere): not shown from an old copy.
@@ -219,7 +219,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
             {l.phone ? <Copy size={13} color={colors.onHeroMuted} /> : null}
           </Pressable>
           {!optedIn ? (
-            <View style={[styles.optBadge, { backgroundColor: 'rgba(239,68,68,0.9)' }]}>
+            <View style={[styles.optBadge, { backgroundColor: colors.danger }]}>
               <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{t('optout.badgeLong')}</Text>
             </View>
           ) : null}
@@ -238,22 +238,25 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
       <Row gap={10} style={{ marginTop: 16 }}>
         <ContactButton
           label={t('common.call')}
-          icon={<Phone size={20} color="#fff" />}
-          bg="#2F80ED"
+          icon={<Phone size={18} color={colors.onHero} />}
+          bg={colors.heroGlass}
+          fg={colors.onHero}
           onPress={() => void callPhone(l.phone)}
           disabled={!l.phone}
         />
         <ContactButton
           label={t('common.whatsapp')}
-          icon={<MessageCircle size={20} color="#fff" />}
-          bg="#1FAF55"
+          icon={<MessageCircle size={18} color={colors.primary} />}
+          bg={colors.surface}
+          fg={colors.primary}
           onPress={() => messageOnWhatsApp({ phone: l.phone, leadId: l.id })}
           disabled={!l.phone}
         />
         <ContactButton
           label={t('wa.sendTemplate')}
-          icon={<FileText size={20} color="#fff" />}
-          bg={colors.primary}
+          icon={<FileText size={18} color={colors.onHero} />}
+          bg={colors.heroGlass}
+          fg={colors.onHero}
           onPress={() => {
             onClose?.();
             router.push({ pathname: '/(app)/whatsapp/send', params: { leadId: l.id } });
@@ -594,7 +597,34 @@ function GlassButton({ label, onPress, children }: { label: string; onPress: () 
 }
 
 /** One of the ways to message the contact: equal width, icon and label, thumb-sized. */
-function ContactButton({ label, icon, bg, onPress, disabled }: { label: string; icon: React.ReactNode; bg: string; onPress: () => void; disabled?: boolean }) {
+/** The contact's shape (name, number, buttons, a few fields) while it loads. */
+function LeadViewSkeleton() {
+  return (
+    <View accessibilityLabel="Loading contact" style={{ padding: 16, gap: 18 }}>
+      <Row gap={14}>
+        <Skeleton w={60} h={60} r={30} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <Skeleton w="60%" h={18} />
+          <Skeleton w={130} h={13} />
+        </View>
+      </Row>
+      <Row gap={10}>
+        <Skeleton h={52} r={12} style={{ flex: 1 }} />
+        <Skeleton h={52} r={12} style={{ flex: 1 }} />
+        <Skeleton h={52} r={12} style={{ flex: 1 }} />
+      </Row>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Row key={i} style={{ justifyContent: 'space-between' }}>
+          <Skeleton w={100 + ((i * 23) % 50)} h={12} />
+          <Skeleton w={70 + ((i * 31) % 60)} h={12} />
+        </Row>
+      ))}
+    </View>
+  );
+}
+
+/** One of the three contact actions under the name. WhatsApp is the solid one; Call and Send template are glass. */
+function ContactButton({ label, icon, bg, fg, onPress, disabled }: { label: string; icon: React.ReactNode; bg: string; fg: string; onPress: () => void; disabled?: boolean }) {
   const { radius } = useTheme();
   return (
     <Pressable
@@ -605,11 +635,11 @@ function ContactButton({ label, icon, bg, onPress, disabled }: { label: string; 
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.contactButton,
-        { backgroundColor: bg, borderRadius: radius.md, opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+        { backgroundColor: bg, borderRadius: radius.md, opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}
     >
       {icon}
-      <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>
+      <Text variant="caption" style={{ color: fg, fontWeight: '700' }} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>

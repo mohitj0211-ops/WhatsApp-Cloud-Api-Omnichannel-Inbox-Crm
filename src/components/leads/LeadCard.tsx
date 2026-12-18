@@ -68,7 +68,7 @@ function LeadCardInner({ lead, selected, selecting, onSelect }: Props) {
           <RoundAction
             size={38}
             tone="whatsapp"
-            icon={<MessageCircle size={17} color="#128C7E" />}
+            icon={<MessageCircle size={17} color={colors.primary} />}
             disabled={!lead.phone}
             onPress={() => messageOnWhatsApp({ phone: lead.phone, leadId: lead.id })}
           />

@@ -20,7 +20,7 @@ import { LeadTableHeader, LeadTableRow } from '@/components/leads/LeadTable';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { useDesktop } from '@/hooks/useDesktop';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
-import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Sheet, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Sheet, Skeleton, Text } from '@/components/ui';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { useLeadsPage, useSegments, useTags } from '@/hooks/queries';
 import { stashIds } from '@/lib/handoff';
@@ -489,7 +489,7 @@ function LeadsScreen() {
         }
         ListEmptyComponent={
           leads.isLoading ? (
-            <Loading label={t('common.loading')} />
+            <ContactRowsSkeleton desktop={desktop} />
           ) : leads.isError ? (
             <EmptyState
               title={t('leads.loadFailed')}
@@ -708,5 +708,34 @@ export default function LeadsScreenGate() {
         )}
       </View>
     </RequireCan>
+  );
+}
+
+/** Placeholder rows the shape of real contact rows (table on desktop, cards on a phone) while contacts load. */
+function ContactRowsSkeleton({ desktop }: { desktop?: boolean }) {
+  return (
+    <View accessibilityLabel="Loading contacts" style={{ paddingTop: 4 }}>
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: desktop ? 12 : 14 }}>
+          <Skeleton w={desktop ? 32 : 42} h={desktop ? 32 : 42} r={desktop ? 16 : 21} />
+          <View style={{ flex: desktop ? 2 : 1, gap: 6 }}>
+            <Skeleton w={`${40 + ((i * 19) % 35)}%` as `${number}%`} h={13} />
+            <Skeleton w={110} h={11} />
+          </View>
+          {desktop ? (
+            <>
+              <View style={{ flex: 2 }}>
+                <Skeleton w={70} h={20} r={999} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Skeleton w={60} h={11} />
+              </View>
+            </>
+          ) : (
+            <Skeleton w={38} h={38} r={19} />
+          )}
+        </View>
+      ))}
+    </View>
   );
 }
