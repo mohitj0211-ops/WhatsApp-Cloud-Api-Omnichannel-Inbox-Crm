@@ -481,13 +481,13 @@ export const STARTERS: Starter[] = [
       const flow: Flow = {
         start: a,
         steps: {
-          [a]: { id: a, name: 'Ask name', type: 'question', kind: 'text', text: 'Hi! May I know your name?', saveTo: 'lead_name', retry: 'Please type your name.', attempts: 2, expiry: 1440, next: b, noMatch: null, noInput: null },
-          [b]: { id: b, name: 'Ask city', type: 'question', kind: 'text', text: 'Thanks {{lead_name}}! Which city are you from?', saveTo: 'city', retry: 'Please type your city.', attempts: 2, expiry: 1440, next: c, noMatch: null, noInput: null },
+          [a]: { id: a, name: 'Ask name', type: 'question', kind: 'text', text: 'Hi! May I know your name?', saveTo: 'lead_name', crmField: 'lead_name', retry: 'Please type your name.', attempts: 2, expiry: 1440, next: b, noMatch: null, noInput: null },
+          [b]: { id: b, name: 'Ask city', type: 'question', kind: 'text', text: 'Thanks {{lead_name}}! Which city are you from?', saveTo: 'city', crmField: 'city', retry: 'Please type your city.', attempts: 2, expiry: 1440, next: c, noMatch: null, noInput: null },
           [c]: { id: c, name: 'Interest', type: 'question', kind: 'choice', text: 'When would you like to start?', choices: [{ id: yes, title: 'This month', next: d }, { id: later, title: 'Later', next: e }], saveTo: 'start_when', retry: 'Please tap one of the options.', attempts: 2, expiry: 1440, next: null, noMatch: null, noInput: null },
           [d]: { id: d, name: 'Hot lead', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Great! Our team will call you today 📞', buttons: [] }], next: f2 },
-          [f2]: { id: f2, name: 'Hand over', type: 'action', items: [{ id: uid('a'), kind: 'set_field', key: 'lead_status', value: 'hot' }, { id: uid('a'), kind: 'human', hours: 24 }], next: null },
+          [f2]: { id: f2, name: 'Hand over', type: 'action', items: [{ id: uid('a'), kind: 'crm_field', key: 'lead_status', value: 'hot' }, { id: uid('a'), kind: 'tag', op: 'add', tags: ['Hot lead'] }, { id: uid('a'), kind: 'human', hours: 24 }], next: null },
           [e]: { id: e, name: 'Later', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'No problem! We will keep you posted.', buttons: [] }], next: g },
-          [g]: { id: g, name: 'Mark warm', type: 'action', items: [{ id: uid('a'), kind: 'set_field', key: 'lead_status', value: 'warm' }], next: null },
+          [g]: { id: g, name: 'Mark warm', type: 'action', items: [{ id: uid('a'), kind: 'crm_field', key: 'lead_status', value: 'warm' }, { id: uid('a'), kind: 'tag', op: 'add', tags: ['Warm lead'] }], next: null },
         },
       };
       return { flow, triggers: kw('interested', 'info') };
