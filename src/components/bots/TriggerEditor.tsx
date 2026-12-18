@@ -63,9 +63,9 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={[styles.icon, { backgroundColor: '#0596691A' }]}>{Icon ? <Icon size={18} color="#059669" /> : null}</View>
+        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>{Icon ? <Icon size={18} color={colors.primary} /> : null}</View>
         <View style={{ flex: 1 }}>
-          <Text variant="micro" weight="700" style={{ color: '#059669' }}>STARTS WHEN</Text>
+          <Text variant="micro" weight="700" tone="primary">Starts when</Text>
           <Text variant="h3">{t.title ?? def?.label ?? t.kind}</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
@@ -151,7 +151,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           </View>
           {t.repeat === 'weekly' ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((d) => { const cur = t.weekdays ?? ['mon']; const on = cur.includes(d); return <Pill key={d} on={on} label={d.toUpperCase()} onPress={() => onChange({ ...t, weekdays: on ? cur.filter((x) => x !== d) : [...cur, d] })} />; })}
+              {(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((d) => { const cur = t.weekdays ?? ['mon']; const on = cur.includes(d); return <Pill key={d} on={on} label={d.charAt(0).toUpperCase() + d.slice(1)} onPress={() => onChange({ ...t, weekdays: on ? cur.filter((x) => x !== d) : [...cur, d] })} />; })}
             </View>
           ) : null}
           {t.repeat === 'monthly' ? <Box value={String(t.dom ?? 1)} placeholder="Day of the month (1 to 28)" onChangeText={(v) => onChange({ ...t, dom: Math.max(1, Math.min(28, parseInt(v.replace(/\D/g, ''), 10) || 1)) })} /> : null}
@@ -299,7 +299,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const { colors } = useTheme();
   return (
     <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text variant="caption" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.4, color: colors.textMuted }}>{title}</Text>
+      <Text variant="caption" weight="700" style={{ color: colors.textMuted }}>{title}</Text>
       {children}
     </View>
   );

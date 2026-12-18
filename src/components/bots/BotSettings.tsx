@@ -64,7 +64,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
             onPress={() => { const d = num.length === 10 ? `91${num}` : num; if (d.length >= 11 && !testNumbers.includes(d)) onTestNumbers([...testNumbers, d].slice(0, 10)); setNum(''); }}
             style={[styles.add, { backgroundColor: colors.primary }]}
           >
-            <Plus size={16} color="#fff" />
+            <Plus size={16} color={colors.onPrimary} />
           </Pressable>
         </View>
         {link ? (
@@ -150,7 +150,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text variant="caption" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.4, color: colors.textMuted }}>{title}</Text>
+      <Text variant="caption" weight="700" style={{ color: colors.textMuted }}>{title}</Text>
       {children}
     </View>
   );
@@ -174,6 +174,6 @@ const styles = StyleSheet.create({
   kw: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 8 },
   ver: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8 },
   sw: { width: 38, height: 22, borderRadius: 11, justifyContent: 'center' },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
+  knob: { width: 18, height: 18, borderRadius: 9, },
   act: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
 });

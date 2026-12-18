@@ -171,7 +171,7 @@ export default function BotStudio() {
       : { ...f, steps: { ...f.steps, [from.stepId]: setOut(f.steps[from.stepId], from.out.key, to) } };
   /** Adds a step (from the Actions column or a "+"), connected to `from`; `insert` keeps what came after. */
   const addAction = (def: ActionDef, from?: { stepId: string; out: Out }, insert = false) => {
-    if (def.soon || !def.make) return showAlert(def.label, 'This action is coming in the next phase.');
+    if (def.soon || !def.make) return showAlert(def.label, 'This step is not available yet.');
     let st = def.make(flow);
     if (insert && from?.out.next) { const main = outputsOf(st)[0]; if (main) st = setOut(st, main.key, from.out.next); }
     let f: Flow = { ...flow, steps: { ...flow.steps, [st.id]: st }, ...(dropAt && from ? { pos: { ...(flow.pos ?? {}), [st.id]: dropAt } } : {}) };
@@ -187,7 +187,7 @@ export default function BotStudio() {
     setTab('edit');
   };
   const addTrigger = (def: TriggerDef) => {
-    if (def.soon) return showAlert(def.label, 'This trigger is coming in the next phase.');
+    if (def.soon) return showAlert(def.label, 'This trigger is not available yet.');
     const t = newTrigger(def.kind);
     // A new trigger leads to the same first step as the others, so it works right away.
     t.next = entryPoints(flow)[0] ?? (flow.start && flow.steps[flow.start] ? flow.start : null);
@@ -419,9 +419,9 @@ export default function BotStudio() {
         <TopBtn onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
         <TopBtn onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
-          <Rocket size={15} color="#fff" />
-          <Text variant="caption" weight="700" style={{ color: '#fff' }}>{busy ? 'Publishing…' : 'Publish'}</Text>
-          {bot.publishedAt && bot.hasChanges ? <View style={styles.changes} /> : null}
+          <Rocket size={15} color={colors.onPrimary} />
+          <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : 'Publish'}</Text>
+          {bot.publishedAt && bot.hasChanges ? <View style={[styles.changes, { backgroundColor: colors.warning, borderColor: colors.surface }]} /> : null}
         </Pressable>
       </View>
 
@@ -467,8 +467,8 @@ export default function BotStudio() {
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
               <Text tone="muted">This bot has no steps yet.</Text>
               <Pressable onPress={() => addAction(ACTION_GROUPS[0].items[0])} style={[styles.publish, { backgroundColor: colors.primary }]}>
-                <Plus size={15} color="#fff" />
-                <Text variant="caption" weight="700" style={{ color: '#fff' }}>Add the first message</Text>
+                <Plus size={15} color={colors.onPrimary} />
+                <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>Add the first message</Text>
               </Pressable>
             </View>
           )}
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   publish: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, height: 36 },
-  changes: { position: 'absolute', top: -3, right: -3, width: 10, height: 10, borderRadius: 5, backgroundColor: '#F59E0B', borderWidth: 2, borderColor: '#fff' },
+  changes: { position: 'absolute', top: -3, right: -3, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   ptabs: { flexDirection: 'row', borderRadius: 10, padding: 3, gap: 3 },
   ptab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
   palette: { width: 250, borderRightWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
