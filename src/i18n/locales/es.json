@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "Ofertas, novedades, invitaciones y recordatorios que hacen volver a la gente. WhatsApp cobra un poco más por estos.",
+      "UTILITY": "Avisos sobre algo que la persona pidió o compró: reservas, pedidos, pagos, enlaces de clase.",
+      "AUTHENTICATION": "Un código de un solo uso para entrar o confirmar. El mensaje no puede llevar nada más."
+    }
   },
   "followup": {
     "pickTemplate": "Elige una plantilla",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "Mover a…",
+    "moved": "{{name}} pasó a {{stage}}",
+    "nowHere": "Aquí ahora",
+    "emptyHintWeb": "Arrastra una tarjeta aquí para moverla.",
+    "emptyHintPhone": "Toca “Mover a…” en una tarjeta para traerla aquí."
   },
   "inbox": {
     "title": "Bandeja de entrada",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "Vas a enviar “{{template}}” a {{who}}, {{when}}.",
+    "plainSummaryHint": "Revisa la vista previa. Toca cualquier línea de abajo para cambiarla.",
+    "receiversHint": "Aparece cuando elijas quién lo recibe."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "Primeros pasos",
+    "progress": "{{done}} de {{total}} hechos",
+    "hide": "Ocultar esta lista",
+    "number": {
+      "title": "Conecta tu número de WhatsApp",
+      "hint": "Los mensajes de tus clientes llegarán aquí cuando conectes un número."
+    },
+    "contacts": {
+      "title": "Trae tus contactos",
+      "hint": "Importa un archivo o añade personas para poder escribirles y etiquetarlas."
+    },
+    "template": {
+      "title": "Consigue una plantilla aprobada",
+      "hint": "WhatsApp exige una plantilla aprobada para escribir a quien no te ha escrito en el último día."
+    },
+    "bot": {
+      "title": "Crea tu primer bot",
+      "hint": "Responde preguntas frecuentes y recoge datos de forma automática."
+    },
+    "campaign": {
+      "title": "Envía tu primera campaña",
+      "hint": "Escribe a muchos contactos a la vez con una plantilla aprobada."
+    }
+  },
+  "lowWallet": {
+    "title": "Saldo del monedero bajo: {{amount}}",
+    "body": "Los mensajes dejan de enviarse cuando se acaba. Recarga para que campañas y bots sigan funcionando.",
+    "action": "Recargar",
+    "dismiss": "Ocultar por ahora"
   }
 }

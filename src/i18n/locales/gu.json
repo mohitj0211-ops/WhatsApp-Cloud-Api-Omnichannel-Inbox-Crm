@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "ઑફર, સમાચાર, આમંત્રણો અને રિમાઇન્ડર જે લોકોને પાછા લાવે છે. WhatsApp આ માટે થોડું વધારે લે છે.",
+      "UTILITY": "વ્યક્તિએ માંગેલી કે ખરીદેલી વસ્તુ વિશે અપડેટ: બુકિંગ, ઑર્ડર, પેમેન્ટ, ક્લાસ લિંક.",
+      "AUTHENTICATION": "સાઇન ઇન કે ખાતરી માટે એક વખતનો કોડ. મેસેજમાં બીજું કંઈ ન હોઈ શકે."
+    }
   },
   "followup": {
     "pickTemplate": "ટેમ્પ્લેટ પસંદ કરો",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "અહીં ખસેડો…",
+    "moved": "{{name}} ને {{stage}} માં ખસેડ્યું",
+    "nowHere": "હાલ અહીં",
+    "emptyHintWeb": "કાર્ડને અહીં ખેંચી લાવો.",
+    "emptyHintPhone": "કાર્ડ પર “અહીં ખસેડો…” દબાવીને તેને અહીં લાવો."
   },
   "inbox": {
     "title": "ઇનબૉક્સ",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "તમે “{{template}}” {{who}} ને મોકલી રહ્યા છો, {{when}}.",
+    "plainSummaryHint": "પ્રિવ્યૂ તપાસો. બદલવા માટે નીચેની કોઈ પણ લાઇન પર ટૅપ કરો.",
+    "receiversHint": "કોને મોકલવું તે પસંદ કરો પછી દેખાશે."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "શરૂ કરો",
+    "progress": "{{total}} માંથી {{done}} પૂરા",
+    "hide": "આ ચેકલિસ્ટ છુપાવો",
+    "number": {
+      "title": "તમારો WhatsApp નંબર જોડો",
+      "hint": "નંબર જોડાયા પછી ગ્રાહકોના મેસેજ અહીં આવશે."
+    },
+    "contacts": {
+      "title": "તમારા કૉન્ટેક્ટ લાવો",
+      "hint": "ફાઇલ ઇમ્પોર્ટ કરો કે લોકો ઉમેરો, જેથી તેમને મેસેજ અને ટૅગ કરી શકો."
+    },
+    "template": {
+      "title": "એક ટેમ્પલેટ મંજૂર કરાવો",
+      "hint": "છેલ્લા એક દિવસમાં જેમણે મેસેજ નથી કર્યો તેમને મોકલવા WhatsApp ને મંજૂર ટેમ્પલેટ જોઈએ."
+    },
+    "bot": {
+      "title": "તમારો પહેલો બૉટ બનાવો",
+      "hint": "સામાન્ય સવાલોના જવાબ આપો અને માહિતી આપમેળે લો."
+    },
+    "campaign": {
+      "title": "તમારું પહેલું કૅમ્પેન મોકલો",
+      "hint": "મંજૂર ટેમ્પલેટથી એકસાથે ઘણા કૉન્ટેક્ટને મેસેજ મોકલો."
+    }
+  },
+  "lowWallet": {
+    "title": "વૉલેટ બૅલેન્સ ઓછું છે: {{amount}}",
+    "body": "બૅલેન્સ પૂરું થાય ત્યારે મેસેજ જવાનું બંધ થાય છે. કૅમ્પેન અને બૉટ ચાલુ રાખવા ટૉપ અપ કરો.",
+    "action": "ટૉપ અપ કરો",
+    "dismiss": "હમણાં છુપાવો"
   }
 }

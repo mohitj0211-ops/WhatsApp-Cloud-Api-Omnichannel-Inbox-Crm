@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "عروض وأخبار ودعوات وتذكيرات تعيد الناس. يأخذ WhatsApp مقابلها مبلغًا أعلى قليلًا.",
+      "UTILITY": "تحديثات عن شيء طلبه الشخص أو اشتراه: حجوزات، طلبات، مدفوعات، روابط الدروس.",
+      "AUTHENTICATION": "رمز يُستخدم مرة واحدة لتسجيل الدخول أو التأكيد. لا يجوز أن تحتوي الرسالة على شيء آخر."
+    }
   },
   "followup": {
     "pickTemplate": "اختر قالبًا",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "نقل إلى…",
+    "moved": "تم نقل {{name}} إلى {{stage}}",
+    "nowHere": "هنا الآن",
+    "emptyHintWeb": "اسحب بطاقة إلى هنا لنقلها.",
+    "emptyHintPhone": "اضغط «نقل إلى…» على بطاقة لإحضارها إلى هنا."
   },
   "inbox": {
     "title": "البريد الوارد",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "أنت ترسل «{{template}}» إلى {{who}}، {{when}}.",
+    "plainSummaryHint": "راجع المعاينة. اضغط على أي سطر بالأسفل لتغييره.",
+    "receiversHint": "يظهر بعد أن تختار المستلمين."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "ابدأ",
+    "progress": "تم {{done}} من {{total}}",
+    "hide": "إخفاء هذه القائمة",
+    "number": {
+      "title": "اربط رقم WhatsApp الخاص بك",
+      "hint": "تصل رسائل العملاء إلى هنا بعد ربط الرقم."
+    },
+    "contacts": {
+      "title": "أضف جهات اتصالك",
+      "hint": "استورد ملفًا أو أضف أشخاصًا لتراسلهم وتضع لهم وسومًا."
+    },
+    "template": {
+      "title": "احصل على موافقة لقالب",
+      "hint": "يحتاج WhatsApp إلى قالب معتمد لمراسلة من لم يكتب لك خلال اليوم الماضي."
+    },
+    "bot": {
+      "title": "أنشئ أول بوت",
+      "hint": "أجب عن الأسئلة الشائعة واجمع البيانات تلقائيًا."
+    },
+    "campaign": {
+      "title": "أرسل أول حملة",
+      "hint": "راسل جهات اتصال كثيرة مرة واحدة بقالب معتمد."
+    }
+  },
+  "lowWallet": {
+    "title": "رصيد المحفظة منخفض: {{amount}}",
+    "body": "تتوقف الرسائل عند نفاد الرصيد. اشحن ليستمر عمل الحملات والبوتات.",
+    "action": "اشحن الرصيد",
+    "dismiss": "إخفاء الآن"
   }
 }

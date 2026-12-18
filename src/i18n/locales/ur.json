@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "آفرز، خبریں، دعوت نامے اور یاد دہانیاں جو لوگوں کو واپس لاتی ہیں۔ WhatsApp ان کے لیے تھوڑا زیادہ لیتا ہے۔",
+      "UTILITY": "اس چیز کی اپ ڈیٹس جو اس شخص نے مانگی یا خریدی: بکنگ، آرڈر، ادائیگی، کلاس لنک۔",
+      "AUTHENTICATION": "سائن ان یا تصدیق کے لیے ایک بار کا کوڈ۔ پیغام میں اور کچھ نہیں ہو سکتا۔"
+    }
   },
   "followup": {
     "pickTemplate": "ٹیمپلیٹ منتخب کریں",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "یہاں منتقل کریں…",
+    "moved": "{{name}} کو {{stage}} میں منتقل کر دیا گیا",
+    "nowHere": "ابھی یہاں",
+    "emptyHintWeb": "کارڈ کو یہاں کھینچ لائیں۔",
+    "emptyHintPhone": "کارڈ پر “یہاں منتقل کریں…” دبا کر اسے یہاں لائیں۔"
   },
   "inbox": {
     "title": "ان باکس",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "آپ “{{template}}” {{who}} کو بھیج رہے ہیں، {{when}}۔",
+    "plainSummaryHint": "پیش منظر دیکھ لیں۔ بدلنے کے لیے نیچے کسی بھی لائن پر ٹیپ کریں۔",
+    "receiversHint": "جب آپ چنیں گے کہ کسے بھیجنا ہے تب نظر آئے گا۔"
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "شروع کریں",
+    "progress": "{{total}} میں سے {{done}} مکمل",
+    "hide": "یہ چیک لسٹ چھپائیں",
+    "number": {
+      "title": "اپنا WhatsApp نمبر جوڑیں",
+      "hint": "نمبر جڑنے کے بعد گاہکوں کے پیغام یہاں آئیں گے۔"
+    },
+    "contacts": {
+      "title": "اپنے رابطے لائیں",
+      "hint": "فائل امپورٹ کریں یا لوگ شامل کریں، تاکہ انہیں پیغام اور ٹیگ کر سکیں۔"
+    },
+    "template": {
+      "title": "ایک ٹیمپلیٹ منظور کروائیں",
+      "hint": "جنہوں نے پچھلے ایک دن میں پیغام نہیں بھیجا انہیں پیغام بھیجنے کے لیے WhatsApp کو منظور شدہ ٹیمپلیٹ چاہیے۔"
+    },
+    "bot": {
+      "title": "اپنا پہلا بوٹ بنائیں",
+      "hint": "عام سوالوں کے جواب دیں اور معلومات خود بخود لیں۔"
+    },
+    "campaign": {
+      "title": "اپنی پہلی کیمپین بھیجیں",
+      "hint": "منظور شدہ ٹیمپلیٹ سے ایک ساتھ کئی رابطوں کو پیغام بھیجیں۔"
+    }
+  },
+  "lowWallet": {
+    "title": "والیٹ بیلنس کم ہے: {{amount}}",
+    "body": "بیلنس ختم ہونے پر پیغام جانا بند ہو جاتے ہیں۔ کیمپین اور بوٹ چالو رکھنے کے لیے ٹاپ اپ کریں۔",
+    "action": "ٹاپ اپ کریں",
+    "dismiss": "ابھی چھپائیں"
   }
 }

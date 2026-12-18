@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "ప్రజలను మళ్లీ తీసుకొచ్చే ఆఫర్లు, వార్తలు, ఆహ్వానాలు, రిమైండర్లు. వీటికి WhatsApp కొంచెం ఎక్కువ తీసుకుంటుంది.",
+      "UTILITY": "వ్యక్తి అడిగిన లేదా కొన్నదాని గురించి అప్‌డేట్లు: బుకింగ్, ఆర్డర్, చెల్లింపు, క్లాస్ లింక్.",
+      "AUTHENTICATION": "సైన్ ఇన్ లేదా నిర్ధారణ కోసం ఒక్కసారి కోడ్. మెసేజ్‌లో ఇంకేమీ ఉండకూడదు."
+    }
   },
   "followup": {
     "pickTemplate": "టెంప్లేట్ ఎంచుకోండి",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "ఇక్కడికి మార్చు…",
+    "moved": "{{name}} ను {{stage}} కు మార్చారు",
+    "nowHere": "ఇప్పుడు ఇక్కడ",
+    "emptyHintWeb": "కార్డును ఇక్కడికి లాగండి.",
+    "emptyHintPhone": "కార్డుపై “ఇక్కడికి మార్చు…” నొక్కి ఇక్కడికి తీసుకురండి."
   },
   "inbox": {
     "title": "ఇన్‌బాక్స్",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "మీరు “{{template}}” ను {{who}} కు పంపుతున్నారు, {{when}}.",
+    "plainSummaryHint": "ప్రివ్యూ చూడండి. మార్చడానికి కింది ఏ లైన్‌పైనైనా నొక్కండి.",
+    "receiversHint": "ఎవరికి పంపాలో ఎంచుకున్నాక కనిపిస్తుంది."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "ప్రారంభించండి",
+    "progress": "{{total}} లో {{done}} పూర్తయ్యాయి",
+    "hide": "ఈ చెక్‌లిస్ట్ దాచు",
+    "number": {
+      "title": "మీ WhatsApp నంబర్ కనెక్ట్ చేయండి",
+      "hint": "నంబర్ కనెక్ట్ అయ్యాక కస్టమర్ల మెసేజ్‌లు ఇక్కడ వస్తాయి."
+    },
+    "contacts": {
+      "title": "మీ కాంటాక్ట్‌లు తీసుకురండి",
+      "hint": "ఫైల్ ఇంపోర్ట్ చేయండి లేదా వ్యక్తులను జోడించండి, మెసేజ్ చేసి ట్యాగ్ చేయవచ్చు."
+    },
+    "template": {
+      "title": "ఒక టెంప్లేట్‌కు ఆమోదం పొందండి",
+      "hint": "గత ఒక రోజులో రాయని వారికి మెసేజ్ పంపడానికి WhatsApp కు ఆమోదించిన టెంప్లేట్ అవసరం."
+    },
+    "bot": {
+      "title": "మీ మొదటి బాట్ తయారు చేయండి",
+      "hint": "సాధారణ ప్రశ్నలకు జవాబిచ్చి, వివరాలు ఆటోమేటిక్‌గా సేకరించండి."
+    },
+    "campaign": {
+      "title": "మీ మొదటి క్యాంపెయిన్ పంపండి",
+      "hint": "ఆమోదించిన టెంప్లేట్‌తో ఒకేసారి చాలా మందికి మెసేజ్ పంపండి."
+    }
+  },
+  "lowWallet": {
+    "title": "వాలెట్ బ్యాలెన్స్ తక్కువగా ఉంది: {{amount}}",
+    "body": "బ్యాలెన్స్ అయిపోతే మెసేజ్‌లు వెళ్లవు. క్యాంపెయిన్లు, బాట్లు కొనసాగేందుకు టాప్ అప్ చేయండి.",
+    "action": "టాప్ అప్",
+    "dismiss": "ఇప్పటికి దాచు"
   }
 }

@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "Акции, новости, приглашения и напоминания, которые возвращают людей. WhatsApp берёт за них немного больше.",
+      "UTILITY": "Сообщения о том, что человек заказал или купил: брони, заказы, оплаты, ссылки на занятия.",
+      "AUTHENTICATION": "Одноразовый код для входа или подтверждения. Ничего другого в сообщении быть не может."
+    }
   },
   "followup": {
     "pickTemplate": "Выберите шаблон",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "Переместить в…",
+    "moved": "{{name}} перемещён в {{stage}}",
+    "nowHere": "Сейчас здесь",
+    "emptyHintWeb": "Перетащите карточку сюда, чтобы переместить.",
+    "emptyHintPhone": "Нажмите «Переместить в…» на карточке, чтобы перенести её сюда."
   },
   "inbox": {
     "title": "Входящие",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "Вы отправляете «{{template}}» для {{who}}, {{when}}.",
+    "plainSummaryHint": "Проверьте предпросмотр. Нажмите на любую строку ниже, чтобы изменить.",
+    "receiversHint": "Появится, когда вы выберете получателей."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "С чего начать",
+    "progress": "Готово {{done}} из {{total}}",
+    "hide": "Скрыть этот список",
+    "number": {
+      "title": "Подключите номер WhatsApp",
+      "hint": "Сообщения клиентов будут приходить сюда после подключения номера."
+    },
+    "contacts": {
+      "title": "Добавьте контакты",
+      "hint": "Импортируйте файл или добавьте людей, чтобы писать им и ставить метки."
+    },
+    "template": {
+      "title": "Получите одобрение шаблона",
+      "hint": "Чтобы писать тем, кто не писал вам за последние сутки, WhatsApp требует одобренный шаблон."
+    },
+    "bot": {
+      "title": "Создайте первого бота",
+      "hint": "Отвечайте на частые вопросы и собирайте данные автоматически."
+    },
+    "campaign": {
+      "title": "Отправьте первую рассылку",
+      "hint": "Пишите многим контактам сразу с одобренным шаблоном."
+    }
+  },
+  "lowWallet": {
+    "title": "Мало средств на балансе: {{amount}}",
+    "body": "Когда баланс закончится, сообщения перестанут отправляться. Пополните, чтобы рассылки и боты работали.",
+    "action": "Пополнить",
+    "dismiss": "Пока скрыть"
   }
 }

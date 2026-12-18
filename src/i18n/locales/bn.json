@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "অফার, খবর, আমন্ত্রণ আর রিমাইন্ডার যা মানুষকে ফিরিয়ে আনে। WhatsApp এগুলোর জন্য একটু বেশি নেয়।",
+      "UTILITY": "মানুষটি যা চেয়েছেন বা কিনেছেন তার আপডেট: বুকিং, অর্ডার, পেমেন্ট, ক্লাসের লিংক।",
+      "AUTHENTICATION": "সাইন ইন বা নিশ্চিত করার জন্য একবারের কোড। মেসেজে আর কিছু থাকতে পারবে না।"
+    }
   },
   "followup": {
     "pickTemplate": "একটি টেমপ্লেট বেছে নিন",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "এখানে সরান…",
+    "moved": "{{name}} কে {{stage}}-এ সরানো হয়েছে",
+    "nowHere": "এখন এখানে",
+    "emptyHintWeb": "কার্ড এখানে টেনে আনুন।",
+    "emptyHintPhone": "কার্ডে “এখানে সরান…” চাপুন, এখানে চলে আসবে।"
   },
   "inbox": {
     "title": "ইনবক্স",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "আপনি “{{template}}” পাঠাচ্ছেন {{who}}-কে, {{when}}।",
+    "plainSummaryHint": "প্রিভিউ দেখে নিন। বদলাতে নিচের যেকোনো লাইনে ট্যাপ করুন।",
+    "receiversHint": "কাকে পাঠাবেন বেছে নিলে দেখা যাবে।"
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "শুরু করুন",
+    "progress": "{{total}}-এর মধ্যে {{done}}টি হয়েছে",
+    "hide": "এই চেকলিস্ট লুকান",
+    "number": {
+      "title": "আপনার WhatsApp নম্বর যুক্ত করুন",
+      "hint": "নম্বর যুক্ত হলে গ্রাহকদের মেসেজ এখানে আসবে।"
+    },
+    "contacts": {
+      "title": "আপনার কন্টাক্ট নিয়ে আসুন",
+      "hint": "ফাইল ইমপোর্ট করুন বা মানুষ যোগ করুন, যাতে মেসেজ ও ট্যাগ করতে পারেন।"
+    },
+    "template": {
+      "title": "একটি টেমপ্লেট অনুমোদন করান",
+      "hint": "যাঁরা গত এক দিনে লেখেননি তাঁদের মেসেজ পাঠাতে WhatsApp-এর অনুমোদিত টেমপ্লেট লাগে।"
+    },
+    "bot": {
+      "title": "আপনার প্রথম বট বানান",
+      "hint": "সাধারণ প্রশ্নের উত্তর দিন আর তথ্য নিজে থেকেই সংগ্রহ করুন।"
+    },
+    "campaign": {
+      "title": "আপনার প্রথম ক্যাম্পেন পাঠান",
+      "hint": "অনুমোদিত টেমপ্লেট দিয়ে একসাথে অনেক কন্টাক্টকে মেসেজ পাঠান।"
+    }
+  },
+  "lowWallet": {
+    "title": "ওয়ালেট ব্যালান্স কম: {{amount}}",
+    "body": "ব্যালান্স শেষ হলে মেসেজ যাওয়া বন্ধ হয়ে যায়। ক্যাম্পেন আর বট চালু রাখতে টপ আপ করুন।",
+    "action": "টপ আপ করুন",
+    "dismiss": "এখন লুকান"
   }
 }

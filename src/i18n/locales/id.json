@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "Promo, kabar, undangan, dan pengingat yang membuat orang kembali. WhatsApp mengenakan biaya sedikit lebih tinggi.",
+      "UTILITY": "Kabar tentang sesuatu yang diminta atau dibeli orang itu: booking, pesanan, pembayaran, link kelas.",
+      "AUTHENTICATION": "Kode sekali pakai untuk masuk atau konfirmasi. Pesan tidak boleh berisi hal lain."
+    }
   },
   "followup": {
     "pickTemplate": "Pilih template",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "Pindahkan ke…",
+    "moved": "{{name}} dipindahkan ke {{stage}}",
+    "nowHere": "Sekarang di sini",
+    "emptyHintWeb": "Seret kartu ke sini untuk memindahkannya.",
+    "emptyHintPhone": "Ketuk “Pindahkan ke…” pada kartu untuk membawanya ke sini."
   },
   "inbox": {
     "title": "Kotak Masuk",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "Anda mengirim “{{template}}” ke {{who}}, {{when}}.",
+    "plainSummaryHint": "Cek pratinjau. Ketuk baris mana pun di bawah untuk mengubahnya.",
+    "receiversHint": "Muncul setelah Anda memilih penerimanya."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "Mulai",
+    "progress": "{{done}} dari {{total}} selesai",
+    "hide": "Sembunyikan daftar ini",
+    "number": {
+      "title": "Hubungkan nomor WhatsApp Anda",
+      "hint": "Pesan pelanggan akan masuk ke sini setelah nomor terhubung."
+    },
+    "contacts": {
+      "title": "Masukkan kontak Anda",
+      "hint": "Impor file atau tambahkan orang agar bisa mengirim pesan dan memberi tag."
+    },
+    "template": {
+      "title": "Dapatkan template yang disetujui",
+      "hint": "WhatsApp butuh template yang disetujui untuk mengirim ke orang yang tidak menulis dalam sehari terakhir."
+    },
+    "bot": {
+      "title": "Buat bot pertama Anda",
+      "hint": "Jawab pertanyaan umum dan kumpulkan data secara otomatis."
+    },
+    "campaign": {
+      "title": "Kirim kampanye pertama Anda",
+      "hint": "Kirim pesan ke banyak kontak sekaligus dengan template yang disetujui."
+    }
+  },
+  "lowWallet": {
+    "title": "Saldo dompet rendah: {{amount}}",
+    "body": "Pesan berhenti terkirim saat saldo habis. Isi ulang agar kampanye dan bot tetap jalan.",
+    "action": "Isi ulang",
+    "dismiss": "Sembunyikan dulu"
   }
 }

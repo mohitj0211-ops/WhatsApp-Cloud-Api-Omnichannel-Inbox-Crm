@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "人を呼び戻すお得情報、お知らせ、招待、リマインダー。WhatsApp の料金は少し高めです。",
+      "UTILITY": "相手が依頼・購入したものの連絡：予約、注文、支払い、授業リンク。",
+      "AUTHENTICATION": "ログインや確認のためのワンタイムコード。それ以外は書けません。"
+    }
   },
   "followup": {
     "pickTemplate": "テンプレートを選択",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "移動先…",
+    "moved": "{{name}} を {{stage}} に移動しました",
+    "nowHere": "現在ここ",
+    "emptyHintWeb": "カードをここへドラッグして移動します。",
+    "emptyHintPhone": "カードの「移動先…」をタップしてここへ移動します。"
   },
   "inbox": {
     "title": "受信箱",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "「{{template}}」を {{who}} に送ります（{{when}}）。",
+    "plainSummaryHint": "プレビューを確認してください。変更するには下の行をタップします。",
+    "receiversHint": "送る相手を選ぶと表示されます。"
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "はじめに",
+    "progress": "{{total}} 件中 {{done}} 件完了",
+    "hide": "このチェックリストを隠す",
+    "number": {
+      "title": "WhatsApp 番号を接続する",
+      "hint": "番号を接続すると、お客様のメッセージがここに届きます。"
+    },
+    "contacts": {
+      "title": "連絡先を取り込む",
+      "hint": "ファイルを読み込むか追加して、メッセージやタグ付けをしましょう。"
+    },
+    "template": {
+      "title": "テンプレートの承認を得る",
+      "hint": "過去1日に連絡のない人へ送るには、承認済みテンプレートが必要です。"
+    },
+    "bot": {
+      "title": "最初のボットを作る",
+      "hint": "よくある質問に答え、情報を自動で集めます。"
+    },
+    "campaign": {
+      "title": "最初のキャンペーンを送る",
+      "hint": "承認済みテンプレートで多くの連絡先に一度に送ります。"
+    }
+  },
+  "lowWallet": {
+    "title": "ウォレット残高が少なくなっています：{{amount}}",
+    "body": "残高がなくなると送信が止まります。キャンペーンとボットを続けるにはチャージしてください。",
+    "action": "チャージ",
+    "dismiss": "今は隠す"
   }
 }

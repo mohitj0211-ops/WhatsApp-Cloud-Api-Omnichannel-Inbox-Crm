@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "让人回头的优惠、动态、邀请和提醒。WhatsApp 对这类消息收费稍高。",
+      "UTILITY": "关于对方要求或购买的内容的通知：预约、订单、付款、课程链接。",
+      "AUTHENTICATION": "用于登录或确认的一次性验证码。消息里不能有其他内容。"
+    }
   },
   "followup": {
     "pickTemplate": "选择模板",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "移到…",
+    "moved": "已将 {{name}} 移到 {{stage}}",
+    "nowHere": "当前位置",
+    "emptyHintWeb": "把卡片拖到这里即可移动。",
+    "emptyHintPhone": "点卡片上的“移到…”把它移到这里。"
   },
   "inbox": {
     "title": "收件箱",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "你将把“{{template}}”发送给 {{who}}，{{when}}。",
+    "plainSummaryHint": "请检查预览。点下面任一行即可修改。",
+    "receiversHint": "选好接收人后显示。"
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "开始使用",
+    "progress": "已完成 {{done}}/{{total}}",
+    "hide": "隐藏此清单",
+    "number": {
+      "title": "连接你的 WhatsApp 号码",
+      "hint": "连接号码后，客户消息会显示在这里。"
+    },
+    "contacts": {
+      "title": "导入联系人",
+      "hint": "导入文件或添加联系人，以便发送消息和添加标签。"
+    },
+    "template": {
+      "title": "让一个模板通过审核",
+      "hint": "给过去一天内没有联系你的人发消息，WhatsApp 要求使用已审核的模板。"
+    },
+    "bot": {
+      "title": "创建你的第一个机器人",
+      "hint": "自动回答常见问题并收集信息。"
+    },
+    "campaign": {
+      "title": "发送你的第一次群发",
+      "hint": "用已审核的模板一次给很多联系人发消息。"
+    }
+  },
+  "lowWallet": {
+    "title": "钱包余额不足：{{amount}}",
+    "body": "余额用完后消息将停止发送。请充值，保持群发和机器人正常运行。",
+    "action": "充值",
+    "dismiss": "暂时隐藏"
   }
 }

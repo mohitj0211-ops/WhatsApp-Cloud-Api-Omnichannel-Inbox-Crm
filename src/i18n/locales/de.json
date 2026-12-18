@@ -453,7 +453,12 @@
     "fillAll": "Fill all {{count}} blanks with the approved samples",
     "pasteValues": "Paste values",
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
-    "pasteApply": "Fill the blanks"
+    "pasteApply": "Fill the blanks",
+    "categoryHint": {
+      "MARKETING": "Angebote, Neuigkeiten, Einladungen und Erinnerungen, die Leute zurückholen. WhatsApp berechnet dafür etwas mehr.",
+      "UTILITY": "Infos zu etwas, das die Person angefragt oder gekauft hat: Buchungen, Bestellungen, Zahlungen, Kurslinks.",
+      "AUTHENTICATION": "Ein Einmal-Code zum Anmelden oder Bestätigen. Sonst darf nichts in der Nachricht stehen."
+    }
   },
   "followup": {
     "pickTemplate": "Vorlage wählen",
@@ -531,7 +536,12 @@
       "registered": "Registered",
       "attended": "Attended",
       "paid": "Paid"
-    }
+    },
+    "moveTo": "Verschieben nach…",
+    "moved": "{{name}} nach {{stage}} verschoben",
+    "nowHere": "Jetzt hier",
+    "emptyHintWeb": "Ziehe eine Karte hierher, um sie zu verschieben.",
+    "emptyHintPhone": "Tippe auf einer Karte auf „Verschieben nach…“, um sie hierher zu holen."
   },
   "inbox": {
     "title": "Posteingang",
@@ -1712,7 +1722,10 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "plainSummary": "Du sendest „{{template}}“ an {{who}}, {{when}}.",
+    "plainSummaryHint": "Prüfe die Vorschau. Tippe auf eine Zeile unten, um sie zu ändern.",
+    "receiversHint": "Erscheint, sobald du die Empfänger wählst."
   },
   "aud": {
     "startFrom": "Start from",
@@ -2110,5 +2123,36 @@
     "scheduledDone": "Scheduled for {{when}}",
     "doneBody": "{{count}} people. It shows in this chat with its numbers.",
     "preparingMedia": "Preparing the template's image…"
+  },
+  "getStarted": {
+    "title": "Los geht’s",
+    "progress": "{{done}} von {{total}} erledigt",
+    "hide": "Diese Liste ausblenden",
+    "number": {
+      "title": "Verbinde deine WhatsApp-Nummer",
+      "hint": "Nachrichten von Kunden kommen hier an, sobald eine Nummer verbunden ist."
+    },
+    "contacts": {
+      "title": "Hol deine Kontakte",
+      "hint": "Importiere eine Datei oder füge Personen hinzu, um ihnen zu schreiben und sie zu markieren."
+    },
+    "template": {
+      "title": "Lass eine Vorlage freigeben",
+      "hint": "WhatsApp braucht eine freigegebene Vorlage für Leute, die seit einem Tag nicht geschrieben haben."
+    },
+    "bot": {
+      "title": "Erstelle deinen ersten Bot",
+      "hint": "Beantworte häufige Fragen und sammle Angaben automatisch."
+    },
+    "campaign": {
+      "title": "Sende deine erste Kampagne",
+      "hint": "Schreibe vielen Kontakten auf einmal mit einer freigegebenen Vorlage."
+    }
+  },
+  "lowWallet": {
+    "title": "Guthaben niedrig: {{amount}}",
+    "body": "Wenn es aufgebraucht ist, werden keine Nachrichten mehr gesendet. Lade auf, damit Kampagnen und Bots weiterlaufen.",
+    "action": "Aufladen",
+    "dismiss": "Vorerst ausblenden"
   }
 }
