@@ -64,7 +64,7 @@ export const logTagChange = async (contactId: string, before: string[], after: s
  */
 export const reportCrmEvent = async (
   contactId: string,
-  event: { kind: 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed'; tag?: string; field?: string; value?: string; number?: string; name?: string },
+  event: { kind: 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'agent_replied'; tag?: string; field?: string; value?: string; number?: string; name?: string },
 ) => {
   const ch = whatsAppConfig().channelId;
   if (!ch) return;

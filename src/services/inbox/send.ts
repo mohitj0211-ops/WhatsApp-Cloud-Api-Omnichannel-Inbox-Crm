@@ -5,6 +5,7 @@
  */
 import type { Chat, Message } from '@ab-ecosystem/cpaas';
 
+import { reportCrmEvent } from '@/services/crm/activity';
 import { describeCrmError } from '@/services/crm/client';
 import { senderContext, sendSession } from '@/services/crm/whatsapp';
 import { whatsAppConfig } from '@/stores/whatsapp';
@@ -58,6 +59,8 @@ export const sendText = async (acct: string, chat: Chat, channel: string, text: 
       await inbox.messages.send({ channel, contact: { id: chat.id, identifier: identifierOf(chat) }, content, context: ctx(replyTo) }),
     );
     settlePending(acct, chat.id);
+    // Lets bots know a person on the team answered (hand-over timeout, 'no reply from the team').
+    void reportCrmEvent(chat.id, { kind: 'agent_replied', number: identifierOf(chat) ?? undefined });
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
   }
@@ -90,6 +93,8 @@ export const sendFile = async (acct: string, chat: Chat, channel: string, f: Pre
     });
     notePendingDraft(acct, chat.id, local.id, row);
     settlePending(acct, chat.id);
+    // Lets bots know a person on the team answered (hand-over timeout, 'no reply from the team').
+    void reportCrmEvent(chat.id, { kind: 'agent_replied', number: identifierOf(chat) ?? undefined });
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
   }
@@ -116,6 +121,8 @@ export const sendSticker = async (acct: string, chat: Chat, channel: string, fro
       await inbox.messages.sendMedia({ channel, contact: { id: chat.id, identifier: identifierOf(chat) }, kind: 'sticker', link }),
     );
     settlePending(acct, chat.id);
+    // Lets bots know a person on the team answered (hand-over timeout, 'no reply from the team').
+    void reportCrmEvent(chat.id, { kind: 'agent_replied', number: identifierOf(chat) ?? undefined });
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
   }
@@ -135,6 +142,8 @@ export const sendReaction = async (acct: string, chat: Chat, channel: string, ta
   try {
     notePendingDraft(acct, chat.id, local.id, await inbox.messages.send({ channel: via, contact: { id: chat.id, identifier: identifierOf(chat) }, content }));
     settlePending(acct, chat.id);
+    // Lets bots know a person on the team answered (hand-over timeout, 'no reply from the team').
+    void reportCrmEvent(chat.id, { kind: 'agent_replied', number: identifierOf(chat) ?? undefined });
   } catch (e) {
     failPending(acct, chat.id, local.id, describeCrmError(e));
     throw e;
@@ -186,6 +195,8 @@ export const sendContents = async (acct: string, chat: Chat, channel: string, co
     try {
       notePendingDraft(acct, chat.id, local.id, await inbox.messages.send({ channel, contact: { id: chat.id, identifier: identifierOf(chat) }, content }));
       settlePending(acct, chat.id);
+    // Lets bots know a person on the team answered (hand-over timeout, 'no reply from the team').
+    void reportCrmEvent(chat.id, { kind: 'agent_replied', number: identifierOf(chat) ?? undefined });
     } catch (e) {
       failPending(acct, chat.id, local.id, describeCrmError(e));
     }
