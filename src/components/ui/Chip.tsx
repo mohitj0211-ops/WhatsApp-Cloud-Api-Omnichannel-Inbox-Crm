@@ -23,7 +23,7 @@ export function Chip({ label, selected, tone = 'neutral', icon, onPress, style, 
   const { colors, radius } = useTheme();
   const tones: Record<Tone, { bg: string; fg: string }> = {
     neutral: { bg: colors.surface, fg: colors.text },
-    primary: { bg: colors.primarySoft, fg: colors.primary },
+    primary: { bg: colors.primarySoft, fg: colors.primaryText },
     success: { bg: colors.successSoft, fg: colors.success },
     warning: { bg: colors.warningSoft, fg: colors.warning },
     danger: { bg: colors.dangerSoft, fg: colors.danger },
@@ -38,7 +38,7 @@ export function Chip({ label, selected, tone = 'neutral', icon, onPress, style, 
   let border = tone === 'neutral' && !color ? colors.border : 'transparent';
   if (selected) {
     bg = colors.primarySoft;
-    fg = colors.primary;
+    fg = colors.primaryText;
     border = colors.primary;
   }
   return (

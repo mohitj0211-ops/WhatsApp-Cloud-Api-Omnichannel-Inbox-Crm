@@ -19,7 +19,7 @@ export function Text({ variant = 'body', tone = 'default', center, weight, style
     default: colors.text,
     muted: colors.textMuted,
     faint: colors.textFaint,
-    primary: colors.primary,
+    primary: colors.primaryText,
     success: colors.success,
     warning: colors.warning,
     danger: colors.danger,

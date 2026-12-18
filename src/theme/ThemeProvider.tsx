@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type PropsWithChildren } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { shade } from '@/lib/color';
+import { shade, untilContrast } from '@/lib/color';
 import { useAccountsStore } from '@/stores/accounts';
 import { useSettingsStore } from '@/stores/settings';
 import { buildColors, radius, shadow, spacing, typography, type Colors, type ColorScheme } from './tokens';
@@ -21,10 +21,15 @@ const ThemeContext = createContext<Theme | null>(null);
 const themed = (base: Colors, scheme: ColorScheme, accent?: string): Colors => {
   if (!accent) return base;
   const dark = scheme === 'dark';
+  // Any account colour works: the fill is deepened until white text on it reads (4.5:1), and the
+  // text version is lifted (dark) or deepened (light) until it reads on cards.
+  const fill = untilContrast(accent, '#FFFFFF', 4.5, 0.06);
+  const textOn = untilContrast(dark ? shade(accent, -0.28) : accent, base.surface, 4.5, dark ? -0.06 : 0.06);
   return {
     ...base,
-    primary: dark ? shade(accent, -0.28) : accent,
-    primaryStrong: dark ? accent : shade(accent, 0.18),
+    primary: fill,
+    primaryStrong: shade(fill, 0.18),
+    primaryText: textOn,
     primarySoft: dark ? shade(accent, 0.72) : shade(accent, -0.9),
     heroFrom: dark ? shade(accent, 0.88) : shade(accent, 0.84),
     heroTo: dark ? shade(accent, 0.62) : shade(accent, 0.55),

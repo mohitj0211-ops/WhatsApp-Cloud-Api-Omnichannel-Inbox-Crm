@@ -58,23 +58,35 @@ export const buildColors = (scheme: ColorScheme) => {
     borderStrong: dark ? '#33463F' : '#C9D3CE',
     text: dark ? '#EEF4F1' : '#0F1F1B',
     textMuted: dark ? '#A9BAB3' : '#4F625C',
-    textFaint: dark ? '#74867F' : '#8A9A94',
-    /** Pine: the main action colour (an account colour replaces it). */
-    primary: dark ? '#2BB38C' : '#0B7A5E',
-    primaryStrong: dark ? '#4CCBA4' : '#075C47',
+    /** Hints and timestamps: still at least 4.5:1 on cards and the canvas. */
+    textFaint: dark ? '#74867F' : '#62736D',
+    /**
+     * Pine: the main action colour (an account colour replaces it). It is a fill first:
+     * white text on it is at least 4.5:1 in both themes. For small text and links on
+     * cards use `primaryText`, which is lifted in dark mode so it stays readable.
+     */
+    primary: dark ? '#178466' : '#0B7A5E',
+    primaryStrong: dark ? '#126B52' : '#075C47',
+    primaryText: dark ? '#3CC49A' : '#0B7A5E',
     primarySoft: dark ? '#0F2C24' : '#E3F3EC',
     onPrimary: '#FFFFFF',
     /** Marigold: only for "needs you" (unread, waiting, low balance). Never a button. */
     signal: dark ? '#F5B23D' : '#E8920C',
     signalSoft: dark ? '#33260C' : '#FFF3DD',
-    success: dark ? '#3DD68C' : '#0E8A4F',
+    /** Text and counts on the marigold fill. */
+    onSignal: '#1F1300',
+    /** Marigold as text on cards (times, counts): darker in light mode so it can be read. */
+    signalText: dark ? '#F5B23D' : '#9A5A00',
+    success: dark ? '#3DD68C' : '#0B7A45',
     successSoft: dark ? '#0F2D1E' : '#E4F5EA',
     warning: dark ? '#FBBF24' : '#B45309',
     warningSoft: dark ? '#33280F' : '#FEF4E2',
-    danger: dark ? '#F87171' : '#D92D20',
+    danger: dark ? '#F87171' : '#C4261B',
     dangerSoft: dark ? '#3A1C1F' : '#FDECEA',
     accent: dark ? '#B99BFF' : '#7C3AED',
     accentSoft: dark ? '#261D45' : '#F3EEFE',
+    /** Text on a success or danger fill (light fills in dark mode take dark text). */
+    onStatus: dark ? '#0A1311' : '#FFFFFF',
     whatsapp: '#25D366',
     whatsappSoft: dark ? '#103126' : '#E8F8EE',
     sms: dark ? '#2DD4BF' : '#0D9488',

@@ -1,4 +1,4 @@
-import { CheckCircle2, Info, XCircle } from 'lucide-react-native';
+import { CheckCircle2, Info, X, XCircle } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
@@ -40,6 +40,7 @@ export function ToastHost() {
           onPress={dismissToast}
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
+          accessibilityHint="Tap to close"
           style={[styles.toast, shadow.floating, { backgroundColor: colors.toast }]}
         >
           <View style={[styles.icon, { backgroundColor: tone === 'info' ? 'transparent' : '#FFFFFF' }]}>
@@ -55,6 +56,7 @@ export function ToastHost() {
               </Text>
             ) : null}
           </View>
+          <X size={16} color={colors.onToast} style={{ opacity: 0.6, marginStart: 4 }} />
         </Pressable>
       </Animated.View>
     </View>
@@ -63,6 +65,6 @@ export function ToastHost() {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16, bottom: 96, alignItems: 'center', zIndex: 1000 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 460, paddingStart: 12, paddingEnd: 18, paddingVertical: 11, borderRadius: 16 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 460, paddingStart: 12, paddingEnd: 12, paddingVertical: 11, borderRadius: 16 },
   icon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

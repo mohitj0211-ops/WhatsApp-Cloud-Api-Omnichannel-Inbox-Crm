@@ -41,11 +41,11 @@ export function Button({
   const palette: Record<Variant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: colors.primary, fg: colors.onPrimary },
     secondary: { bg: colors.surface, fg: colors.text, border: colors.borderStrong },
-    ghost: { bg: 'transparent', fg: colors.primary },
+    ghost: { bg: 'transparent', fg: colors.primaryText },
     outline: { bg: colors.surface, fg: colors.text, border: colors.borderStrong },
     danger: { bg: colors.dangerSoft, fg: colors.danger },
     // (secondary is a bordered neutral; `outline` kept for older call sites)
-    success: { bg: colors.success, fg: '#fff' },
+    success: { bg: colors.success, fg: colors.onStatus },
     whatsapp: { bg: colors.whatsappSoft, fg: colors.scheme === 'dark' ? '#4ADE80' : '#0E6B4F' },
     light: { bg: colors.heroGlass, fg: colors.onHero },
   };

@@ -194,8 +194,8 @@ const previewOf = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg 
  * Falls back to the warning colour until the theme carries its own signal roles.
  */
 const signalColors = (colors: Record<string, string>) => {
-  const c = colors as Partial<Record<'signal' | 'signalSoft' | 'onSignal', string>> & { warning: string; text: string; scheme?: string };
-  return { bg: c.signal ?? c.warning, text: c.signal ?? c.warning, on: c.onSignal ?? '#1F1400' };
+  const c = colors as Partial<Record<'signal' | 'signalSoft' | 'onSignal' | 'signalText', string>> & { warning: string; text: string; scheme?: string };
+  return { bg: c.signal ?? c.warning, text: c.signalText ?? c.signal ?? c.warning, on: c.onSignal ?? '#1F1400' };
 };
 
 /** Placeholder rows the shape of real chat rows while the inbox loads. */
@@ -1165,7 +1165,7 @@ function InboxBody() {
               <Row gap={10} style={{ width: '100%' }}>
                 {(
                   [
-                    { f: 'needs', n: counts.needs, tone: colors.signal },
+                    { f: 'needs', n: counts.needs, tone: colors.signalText },
                     { f: 'unread', n: counts.unread, tone: colors.primary },
                     { f: 'unassigned', n: counts.unassigned, tone: colors.textMuted },
                   ] as { f: Filter; n: number; tone: string }[]

@@ -56,7 +56,7 @@ export function DialogHost() {
                   onPress={() => press(b)}
                   style={({ pressed }) => [styles.button, { backgroundColor: bg, borderRadius: radius.md, opacity: pressed ? 0.85 : 1 }]}
                 >
-                  <Text variant="bodyStrong" style={{ color: primary ? '#fff' : colors.text }}>
+                  <Text variant="bodyStrong" style={{ color: !primary ? colors.text : b.style === 'destructive' ? colors.onStatus : colors.onPrimary }}>
                     {b.text}
                   </Text>
                 </Pressable>

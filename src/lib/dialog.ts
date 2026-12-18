@@ -30,17 +30,21 @@ const guessTone = (title: string): DialogTone =>
       ? 'success'
       : 'info';
 
+/** Words that mean the person still has to do something: those notes keep the card and its OK. */
+const NEEDS_ACTION = /please|first|need|must|required|choose|select|pick|try again|check|enter|add a|fill|missing|before/i;
+
 /**
- * A note for the person. Good news and short information ("Transferred to
- * Pooja") become a toast that does not block the screen; problems, warnings and
- * long explanations stay a card that needs an OK.
+ * A note for the person. Good news ("Transferred to Pooja", "Template saved")
+ * becomes a toast that does not block the screen. Problems, warnings, plain
+ * information and anything asking the person to act stay a card that needs an
+ * OK, so they cannot be missed.
  */
 export const showAlert = (title: string, message?: string, tone?: DialogTone): void => {
   const t = tone ?? guessTone(title);
-  const short = !message || message.length <= 140;
-  const quiet = t === 'success' || (t === 'info' && !message);
-  if (quiet && short && useToast.getState().hosts > 0) {
-    toast(title, { tone: t === 'success' ? 'success' : 'info', detail: message });
+  const text = `${title} ${message ?? ''}`;
+  const toastable = t === 'success' && (!message || message.length <= 140) && !NEEDS_ACTION.test(text);
+  if (toastable && useToast.getState().hosts > 0) {
+    toast(title, { tone: 'success', detail: message });
     return;
   }
   useDialogStore.getState().push({ title, message, tone: t, buttons: [{ text: 'OK' }] });
