@@ -61,7 +61,7 @@ function WithTokens({ text, tone = 'default' }: { text: string; tone?: 'default'
     <Text variant="caption" tone={tone} selectable>
       {text.split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g).map((p, i) =>
         /^\{\{/.test(p) ? (
-          <Text key={i} variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+          <Text key={i} variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
             {p}
           </Text>
         ) : (
@@ -299,7 +299,7 @@ export function TemplateDetail(props: Props) {
               <Row key={`${v.where}-${v.name}-${i}`} style={[styles.tr, { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                 <View style={styles.colVar}>
                   <View style={[styles.token, { backgroundColor: colors.primarySoft }]}>
-                    <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>{`{{${v.name}}}`}</Text>
+                    <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>{`{{${v.name}}}`}</Text>
                   </View>
                 </View>
                 <Text variant="caption" tone="muted" style={styles.colWhere} numberOfLines={1}>
@@ -325,11 +325,11 @@ export function TemplateDetail(props: Props) {
               <Row gap={8}>
                 <View style={[styles.btnIcon, { backgroundColor: colors.primarySoft }]}>
                   {b.type === 'URL' ? (
-                    <ExternalLink size={14} color={colors.primary} />
+                    <ExternalLink size={14} color={colors.primaryText} />
                   ) : b.type === 'PHONE_NUMBER' ? (
-                    <Phone size={14} color={colors.primary} />
+                    <Phone size={14} color={colors.primaryText} />
                   ) : (
-                    <Reply size={14} color={colors.primary} />
+                    <Reply size={14} color={colors.primaryText} />
                   )}
                 </View>
                 <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
@@ -376,7 +376,7 @@ export function TemplateDetail(props: Props) {
                 onPress={() => onMove(tpl, f)}
               />
             ))}
-            <Chip small tone="primary" icon={<FolderPlus size={14} color={colors.primary} />} label={t('templateFolders.new')} onPress={() => onNewFolder(tpl)} />
+            <Chip small tone="primary" icon={<FolderPlus size={14} color={colors.primaryText} />} label={t('templateFolders.new')} onPress={() => onNewFolder(tpl)} />
           </Row>
         ) : (
           <Text variant="caption">{folder ?? t('templateFolders.unfiled')}</Text>
@@ -409,7 +409,7 @@ export function TemplateDetail(props: Props) {
               <Button
                 size="sm"
                 variant="secondary"
-                icon={<MousePointerClick size={14} color={colors.primary} />}
+                icon={<MousePointerClick size={14} color={colors.primaryText} />}
                 title={t('track.copy')}
                 loading={copying}
                 onPress={() => void trackableCopy()}

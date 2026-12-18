@@ -68,7 +68,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
       {app ? (
         <View style={{ gap: 14 }}>
           <Pressable onPress={() => setPick(null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <ChevronLeft size={16} color={colors.primary} /><Text variant="caption" tone="primary" weight="700">All apps</Text>
+            <ChevronLeft size={16} color={colors.primaryText} /><Text variant="caption" tone="primary" weight="700">All apps</Text>
           </Pressable>
           <View style={[styles.box, { borderColor: colors.border, backgroundColor: colors.surface }]}>
             <Text variant="micro" weight="700" tone="muted">What you can do with it</Text>

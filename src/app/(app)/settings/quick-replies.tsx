@@ -61,13 +61,7 @@ export default function QuickRepliesScreen() {
       scroll
       onRefresh={() => replies.refetch()}
       // New reply at the top, not under a long list.
-      right={
-        canCreate ? (
-          <IconButton tone="primary" label={t('quick.new')} onPress={() => setEditing('new')}>
-            <Plus size={20} color={colors.primary} />
-          </IconButton>
-        ) : undefined
-      }
+      action={canCreate ? { label: t('quick.new'), icon: <Plus size={16} color={colors.onPrimary} />, onPress: () => setEditing('new') } : undefined}
     >
       <View style={{ gap: 12, marginTop: 8 }}>
         <SearchField value={search} onChangeText={setSearch} placeholder={t('quick.search')} />
@@ -84,7 +78,7 @@ export default function QuickRepliesScreen() {
         {list.map((r) => (
           <Card key={r.id} onPress={canEdit ? () => setEditing(r) : undefined} style={{ gap: 6 }}>
             <Row gap={8}>
-              {r.kind === 'QUICK' ? <Zap size={16} color={colors.primary} /> : <MessagesSquare size={16} color={colors.accent} />}
+              {r.kind === 'QUICK' ? <Zap size={16} color={colors.primaryText} /> : <MessagesSquare size={16} color={colors.accent} />}
               <Text variant="bodyStrong" style={{ flex: 1 }}>
                 /{r.name}
               </Text>

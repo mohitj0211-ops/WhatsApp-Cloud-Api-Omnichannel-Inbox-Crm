@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Bot as BotIcon, Copy, MoreHorizontal, Plus, Power, Sparkles, Trash2, X } from 'lucide-react-native';
+import { Bot as BotIcon, Copy, History, MoreHorizontal, Plug, Plus, Power, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -44,25 +44,12 @@ export default function BotsScreen() {
 
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
-      right={
-        // Phones: only New bot up here, so the title keeps its room; the other two sit under it.
-        desktop ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button size="sm" variant="secondary" title="Connections" onPress={() => router.push('/(app)/bots/meta')} />
-            <Button size="sm" variant="secondary" title="Run history" onPress={() => router.push('/(app)/bots/runs')} />
-            <Button size="sm" variant="primary" title="New bot" onPress={() => setNewOpen(true)} />
-          </View>
-        ) : (
-          <Button size="sm" variant="primary" title="New bot" onPress={() => setNewOpen(true)} />
-        )
-      }>
+      action={{ label: 'New bot', icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => setNewOpen(true) }}
+      actions={[
+        { label: 'Run history', icon: <History size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/runs') },
+        { label: 'Connections', icon: <Plug size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/meta') },
+      ]}>
       <View style={{ gap: 14, marginTop: 8 }}>
-        {desktop ? null : (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button size="sm" variant="secondary" title="Run history" onPress={() => router.push('/(app)/bots/runs')} style={{ flex: 1 }} />
-            <Button size="sm" variant="secondary" title="Connections" onPress={() => router.push('/(app)/bots/meta')} style={{ flex: 1 }} />
-          </View>
-        )}
         <ChannelSwitcher />
         {q.data?.off ? (
           <Pressable onPress={allOff} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>

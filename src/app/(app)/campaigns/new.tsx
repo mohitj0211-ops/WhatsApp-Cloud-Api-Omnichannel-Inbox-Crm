@@ -828,9 +828,9 @@ function NewCampaign() {
   const summary = (
     <View style={{ gap: 2 }}>
       {[
-        { i: 2, icon: <FileText size={16} color={colors.primary} />, label: t('wiz.template'), value: template?.name ?? '—' },
-        { i: 1, icon: <Users size={16} color={colors.primary} />, label: t('wiz.who'), value: [audienceLabel, countLabel].filter(Boolean).join(' · ') },
-        { i: 0, icon: <CalendarClock size={16} color={colors.primary} />, label: t('wiz.when'), value: whenLabel },
+        { i: 2, icon: <FileText size={16} color={colors.primaryText} />, label: t('wiz.template'), value: template?.name ?? '—' },
+        { i: 1, icon: <Users size={16} color={colors.primaryText} />, label: t('wiz.who'), value: [audienceLabel, countLabel].filter(Boolean).join(' · ') },
+        { i: 0, icon: <CalendarClock size={16} color={colors.primaryText} />, label: t('wiz.when'), value: whenLabel },
       ].map((r) => (
         <Pressable
           key={r.label}
@@ -881,7 +881,7 @@ function NewCampaign() {
                     <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1 }}>
                       {t(`camp.when.${w}`)}
                     </Text>
-                    {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+                    {on ? <Check size={16} color={colors.primaryText} strokeWidth={3} /> : null}
                   </Row>
                   <Text variant="caption" tone="muted" numberOfLines={2}>
                     {t(w === 'now' ? (broadcastsEnabled() ? 'bc.nowHint' : 'camp.nowHint') : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
@@ -954,7 +954,7 @@ function NewCampaign() {
                     <Text variant="bodyStrong" style={{ color: on ? colors.primary : colors.text, flex: 1, fontSize: desktop ? undefined : 14 }} numberOfLines={desktop ? 2 : 1}>
                       {t(`camp.aud.${a}`)}
                     </Text>
-                    {on ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+                    {on ? <Check size={16} color={colors.primaryText} strokeWidth={3} /> : null}
                   </Row>
                   {desktop ? (
                     <Text variant="caption" tone="muted" numberOfLines={2}>
@@ -1195,7 +1195,7 @@ function NewCampaign() {
           {template ? (
           <Card style={{ gap: 10 }}>
             <Row gap={8} style={{ alignItems: 'center' }}>
-              <FlaskConical size={16} color={colors.primary} />
+              <FlaskConical size={16} color={colors.primaryText} />
               <Text variant="bodyStrong" style={{ flex: 1 }}>
                 {t('camp.test')}
               </Text>
@@ -1536,7 +1536,7 @@ function Stepper({
   const { colors } = useTheme();
   const reach = audience ? (
     <Pressable onPress={() => onPick(2)} disabled={!reachable(2)} style={[styles.reach, { backgroundColor: colors.primarySoft }]} accessibilityLabel={audience}>
-      <Users size={14} color={colors.primary} />
+      <Users size={14} color={colors.primaryText} />
       <Text variant="caption" tone="primary" style={{ fontWeight: '800' }} numberOfLines={1}>
         {audience}
       </Text>

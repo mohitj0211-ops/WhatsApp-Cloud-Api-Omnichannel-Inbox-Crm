@@ -89,7 +89,7 @@ export function CampaignReplies({ channelId, from, until }: { channelId: string;
             {p.list.slice(-3).map((m, i) => (
               <Row key={i} gap={6} style={{ alignItems: 'flex-start' }}>
                 {m.k === 'button' || m.k === 'list' ? (
-                  <MousePointerClick size={13} color={colors.primary} style={{ marginTop: 2 }} />
+                  <MousePointerClick size={13} color={colors.primaryText} style={{ marginTop: 2 }} />
                 ) : (
                   <MessageCircleReply size={13} color={colors.textMuted} style={{ marginTop: 2 }} />
                 )}

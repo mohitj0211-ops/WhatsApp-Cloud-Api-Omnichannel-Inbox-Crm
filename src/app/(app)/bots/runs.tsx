@@ -61,6 +61,7 @@ function BotRunsPage() {
   const bots = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: !!channelId });
   const runs = useQuery({ queryKey: runKeys.list(channelId, filters), queryFn: () => listRuns(channelId!, filters), enabled: !!channelId, refetchInterval: 15000 });
   const stats = runs.data?.stats;
+  const heroIcon = desktop ? colors.text : colors.onHero;
   const lockedName = locked ? bots.data?.rows.find((b) => b.id === locked)?.name ?? 'this bot' : '';
 
   const list = (
@@ -139,7 +140,7 @@ function BotRunsPage() {
               {desktop ? (
                 <Pressable style={styles.cId} onPress={() => { void Clipboard.setStringAsync(r.id); toast('Run ID copied'); }}>
                   <Text variant="micro" tone="primary" numberOfLines={1}>{r.id}</Text>
-                  <Copy size={11} color={colors.primary} />
+                  <Copy size={11} color={colors.primaryText} />
                 </Pressable>
               ) : null}
             </Pressable>
@@ -180,20 +181,18 @@ function BotRunsPage() {
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
       <View style={{ flex: 1 }}>
         <Screen
-          title={locked ? `Run history · ${lockedName}` : 'Bot run history'}
+          title={locked ? `Run history: ${lockedName}` : 'Bot run history'}
           subtitle={locked ? 'Every conversation of this bot, step by step' : 'Every bot conversation, step by step'}
           hero
           back={false}
           scroll
           maxWidth={1200}
           onRefresh={() => runs.refetch()}
-          right={
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <HeroBtn icon={<ChevronLeft size={15} color={colors.primary} />} label={locked ? 'Back to the bot' : 'Bots'} onPress={() => router.push(locked ? `/(app)/bots/${locked}` : '/(app)/bots')} />
-              {locked ? <HeroBtn icon={<Search size={14} color={colors.primary} />} label="All bots" onPress={() => router.replace('/(app)/bots/runs')} /> : null}
-              <HeroBtn icon={<RefreshCw size={14} color={colors.primary} />} label="Refresh" onPress={() => void runs.refetch()} />
-            </View>
-          }
+          actions={[
+            { label: locked ? 'Back to the bot' : 'All bots', icon: <ChevronLeft size={18} color={heroIcon} />, onPress: () => router.push(locked ? `/(app)/bots/${locked}` : '/(app)/bots') },
+            ...(locked ? [{ label: 'Run history of all bots', icon: <Search size={17} color={heroIcon} />, onPress: () => router.replace('/(app)/bots/runs') }] : []),
+            { label: 'Refresh', icon: <RefreshCw size={17} color={heroIcon} />, onPress: () => void runs.refetch() },
+          ]}
         >
           {list}
         </Screen>
@@ -235,15 +234,6 @@ function ChipLine({ label, value, options, onChange }: { label: string; value: s
     </View>
   );
 }
-function HeroBtn({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable onPress={onPress} style={[styles.heroBtn, { backgroundColor: colors.primarySoft }]}>
-      {icon}
-      <Text variant="caption" weight="700" tone="primary">{label}</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
@@ -261,5 +251,4 @@ const styles = StyleSheet.create({
   cId: { width: 150, flexDirection: 'row', alignItems: 'center', gap: 4 },
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   drawer: { width: 580, borderLeftWidth: StyleSheet.hairlineWidth },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 12, height: 34 },
 });

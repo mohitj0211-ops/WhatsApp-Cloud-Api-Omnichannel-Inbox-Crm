@@ -425,7 +425,7 @@ export default function BotStudio() {
         <TopBtn label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
         {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
-        {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primary} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
+        {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
         <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
         <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
@@ -489,7 +489,7 @@ export default function BotStudio() {
             <Pressable onPress={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))} style={styles.zBtn}><Plus size={15} color={colors.text} /></Pressable>
             <Pressable onPress={() => setZoom(1)} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
             <Pressable onPress={() => { if (flow.pos && Object.keys(flow.pos).length) { update({ ...flow, pos: {} }); toast('Flow arranged'); } else toast('Already arranged'); }} style={[styles.zBtn, { flexDirection: 'row', gap: 4, paddingHorizontal: 8 }]}>
-              <Wand2 size={15} color={colors.primary} />
+              <Wand2 size={15} color={colors.primaryText} />
               <Text variant="micro" weight="700" tone="primary">Arrange</Text>
             </Pressable>
           </View>
@@ -523,9 +523,9 @@ export default function BotStudio() {
         flow={flow}
         exclude={menu?.stepId}
         actions={[
-          { label: 'Only continue if…', icon: <GitBranch size={16} color={colors.primary} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'filter'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
-          { label: 'Insert a condition here', icon: <GitBranch size={16} color={colors.primary} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'condition'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
-          { label: 'Show that step', icon: <LocateFixed size={16} color={colors.primary} />, onPress: () => { if (menu?.out?.next) { setSelected(menu.out.next); setTab('edit'); } } },
+          { label: 'Only continue if…', icon: <GitBranch size={16} color={colors.primaryText} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'filter'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
+          { label: 'Insert a condition here', icon: <GitBranch size={16} color={colors.primaryText} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'condition'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
+          { label: 'Show that step', icon: <LocateFixed size={16} color={colors.primaryText} />, onPress: () => { if (menu?.out?.next) { setSelected(menu.out.next); setTab('edit'); } } },
           { label: 'Disconnect', icon: <Link2Off size={16} color={colors.danger} />, danger: true, onPress: () => menu?.out && connect({ stepId: menu.stepId, out: menu.out }, null) },
         ]}
         onNew={(def) => menu?.out && addAction(def, { stepId: menu.stepId, out: menu.out }, true)}
@@ -538,7 +538,7 @@ export default function BotStudio() {
         title={outMenuStep?.name ?? 'Step'}
         flow={flow}
         actions={[
-          { label: 'Edit', icon: <CornerDownRight size={16} color={colors.primary} />, onPress: () => { if (menu) { setSelected(menu.stepId); setTab('edit'); } } },
+          { label: 'Edit', icon: <CornerDownRight size={16} color={colors.primaryText} />, onPress: () => { if (menu) { setSelected(menu.stepId); setTab('edit'); } } },
           ...(menu && !isTrigger(menu.stepId) && flow.start !== menu.stepId ? [{ label: 'Make this the first step', icon: <Flag size={16} color={colors.success} />, onPress: () => menu && makeFirst(menu.stepId) }] : []),
           { label: 'Duplicate', icon: <Plus size={16} color={colors.text} />, onPress: () => menu && duplicateStep(menu.stepId) },
           { label: 'Delete', danger: true, icon: <AlertTriangle size={16} color={colors.danger} />, onPress: () => menu && void deleteStep(menu.stepId) },

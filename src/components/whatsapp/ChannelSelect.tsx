@@ -101,7 +101,7 @@ export function ChannelSelect({
                     <MessageCircle size={14} color="#fff" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text variant="bodyStrong" numberOfLines={1} style={on ? { color: colors.primary } : undefined}>
+                    <Text variant="bodyStrong" numberOfLines={1} style={on ? { color: colors.primaryText } : undefined}>
                       {item.name}
                     </Text>
                     <Text variant="caption" tone="muted" numberOfLines={1}>

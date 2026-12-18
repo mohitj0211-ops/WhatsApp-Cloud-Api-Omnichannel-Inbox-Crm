@@ -87,7 +87,7 @@ export function LegacyCampaigns({ search }: { search: string }) {
   return (
     <View style={{ gap: 10 }}>
       <Row gap={8} style={[styles.note, { backgroundColor: colors.primarySoft }]}>
-        <History size={16} color={colors.primary} />
+        <History size={16} color={colors.primaryText} />
         <Text variant="caption" style={{ flex: 1 }}>
           {t('legacy.note', { channel: channelName || '' })}
         </Text>
@@ -95,7 +95,7 @@ export function LegacyCampaigns({ search }: { search: string }) {
       {costReady ? (
         <Card style={{ gap: 4 }}>
           <Row gap={8} style={{ alignItems: 'center' }}>
-            <IndianRupee size={16} color={colors.primary} />
+            <IndianRupee size={16} color={colors.primaryText} />
             <Text variant="caption" tone="muted" style={{ flex: 1 }}>
               {t('legacy.spentShown', { count: rows.filter((c) => costs[c.id]).length })}
             </Text>
@@ -194,7 +194,7 @@ export function LegacyCard({ channelId, c, cost, nextAt, startOpen }: { channelI
               <View style={{ width: `${pct(sum.failed)}%`, backgroundColor: colors.danger, marginStart: 'auto' }} />
             </View>
             <Row gap={14} style={{ flexWrap: 'wrap', rowGap: 4 }}>
-              <Stat icon={<Send size={13} color={colors.primary} />} label={t('legacy.sent')} n={sum.sent} />
+              <Stat icon={<Send size={13} color={colors.primaryText} />} label={t('legacy.sent')} n={sum.sent} />
               <Stat icon={<CheckCheck size={13} color={colors.accent} />} label={t('camp.stat.delivered')} n={sum.delivered} p={pct(sum.delivered)} />
               <Stat icon={<CheckCheck size={13} color={colors.success} />} label={t('camp.stat.read')} n={sum.read} p={pct(sum.read)} />
               <Stat icon={<MessageCircleReply size={13} color={colors.warning} />} label={t('camp.stat.replied')} n={sum.replied} p={pct(sum.replied)} />

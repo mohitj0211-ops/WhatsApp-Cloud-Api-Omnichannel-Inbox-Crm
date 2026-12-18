@@ -67,11 +67,11 @@ export default function OldCampaignReport() {
   const status = c.status === 'completed' ? 'completed' : c.status === 'pending' ? 'ready' : c.status === 'scheduled' ? 'scheduled' : c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : 'sending';
   const sched = /sched/i.test(`${c.type ?? ''} ${c.mode ?? ''}`);
   const facts: { label: string; value: string; icon: React.ReactNode }[] = [
-    { label: t('ctable.type'), value: t(`ctable.t.${sched ? 'schedule' : 'immediate'}`), icon: sched ? <CalendarClock size={16} color={colors.primary} /> : <Zap size={16} color={colors.textMuted} /> },
-    { label: t('ctable.receivers'), value: (c.receivers ?? 0).toLocaleString(), icon: <Users size={16} color={colors.primary} /> },
-    { label: t('ctable.created'), value: fmt(ms(c.createdAt)), icon: <Megaphone size={16} color={colors.primary} /> },
-    { label: t('ctable.scheduled'), value: sched ? fmt(ms(c.scheduledAt)) : t('ctable.immediate'), icon: <CalendarClock size={16} color={colors.primary} /> },
-    { label: t('ctable.processed'), value: fmt(ms(c.processedAt)), icon: <CalendarClock size={16} color={colors.primary} /> },
+    { label: t('ctable.type'), value: t(`ctable.t.${sched ? 'schedule' : 'immediate'}`), icon: sched ? <CalendarClock size={16} color={colors.primaryText} /> : <Zap size={16} color={colors.textMuted} /> },
+    { label: t('ctable.receivers'), value: (c.receivers ?? 0).toLocaleString(), icon: <Users size={16} color={colors.primaryText} /> },
+    { label: t('ctable.created'), value: fmt(ms(c.createdAt)), icon: <Megaphone size={16} color={colors.primaryText} /> },
+    { label: t('ctable.scheduled'), value: sched ? fmt(ms(c.scheduledAt)) : t('ctable.immediate'), icon: <CalendarClock size={16} color={colors.primaryText} /> },
+    { label: t('ctable.processed'), value: fmt(ms(c.processedAt)), icon: <CalendarClock size={16} color={colors.primaryText} /> },
     { label: t('ctable.completed'), value: fmt(ms(c.completedAt)), icon: <CalendarClock size={16} color={colors.success} /> },
   ];
 

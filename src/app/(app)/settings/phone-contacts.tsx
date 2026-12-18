@@ -163,7 +163,7 @@ function PhoneContactsScreen() {
             <Button
               title={t('phoneSync.syncNow')}
               variant="secondary"
-              icon={<RefreshCw size={16} color={colors.primary} />}
+              icon={<RefreshCw size={16} color={colors.primaryText} />}
               onPress={() => void load().then(run).catch((e: unknown) => showAlert(t('phoneSync.failedTitle'), e instanceof Error ? e.message : ''))}
             />
           ) : settings.mode === 'manual' ? (
@@ -192,7 +192,7 @@ function PhoneContactsScreen() {
               </Pressable>
             </Row>
           ))}
-          <Button title={t('phoneSync.addBlocked')} variant="secondary" icon={<Ban size={16} color={colors.primary} />} onPress={() => void openPicker('block')} />
+          <Button title={t('phoneSync.addBlocked')} variant="secondary" icon={<Ban size={16} color={colors.primaryText} />} onPress={() => void openPicker('block')} />
         </Card>
       </View>
 

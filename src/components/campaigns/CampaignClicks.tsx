@@ -74,7 +74,7 @@ export function CampaignClicks({ channelId, campaignId, delivered }: { channelId
           {t('track.clicksTitle')}
         </Text>
         {q.data ? (
-          <Text variant="bodyStrong" style={{ color: colors.primary }}>
+          <Text variant="bodyStrong" style={{ color: colors.primaryText }}>
             {q.data.total}
             {base ? ` · ${Math.round((q.data.total / base) * 100)}%` : ''}
           </Text>

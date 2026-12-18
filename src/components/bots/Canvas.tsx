@@ -285,7 +285,7 @@ function LineTools({ at, color, active, onHover, onInsert, onDelete }: { at: { x
             </Pressable>
           ) : null}
           <Pressable onPress={onInsert} style={[styles.lineBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Plus size={14} color={colors.primary} />
+            <Plus size={14} color={colors.primaryText} />
           </Pressable>
         </>
       ) : (
@@ -476,13 +476,13 @@ function StepCard({
                 ) : null}
                 {it.kind === 'cta' ? (
                   <View style={[styles.cta, { borderColor: colors.border }]}>
-                    <Link2 size={13} color={colors.primary} />
+                    <Link2 size={13} color={colors.primaryText} />
                     <Text variant="caption" tone="primary" numberOfLines={1}>{it.title || 'Link button'}</Text>
                   </View>
                 ) : null}
                 {it.kind === 'list' ? (
                   <View style={[styles.cta, { borderColor: colors.border }]}>
-                    <List size={13} color={colors.primary} />
+                    <List size={13} color={colors.primaryText} />
                     <Text variant="caption" tone="primary" numberOfLines={1}>{it.button || 'Choose'} · {it.rows.length} options</Text>
                   </View>
                 ) : null}
@@ -540,7 +540,7 @@ function StepCard({
                     placeholderTextColor={colors.textFaint}
                     onFocus={onSelect}
                     onChangeText={(v) => setChoiceTitle({ id: o.key.slice(2), title: v }, v)}
-                    style={[styles.outInput, { color: colors.primary }]}
+                    style={[styles.outInput, { color: colors.primaryText }]}
                   />
                 ) : (
                   <Text variant="caption" numberOfLines={1} style={{ flex: 1, color: o.tone === 'muted' ? colors.textMuted : o.tone === 'warn' ? colors.warning : colors.text }}>

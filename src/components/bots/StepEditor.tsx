@@ -1165,7 +1165,7 @@ export function TextWithFields({ value, placeholder, fields, onChange }: { value
     <View style={{ gap: 6 }}>
       <Box value={value} placeholder={placeholder} multiline onChangeText={onChange} />
       <Pressable onPress={() => setOpen((o) => !o)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
-        <Braces size={13} color={colors.primary} />
+        <Braces size={13} color={colors.primaryText} />
         <Text variant="micro" tone="primary" weight="600">{open ? 'Close' : 'Insert data'}</Text>
       </Pressable>
       {open ? (
@@ -1223,7 +1223,7 @@ function AddLink({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
-      <Plus size={14} color={colors.primary} />
+      <Plus size={14} color={colors.primaryText} />
       <Text variant="caption" tone="primary" weight="600">{label}</Text>
     </Pressable>
   );

@@ -499,7 +499,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
     can.update ? (
       <Row gap={2}>
         <Pressable onPress={() => openRename(name)} hitSlop={6} style={styles.iconBtn} accessibilityLabel={t('templateFolders.rename')}>
-          <Pencil size={14} color={colors.primary} />
+          <Pencil size={14} color={colors.primaryText} />
         </Pressable>
         <Pressable onPress={() => void deleteFolder(name)} hitSlop={6} style={styles.iconBtn} accessibilityLabel={t('templateFolders.deleteFolder')}>
           <Trash2 size={14} color={colors.danger} />
@@ -538,7 +538,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
         <DropTarget key={f} onDrop={dropOn(f)}>
           {(over) => (
             <FolderItem
-              icon={isFolder(f) || over ? <FolderOpen size={16} color={colors.primary} /> : <Folder size={16} color={colors.textMuted} />}
+              icon={isFolder(f) || over ? <FolderOpen size={16} color={colors.primaryText} /> : <Folder size={16} color={colors.textMuted} />}
               label={f}
               count={folderCount.get(f) ?? 0}
               selected={isFolder(f) || over}
@@ -555,7 +555,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       ) : null}
       {can.update ? (
         <Pressable onPress={() => openCreate()} style={[styles.folderItem, { marginTop: 4 }]}>
-          <FolderPlus size={16} color={colors.primary} />
+          <FolderPlus size={16} color={colors.primaryText} />
           <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
             {t('templateFolders.new')}
           </Text>
@@ -579,12 +579,12 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
             onPress={() => setFolder({ kind: 'folder', name: f })}
           />
         ))}
-        {can.update ? <Chip small tone="primary" icon={<FolderPlus size={14} color={colors.primary} />} label={t('templateFolders.new')} onPress={() => openCreate()} /> : null}
+        {can.update ? <Chip small tone="primary" icon={<FolderPlus size={14} color={colors.primaryText} />} label={t('templateFolders.new')} onPress={() => openCreate()} /> : null}
       </ChipRow>
       {folder.kind === 'folder' && can.update ? (
         <Row gap={16} style={{ marginStart: 4 }}>
           <Pressable onPress={() => openRename(folder.name)} hitSlop={6} style={styles.linkBtn}>
-            <Pencil size={14} color={colors.primary} />
+            <Pencil size={14} color={colors.primaryText} />
             <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
               {t('templateFolders.rename')}
             </Text>
@@ -928,7 +928,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
               }}
               style={[styles.moveRow, { borderColor: colors.border }]}
             >
-              <FolderPlus size={16} color={colors.primary} />
+              <FolderPlus size={16} color={colors.primaryText} />
               <Text variant="bodyStrong" tone="primary">
                 {t('bulkTpl.newFolderWith', { count: selected.size })}
               </Text>

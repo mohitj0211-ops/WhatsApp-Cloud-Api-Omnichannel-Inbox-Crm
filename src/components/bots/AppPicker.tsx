@@ -97,7 +97,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
         ) : tile ? (
           <>
             <Pressable onPress={() => setOpen(null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 2 }}>
-              <ChevronLeft size={15} color={colors.primary} /><Text variant="caption" tone="primary" weight="700">All apps</Text>
+              <ChevronLeft size={15} color={colors.primaryText} /><Text variant="caption" tone="primary" weight="700">All apps</Text>
             </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
               {tile.brand ? <BrandLogo brand={tile.brand} size={30} /> : <View style={[styles.palIcon, { backgroundColor: tile.color + '1A' }]}><tile.Icon size={16} color={tile.color} /></View>}

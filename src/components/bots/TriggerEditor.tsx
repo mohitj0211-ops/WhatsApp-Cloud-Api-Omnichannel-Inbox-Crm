@@ -239,7 +239,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
             <Text variant="micro" selectable style={{ fontFamily: 'monospace', color: colors.text }}>{link}</Text>
           </View>
           <Pressable onPress={() => { void Clipboard.setStringAsync(link); toast('Webhook link copied'); }} style={[styles.copy, { backgroundColor: colors.primarySoft }]}>
-            <Copy size={13} color={colors.primary} />
+            <Copy size={13} color={colors.primaryText} />
             <Text variant="micro" weight="700" tone="primary">Copy link</Text>
           </Pressable>
           <Hint>Send a POST with JSON from Pabbly, a website form or your server:</Hint>

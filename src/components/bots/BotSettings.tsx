@@ -71,8 +71,8 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
           <View style={{ gap: 6 }}>
             <Hint>To test: switch to Test, then from a test number open this link (or send “{firstWord || 'your keyword'}” to {channelNumber}).</Hint>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <SmallAction icon={<Copy size={13} color={colors.primary} />} label="Copy test link" onPress={() => { void Clipboard.setStringAsync(link); toast('Test link copied'); }} />
-              <SmallAction icon={<ExternalLink size={13} color={colors.primary} />} label="Open in WhatsApp" onPress={() => void Linking.openURL(link)} />
+              <SmallAction icon={<Copy size={13} color={colors.primaryText} />} label="Copy test link" onPress={() => { void Clipboard.setStringAsync(link); toast('Test link copied'); }} />
+              <SmallAction icon={<ExternalLink size={13} color={colors.primaryText} />} label="Open in WhatsApp" onPress={() => void Linking.openURL(link)} />
             </View>
           </View>
         ) : null}
@@ -102,7 +102,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
 
       <Card title="Recent activity">
         <Pressable onPress={onHistory} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <History size={14} color={colors.primary} />
+          <History size={14} color={colors.primaryText} />
           <Text variant="caption" tone="primary" weight="700">Open the run history: every conversation, step by step</Text>
         </Pressable>
         {logs.length ? (

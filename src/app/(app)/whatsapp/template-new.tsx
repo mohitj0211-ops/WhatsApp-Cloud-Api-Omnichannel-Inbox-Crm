@@ -253,8 +253,8 @@ export default function TemplateNew() {
             <ToolBtn onPress={() => wrapSelection('*')} icon={<Bold size={16} color={colors.text} />} />
             <ToolBtn onPress={() => wrapSelection('_')} icon={<Italic size={16} color={colors.text} />} />
             <Pressable onPress={addVariable} style={[styles.varBtn, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
-              <Braces size={15} color={colors.primary} />
-              <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+              <Braces size={15} color={colors.primaryText} />
+              <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
                 {t('wa.addVariable')}
               </Text>
             </Pressable>

@@ -19,7 +19,8 @@ export default function ConnectionsPage() {
   const [open, setOpen] = useState<AppKey | 'new' | null>(null);
   return (
     <Screen title="Connections" subtitle="Connect the apps your bots use, once, and pick them inside any step" hero scroll maxWidth={820}
-      right={<View style={{ flexDirection: 'row', gap: 8 }}><Button size="sm" title="Add connection" onPress={() => setOpen('new')} /><Button size="sm" variant="secondary" title="Back to bots" onPress={() => router.push('/(app)/bots')} /></View>}>
+      action={{ label: 'Add connection', onPress: () => setOpen('new') }}
+      actions={[{ label: 'Back to bots', onPress: () => router.push('/(app)/bots') }]}>
       <View style={{ gap: 12 }}>
         <Card>
           <Text variant="caption" tone="muted">{`${count} of ${CONNECT_APPS.length} apps connected. A connection is shared by all your bots on this number. Inside a bot, a step that needs an app shows a Connect button if it is not connected yet.`}</Text>
@@ -32,8 +33,8 @@ export default function ConnectionsPage() {
               <Text variant="micro" tone="muted">{state[a.key].detail}</Text>
               <Text variant="micro" tone="faint" numberOfLines={1}>{`Used by: ${a.events.map((e) => e.label).join(' · ')}`}</Text>
             </View>
-            <View style={[styles.pill, { backgroundColor: state[a.key].connected ? '#05966926' : colors.border }]}>
-              <Text variant="micro" weight="700" style={{ color: state[a.key].connected ? '#059669' : colors.textMuted }}>{state[a.key].connected ? 'Connected' : 'Not connected'}</Text>
+            <View style={[styles.pill, { backgroundColor: state[a.key].connected ? colors.successSoft : colors.surfaceAlt }]}>
+              <Text variant="micro" weight="700" style={{ color: state[a.key].connected ? colors.success : colors.textMuted }}>{state[a.key].connected ? 'Connected' : 'Not connected'}</Text>
             </View>
             <Text variant="caption" tone="primary" weight="700">{state[a.key].connected ? 'Manage' : 'Connect'}</Text>
           </Pressable>

@@ -177,7 +177,7 @@ function CampaignScreen() {
   if (c.isLoading) {
     return (
       <Screen title={t('camp.title')} back>
-        <ActivityIndicator color={colors.primary} style={{ padding: 32 }} />
+        <ListSkeleton rows={4} />
       </Screen>
     );
   }
@@ -210,14 +210,8 @@ function CampaignScreen() {
       back
       scroll
       onRefresh={refresh}
-      right={
-        // Once sending or finished, a campaign is a record: no edits.
-        can.update && camp.status !== 'processing' && camp.status !== 'completed' ? (
-          <Pressable onPress={() => setRenaming(true)} hitSlop={10} style={{ padding: 6 }} accessibilityRole="button" accessibilityLabel={t('common.edit')}>
-            <Pencil size={18} color={colors.textMuted} />
-          </Pressable>
-        ) : undefined
-      }
+      // Once sending or finished, a campaign is a record: no edits.
+      actions={can.update && camp.status !== 'processing' && camp.status !== 'completed' ? [{ label: t('common.edit'), icon: <Pencil size={17} color={colors.text} />, onPress: () => setRenaming(true) }] : undefined}
     >
       <View style={{ gap: 14, marginTop: 8, paddingBottom: 24 }}>
         <Card style={{ gap: 10 }}>

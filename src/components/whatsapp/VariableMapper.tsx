@@ -122,8 +122,8 @@ export function VariableMapper({
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {fillable.length ? (
           <Pressable onPress={fillAll} style={(st) => [styles.fillAll, { borderColor: colors.primary, backgroundColor: isHovered(st) ? colors.primarySoft : 'transparent', borderRadius: radius.md }]}>
-            <Sparkles size={15} color={colors.primary} />
-            <Text variant="caption" style={{ color: colors.primary, fontWeight: '800' }}>
+            <Sparkles size={15} color={colors.primaryText} />
+            <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '800' }}>
               {t('wa.fillAll', { count: fillable.length })}
             </Text>
           </Pressable>
@@ -247,7 +247,7 @@ function VariableRow({
           {context.split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g).map((p, i) =>
             /^\{\{/.test(p) ? (
               new RegExp(`^\\{\\{\\s*${slot.name}\\s*\\}\\}$`).test(p) ? (
-                <Text key={i} variant="caption" style={{ color: colors.primary, fontWeight: '800', backgroundColor: colors.primarySoft }}>
+                <Text key={i} variant="caption" style={{ color: colors.primaryText, fontWeight: '800', backgroundColor: colors.primarySoft }}>
                   {` ${t('wa.thisBlank')} `}
                 </Text>
               ) : (
@@ -295,8 +295,8 @@ function VariableRow({
       <ChipRow bleed={0}>
         {sample && text !== sample ? (
           <Pressable onPress={() => onChange(sample)} style={[styles.quick, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]} accessibilityLabel={t('wa.useSample')}>
-            <Sparkles size={13} color={colors.primary} />
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.primary, fontWeight: '700', maxWidth: 260 }}>
+            <Sparkles size={13} color={colors.primaryText} />
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.primaryText, fontWeight: '700', maxWidth: 260 }}>
               {t('wa.useSampleValue', { value: sample })}
             </Text>
           </Pressable>
@@ -306,7 +306,7 @@ function VariableRow({
           style={(st) => [styles.quick, { backgroundColor: isHovered(st) ? colors.primarySoft : colors.surface, borderColor: colors.borderStrong }]}
           accessibilityLabel={t('wa.insertField')}
         >
-          <Plus size={13} color={colors.primary} />
+          <Plus size={13} color={colors.primaryText} />
           <Text variant="caption" style={{ color: colors.text, fontWeight: '700' }}>
             {t('wa.insertField')}
           </Text>

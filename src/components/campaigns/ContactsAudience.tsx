@@ -136,7 +136,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
     return (
       <View style={{ gap: 12 }}>
         <SegmentSelect value={undefined} onPick={pick} open={choosing} setOpen={setChoosing} onNew={startNew} />
-        <Button variant="secondary" title={t('aud.newSegment')} icon={<Plus size={16} color={colors.primary} />} onPress={startNew} style={{ alignSelf: 'flex-start' }} />
+        <Button variant="secondary" title={t('aud.newSegment')} icon={<Plus size={16} color={colors.primaryText} />} onPress={startNew} style={{ alignSelf: 'flex-start' }} />
         {!segments.isLoading && !segments.data?.length ? (
           <Text variant="caption" tone="muted">
             {t('aud.noSegmentsYet')}
@@ -159,7 +159,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
               {t('aud.newSegmentHint')}
             </Text>
           </View>
-          <Button size="sm" variant="ghost" title={t('common.cancel')} icon={<X size={14} color={colors.primary} />} onPress={cancelNew} />
+          <Button size="sm" variant="ghost" title={t('common.cancel')} icon={<X size={14} color={colors.primaryText} />} onPress={cancelNew} />
         </Row>
       ) : null}
       {mode === 'segment' && creating ? (
@@ -193,12 +193,12 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {seg && edited ? (
             <>
-              <Button size="sm" variant="ghost" title={t('aud.reset')} icon={<RotateCcw size={14} color={colors.primary} />} onPress={() => setRows(segRows)} />
+              <Button size="sm" variant="ghost" title={t('aud.reset')} icon={<RotateCcw size={14} color={colors.primaryText} />} onPress={() => setRows(segRows)} />
               <Button
                 size="sm"
                 variant="secondary"
                 title={t('aud.updateSegment', { name: seg.name })}
-                icon={<Save size={14} color={colors.primary} />}
+                icon={<Save size={14} color={colors.primaryText} />}
                 loading={saving === 'update'}
                 disabled={incomplete || !complete.length}
                 onPress={() => void updateSegment()}
@@ -206,7 +206,7 @@ export function ContactsAudience({ value, onChange, mode = 'contacts' }: { value
             </>
           ) : null}
           {!follows && complete.length && !naming && !creating ? (
-            <Button size="sm" variant="secondary" title={t('segments.saveAs')} icon={<Layers size={14} color={colors.primary} />} onPress={() => setNaming(true)} />
+            <Button size="sm" variant="secondary" title={t('segments.saveAs')} icon={<Layers size={14} color={colors.primaryText} />} onPress={() => setNaming(true)} />
           ) : null}
         </Row>
       </Row>
@@ -261,7 +261,7 @@ function SegmentOption({ s, selected, onPress }: { s: Seg; selected: boolean; on
       ]}
     >
       <View style={[styles.optIcon, { backgroundColor: colors.primarySoft }]}>
-        <Layers size={16} color={colors.primary} />
+        <Layers size={16} color={colors.primaryText} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text variant="bodyStrong" numberOfLines={1}>
@@ -279,7 +279,7 @@ function SegmentOption({ s, selected, onPress }: { s: Seg; selected: boolean; on
           {t('aud.contacts')}
         </Text>
       </View>
-      {selected ? <Check size={16} color={colors.primary} strokeWidth={3} /> : null}
+      {selected ? <Check size={16} color={colors.primaryText} strokeWidth={3} /> : null}
     </Pressable>
   );
 }
@@ -340,7 +340,7 @@ function SegmentSelect({ value, onPick, open, setOpen, onNew }: { value?: Seg; o
                   style={({ pressed }) => [styles.opt, { borderRadius: radius.md, borderStyle: 'dashed', borderColor: colors.primary, backgroundColor: pressed ? colors.primarySoft : colors.surface }]}
                 >
                   <View style={[styles.optIcon, { backgroundColor: colors.primarySoft }]}>
-                    <Plus size={16} color={colors.primary} />
+                    <Plus size={16} color={colors.primaryText} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text variant="bodyStrong" tone="primary">

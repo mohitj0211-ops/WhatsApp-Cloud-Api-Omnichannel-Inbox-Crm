@@ -84,7 +84,7 @@ export function TokenTextInput({
             onPress={() => insert(f.key)}
             style={({ pressed }) => [styles.chip, { borderColor: colors.border, backgroundColor: pressed ? colors.primarySoft : colors.surface }]}
           >
-            <Plus size={12} color={colors.primary} />
+            <Plus size={12} color={colors.primaryText} />
             <Text variant="caption">{f.label}</Text>
           </Pressable>
         ))}

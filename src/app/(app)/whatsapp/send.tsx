@@ -350,7 +350,7 @@ function Compose({
     >
       <View style={{ gap: 14, marginTop: 8, paddingBottom: 24 }}>
         <Pressable onPress={onBack} style={styles.back} hitSlop={8}>
-          <ChevronLeft size={16} color={colors.primary} style={rtlFlip()} />
+          <ChevronLeft size={16} color={colors.primaryText} style={rtlFlip()} />
           <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
             {t('wa.allTemplates')}
           </Text>

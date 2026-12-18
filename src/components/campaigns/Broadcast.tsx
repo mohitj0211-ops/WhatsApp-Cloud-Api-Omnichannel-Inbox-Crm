@@ -83,7 +83,7 @@ export function DraftCard({ d, channelId }: { d: CampaignDraft; channelId: strin
           {d.template ? <Meta icon={<FileText size={13} color={colors.textMuted} />} text={d.template} /> : null}
           {d.audience ? <Meta icon={<Users size={13} color={colors.textMuted} />} text={d.audience} /> : null}
           <View style={{ flex: 1 }} />
-          <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+          <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
             {t('draft.continue')}
           </Text>
           <Pressable onPress={() => void remove()} hitSlop={8} accessibilityLabel={t('draft.remove')}>
@@ -149,18 +149,18 @@ export function BroadcastCard({ b, channelId, channel }: { b: Broadcast; channel
             accessibilityLabel={t('bc.duplicate')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
           >
-            <Copy size={14} color={colors.primary} />
-            <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>
+            <Copy size={14} color={colors.primaryText} />
+            <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '700' }}>
               {t('bc.duplicate')}
             </Text>
           </Pressable>
         </Row>
         {st && (st.sent || st.failed) ? (
           <Row gap={14} style={{ flexWrap: 'wrap' }}>
-            <Meta icon={<Send size={13} color={colors.primary} />} text={`${t('camp.stat.sent')} ${rate(st.sent)}%`} />
+            <Meta icon={<Send size={13} color={colors.primaryText} />} text={`${t('camp.stat.sent')} ${rate(st.sent)}%`} />
             <Meta icon={<CheckCheck size={13} color={colors.success} />} text={`${t('camp.stat.delivered')} ${rate(st.delivered)}%`} />
             <Meta icon={<Eye size={13} color={colors.success} />} text={`${t('camp.stat.read')} ${rate(st.read)}%`} />
-            {st.replied ? <Meta icon={<MessageCircleReply size={13} color={colors.primary} />} text={`${t('camp.stat.replied')} ${st.replied}`} /> : null}
+            {st.replied ? <Meta icon={<MessageCircleReply size={13} color={colors.primaryText} />} text={`${t('camp.stat.replied')} ${st.replied}`} /> : null}
             {st.failed ? <Meta icon={<XCircle size={13} color={colors.danger} />} text={`${t('camp.stat.failed')} ${st.failed}`} /> : null}
           </Row>
         ) : null}
@@ -283,7 +283,7 @@ export function BroadcastView({ id }: { id: string }) {
         {plannedAt ? (
           <>
             <Button title={t('bc.sendAt', { when: fmt(plannedAt) })} icon={<CalendarClock size={16} color="#fff" />} onPress={() => void send(new Date(plannedAt))} loading={busy} disabled={busy} />
-            <Button variant="secondary" title={t('bc.sendNowInstead')} icon={<Send size={16} color={colors.primary} />} onPress={() => void send(null)} disabled={busy} />
+            <Button variant="secondary" title={t('bc.sendNowInstead')} icon={<Send size={16} color={colors.primaryText} />} onPress={() => void send(null)} disabled={busy} />
           </>
         ) : (
           <Button title={t('bc.sendNowCount', { count: b.receivers })} icon={<Send size={16} color="#fff" />} onPress={() => void send(null)} loading={busy} disabled={busy} />
@@ -353,7 +353,7 @@ export function BroadcastView({ id }: { id: string }) {
         <Button
           variant="secondary"
           title={t('bc.duplicate')}
-          icon={<Copy size={16} color={colors.primary} />}
+          icon={<Copy size={16} color={colors.primaryText} />}
           onPress={() => router.push({ pathname: '/(app)/campaigns/new', params: { draft: copyIdOf(id), copy: '1' } })}
         />
         {canCancel ? <Button variant="secondary" title={t('camp.cancel')} icon={<CalendarClock size={16} color={colors.danger} />} onPress={() => void cancel()} /> : null}

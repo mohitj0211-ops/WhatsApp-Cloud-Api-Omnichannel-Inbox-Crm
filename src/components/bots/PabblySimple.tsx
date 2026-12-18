@@ -27,7 +27,7 @@ function CopyBtn({ text, label, done }: { text: string; label: string; done?: st
   const { colors } = useTheme();
   return (
     <Pressable onPress={() => { void Clipboard.setStringAsync(text); toast(done ?? 'Copied'); }} style={[styles.btn, { backgroundColor: colors.primarySoft }]}>
-      <Copy size={13} color={colors.primary} /><Text variant="micro" weight="700" tone="primary">{label}</Text>
+      <Copy size={13} color={colors.primaryText} /><Text variant="micro" weight="700" tone="primary">{label}</Text>
     </Pressable>
   );
 }

@@ -125,7 +125,7 @@ function ChannelMeta({ channel: c, isDefault }: { channel: Channel; isDefault: b
       <ChannelStateBadge channel={c} />
       {isDefault ? (
         <Row gap={3}>
-          <Check size={12} color={colors.primary} />
+          <Check size={12} color={colors.primaryText} />
           <Text variant="micro" tone="primary">
             {t('whatsapp.default')}
           </Text>

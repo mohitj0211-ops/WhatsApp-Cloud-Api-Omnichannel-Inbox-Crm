@@ -116,19 +116,19 @@ export function HeaderMediaChooser({
 
       {/* Three ways to pick */}
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        <Button size="sm" variant="secondary" title={t('media.upload')} icon={<Upload size={15} color={colors.primary} />} onPress={onUpload} disabled={busy} />
+        <Button size="sm" variant="secondary" title={t('media.upload')} icon={<Upload size={15} color={colors.primaryText} />} onPress={onUpload} disabled={busy} />
         {libraryEnabled() ? (
           <Button
             size="sm"
             variant="secondary"
             title={files.length ? t('media.libraryCount', { count: files.length }) : t('media.library')}
-            icon={<FolderOpen size={15} color={colors.primary} />}
+            icon={<FolderOpen size={15} color={colors.primaryText} />}
             onPress={() => setOpen(true)}
             disabled={busy || !channelId}
           />
         ) : null}
         {templateSample ? (
-          <Button size="sm" variant="secondary" title={t('media.useTemplate', { kind })} icon={<Sparkles size={15} color={colors.primary} />} onPress={onUseTemplate} disabled={busy} />
+          <Button size="sm" variant="secondary" title={t('media.useTemplate', { kind })} icon={<Sparkles size={15} color={colors.primaryText} />} onPress={onUseTemplate} disabled={busy} />
         ) : null}
       </Row>
 

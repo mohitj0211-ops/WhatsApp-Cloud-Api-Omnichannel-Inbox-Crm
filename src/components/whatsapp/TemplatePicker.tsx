@@ -267,7 +267,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
       {folders.map((f) => (
         <SideItem
           key={f}
-          icon={isFolder(f) ? <FolderOpen size={15} color={colors.primary} /> : <Folder size={15} color={colors.textMuted} />}
+          icon={isFolder(f) ? <FolderOpen size={15} color={colors.primaryText} /> : <Folder size={15} color={colors.textMuted} />}
           label={f}
           count={countIn({ kind: 'folder', name: f })}
           selected={isFolder(f)}
@@ -433,7 +433,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
             {current ? t('tplCard.change') : t('tplCard.browse')}
           </Text>
         ) : null}
-        <ChevronDown size={14} color={colors.primary} />
+        <ChevronDown size={14} color={colors.primaryText} />
       </View>
     </Pressable>
   );

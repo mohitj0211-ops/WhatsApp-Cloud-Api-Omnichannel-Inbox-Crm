@@ -292,7 +292,7 @@ function CampaignsScreen() {
         right={
           canCreate ? (
             <HeroButton label={t('camp.new')} primary phoneLabel onPress={() => router.push('/(app)/campaigns/new')}>
-              <Plus size={16} color={colors.primary} />
+              <Plus size={16} color={colors.primaryText} />
             </HeroButton>
           ) : undefined
         }

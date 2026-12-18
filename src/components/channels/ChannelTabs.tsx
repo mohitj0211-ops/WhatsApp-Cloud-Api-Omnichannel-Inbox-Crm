@@ -200,7 +200,7 @@ export function OverviewTab({ channel }: { channel: Channel }) {
         <Button
           title={t('channels.openManager')}
           variant="secondary"
-          icon={<ExternalLink size={16} color={colors.primary} />}
+          icon={<ExternalLink size={16} color={colors.primaryText} />}
           onPress={() =>
             void whatsAppManagerUrl(channel.id)
               .then(async (url) => {
@@ -319,7 +319,7 @@ function TestMessageCard({ channel }: { channel: Channel }) {
         <Button
           title={t('channels.testSend')}
           variant="secondary"
-          icon={<Send size={16} color={colors.primary} />}
+          icon={<Send size={16} color={colors.primaryText} />}
           onPress={() => void send()}
           loading={busy}
         />
@@ -412,7 +412,7 @@ export function ProfileTab({ channel }: { channel: Channel }) {
             title={t('channels.changePhoto')}
             size="sm"
             variant="secondary"
-            icon={<Camera size={14} color={colors.primary} />}
+            icon={<Camera size={14} color={colors.primaryText} />}
             onPress={() => void changePhoto()}
             loading={busy === 'photo'}
           />

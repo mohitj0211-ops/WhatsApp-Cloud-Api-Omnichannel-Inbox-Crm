@@ -146,7 +146,7 @@ export default function CarouselTemplate() {
         ))}
         {cards.length < 10 ? (
           <Pressable onPress={() => setCards((c) => [...c, { ...blank(), buttons: c[0].buttons.map((b) => ({ ...b, text: b.text, url: b.type === 'URL' ? '' : undefined })) }])} style={styles.add}>
-            <Plus size={15} color={colors.primary} /><Text variant="caption" tone="primary" weight="700">Add a card</Text>
+            <Plus size={15} color={colors.primaryText} /><Text variant="caption" tone="primary" weight="700">Add a card</Text>
           </Pressable>
         ) : null}
         <Text variant="micro" tone="muted">Rules from WhatsApp: 2 to 10 cards, all with a picture (or all with a video), the same buttons on every card (up to 2), and carousels are marketing messages. Meta reviews the template before you can send it.</Text>

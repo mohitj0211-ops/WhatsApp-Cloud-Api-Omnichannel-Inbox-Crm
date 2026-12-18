@@ -218,7 +218,7 @@ export function CampaignRecipients({
             />
           </Row>
           {Platform.OS === 'web' && campaignIds.length ? (
-            <Button size="sm" variant="secondary" title={t('rcpt.export', { tab: t(`rcpt.tab.${tab}`) })} icon={<Download size={15} color={colors.primary} />} loading={exporting} onPress={() => void exportCsv()} />
+            <Button size="sm" variant="secondary" title={t('rcpt.export', { tab: t(`rcpt.tab.${tab}`) })} icon={<Download size={15} color={colors.primaryText} />} loading={exporting} onPress={() => void exportCsv()} />
           ) : null}
         </Row>
 

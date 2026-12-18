@@ -156,7 +156,7 @@ function ChannelsSheet({
             <Layers size={14} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong" style={selected === ALL_CHANNELS ? { color: colors.primary } : undefined}>All channels</Text>
+            <Text variant="bodyStrong" style={selected === ALL_CHANNELS ? { color: colors.primaryText } : undefined}>All channels</Text>
             <Text variant="caption" tone="muted">Every number’s campaigns in one list</Text>
           </View>
           {selected === ALL_CHANNELS ? <Check size={18} color={colors.primary} /> : null}
@@ -202,7 +202,7 @@ function ChannelRow({ c, on, wallets, onPick }: { c: WaChannel; on: boolean; wal
         <MessageCircle size={14} color="#fff" />
       </View>
       <View style={{ flex: 1 }}>
-        <Text variant="bodyStrong" numberOfLines={1} style={on ? { color: colors.primary } : undefined}>
+        <Text variant="bodyStrong" numberOfLines={1} style={on ? { color: colors.primaryText } : undefined}>
           {c.name}
         </Text>
         <Text variant="caption" tone="muted" numberOfLines={1}>
