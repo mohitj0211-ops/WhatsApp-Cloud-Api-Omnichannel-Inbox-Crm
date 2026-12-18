@@ -103,7 +103,7 @@ export function ChatActionsSheet({
     await chatAction(acct, chat, action).catch((e: unknown) => showAlert(t('inbox.actionFailed'), describeCrmError(e)));
   };
 
-  const all: { key: string; label: string; Icon: typeof Pin; danger?: boolean; onPress: () => void }[] = [
+  const all: { key: string; label: string; hint?: string; Icon: typeof Pin; danger?: boolean; onPress: () => void }[] = [
     {
       key: 'pin',
       label: pinned ? t('inbox.unpin') : t('inbox.pin'),
@@ -121,6 +121,7 @@ export function ChatActionsSheet({
           {
             key: 'done',
             label: t('inbox.markDone'),
+            hint: t('inbox.markDoneHint', { defaultValue: 'Leaves Needs reply and frees it from whoever had it. Stays open.' }),
             Icon: BadgeCheck,
             onPress: () => {
               onClose();
@@ -149,7 +150,7 @@ export function ChatActionsSheet({
       Icon: meta?.archived ? ArchiveRestore : Archive,
       onPress: () => void run(meta?.archived ? 'unarchive' : 'archive'),
     },
-    ...(!meta?.closed ? [{ key: 'close', label: t('inbox.closeChat'), Icon: CircleCheck, onPress: () => void run('close') }] : []),
+    ...(!meta?.closed ? [{ key: 'close', label: t('inbox.closeChat'), hint: t('inbox.closeChatHint', { defaultValue: 'Ends the conversation and moves it to Closed chats.' }), Icon: CircleCheck, onPress: () => void run('close') }] : []),
     {
       key: 'block',
       label: blocked ? t('inbox.unblock') : t('inbox.block'),
@@ -225,16 +226,23 @@ export function ChatActionsSheet({
   if (menu && desktop)
     return (
       <Sheet open onClose={onClose} title={title} menu menuEnd={menuEnd}>
-        {items.map(({ key, label, Icon, danger, onPress }) => (
+        {items.map(({ key, label, hint, Icon, danger, onPress }) => (
           <Pressable
             key={key}
             onPress={onPress}
-            style={(st) => [styles.menuRow, { backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
+            accessibilityRole="menuitem"
+            accessibilityHint={hint}
+            style={(st) => [styles.menuRow, hint && { alignItems: 'flex-start' }, { backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceAlt : 'transparent' }]}
           >
-            <Icon size={16} color={danger ? colors.danger : colors.textMuted} />
-            <Text variant="caption" style={{ color: danger ? colors.danger : colors.text, fontWeight: '500' }}>
-              {label}
-            </Text>
+            <Icon size={16} color={danger ? colors.danger : colors.textMuted} style={hint ? { marginTop: 1 } : undefined} />
+            <View style={{ flexShrink: 1, gap: 1 }}>
+              <Text variant="caption" style={{ color: danger ? colors.danger : colors.text, fontWeight: '500' }}>
+                {label}
+              </Text>
+              {hint ? (
+                <Text style={{ color: colors.textFaint, fontSize: 12, lineHeight: 16, maxWidth: 230 }}>{hint}</Text>
+              ) : null}
+            </View>
           </Pressable>
         ))}
       </Sheet>
@@ -242,16 +250,25 @@ export function ChatActionsSheet({
   return (
     <Sheet open onClose={onClose} title={title}>
       <View style={{ gap: 2 }}>
-        {items.map(({ key, label, Icon, danger, onPress }) => (
+        {items.map(({ key, label, hint, Icon, danger, onPress }) => (
           <Pressable
             key={key}
             onPress={onPress}
+            accessibilityRole="button"
+            accessibilityHint={hint}
             style={({ pressed }) => [styles.row, { borderRadius: radius.md, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' }]}
           >
             <Icon size={20} color={danger ? colors.danger : colors.textMuted} />
-            <Text variant="bodyStrong" style={{ color: danger ? colors.danger : colors.text }}>
-              {label}
-            </Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="bodyStrong" style={{ color: danger ? colors.danger : colors.text }}>
+                {label}
+              </Text>
+              {hint ? (
+                <Text variant="caption" tone="faint">
+                  {hint}
+                </Text>
+              ) : null}
+            </View>
           </Pressable>
         ))}
       </View>

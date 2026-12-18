@@ -834,7 +834,9 @@
     "channels": "Channels",
     "filterByChannels": "Filter by channels",
     "loadingPeriod": "Loading chats from this period…",
-    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking."
+    "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
+    "markDoneHint": "Leaves Needs reply and frees it from whoever had it. Stays open.",
+    "closeChatHint": "Ends the conversation and moves it to Closed chats."
   },
   "quick": {
     "title": "Quick replies",
