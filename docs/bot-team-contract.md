@@ -192,3 +192,11 @@ the channel's bots in the meantime, no reminder goes out. Saves `cart_url`, `car
 ## C16. Soak test, status: done (9b48000)
 
 Offline suite runs 1,000 contacts through a 6-step bot: ~130 ms, heap +5 MB, no new timers, every run finished.
+
+## C17. Bot folders and tags (gap study P1 #4), status: requested by builder
+
+The Bots page groups bots into folders and shows tag chips. Please accept and return two fields:
+- `POST /legacy/channels/:cid/bots/:id { folder?: string, labels?: string[] }` — `folder` up to 40 chars ("" = no folder); `labels` up to 8, each up to 24 chars.
+  Allowed even when the bot is locked (organising is not editing).
+- Include `folder` and `labels` in the bot list rows (`slim`) and keep them on duplicate/copy.
+The builder already sends these; until this is done they are not saved.

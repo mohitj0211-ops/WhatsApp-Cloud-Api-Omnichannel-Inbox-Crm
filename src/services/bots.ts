@@ -231,6 +231,9 @@ export type Triggers = { keywords: Keyword[]; fallback: boolean; fallbackEvery: 
 export type BotSummary = {
   id: string;
   name: string;
+  /** Folder on the Bots page ("" = none) and short labels shown on the card. */
+  folder?: string;
+  labels?: string[];
   enabled: boolean;
   mode: 'test' | 'live';
   testNumbers: string[];
@@ -299,7 +302,7 @@ export const listBots = (c: string) => call<{ off: boolean; number: string; rows
 export const getBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}`).then((r) => r.bot);
 export const createBot = (c: string, b: { name: string; draft: Flow; triggers: Triggers; testNumbers: string[] }) =>
   call<{ bot: Bot }>(`${base(c)}/bots`, b).then((r) => r.bot);
-export const saveBot = (c: string, id: string, patch: Partial<{ name: string; draft: Flow; triggers: Triggers; testNumbers: string[]; retry: number }>) =>
+export const saveBot = (c: string, id: string, patch: Partial<{ name: string; draft: Flow; triggers: Triggers; testNumbers: string[]; retry: number; folder: string; labels: string[] }>) =>
   call<{ ok: true; bot: BotSummary }>(`${base(c)}/bots/${id}`, patch).then((r) => r.bot);
 export const publishBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}/publish`, {}).then((r) => r.bot);
 export const enableBot = (c: string, id: string, enabled: boolean, mode?: 'test' | 'live') =>

@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
+import { FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -10,7 +10,7 @@ import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
+import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
 import { useWaChannels } from '@/hooks/queries';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -32,6 +32,8 @@ export default function BotsScreen() {
   const channels = useWaChannels();
   const [show, setShow] = useState<'all' | 'live' | 'test' | 'off'>('all');
   const [sort, setSort] = useState<'recent' | 'name' | 'busy'>('recent');
+  const [folder, setFolder] = useState<string | null>(null);
+  const [organise, setOrganise] = useState<BotSummary | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
 
   const allOff = async () => {
@@ -50,9 +52,11 @@ export default function BotsScreen() {
 
   const all = q.data?.rows ?? [];
   const fq = find.trim().toLowerCase();
+  const folders = [...new Set(all.map((b) => b.folder ?? '').filter(Boolean))].sort();
   const rows = all
     .filter((b) => show === 'all' || (show === 'off' ? !b.enabled : b.enabled && b.mode === show))
-    .filter((b) => !fq || `${b.name} ${b.triggers.keywords.flatMap((k) => k.words).join(' ')}`.toLowerCase().includes(fq))
+    .filter((b) => folder === null || (b.folder ?? '') === folder)
+    .filter((b) => !fq || `${b.name} ${(b.labels ?? []).join(' ')} ${b.triggers.keywords.flatMap((k) => k.words).join(' ')}`.toLowerCase().includes(fq))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'busy' ? b.started - a.started : b.updatedAt - a.updatedAt));
 
   return (
@@ -95,6 +99,15 @@ export default function BotsScreen() {
             </View>
           </View>
         ) : null}
+        {folders.length ? (
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            {([[null, 'All folders'], ...folders.map((f) => [f, f]), ['', 'No folder']] as [string | null, string][]).map(([v, l]) => (
+              <Pressable key={l} onPress={() => setFolder(v)} accessibilityRole="button" accessibilityState={{ selected: folder === v }} style={[styles.chip, { borderColor: folder === v ? colors.primary : colors.border, backgroundColor: folder === v ? colors.primarySoft : colors.surface }]}>
+                <Text variant="caption" weight="700" style={{ color: folder === v ? colors.primaryText : colors.textMuted }}>{v ? `📁 ${l}` : l} {v === null ? all.length : all.filter((b) => (b.folder ?? '') === v).length}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {all.length && !rows.length ? <Text tone="muted">No bot matches. Try another word or show All.</Text> : null}
         <View style={styles.grid}>
           <Pressable onPress={() => setNewOpen(true)} style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft }]}>
@@ -120,6 +133,11 @@ export default function BotsScreen() {
                   </View>
                   <Pressable onPress={() => setMenu(b)} hitSlop={8}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
                 </View>
+                {(b.labels ?? []).length ? (
+                  <View style={styles.words}>
+                    {(b.labels ?? []).map((l) => <View key={l} style={[styles.word, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">{l}</Text></View>)}
+                  </View>
+                ) : null}
                 <View style={styles.words}>
                   {words.length ? words.slice(0, 6).map((w, i) => (
                     <View key={i} style={[styles.word, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="600">{w}</Text></View>
@@ -170,6 +188,9 @@ export default function BotsScreen() {
         </Pressable>
       </Modal>
 
+      {organise ? <Organise bot={organise} folders={folders} onClose={() => setOrganise(null)} onSave={async (f, labels) => {
+        try { await saveBot(channelId!, organise.id, { folder: f, labels }); refresh(); setOrganise(null); toast('Saved'); } catch (e) { showAlert('Failed', (e as Error).message); }
+      }} /> : null}
       <NewBot open={newOpen} onClose={() => setNewOpen(false)} channelId={channelId} onCreated={(id) => { refresh(); router.push(`/(app)/bots/${id}`); }} />
 
       <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
@@ -181,6 +202,7 @@ export default function BotsScreen() {
               const b = menu!; setMenu(null);
               try { await lockBot(channelId!, b.id, !b.locked); refresh(); toast(b.locked ? 'Unlocked: the bot can be edited again' : 'Locked: no one can edit or publish it until it is unlocked'); } catch (e) { showAlert('Failed', (e as Error).message); }
             }} />
+            <MenuRow icon={<FolderInput size={16} color={colors.text} />} label="Folder and labels" onPress={() => { const b = menu!; setMenu(null); setOrganise(b); }} />
             <MenuRow icon={<BookmarkPlus size={16} color={colors.text} />} label="Save as my template" onPress={async () => {
               const b = menu!; setMenu(null);
               try { await saveAsTemplate(channelId!, b.id, { name: b.name }); void qc.invalidateQueries({ queryKey: ['bot-templates'] }); toast('Saved. Find it under “My templates” when you make a new bot, on any of your numbers.'); } catch (e) { showAlert('Failed', (e as Error).message); }
@@ -198,6 +220,35 @@ export default function BotsScreen() {
         </Pressable>
       </Modal>
     </Screen>
+  );
+}
+
+function Organise({ bot, folders, onClose, onSave }: { bot: BotSummary; folders: string[]; onClose: () => void; onSave: (folder: string, labels: string[]) => void }) {
+  const { colors } = useTheme();
+  const [f, setF] = useState(bot.folder ?? '');
+  const [labels, setLabels] = useState((bot.labels ?? []).join(', '));
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose}>
+        <Pressable onPress={() => {}} style={[styles.sheet, { backgroundColor: colors.surface, gap: 10 }]}>
+          <Text variant="h3">{bot.name}</Text>
+          <Text variant="caption" weight="700" tone="muted">Folder</Text>
+          {folders.length ? (
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {['', ...folders].map((x) => (
+                <Pressable key={x || 'none'} onPress={() => setF(x)} style={[styles.chip, { borderColor: f === x ? colors.primary : colors.border, backgroundColor: f === x ? colors.primarySoft : colors.surface }]}>
+                  <Text variant="caption" weight="700" style={{ color: f === x ? colors.primaryText : colors.textMuted }}>{x || 'No folder'}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <TextInput value={f} onChangeText={(v) => setF(v.slice(0, 40))} placeholder="Folder name, e.g. Masterclass or Clinic" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
+          <Text variant="caption" weight="700" tone="muted">Labels</Text>
+          <TextInput value={labels} onChangeText={setLabels} placeholder="Comma separated, e.g. sales, Diwali" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
+          <Button title="Save" onPress={() => onSave(f.trim(), labels.split(',').map((x) => x.trim().slice(0, 24)).filter(Boolean).slice(0, 8))} />
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
