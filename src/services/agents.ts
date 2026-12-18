@@ -1,0 +1,152 @@
+/**
+ * AI agents: an assistant a business sets up once (who it is, what it knows, what it may do)
+ * that chats with customers on WhatsApp. It runs on the WA Starbuz connector and uses the
+ * AI provider connected in Bots → Connections.
+ */
+import { Platform } from 'react-native';
+import { File as FsFile } from 'expo-file-system';
+
+import { env } from '@/config/env';
+import { connectorError } from '@/lib/friendlyError';
+import { activeClientId } from '@/services/crm/client';
+import { originHeaders } from '@/services/sso/client';
+import { activeAccountId, tokenFor } from '@/stores/accounts';
+
+export type AgentMode = 'off' | 'test' | 'live';
+export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'end_chat';
+export type AgentSkills = {
+  crm?: { on?: boolean; fields?: { key: string; label?: string; crm?: boolean }[] };
+  tags?: { on?: boolean; allowed?: string[]; ids?: Record<string, string>; rules?: string };
+  handover?: { on?: boolean; rules?: string; member?: string; memberName?: string; memberEmail?: string; hours?: number };
+  template?: { on?: boolean; items?: { name: string; lang?: string; when?: string; params?: string[] }[] };
+  media?: { on?: boolean; items?: { title: string; url: string; kind: 'image' | 'video' | 'document'; caption?: string; when?: string }[] };
+  payment?: { on?: boolean; maxAmount?: number };
+  sheet?: { on?: boolean; sheet?: string; tab?: string; columns?: string[]; when?: string };
+  webhook?: { on?: boolean; url?: string; when?: string };
+  startBot?: { on?: boolean; bots?: { id: string; name: string; when?: string }[] };
+  endChat?: { on?: boolean };
+};
+export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[] };
+export type Guardrails = {
+  onTopic?: boolean;
+  allowDiscounts?: boolean;
+  allowRefunds?: boolean;
+  maxReplies?: number;
+  idleMinutes?: number;
+  escalationWords?: string[];
+  fallback?: string;
+  handoverText?: string;
+  hours?: BizHours | null;
+  afterHours?: 'reply' | 'message';
+  afterHoursText?: string;
+};
+export type AgentStats = { conversations: number; replies: number; handovers: number; tools: Record<string, number>; days: Record<string, { conversations: number; replies: number; handovers: number }> };
+export type KnowledgeItem = { id: string; kind: 'text' | 'faq' | 'url' | 'file' | 'csv'; title: string; source: string; chars: number; chunks: number; at: number };
+export type Agent = {
+  id: string;
+  name: string;
+  role: string;
+  business: string;
+  tone: 'friendly' | 'formal' | 'warm';
+  language: 'auto' | 'english' | 'hindi' | 'hinglish' | 'marathi';
+  goals: string[];
+  dos: string[];
+  donts: string[];
+  greeting: string;
+  mode: AgentMode;
+  testNumbers: string[];
+  triggers: { newChats: boolean; anyMessage: boolean; keywords: string[] };
+  skills: AgentSkills;
+  guardrails: Guardrails;
+  stats?: AgentStats;
+  knowledge?: KnowledgeItem[];
+  createdAt?: number;
+  updatedAt?: number;
+  aiReady?: boolean;
+};
+export type AgentSummary = Pick<Agent, 'id' | 'name' | 'role' | 'mode' | 'updatedAt' | 'stats'> & { knowledge: number; tools: ToolName[] };
+export type TestAction = { tool: ToolName; args: Record<string, unknown>; wouldDo?: boolean; result?: string; error?: string };
+export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string };
+export type AgentTurn = { at: number; in: string; out: string; actions: TestAction[]; knowledge: string[]; note?: string };
+export type AgentRun = { id: string; agent: string; n: string; name: string; at: number; last: number; status: 'active' | 'handed_over' | 'to_bot' | 'finished' | 'ended' | 'stopped'; why: string; note?: string; turns: AgentTurn[] };
+
+export class AgentError extends Error {
+  constructor(message: string, public code?: string) { super(message); }
+}
+
+const ERRORS: Record<string, string> = {};
+const call = async <T>(path: string, body?: unknown): Promise<T> => {
+  if (!env.legacyUrl) throw new AgentError('AI agents are not available here.');
+  const res = await fetch(`${env.legacyUrl}${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      authorization: `Bearer ${tokenFor(activeAccountId())}`,
+      'x-client-id': activeClientId(),
+      ...originHeaders(),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+  if (!res.ok) throw new AgentError(data.code === 'no_ai' && data.error ? data.error : connectorError(res.status, data.error, ERRORS, 'bots'), data.code);
+  return data as T;
+};
+const base = (c: string) => `/legacy/channels/${c}/agents`;
+
+export const agentsEnabled = () => !!env.legacyUrl;
+export const agentKeys = {
+  list: (c: string | null) => ['agents', c] as const,
+  one: (c: string | null, id: string) => ['agents', c, id] as const,
+  runs: (c: string | null, id: string) => ['agents', c, id, 'runs'] as const,
+};
+
+export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[] }>(base(c));
+export const createAgent = (c: string, body: Partial<Agent>) => call<Agent>(base(c), body);
+export const getAgent = (c: string, id: string) => call<Agent>(`${base(c)}/${id}`);
+export const saveAgent = (c: string, id: string, body: Partial<Agent>) => call<Agent>(`${base(c)}/${id}`, body);
+export const setAgentMode = (c: string, id: string, mode: AgentMode) => call<Agent>(`${base(c)}/${id}/mode`, { mode });
+export const removeAgent = (c: string, id: string) => call<{ ok: boolean }>(`${base(c)}/${id}/remove`, {});
+export const testAgent = (c: string, id: string, text: string, history: { r: 'user' | 'assistant'; t: string }[], draft?: Partial<Agent>) =>
+  call<TestReply>(`${base(c)}/${id}/test`, { text, history, draft });
+export const agentRuns = (c: string, id: string, q?: string) => call<{ runs: AgentRun[] }>(`${base(c)}/${id}/runs${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+export const searchKnowledge = (c: string, id: string, q: string) => call<{ hits: TestReply['knowledge'] }>(`${base(c)}/${id}/search`, { q });
+
+export type AddKnowledge =
+  | { kind: 'text'; title: string; text: string }
+  | { kind: 'faq'; title?: string; faqs: { q: string; a: string }[] }
+  | { kind: 'url'; url: string; title?: string }
+  | { kind: 'csv'; title: string; text: string }
+  | { kind: 'file'; fileName: string; fileBase64: string; title?: string };
+export const addKnowledge = (c: string, id: string, body: AddKnowledge) =>
+  call<{ id: string; title: string; kind: string; chars: number; chunks: number; preview: string }>(`${base(c)}/${id}/knowledge`, body);
+export const getKnowledge = (c: string, id: string, docId: string) => call<{ id: string; kind: string; title: string; source: string; text: string; chunks: number }>(`${base(c)}/${id}/knowledge/${docId}`);
+export const editKnowledge = (c: string, id: string, docId: string, body: { title?: string; text?: string }) => call<{ id: string }>(`${base(c)}/${id}/knowledge/${docId}`, body);
+export const removeKnowledge = (c: string, id: string, docId: string) => call<{ ok: boolean }>(`${base(c)}/${id}/knowledge/${docId}/remove`, {});
+
+const toB64 = (buf: ArrayBuffer) => {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+/** A picked file's bytes as base64 (web and phones). */
+export const fileToBase64 = async (uri: string, webFile?: Blob | null): Promise<string> => {
+  if (Platform.OS === 'web') {
+    const blob = webFile ?? (await (await fetch(uri)).blob());
+    return toB64(await blob.arrayBuffer());
+  }
+  return new FsFile(uri).base64();
+};
+
+export const TOOL_INFO: Record<ToolName, { title: string; body: string }> = {
+  save_field: { title: 'Save details to the contact', body: 'Saves what the customer tells it (city, budget, course…) to the contact, so you see it in Contacts.' },
+  tag: { title: 'Add or remove tags', body: 'Tags customers, for example “Hot lead” when they want to buy soon.' },
+  handover: { title: 'Hand over to your team', body: 'Passes the chat to a person and goes quiet, when the customer asks for one or it can’t help.' },
+  send_template: { title: 'Send an approved template', body: 'Sends one of your approved templates when it fits, like a brochure or welcome message.' },
+  send_media: { title: 'Send pictures, videos or files', body: 'Shares things you add here, like a price list PDF or a clinic photo.' },
+  payment_link: { title: 'Make a payment link', body: 'Creates a Razorpay payment link for the amount agreed, up to the limit you set.' },
+  add_to_sheet: { title: 'Add a row to a Google Sheet', body: 'Writes the details it collected as a new row in your sheet.' },
+  webhook: { title: 'Send details to another app', body: 'Sends the collected details to an address you give (Pabbly, Zapier, your own system).' },
+  start_bot: { title: 'Hand back to a bot', body: 'Starts one of your bots, for example the menu or a booking flow.' },
+  end_chat: { title: 'Mark the chat done', body: 'Marks the conversation as done in the inbox when it’s clearly finished.' },
+};
