@@ -31,7 +31,8 @@
     "couldNotSave": "无法保存",
     "ok": "确定",
     "name": "姓名",
-    "done": "Done"
+    "done": "Done",
+    "clear": "清除"
   },
   "auth": {
     "email": "邮箱",
@@ -192,7 +193,10 @@
     "reloadTitle": "重启以应用布局",
     "reloadBody": "在从左到右和从右到左布局之间切换需要快速重启。",
     "reloadNow": "立即重启",
-    "later": "稍后"
+    "later": "稍后",
+    "saved": "应用现在使用 {{name}}。",
+    "appLanguage": "应用语言",
+    "hint": "更改此设备上 WA Starbuz 显示的文字。发给客户的消息不变。"
   },
   "reminders": {
     "pickDateTime": "选择日期和时间"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "已保存",
+    "detailsHint": "此号码在收件箱、筛选和报告中如何显示给你的团队。客户看不到。"
   },
   "searchPage": {
     "hintTitle": "查找联系人",

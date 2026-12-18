@@ -31,7 +31,8 @@
     "couldNotSave": "Gagal menyimpan",
     "ok": "OK",
     "name": "Nama",
-    "done": "Done"
+    "done": "Done",
+    "clear": "Hapus"
   },
   "auth": {
     "email": "Email",
@@ -192,7 +193,10 @@
     "reloadTitle": "Mulai ulang untuk menerapkan tata letak",
     "reloadBody": "Beralih antara tata letak kiri-ke-kanan dan kanan-ke-kiri memerlukan mulai ulang singkat.",
     "reloadNow": "Mulai ulang sekarang",
-    "later": "Nanti"
+    "later": "Nanti",
+    "saved": "Aplikasi sekarang dalam {{name}}.",
+    "appLanguage": "Bahasa aplikasi",
+    "hint": "Mengubah kata yang Anda lihat di WA Starbuz di perangkat ini. Pesan ke pelanggan tidak berubah."
   },
   "reminders": {
     "pickDateTime": "Pilih tanggal & waktu"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "Tersimpan",
+    "detailsHint": "Cara nomor ini tampil untuk tim Anda di kotak masuk, filter, dan laporan. Pelanggan tidak melihatnya."
   },
   "searchPage": {
     "hintTitle": "Cari kontak",

@@ -31,7 +31,8 @@
     "couldNotSave": "保存できませんでした",
     "ok": "OK",
     "name": "名前",
-    "done": "Done"
+    "done": "Done",
+    "clear": "クリア"
   },
   "auth": {
     "email": "メールアドレス",
@@ -192,7 +193,10 @@
     "reloadTitle": "レイアウト適用のため再起動",
     "reloadBody": "左から右と右から左のレイアウトを切り替えるには、再起動が必要です。",
     "reloadNow": "今すぐ再起動",
-    "later": "後で"
+    "later": "後で",
+    "saved": "アプリは {{name}} になりました。",
+    "appLanguage": "アプリの言語",
+    "hint": "この端末の WA Starbuz に表示される言葉を変えます。お客様へのメッセージは変わりません。"
   },
   "reminders": {
     "pickDateTime": "日時を選択"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "保存しました",
+    "detailsHint": "受信箱・フィルター・レポートでチームにこの番号がどう表示されるか。お客様には見えません。"
   },
   "searchPage": {
     "hintTitle": "連絡先を検索",

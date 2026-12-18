@@ -31,7 +31,8 @@
     "couldNotSave": "Не удалось сохранить",
     "ok": "ОК",
     "name": "Имя",
-    "done": "Done"
+    "done": "Done",
+    "clear": "Очистить"
   },
   "auth": {
     "email": "Эл. почта",
@@ -192,7 +193,10 @@
     "reloadTitle": "Перезапустите для применения разметки",
     "reloadBody": "Для переключения между разметкой слева направо и справа налево нужен быстрый перезапуск.",
     "reloadNow": "Перезапустить",
-    "later": "Позже"
+    "later": "Позже",
+    "saved": "Приложение теперь на языке: {{name}}.",
+    "appLanguage": "Язык приложения",
+    "hint": "Меняет слова, которые вы видите в WA Starbuz на этом устройстве. Сообщения клиентам не меняются."
   },
   "reminders": {
     "pickDateTime": "Выберите дату и время"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "Сохранено",
+    "detailsHint": "Как этот номер видит ваша команда во входящих, фильтрах и отчётах. Клиенты этого не видят."
   },
   "searchPage": {
     "hintTitle": "Найти контакт",

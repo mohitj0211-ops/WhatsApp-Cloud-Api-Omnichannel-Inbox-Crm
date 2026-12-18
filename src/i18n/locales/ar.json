@@ -31,7 +31,8 @@
     "couldNotSave": "تعذّر الحفظ",
     "ok": "حسنًا",
     "name": "الاسم",
-    "done": "Done"
+    "done": "Done",
+    "clear": "مسح"
   },
   "auth": {
     "email": "البريد الإلكتروني",
@@ -192,7 +193,10 @@
     "reloadTitle": "أعد التشغيل لتطبيق التخطيط",
     "reloadBody": "يتطلب التبديل بين التخطيط من اليسار إلى اليمين ومن اليمين إلى اليسار إعادة تشغيل سريعة.",
     "reloadNow": "إعادة التشغيل الآن",
-    "later": "لاحقًا"
+    "later": "لاحقًا",
+    "saved": "التطبيق الآن باللغة {{name}}.",
+    "appLanguage": "لغة التطبيق",
+    "hint": "يغيّر الكلمات التي تراها في WA Starbuz على هذا الجهاز. الرسائل إلى عملائك لا تتغير."
   },
   "reminders": {
     "pickDateTime": "اختر التاريخ والوقت"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "تم الحفظ",
+    "detailsHint": "كيف يظهر هذا الرقم لفريقك في صندوق الوارد والفلاتر والتقارير. العملاء لا يرونه."
   },
   "searchPage": {
     "hintTitle": "ابحث عن جهة اتصال",

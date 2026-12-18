@@ -31,7 +31,8 @@
     "couldNotSave": "Enregistrement impossible",
     "ok": "OK",
     "name": "Nom",
-    "done": "Done"
+    "done": "Done",
+    "clear": "Effacer"
   },
   "auth": {
     "email": "E-mail",
@@ -192,7 +193,10 @@
     "reloadTitle": "Redémarrer pour appliquer la mise en page",
     "reloadBody": "Passer d'une mise en page de gauche à droite à une mise en page de droite à gauche nécessite un redémarrage rapide.",
     "reloadNow": "Redémarrer",
-    "later": "Plus tard"
+    "later": "Plus tard",
+    "saved": "L'appli est maintenant en {{name}}.",
+    "appLanguage": "Langue de l'appli",
+    "hint": "Change les mots affichés dans WA Starbuz sur cet appareil. Les messages à vos clients ne changent pas."
   },
   "reminders": {
     "pickDateTime": "Choisir la date et l'heure"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "Enregistré",
+    "detailsHint": "Comment ce numéro apparaît à votre équipe dans la boîte de réception, les filtres et les rapports. Les clients ne le voient pas."
   },
   "searchPage": {
     "hintTitle": "Trouver un contact",

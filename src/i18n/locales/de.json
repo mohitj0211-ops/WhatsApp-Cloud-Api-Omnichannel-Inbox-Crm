@@ -31,7 +31,8 @@
     "couldNotSave": "Speichern fehlgeschlagen",
     "ok": "OK",
     "name": "Name",
-    "done": "Done"
+    "done": "Done",
+    "clear": "Löschen"
   },
   "auth": {
     "email": "E-Mail",
@@ -192,7 +193,10 @@
     "reloadTitle": "Neustart zum Übernehmen des Layouts",
     "reloadBody": "Der Wechsel zwischen Links-nach-rechts- und Rechts-nach-links-Layout erfordert einen kurzen Neustart.",
     "reloadNow": "Jetzt neu starten",
-    "later": "Später"
+    "later": "Später",
+    "saved": "Die App ist jetzt auf {{name}}.",
+    "appLanguage": "Sprache der App",
+    "hint": "Ändert die Wörter, die du in WA Starbuz auf diesem Gerät siehst. Nachrichten an deine Kunden ändern sich nicht."
   },
   "reminders": {
     "pickDateTime": "Datum & Uhrzeit wählen"
@@ -1272,7 +1276,9 @@
     "optedOutValue_one": "{{count}} contact",
     "optedOutValue_other": "{{count}} contacts",
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
-    "walletLow": "Low balance"
+    "walletLow": "Low balance",
+    "saved": "Gespeichert",
+    "detailsHint": "So sieht dein Team diese Nummer im Posteingang, in Filtern und Berichten. Kunden sehen das nicht."
   },
   "searchPage": {
     "hintTitle": "Kontakt finden",
