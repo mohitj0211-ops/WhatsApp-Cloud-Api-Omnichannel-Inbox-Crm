@@ -60,13 +60,8 @@ function Working({ label }: { label?: string }) {
   );
 }
 
-function NoAi({ message }: { message: string }) {
-  return (
-    <View style={{ gap: 8 }}>
-      <Text variant="caption">{message || 'Connect an AI key to make bots from a description.'}</Text>
-      <ConnectNotice app="ai" text="Connect your AI key once (Connections → AI). Then come back and tap Create again." />
-    </View>
-  );
+function NoAi() {
+  return <ConnectNotice app="ai" text="Connect your AI key once to make and change bots from a description. Then tap the button again." />;
 }
 
 /** "Describe your bot": the first option in New bot. Creates the bot (switched off) and opens it. */
@@ -102,7 +97,7 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
         ))}
       </View>
       {busy ? <Working /> : null}
-      {err ? (err.code === 'no_ai' ? <NoAi message={err.message} /> : <Text variant="caption" tone="danger">{err.message}</Text>) : null}
+      {err ? (err.code === 'no_ai' ? <NoAi /> : <Text variant="caption" tone="danger">{err.message}</Text>) : null}
       <Text variant="micro" tone="muted">The new bot starts switched off. You check it in the builder, try it in the preview, then switch it on.</Text>
       <Button title={busy ? 'Building your bot…' : 'Create my bot'} icon={busy ? undefined : <Sparkles size={16} color={colors.onPrimary} />} disabled={busy || !text.trim()} onPress={() => void create()} />
     </View>
@@ -179,7 +174,7 @@ export function ChangeWithPrompt({ open, botId, flow, onApply, onClose }: { open
                   ))}
                 </View>
                 {busy ? <Working label="Making the change…" /> : null}
-                {err ? (err.code === 'no_ai' ? <NoAi message={err.message} /> : <Text variant="caption" tone="danger">{err.message}</Text>) : null}
+                {err ? (err.code === 'no_ai' ? <NoAi /> : <Text variant="caption" tone="danger">{err.message}</Text>) : null}
                 <Button title={busy ? 'Working…' : 'Show me the change'} disabled={busy || text.trim().length < 4} onPress={() => void run()} />
               </>
             ) : (
