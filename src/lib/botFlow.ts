@@ -440,6 +440,8 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
     return [{ id, from: 'bot', text: body, buttons: bt.length ? bt : undefined, step }];
   }
   if (it.kind === 'location') return [{ id, from: 'bot', text: `📍 ${it.name || 'Location'}${it.address ? ` · ${it.address}` : ''}`, step }];
+  if (it.kind === 'address_request') return [{ id, from: 'bot', text: `${fillVars(it.text, vars)}\n[🏠 Fill in address]`, step }];
+  if (it.kind === 'location_request') return [{ id, from: 'bot', text: `${fillVars(it.text, vars)}\n[📍 Send location]`, step }];
   if (it.kind === 'contact') return [{ id, from: 'bot', text: `👤 ${fillVars(it.name, vars) || 'Contact'} · +${fillVars(it.phone, vars).replace(/\D/g, '')}`, step }];
   if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
   if (it.kind === 'carousel') return [{ id, from: 'bot', text: `${(it.preview || 'Carousel').replace(/\{\{\s*(\d+)\s*\}\}/g, (_, k: string) => fillVars(it.params?.[Number(k) - 1] ?? '', vars))} · ▤ ${it.cards.length} swipeable cards`, step }];

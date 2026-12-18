@@ -184,7 +184,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
       {step.items.map((it, i) => (
         <Section
           key={it.id}
-          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.kind === 'carousel' ? 'Carousel' : it.media[0].toUpperCase() + it.media.slice(1)}
+          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.kind === 'carousel' ? 'Carousel' : it.kind === 'address_request' ? 'Address form' : it.kind === 'location_request' ? 'Ask for location' : it.media[0].toUpperCase() + it.media.slice(1)}
           right={
             <Row>
               {step.items.length > 1 ? <IconBtn onPress={() => move(i, -1)}><ArrowUp size={15} color={colors.textMuted} /></IconBtn> : null}
@@ -224,6 +224,11 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               {it.kind === 'catalog' ? <Box value={it.thumbnailId ?? ''} placeholder="Product id shown as the picture (optional)" onChangeText={(thumbnailId) => set(i, { ...it, thumbnailId })} /> : null}
               <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
               <Hint>Needs a catalogue connected to this WhatsApp number in Meta Commerce Manager. The ids come from that catalogue. Customers see the products inside WhatsApp.</Hint>
+            </>
+          ) : it.kind === 'address_request' || it.kind === 'location_request' ? (
+            <>
+              <TextWithFields value={it.text} placeholder={it.kind === 'address_request' ? 'e.g. Please share your delivery address' : 'e.g. Please share your location'} fields={fields} onChange={(text) => set(i, { ...it, text })} />
+              <Hint>{it.kind === 'address_request' ? 'Shows WhatsApp’s address form (Indian numbers). To save what they fill in, use a question with the answer type “Delivery address” instead.' : 'Shows a “Send location” button. To save the pin, use a question with the answer type “Location” instead.'}</Hint>
             </>
           ) : it.kind === 'contact' ? (
             <>

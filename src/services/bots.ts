@@ -21,6 +21,9 @@ export type MessageItem =
   | { id: string; kind: 'cta'; text: string; title: string; url: string; header?: MsgHeader; footer?: string }
   | { id: string; kind: 'location'; lat: string; lng: string; name?: string; address?: string }
   | { id: string; kind: 'contact'; name: string; phone: string; email?: string }
+  /** WhatsApp's address form (India) and "Send location" button, sent as part of a message. */
+  | { id: string; kind: 'address_request'; text: string; prefill?: Record<string, string> }
+  | { id: string; kind: 'location_request'; text: string }
   | { id: string; kind: 'product'; catalogId: string; productId: string; text: string; footer?: string }
   | { id: string; kind: 'products'; catalogId: string; productIds: string; title?: string; text: string; sectionTitle?: string; footer?: string }
   | { id: string; kind: 'catalog'; text: string; thumbnailId?: string; footer?: string }
