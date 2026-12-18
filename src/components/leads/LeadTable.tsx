@@ -179,7 +179,7 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
   return (
     <Pressable
       onPress={() => (selecting ? onSelect() : openContact(lead.id))}
-      style={({ hovered }: { hovered?: boolean }) => [
+      style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
         styles.row,
         { borderBottomColor: colors.border, backgroundColor: selected ? colors.primarySoft : hovered ? colors.surfacePressed : colors.surface },
       ]}

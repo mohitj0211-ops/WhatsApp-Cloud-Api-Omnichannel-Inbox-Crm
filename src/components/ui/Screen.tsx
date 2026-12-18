@@ -107,7 +107,7 @@ export function Screen({
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={t('common.back')}
-              style={({ hovered }: { hovered?: boolean }) => [
+              style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
                 styles.backBtn,
                 desktop && styles.backBtnDesktop,
                 { backgroundColor: desktop && !hovered ? 'transparent' : colors.surface, borderColor: desktop && !hovered ? 'transparent' : colors.border },

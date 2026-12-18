@@ -310,7 +310,18 @@ export default function BotStudio() {
     if (selTrigger && !selTrigger.next) return addAction(def, { stepId: selTrigger.id, out: { key: 'next', label: 'Then', next: null } });
     const free = sel ? outputsOf(sel).filter((x) => !x.next) : [];
     const o = free.find((x) => x.tone !== 'warn' && x.tone !== 'muted') ?? null;
-    addAction(def, sel && o ? { stepId: sel.id, out: o } : undefined);
+    if (sel && o) return addAction(def, { stepId: sel.id, out: o });
+    // Nothing (usable) selected: carry on from the newest step that still has an open "Then",
+    // so a new step is never left floating on its own.
+    const mainFree = (st: Step) => outputsOf(st).find((x) => !x.next && x.tone !== 'warn' && x.tone !== 'muted');
+    const t0 = (flow.triggers ?? []).find((t) => !t.next);
+    const last = [...Object.values(flow.steps)].reverse().find((st) => mainFree(st));
+    if (!Object.keys(flow.steps).length && t0) return addAction(def, { stepId: t0.id, out: { key: 'next', label: 'Then', next: null } });
+    if (last) {
+      toast(`Added after “${last.name}”`);
+      return addAction(def, { stepId: last.id, out: mainFree(last)! });
+    }
+    addAction(def);
   };
 
   const panel = (
@@ -425,8 +436,8 @@ export default function BotStudio() {
               onTrigger={addTrigger}
               onAction={addFromPalette}
               hint={pTab === 'triggers'
-                ? 'Triggers start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming next.'
-                : 'An action you add here is connected to the selected card. Or tap any “+” dot on the canvas. 🔒 = coming next.'}
+                ? 'Triggers start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming soon.'
+                : 'A step you add here follows the selected card, or the last step if nothing is selected. To put it somewhere else, tap a “+” dot on the canvas. 🔒 = coming soon.'}
             />
           </View>
         ) : null}

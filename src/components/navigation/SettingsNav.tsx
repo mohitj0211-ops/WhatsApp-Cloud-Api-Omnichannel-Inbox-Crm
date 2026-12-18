@@ -72,7 +72,7 @@ export function SettingsNav() {
         onPress={() => router.navigate(i.path as Href)}
         accessibilityRole="link"
         accessibilityState={{ selected: active }}
-        style={({ hovered }: { hovered?: boolean }) => [
+        style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
           styles.item,
           { borderRadius: radius.md, backgroundColor: active ? colors.primarySoft : hovered ? colors.surfaceAlt : 'transparent' },
         ]}
@@ -114,7 +114,7 @@ export function SettingsNav() {
         <Pressable
           onPress={() => setTheme(theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system')}
           accessibilityRole="button"
-          style={({ hovered }: { hovered?: boolean }) => [
+          style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
             styles.item,
             { borderRadius: radius.md, backgroundColor: hovered ? colors.surfaceAlt : 'transparent' },
           ]}
@@ -140,7 +140,7 @@ export function SettingsNav() {
             })
           }
           accessibilityRole="button"
-          style={({ hovered }: { hovered?: boolean }) => [
+          style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
             styles.item,
             { borderRadius: radius.md, backgroundColor: hovered ? colors.dangerSoft : 'transparent' },
           ]}
