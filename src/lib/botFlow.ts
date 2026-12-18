@@ -817,7 +817,10 @@ export const CONTACT_DATA: DataItem[] = [
   { field: 'number', label: 'Phone number', sample: '919876543210', group: 'contact', source: 'The contact' },
   { field: 'last_message', label: 'Their last message', sample: 'Hi, I want details', group: 'contact', source: 'The contact' },
   { field: 'now', label: 'Date and time now', sample: '18 Dec, 2:09 pm', group: 'contact', source: 'The contact' },
-  { field: 'today', label: 'Today’s date', sample: '18 Dec 2026', group: 'contact', source: 'The contact' },
+  { field: 'today', label: 'Today’s date', sample: '2026-12-18', group: 'contact', source: 'The contact' },
+  { field: 'tomorrow', label: 'Tomorrow’s date', sample: '2026-12-19', group: 'contact', source: 'The contact' },
+  { field: 'time', label: 'Time now', sample: '14:09', group: 'contact', source: 'The contact' },
+  { field: 'weekday', label: 'Day of the week', sample: 'Friday', group: 'contact', source: 'The contact' },
 ];
 const QUESTION_SAMPLE: Record<string, string> = { email: 'rahul@example.com', phone: '919876543210', number: '25', date: '25 Dec 2026', text: 'Their answer', location: '19.8762,75.3433', media: 'file link', choice: 'The option they tap' };
 /** What one step puts into the contact's fields (name shown, sample value). */
@@ -859,6 +862,8 @@ function triggerData(t: Trigger): DataItem[] {
   const src = t.title ?? TRIGGER_DATA_SRC[t.kind] ?? 'The trigger';
   const mk = (field: string, label: string, sample?: string): DataItem => ({ field, label, sample, group: 'trigger', source: src, stepId: t.id });
   if (t.kind === 'ctwa') return [mk('ad_headline', 'Headline of the ad they clicked', 'Genius Baby Masterclass'), mk('ad_id', 'Ad id', '1200000000000'), mk('ad_url', 'Link of the ad', 'https://fb.me/…'), mk('ad_source', 'Where it was clicked (ad or post)', 'ad')];
+  if (t.kind === 'order') return [mk('order_id', 'Order number', '#1042'), mk('order_total', 'Order total', '1499'), mk('order_currency', 'Currency', 'INR'), mk('order_status', 'Order status', 'paid'), mk('order_items', 'Items ordered', '2 × Cotton kurta'), mk('order_url', 'Order link', 'https://shop…'), mk('order_tracking', 'Tracking link', 'https://track…'), ...Object.entries(t.samples ?? {}).filter(([k]) => !k.startsWith('order_')).map(([k, v]) => mk(k, prettyName(k), v))];
+  if (t.kind === 'missed_call') return [mk('call_time', 'Time of the call', '18 Dec, 2:09 pm'), mk('call_to', 'Number they called', '918000000000')];
   if (t.kind === 'phone_received') return [mk('phone_found', 'The phone number they sent', '919876543210')];
   if (t.kind === 'webhook') {
     const seen = Object.entries(t.samples ?? {}).map(([k, v]) => mk(k, prettyName(k), v));
@@ -870,7 +875,7 @@ function triggerData(t: Trigger): DataItem[] {
   }
   return [];
 }
-const TRIGGER_DATA_SRC: Record<string, string> = { ctwa: 'Click-to-WhatsApp ad', phone_received: 'Phone number received', webhook: 'Inbound webhook' };
+const TRIGGER_DATA_SRC: Record<string, string> = { order: 'Order', missed_call: 'Missed call', ctwa: 'Click-to-WhatsApp ad', phone_received: 'Phone number received', webhook: 'Inbound webhook' };
 /** Everything the step `stepId` can use: contact basics, data from the trigger that leads here, and answers from steps before it. */
 export function availableData(flow: Flow, stepId: string): DataItem[] {
   const pred = new Map<string, string[]>();

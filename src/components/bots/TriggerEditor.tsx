@@ -38,6 +38,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
   const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.kind === 'ctwa' ? t.adIds : t.words)?.join(', ') ?? '');
   const list = (v: string) => v.split(',').map((w) => w.trim()).filter(Boolean);
   const link = `${env.legacyUrl}/bothook/${channelId}/${botId}/${t.secret ?? ''}`;
+  const eventLink = `${env.legacyUrl}/botevent/${channelId}/${botId}/${t.secret ?? ''}`;
   const targets = [t.next, ...(t.more ?? [])].filter((x): x is string => !!x && !!flow.steps[x]);
   const meta = useQuery({ queryKey: ['bots', 'meta', channelId], queryFn: () => metaStatus(channelId), enabled: t.kind === 'ctwa' && !!channelId });
   const tree = useQuery({ queryKey: ['bots', 'meta-ads', channelId], queryFn: () => metaAds(channelId), enabled: t.kind === 'ctwa' && !!meta.data?.connected, staleTime: 300_000 });
@@ -262,6 +263,31 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <PabblyTrigger t={t} link={link} channelId={channelId} botId={botId} onChange={onChange} />
         </Section>
       ) : null}
+      {t.kind === 'order' || t.kind === 'missed_call' ? (
+        <Section title={t.kind === 'order' ? 'Which order updates' : 'Connect your missed-call number'}>
+          {t.kind === 'order' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <Pill on={!(t.statuses ?? []).length} label="Any" onPress={() => onChange({ ...t, statuses: [] })} />
+              {([['created', 'New order'], ['paid', 'Paid'], ['fulfilled', 'Shipped'], ['cancelled', 'Cancelled'], ['updated', 'Changed']] as const).map(([v, l]) => {
+                const on = (t.statuses ?? []).includes(v);
+                return <Pill key={v} on={on} label={l} onPress={() => onChange({ ...t, statuses: on ? (t.statuses ?? []).filter((x) => x !== v) : [...(t.statuses ?? []), v] })} />;
+              })}
+            </View>
+          ) : null}
+          <Hint>{t.kind === 'order'
+            ? 'In your shop or store app (or Pabbly), send each order to the link below with the customer’s phone. The bot gets {{order_id}}, {{order_total}}, {{order_status}}, {{order_items}}, {{order_url}} and {{order_tracking}}.'
+            : 'In your missed-call service, set this link as the “call received” webhook. The caller’s number starts the bot; {{call_time}} and {{call_to}} are saved.'}</Hint>
+          <View style={[styles.code, { backgroundColor: colors.surfaceAlt }]}>
+            <Text variant="micro" selectable style={{ fontFamily: 'monospace', color: colors.text }}>{eventLink}</Text>
+          </View>
+          <Pressable onPress={() => { void Clipboard.setStringAsync(eventLink); toast('Link copied'); }} style={[styles.copy, { backgroundColor: colors.primarySoft }]}>
+            <Copy size={13} color={colors.primaryText} />
+            <Text variant="micro" weight="700" tone="primary">Copy link</Text>
+          </Pressable>
+          <Hint>These customers usually haven’t written to you in the last 24 hours, so make the first step an approved template.</Hint>
+        </Section>
+      ) : null}
+      {t.kind === 'order' || t.kind === 'missed_call' ? <HookCapture channelId={channelId} botId={botId} t={t} onChange={onChange} /> : null}
       {t.kind === 'webhook' && t.provider !== 'pabbly' ? <HookCapture channelId={channelId} botId={botId} t={t} onChange={onChange} /> : null}
       {t.kind === 'webhook' && t.provider !== 'pabbly' ? (
         <Section title="Webhook link">

@@ -16,6 +16,7 @@ import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } fro
 import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 
+const ORDER_ST: Record<string, string> = { created: 'new', paid: 'paid', fulfilled: 'shipped', cancelled: 'cancelled', updated: 'changed' };
 export const CARD_W = 300;
 /** When a line drag just ended (so the dot's tap doesn't also open a menu). */
 let lastWire = 0;
@@ -591,6 +592,8 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
     : t.kind === 'tag_added' || t.kind === 'tag_removed' ? `${t.kind === 'tag_added' ? 'Tag added' : 'Tag removed'}: ${t.tag || 'any tag'}`
     : t.kind === 'field_changed' ? `${t.field || 'Any field'}${t.value ? ` becomes ${t.value}` : ' changes'}`
     : t.kind === 'media_received' ? ((t.mediaTypes ?? []).length ? `When they send: ${(t.mediaTypes ?? []).map((m) => ({ image: 'photo', video: 'video', document: 'file', audio: 'voice note', location: 'location' } as Record<string, string>)[m]).join(', ')}` : 'Any photo, file, voice note or location')
+    : t.kind === 'order' ? ((t.statuses ?? []).length ? `Orders: ${(t.statuses ?? []).map((x) => ORDER_ST[x] ?? x).join(', ')}` : 'Any order update')
+    : t.kind === 'missed_call' ? 'When your missed-call number reports a call'
     : t.kind === 'sla' ? `No reply for ${fmtMinutes(t.minutes ?? 30)}`
     : t.kind === 'agent_assigned' ? 'When a chat is assigned'
     : t.kind === 'chat_closed' ? 'When a chat is marked done'

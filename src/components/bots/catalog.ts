@@ -56,7 +56,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'pabbly', label: 'Pabbly Connect: new event', hint: 'A Pabbly workflow sends data to start the bot', Icon: Webhook, color: P },
       { kind: 'payment_received', label: 'Payment received', hint: 'Razorpay, Pabbly or your server reports a paid order', Icon: ShoppingBag, color: P },
       { kind: 'payment_failed', label: 'Payment failed', hint: 'A payment did not go through', Icon: XCircle, color: P },
-      { kind: 'order', label: 'New order or payment', hint: 'Shop order, payment done or failed', Icon: ShoppingBag, color: P, soon: true },
+      { kind: 'order', label: 'New order or payment', hint: 'Your shop sends new, paid, shipped or cancelled orders', Icon: ShoppingBag, color: P },
     ],
   },
   {
@@ -76,7 +76,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'schedule', label: 'Schedule', hint: 'Start the bot at a set time, every day, week or month', Icon: Clock, color: T },
       { kind: 'date_based', label: 'Date or time', hint: 'Before an appointment, on a birthday…', Icon: CalendarClock, color: T },
       { kind: 'sla', label: 'No reply from the team', hint: 'A customer waits too long for an answer', Icon: AlarmClock, color: T },
-      { kind: 'missed_call', label: 'Missed call', hint: 'Someone gives a missed call', Icon: PhoneMissed, color: T, soon: true },
+      { kind: 'missed_call', label: 'Missed call', hint: 'Your missed-call number reports a call', Icon: PhoneMissed, color: T },
       { kind: 'incoming_call', label: 'Incoming WhatsApp call', hint: 'A call to the WhatsApp number', Icon: PhoneIncoming, color: T, soon: true },
     ],
   },
@@ -93,6 +93,8 @@ export function newTrigger(kind: TriggerKind): Trigger {
   if (kind === 'ctwa') return { ...base, adIds: [] };
   if (kind === 'template_button') return { ...base, buttons: [] };
   if (kind === 'webhook') return { ...base, secret: hex(24) };
+  if (kind === 'order') return { ...base, secret: hex(24), statuses: [] };
+  if (kind === 'missed_call') return { ...base, secret: hex(24) };
   if (kind === 'razorpay_received' || kind === 'razorpay_failed') return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: kind === 'razorpay_received' ? 'payment_received' : 'payment_failed', title: kind === 'razorpay_received' ? 'Razorpay: payment received' : 'Razorpay: payment failed', signSecret: '' };
   const RZ: Record<string, [NonNullable<Trigger['preset']>, string]> = { razorpay_authorized: ['payment_authorized', 'Razorpay: payment authorized'], razorpay_link_expired: ['link_expired', 'Razorpay: link expired or cancelled'], razorpay_link_partial: ['link_partial', 'Razorpay: link partly paid'], razorpay_dispute: ['dispute', 'Razorpay: dispute opened'] };
   if (RZ[kind]) return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: RZ[kind][0], title: RZ[kind][1], signSecret: '' };
