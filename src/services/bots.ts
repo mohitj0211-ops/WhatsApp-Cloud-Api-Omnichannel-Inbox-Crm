@@ -63,7 +63,7 @@ export type ActionItem =
       headers?: { k: string; v: string }[];
       bodyMode?: 'all' | 'custom';
       /** Pabbly: the simple setup (flat body, no JSON). */
-      provider?: 'pabbly';
+      provider?: 'pabbly' | 'custom';
       send?: { phone?: boolean; name?: boolean; all?: boolean };
       extra?: { k: string; v: string }[];
       body?: string;

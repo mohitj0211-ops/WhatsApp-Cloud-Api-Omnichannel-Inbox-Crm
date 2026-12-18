@@ -173,6 +173,7 @@ export default function BotStudio() {
     setSelected(t.id);
     setTab('edit');
   };
+  const makeFirst = (sid: string) => update({ ...flow, start: sid, triggers: (flow.triggers ?? []).map((t) => ({ ...t, next: sid, more: (t.more ?? []).filter((m) => m !== sid) })) });
   const connect = (from: { stepId: string; out: Out }, to: string | null) => update(linkOut(flow, from, to));
   const deleteStep = async (sid: string) => {
     if (isTrigger(sid)) {
@@ -232,12 +233,16 @@ export default function BotStudio() {
   };
   const publish = () => {
     const found = checkFlow(flow, triggers);
-    if (found.length) setIssues(found);
+    if (found.length) { setIssues(found); toast(found.some((i) => i.level === 'error') ? 'Fix the problems listed first, then tap Publish again.' : 'Check the notes listed, then publish.'); }
     else void doPublish();
   };
   const setStatus = async (s: 'off' | 'test' | 'live') => {
     if (!bot) return;
-    if (s !== 'off' && !bot.publishedAt) return showAlert('Publish first', 'Publish the bot, then switch it on.');
+    if (s !== 'off' && !bot.published && !bot.publishedAt) {
+      const found = checkFlow(flow, triggers);
+      if (found.length) { setIssues(found); toast('Fix these first, then switch it on.'); return; }
+      await doPublish();
+    }
     if (s === 'test' && !testNumbers.length) return showAlert('Add a test number', 'Add at least one test number first.');
     if (s === 'live') {
       const ok = await confirmAction({ title: 'Go live for everyone?', message: 'The published version will answer every customer who sends one of its keywords on this WhatsApp number.', confirmText: 'Go live', cancelText: 'Cancel' });
@@ -281,7 +286,8 @@ export default function BotStudio() {
   const aGroups = ACTION_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => `${i.label} ${i.hint}`.toLowerCase().includes(pq)) })).filter((g) => g.items.length);
   const addFromPalette = (def: ActionDef) => {
     if (selTrigger && !selTrigger.next) return addAction(def, { stepId: selTrigger.id, out: { key: 'next', label: 'Then', next: null } });
-    const o = sel ? outputsOf(sel).find((x) => !x.next) : null;
+    const free = sel ? outputsOf(sel).filter((x) => !x.next) : [];
+    const o = free.find((x) => x.tone !== 'warn' && x.tone !== 'muted') ?? free[0] ?? null;
     addAction(def, sel && o ? { stepId: sel.id, out: o } : undefined);
   };
 
@@ -317,7 +323,7 @@ export default function BotStudio() {
               onChange={(s) => putStep(s, `panel:${s.id}`)}
               onDelete={() => void deleteStep(sel.id)}
               onDuplicate={() => duplicateStep(sel.id)}
-              onMakeStart={() => update({ ...flow, start: sel.id })}
+              onMakeStart={() => { makeFirst(sel.id); toast('Done. The bot now starts with this step.'); }}
               onMakeError={(on) => update({ ...flow, errorStep: on ? sel.id : null })}
               onClose={() => setSelected(null)}
             />
@@ -489,7 +495,7 @@ export default function BotStudio() {
         flow={flow}
         actions={[
           { label: 'Edit', icon: <CornerDownRight size={16} color={colors.primary} />, onPress: () => { if (menu) { setSelected(menu.stepId); setTab('edit'); } } },
-          ...(menu && !isTrigger(menu.stepId) && !flow.triggers?.length && flow.start !== menu.stepId ? [{ label: 'Make this the first step', icon: <Flag size={16} color={colors.success} />, onPress: () => menu && update({ ...flow, start: menu.stepId }) }] : []),
+          ...(menu && !isTrigger(menu.stepId) && flow.start !== menu.stepId ? [{ label: 'Make this the first step', icon: <Flag size={16} color={colors.success} />, onPress: () => menu && makeFirst(menu.stepId) }] : []),
           { label: 'Duplicate', icon: <Plus size={16} color={colors.text} />, onPress: () => menu && duplicateStep(menu.stepId) },
           { label: 'Delete', danger: true, icon: <AlertTriangle size={16} color={colors.danger} />, onPress: () => menu && void deleteStep(menu.stepId) },
         ]}

@@ -15,6 +15,7 @@ const fresh = (): SimState => ({ step: null, wait: null, vars: { _name: 'Priya S
 
 export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: string; onStep?: (id: string | null) => void }) {
   const { colors, scheme } = useTheme();
+  const inputRef = useRef<TextInput>(null);
   const [first] = useState(() => simRun(flow, fresh(), flow.start));
   const [st, setSt] = useState<SimState>(first.st);
   const [chat, setChat] = useState<SimBubble[]>(() => [{ id: 'hello', from: 'me', text: 'Hi' }, ...first.out]);
@@ -109,8 +110,8 @@ export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: s
         )}
       </ScrollView>
       <View style={[styles.bar, { backgroundColor: scheme === 'dark' ? '#1f2c34' : '#F0F2F5' }]}>
-        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => say(text)} placeholder="Type a reply…" placeholderTextColor={colors.textFaint} style={[styles.input, { backgroundColor: inBub, color: colors.text }]} />
-        <Pressable onPress={() => say(text)} style={styles.send}><Send size={16} color="#fff" /></Pressable>
+        <TextInput ref={inputRef} blurOnSubmit={false} value={text} onChangeText={setText} onSubmitEditing={() => say(text)} placeholder="Type a reply…" placeholderTextColor={colors.textFaint} style={[styles.input, { backgroundColor: inBub, color: colors.text }]} />
+        <Pressable onPress={() => { say(text); inputRef.current?.focus(); }} style={styles.send}><Send size={16} color="#fff" /></Pressable>
       </View>
     </View>
   );

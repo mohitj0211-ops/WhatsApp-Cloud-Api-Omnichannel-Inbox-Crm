@@ -216,12 +216,6 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <PabblyTrigger t={t} link={link} channelId={channelId} botId={botId} onChange={onChange} />
         </Section>
       ) : null}
-      {false ? (
-        <Section title="Connect Pabbly Connect">
-          <Row2><BrandLogo brand="pabbly" size={30} /><Text variant="caption" weight="700">In your Pabbly workflow</Text></Row2>
-          <Hint>{'1. Add an action step: “API by Pabbly” → POST.\n2. Paste the link below as the URL.\n3. Body (JSON): at least "number" (with country code); add any other values you want, e.g. "name", "course", "amount". Every simple value becomes a field in the next steps.\n4. Run the Pabbly step once, then come back and tap “Check for the latest event” to pick the fields.'}</Hint>
-        </Section>
-      ) : null}
       {t.kind === 'webhook' && t.provider !== 'pabbly' ? <HookCapture channelId={channelId} botId={botId} t={t} onChange={onChange} /> : null}
       {t.kind === 'webhook' && t.provider !== 'pabbly' ? (
         <Section title="Webhook link">

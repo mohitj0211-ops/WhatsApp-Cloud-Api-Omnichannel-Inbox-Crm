@@ -473,6 +473,7 @@ function ActionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 
 
 // ---------- template message ----------
 type Comp = { type?: string; format?: string; text?: string; buttons?: { type?: string; text?: string; url?: string }[] };
+const nice = (n?: string) => (n ?? '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const blanks = (t?: string) => Math.max(0, ...Array.from((t ?? '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)).map((m) => Number(m[1])));
 // Upload a picture, video or file from the phone or computer (or paste a link): used for template and carousel media.
 function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; url: string; onChange: (url: string) => void }) {
@@ -524,7 +525,7 @@ function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageI
     <View style={{ gap: 8 }}>
       {item.name && !open ? (
         <Pressable onPress={() => setOpen(true)} style={[styles.pick, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}>
-          <Text variant="bodyStrong">{item.name}</Text>
+          <Text variant="bodyStrong">{nice(item.name)}</Text>
           <Text variant="micro" tone="muted">{item.language} · tap to change</Text>
         </Pressable>
       ) : (
@@ -533,7 +534,7 @@ function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageI
           <ScrollView style={{ maxHeight: 260 }} contentContainerStyle={{ gap: 6 }} nestedScrollEnabled>
             {list.map((t) => (
               <Pressable key={t.id} onPress={() => pick(t)} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                <Text variant="caption" weight="600">{t.name}</Text>
+                <Text variant="caption" weight="600">{nice(t.name)}</Text>
                 <Text variant="micro" tone="muted">{t.category.toLowerCase()} · {t.language}</Text>
               </Pressable>
             ))}
@@ -750,8 +751,14 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     setTesting(false);
   };
   const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
-  if (a.kind === 'webhook' && a.provider === 'pabbly') {
-    return <PabblyAction a={a} fields={fields} onChange={onChange} testing={testing} onTest={() => void runWebhookTest()} result={wtest} />;
+  const autoSimple = a.kind === 'webhook' && !a.provider && (!a.url || /pabbly\.com/i.test(a.url));
+  if (a.kind === 'webhook' && (a.provider === 'pabbly' || autoSimple)) {
+    return (
+      <>
+        <PabblyAction a={a.provider ? a : { ...a, provider: 'pabbly', method: 'POST' }} fields={fields} onChange={onChange} testing={testing} onTest={() => void runWebhookTest()} result={wtest} />
+        <Pressable onPress={() => onChange({ ...a, provider: 'custom' })}><Text variant="micro" tone="muted">Use my own link instead of Pabbly</Text></Pressable>
+      </>
+    );
   }
   if (a.kind === 'webhook') {
     return (
@@ -1331,14 +1338,14 @@ function CarouselItemEditor({ item, fields, onChange }: { item: Extract<MessageI
     <View style={{ gap: 8 }}>
       {item.name && !open ? (
         <Pressable onPress={() => setOpen(true)} style={[styles.pick, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}>
-          <Text variant="bodyStrong">{item.name}</Text>
+          <Text variant="bodyStrong">{nice(item.name)}</Text>
           <Text variant="micro" tone="muted">{item.language} · {item.cards.length} cards · tap to change</Text>
         </Pressable>
       ) : (
         <>
           {list.length ? list.map((t) => (
             <Pressable key={t.id} onPress={() => pick(t)} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-              <Text variant="caption" weight="600">{t.name}</Text>
+              <Text variant="caption" weight="600">{nice(t.name)}</Text>
               <Text variant="micro" tone="muted">carousel · {t.language}</Text>
             </Pressable>
           )) : <Hint>{tq.isLoading ? 'Loading templates…' : 'No approved carousel template yet. Create one (Meta reviews it, usually within minutes to a day), then it appears here.'}</Hint>}
