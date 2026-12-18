@@ -3,6 +3,7 @@
  * body with variables and formatting, footer, buttons, and a live WhatsApp
  * preview. Saves as a draft or submits straight to Meta for approval.
  */
+import { useDesktop } from '@/hooks/useDesktop';
 import type { TemplateCategory } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
@@ -10,7 +11,7 @@ import { goBack } from '@/lib/nav';
 import { Bold, Braces, ExternalLink, Italic, MousePointerClick, Paperclip, Phone, Plus, Reply, Trash2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
 
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { Button, Card, Chip, Input, Row, Screen, Switch, Text } from '@/components/ui';
@@ -33,6 +34,12 @@ import {
 import { useTheme } from '@/theme/ThemeProvider';
 
 const CATEGORIES: TemplateCategory[] = ['MARKETING', 'UTILITY', 'AUTHENTICATION'];
+/** What each category is for, in plain words (WhatsApp checks the message fits it). */
+const CATEGORY_HINT: Record<string, string> = {
+  MARKETING: 'Offers, news, invites and reminders that bring people back. WhatsApp charges a little more for these.',
+  UTILITY: 'Updates about something the person asked for or bought: bookings, orders, payments, class links.',
+  AUTHENTICATION: 'A one-time code to sign in or confirm. Nothing else may be in the message.',
+};
 const LANGUAGES = ['en', 'en_US', 'hi', 'mr', 'gu', 'ta', 'te', 'ur'];
 const HEADERS: HeaderFormat[] = ['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'];
 const BODY_MAX = 1024;
@@ -44,6 +51,7 @@ export default function TemplateNew() {
   const { channelId } = useLocalSearchParams<{ channelId: string }>();
 
   const [label, setLabel] = useState('');
+  const desktop = useDesktop();
   const [category, setCategory] = useState<TemplateCategory>('MARKETING');
   const [language, setLanguage] = useState('en');
   const [headerFormat, setHeaderFormat] = useState<HeaderFormat>('NONE');
@@ -165,6 +173,7 @@ export default function TemplateNew() {
       title={t('whatsapp.newTemplate')}
       back
       scroll
+      maxWidth={desktop ? 1120 : undefined}
       footer={
         <Row gap={10}>
           <Button
@@ -179,7 +188,8 @@ export default function TemplateNew() {
         </Row>
       }
     >
-      <View style={{ gap: 14, marginTop: 8, paddingBottom: 24 }}>
+      <View style={desktop ? styles.cols : styles.stack}>
+        <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
         <Card style={{ gap: 12 }}>
           <Input label={t('wa.name')} value={label} onChangeText={setLabel} placeholder={t('wa.namePh')} autoCapitalize="none" />
           {slug ? (
@@ -192,6 +202,7 @@ export default function TemplateNew() {
               <Chip key={c} small label={t(`whatsapp.category.${c}`)} selected={category === c} onPress={() => setCategory(c)} />
             ))}
           </Field>
+          <Text variant="caption" tone="muted">{t(`wa.categoryHint.${category}`, { defaultValue: CATEGORY_HINT[category] })}</Text>
           <Field label={t('wa.language')}>
             {LANGUAGES.map((l) => (
               <Chip key={l} small label={l} selected={language === l} onPress={() => setLanguage(l)} />
@@ -347,7 +358,9 @@ export default function TemplateNew() {
           </Row>
         </Card>
 
-        <Text variant="micro" tone="faint" style={{ marginStart: 4 }}>
+        </View>
+        <View style={[desktop ? styles.side : styles.stackSide, desktop && Platform.OS === 'web' ? ({ position: 'sticky', top: 12 } as object) : null]}>
+        <Text variant="bodyStrong" style={{ marginStart: 4 }}>
           {t('wa.preview')}
         </Text>
         <TemplatePreview
@@ -360,6 +373,7 @@ export default function TemplateNew() {
         <Text variant="caption" tone="faint" center>
           {t('wa.reviewNote')}
         </Text>
+        </View>
       </View>
     </Screen>
   );
@@ -390,6 +404,10 @@ function ToolBtn({ icon, onPress }: { icon: React.ReactNode; onPress: () => void
 }
 
 const styles = StyleSheet.create({
+  cols: { flexDirection: 'row', gap: 20, alignItems: 'flex-start', marginTop: 8, paddingBottom: 24 },
+  stack: { gap: 14, marginTop: 8, paddingBottom: 24 },
+  side: { width: 360, gap: 10 },
+  stackSide: { gap: 10 },
   trackRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderStyle: 'dashed' },
   body: { minHeight: 140, padding: 12, fontSize: 15, lineHeight: 21 },
