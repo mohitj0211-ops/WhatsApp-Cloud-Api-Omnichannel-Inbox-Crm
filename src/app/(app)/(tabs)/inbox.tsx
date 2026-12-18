@@ -1235,12 +1235,12 @@ function InboxBody() {
         <Text variant="h2" style={{ flex: 1 }} accessibilityRole="header">
           {t('inbox.title')}
         </Text>
-        <Row gap={6} style={{ alignItems: 'center' }} accessibilityLabel={inbox.state === 'connected' ? t('inbox.live') : t('inbox.connecting')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityLabel={inbox.state === 'connected' ? t('inbox.live') : t('inbox.connecting')}>
           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: inbox.state === 'connected' ? colors.success : colors.warning }} />
           <Text variant="caption" tone="muted">
             {inbox.state === 'connected' ? t('inbox.live') : inbox.state === 'error' ? t('inbox.reconnecting') : t('inbox.connecting')}
           </Text>
-        </Row>
+        </View>
       </Row>
       <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
         {groups.map((g) => {
