@@ -83,7 +83,7 @@ export type ActionItem =
   | { id: string; kind: 'assign'; member: string; memberName?: string }
   | { id: string; kind: 'close' };
 
-type Base = { id: string; name?: string };
+type Base = { id: string; name?: string; note?: string };
 export type Step =
   | (Base & { type: 'message'; items: MessageItem[]; next?: string | null; otherwise?: string | null; failed?: string | null })
   | (Base & {
@@ -310,3 +310,5 @@ export type AiSettings = { provider: '' | 'anthropic' | 'openai' | 'gemini'; mod
 export const aiGet = (c: string) => call<AiSettings>(`${base(c)}/botai`);
 export const aiSave = (c: string, body: Partial<Omit<AiSettings, 'hasKey' | 'defaults'>> & { key?: string; clearKey?: boolean }) => call<AiSettings>(`${base(c)}/botai`, body);
 export const aiTest = (c: string, question: string) => call<{ ok: boolean; reply: string }>(`${base(c)}/botai/test`, { question });
+
+export const testStep = (c: string, action: unknown) => call<{ ok: boolean; status?: number; response?: string; saved?: Record<string, string> | null; error?: string }>(`${base(c)}/bots/test-step`, { action });

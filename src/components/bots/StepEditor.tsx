@@ -11,7 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { toast } from '@/lib/toast';
-import { googleStatus, sheetsTest, type SheetInfo } from '@/services/bots';
+import { googleStatus, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { SheetPicker } from './SheetPicker';
 import { useQuery } from '@tanstack/react-query';
 import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
@@ -66,6 +66,10 @@ export function StepEditor({ step, flow, onChange, onDelete, onDuplicate, onMake
           </View>
         </Section>
       ) : null}
+
+      <Section title="Note">
+        <Box value={step.note ?? ''} multiline placeholder="A note for your team about this step (never sent to customers)" onChangeText={(note) => onChange({ ...step, note })} />
+      </Section>
 
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         {flow.start !== step.id ? <FootBtn icon={<Flag size={15} color={colors.success} />} label="Make this the first step" onPress={onMakeStart} /> : <Hint>This is the first step of the bot.</Hint>}
@@ -135,6 +139,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
         >
           {it.kind === 'media' ? (
             <>
+              <Chips value={it.media} options={[['image', 'Image'], ['video', 'Video'], ['document', 'File'], ['audio', 'Audio']]} onChange={(media) => set(i, { ...it, media: media as typeof it.media })} />
               <Box value={it.url} placeholder="https://… link to the file" onChangeText={(url) => set(i, { ...it, url })} />
               {it.media !== 'audio' ? <TextWithFields value={it.caption ?? ''} placeholder="Caption (optional)" fields={fields} onChange={(caption) => set(i, { ...it, caption })} /> : null}
               {it.media === 'document' ? <Box value={it.filename ?? ''} placeholder="File name shown, e.g. Brochure.pdf" onChangeText={(filename) => set(i, { ...it, filename })} /> : null}
@@ -596,12 +601,32 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   const [cols, setCols] = useState<string[]>([]);
   const gq = useQuery({ queryKey: ['bots', 'google', channelId], queryFn: () => googleStatus(channelId!), enabled: a.kind === 'sheets' && !!channelId });
   const [info, setInfo] = useState<SheetInfo | null>(null);
+  const [wtest, setWtest] = useState<{ ok: boolean; status?: number; response?: string; saved?: Record<string, string> | null; error?: string } | null>(null);
+  const runWebhookTest = async () => {
+    if (!channelId) return;
+    setTesting(true);
+    setWtest(null);
+    try { setWtest(await testStep(channelId, a)); } catch (e) { setWtest({ ok: false, error: e instanceof Error ? e.message : 'Could not run the test.' }); }
+    setTesting(false);
+  };
   const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
   if (a.kind === 'webhook') {
     return (
       <>
         <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your CRM or server)" onChangeText={(url) => onChange({ ...a, url })} />
         <Chips value={a.method ?? 'POST'} options={[['POST', 'POST'], ['GET', 'GET'], ['PUT', 'PUT']]} onChange={(m) => onChange({ ...a, method: m as 'POST' })} />
+        <Pressable onPress={runWebhookTest} disabled={testing || !a.url} style={[styles.testBtn, { opacity: testing || !a.url ? 0.5 : 1 }]}>
+          <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : 'Test this step'}</Text>
+        </Pressable>
+        {wtest ? (
+          <View style={[styles.dataBox, { borderColor: wtest.ok ? '#05966955' : '#DC262655', backgroundColor: wtest.ok ? '#05966910' : '#DC262610' }]}>
+            <Text variant="caption" weight="700">{wtest.ok ? `It worked (status ${wtest.status})` : 'It did not work'}</Text>
+            {wtest.error ? <Text variant="micro">{wtest.error}</Text> : null}
+            {wtest.response ? <Text variant="micro" tone="muted" numberOfLines={8}>{wtest.response}</Text> : null}
+            {wtest.saved ? <Text variant="micro" tone="muted">{`Saved: ${Object.entries(wtest.saved).map(([k, v]) => `${k} = ${v}`).join(', ')}`}</Text> : null}
+            <Text variant="micro" tone="faint">Sent with sample contact data (Sample Contact, 919999999999). Nothing was sent to any customer.</Text>
+          </View>
+        ) : null}
         {!more ? <><Hint>Sends the contact’s number, name and every saved field as JSON. Connect “If it failed” to handle errors.</Hint><AddLink label="Headers, custom body, save the reply" onPress={() => setMore(true)} /></> : (
           <>
             <Text variant="caption" weight="700" tone="muted">HEADERS</Text>
@@ -791,19 +816,57 @@ export function Box({ value, onChangeText, placeholder, multiline, keyboard, max
     />
   );
 }
+const KNOWN_DATA: Record<string, [string, string]> = {
+  first_name: ['First name', 'Rahul'],
+  name: ['Full name', 'Rahul Sharma'],
+  number: ['Phone number', '919876543210'],
+  last_message: ['Their last message', 'Hi, I want details'],
+  now: ['Date and time now', '18 Dec, 2:09 pm'],
+  today: ['Today’s date', '18 Dec 2026'],
+};
+const prettyField = (f: string) => f.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+/** A text box with an "Insert data" picker: friendly names with a sample value, grouped, searchable. */
 function TextWithFields({ value, placeholder, fields, onChange }: { value: string; placeholder: string; fields: string[]; onChange: (v: string) => void }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const all = [...new Set([...fields, 'last_message'])];
+  const contact = all.filter((f) => f in KNOWN_DATA);
+  const saved = all.filter((f) => !(f in KNOWN_DATA));
+  const needle = q.trim().toLowerCase();
+  const match = (f: string) => !needle || f.includes(needle) || (KNOWN_DATA[f]?.[0] ?? prettyField(f)).toLowerCase().includes(needle);
+  const insert = (f: string) => { onChange(`${value}${value && !value.endsWith(' ') && !value.endsWith('\n') ? ' ' : ''}{{${f}}}`); setOpen(false); setQ(''); };
+  const group = (title: string, list: string[]) => {
+    const rows = list.filter(match);
+    if (!rows.length) return null;
+    return (
+      <View style={{ gap: 4 }}>
+        <Text variant="micro" weight="700" tone="muted">{title}</Text>
+        {rows.map((f) => (
+          <Pressable key={f} onPress={() => insert(f)} style={[styles.dataRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            <View style={{ flex: 1 }}>
+              <Text variant="caption" weight="700">{KNOWN_DATA[f]?.[0] ?? prettyField(f)}</Text>
+              <Text variant="micro" tone="muted" numberOfLines={1}>{KNOWN_DATA[f] ? `e.g. ${KNOWN_DATA[f][1]}` : 'Saved earlier in this bot'}</Text>
+            </View>
+            <Text variant="micro" tone="faint">{`{{${f}}}`}</Text>
+          </Pressable>
+        ))}
+      </View>
+    );
+  };
   return (
     <View style={{ gap: 6 }}>
       <Box value={value} placeholder={placeholder} multiline onChangeText={onChange} />
       <Pressable onPress={() => setOpen((o) => !o)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
         <Braces size={13} color={colors.primary} />
-        <Text variant="micro" tone="primary" weight="600">Insert a field</Text>
+        <Text variant="micro" tone="primary" weight="600">{open ? 'Close' : 'Insert data'}</Text>
       </Pressable>
       {open ? (
-        <View style={styles.wrap}>
-          {fields.map((f) => <Pill key={f} label={`{{${f}}}`} onPress={() => { onChange(`${value}${value && !value.endsWith(' ') ? ' ' : ''}{{${f}}}`); setOpen(false); }} />)}
+        <View style={[styles.dataBox, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
+          {all.length > 6 ? <Box value={q} placeholder="Search data" onChangeText={setQ} /> : null}
+          {group('ABOUT THE CONTACT', contact)}
+          {group('SAVED EARLIER IN THIS BOT', saved)}
+          {!saved.length && !needle ? <Text variant="micro" tone="faint">Answers you collect with “Ask” steps appear here, ready to use.</Text> : null}
         </View>
       ) : null}
     </View>
@@ -856,6 +919,9 @@ function FootBtn({ icon, label, onPress, danger }: { icon: ReactNode; label: str
 }
 
 const styles = StyleSheet.create({
+  testBtn: { alignSelf: 'flex-start', backgroundColor: '#0891B2', borderRadius: 9, paddingHorizontal: 14, paddingVertical: 8 },
+  dataBox: { borderWidth: 1, borderRadius: 12, padding: 8, gap: 8 },
+  dataRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7 },
   icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   section: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10 },
   box: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, textAlignVertical: 'top' },

@@ -5,8 +5,8 @@
 import {
   AlarmClock, AtSign, BellRing, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, CornerDownRight, FileSpreadsheet, FileText,
   GitBranch, GitFork, Hand, Hash, Headphones, Hourglass, Image as ImageIcon, Link2, List, ListChecks, LogOut, Megaphone, MessageCircle,
-  MessageSquare, MessageSquarePlus, MessageSquareX, Mic, MousePointerClick, PhoneCall, PhoneIncoming, PhoneMissed, Save, Send, ShoppingBag,
-  Sparkles, Sun, Tag, MapPin, Contact, Paperclip, MoreHorizontal, Type, Database, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Video, Webhook, XCircle, Zap, type LucideIcon,
+  MessageSquare, MessageSquarePlus, MessageSquareX, MousePointerClick, PhoneCall, PhoneIncoming, PhoneMissed, Save, Send, ShoppingBag,
+  Sparkles, Sun, Tag, MapPin, Contact, Paperclip, MoreHorizontal, Type, Database, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Webhook, XCircle, Zap, type LucideIcon,
 } from 'lucide-react-native';
 
 import { newStep, uid } from '@/lib/botFlow';
@@ -96,10 +96,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
     items: [
       { key: 'text', label: 'Text & buttons', hint: 'A message with up to 10 buttons', Icon: MessageSquare, color: B, make: (f) => newStep('message', f) },
       { key: 'list', label: 'List message', hint: 'A menu of up to 10 options', Icon: List, color: B, make: (f) => msg(f, { kind: 'list', text: '', button: 'View options', rows: [{ id: uid('c'), title: '', next: null }] }, 'List') },
-      { key: 'image', label: 'Image', hint: 'A picture with a caption', Icon: ImageIcon, color: B, make: (f) => msg(f, { kind: 'media', media: 'image', url: '' }, 'Image') },
-      { key: 'video', label: 'Video', hint: 'A video with a caption', Icon: Video, color: B, make: (f) => msg(f, { kind: 'media', media: 'video', url: '' }, 'Video') },
-      { key: 'file', label: 'File / PDF', hint: 'A document such as a brochure', Icon: FileText, color: B, make: (f) => msg(f, { kind: 'media', media: 'document', url: '' }, 'File') },
-      { key: 'audio', label: 'Audio', hint: 'A voice note or audio file', Icon: Mic, color: B, make: (f) => msg(f, { kind: 'media', media: 'audio', url: '' }, 'Audio') },
+      { key: 'media', label: 'Image, video, file or audio', hint: 'Pick the type inside the step', Icon: ImageIcon, color: B, make: (f) => msg(f, { kind: 'media', media: 'image', url: '' }, 'Media') },
       { key: 'cta', label: 'Link button', hint: 'A button that opens a website', Icon: Link2, color: B, make: (f) => msg(f, { kind: 'cta', text: '', title: '', url: '' }, 'Link') },
       { key: 'template', label: 'Send template', hint: 'An approved template, works after 24 h', Icon: Send, color: B, make: (f) => msg(f, { kind: 'template', name: '', language: 'en', params: [] }, 'Template') },
       { key: 'location', label: 'Location pin', hint: 'Send your shop or venue on the map', Icon: MapPin, color: B, make: (f) => msg(f, { kind: 'location', lat: '', lng: '' }, 'Location') },

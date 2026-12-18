@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, History, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, GitBranch, History, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,6 +48,7 @@ export default function BotStudio() {
   const [testNumbers, setTestNumbers] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const [pw, setPw] = useState<'normal' | 'wide' | 'hidden'>('normal');
   const [tab, setTab] = useState<Tab>('preview');
   const [zoom, setZoom] = useState(1);
   // Where a dragged line was dropped on empty canvas: the step added next is placed there.
@@ -362,6 +363,9 @@ export default function BotStudio() {
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
           <Text variant="micro" weight="700" style={{ color: statusColor }}>{statusLabel}</Text>
         </View>
+        <View style={[styles.status, { backgroundColor: colors.surfaceAlt }]}>
+          <Text variant="micro" weight="700" tone="muted">{bot.published ? `Version ${bot.version}` : 'Not published yet'}</Text>
+        </View>
         <Text variant="micro" tone={save === 'error' ? 'danger' : 'faint'} style={{ marginLeft: 4 }}>
           {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : 'Draft saved'}
         </Text>
@@ -369,6 +373,8 @@ export default function BotStudio() {
         <AppsButton />
         <TopBtn onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
         <TopBtn onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
+        {desktop ? <TopBtn onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primary} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
         <TopBtn onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
         <TopBtn onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
@@ -403,12 +409,14 @@ export default function BotStudio() {
               selected={selected}
               zoom={zoom}
               stats={numbers ? stats.data?.stats : null}
-              onSelect={(sid) => { setSelected(sid); if (sid) setTab('edit'); }}
+              onSelect={(sid) => { setSelected(sid); if (sid) { setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); } }}
               onChange={(s) => putStep(s)}
               onAddFrom={(stepId, out, at) => { setDropAt(at ?? null); setMenu({ kind: 'add', stepId, out }); }}
               onDisconnect={(fromId, out) => connect({ stepId: fromId, out }, null)}
               onOutMenu={(stepId, out) => setMenu({ kind: 'out', stepId, out })}
               onStepMenu={(stepId) => setMenu({ kind: 'step', stepId })}
+              onDuplicate={(sid) => duplicateStep(sid)}
+              onDelete={(sid) => void deleteStep(sid)}
               onStatPress={(stepId) => router.push(`/(app)/bots/runs?bot=${id}&step=${stepId}`)}
               onTriggerChange={(t) => putTrigger(t)}
               onConnect={(fromId, out, toId) => { connect({ stepId: fromId, out }, toId); toast(`Connected to “${flow.steps[toId]?.name || 'step'}”`); }}
@@ -443,7 +451,7 @@ export default function BotStudio() {
         </View>
 
         {/* right panel */}
-        <View style={desktop ? [styles.right, { borderLeftColor: colors.border, backgroundColor: colors.background }] : { minHeight: 600 }}>{panel}</View>
+        {!desktop || pw !== 'hidden' ? <View style={desktop ? [styles.right, { width: pw === 'wide' ? 560 : 390, borderLeftColor: colors.border, backgroundColor: colors.background }] : { minHeight: 600 }}>{panel}</View> : null}
       </View>
 
       {/* menus */}
@@ -463,6 +471,7 @@ export default function BotStudio() {
         flow={flow}
         exclude={menu?.stepId}
         actions={[
+          { label: 'Insert a condition here', icon: <GitBranch size={16} color={colors.primary} />, onPress: () => { const c = ACTION_GROUPS.flatMap((g) => g.items).find((i) => i.key === 'condition'); if (c && menu?.out) addAction(c, { stepId: menu.stepId, out: menu.out }, true); } },
           { label: 'Show that step', icon: <LocateFixed size={16} color={colors.primary} />, onPress: () => { if (menu?.out?.next) { setSelected(menu.out.next); setTab('edit'); } } },
           { label: 'Disconnect', icon: <Link2Off size={16} color={colors.danger} />, danger: true, onPress: () => menu?.out && connect({ stepId: menu.stepId, out: menu.out }, null) },
         ]}

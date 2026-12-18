@@ -4,7 +4,7 @@
  * edge. An empty dot shows "+": tapping it adds the next step already connected.
  * Lines are drawn from each dot to the step it points at.
  */
-import { GripHorizontal, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, HelpCircle, Trash2, Zap } from 'lucide-react-native';
+import { GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, HelpCircle, Trash2, Zap } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -46,6 +46,8 @@ type Props = {
   onDisconnect?: (fromId: string, out: Out) => void;
   onOutMenu: (stepId: string, out: Out) => void;
   onStepMenu: (stepId: string) => void;
+  onDuplicate?: (stepId: string) => void;
+  onDelete?: (stepId: string) => void;
   onStatPress?: (stepId: string) => void;
   onTriggerChange: (t: Trigger) => void;
   /** A line was dragged from an output dot and dropped on a card. */
@@ -54,7 +56,7 @@ type Props = {
   onMoveCard?: (id: string, p: { x: number; y: number }) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect }: Props) {
+export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onDuplicate, onDelete, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect }: Props) {
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   // A line being dragged from an output dot: start and pointer, in canvas units.
   const [wire, setWire] = useState<{ x1: number; y1: number; x2: number; y2: number; color: string } | null>(null);
@@ -247,6 +249,8 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                     onSelect={() => onSelect(s.id)}
                     onChange={onChange}
                     onMenu={() => onStepMenu(s.id)}
+                    onDuplicate={onDuplicate ? () => onDuplicate(s.id) : undefined}
+                    onDelete={onDelete ? () => onDelete(s.id) : undefined}
                     onStat={onStatPress ? () => onStatPress(s.id) : undefined}
                     onDot={(o) => { if (Date.now() - lastWire < 500) return; if (o.next) onOutMenu(s.id, o); else onAddFrom(s.id, o); }}
                     onDotDown={(o) => wireFrom(s.id, o, STEP_META[s.type].color)}
@@ -333,6 +337,8 @@ function StepCard({
   onSelect,
   onChange,
   onMenu,
+  onDuplicate,
+  onDelete,
   onStat,
   onDot,
   onDotDown,
@@ -348,6 +354,8 @@ function StepCard({
   onSelect: () => void;
   onChange: (s: Step) => void;
   onMenu: () => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
   onStat?: () => void;
   onDot: (o: Out) => void;
   onDotDown?: (o: Out) => (e: { nativeEvent: { pageX: number; pageY: number } }) => void;
@@ -416,10 +424,18 @@ function StepCard({
             <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{stat.reached}</Text>
           </Pressable>
         ) : null}
+        {selected && onDuplicate ? <Pressable onPress={onDuplicate} hitSlop={6} style={styles.more}><Copy size={15} color={colors.textMuted} /></Pressable> : null}
+        {selected && onDelete ? <Pressable onPress={onDelete} hitSlop={6} style={styles.more}><Trash2 size={15} color={colors.danger} /></Pressable> : null}
         <Pressable onPress={onMenu} hitSlop={8} style={styles.more}>
           <MoreHorizontal size={18} color={colors.textMuted} />
         </Pressable>
       </View>
+      {step.note ? (
+        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#FEF3C7' }}>
+          <StickyNote size={12} color="#B45309" style={{ marginTop: 2 }} />
+          <Text variant="micro" numberOfLines={3} style={{ flex: 1, color: '#78350F' }}>{step.note}</Text>
+        </View>
+      ) : null}
 
       <View style={{ padding: 12, gap: 8 }} onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; emit(); }}>
         {step.type === 'message'

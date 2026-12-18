@@ -111,7 +111,18 @@ export function ConnectNotice({ app, text }: { app: AppKey; text: string }) {
   const { state } = useConnections();
   const [open, setOpen] = useState(false);
   const def = CONNECT_APPS.find((x) => x.key === app)!;
-  if (state[app].connected) return null;
+  if (state[app].connected) {
+    return (
+      <>
+        <View style={[styles.notice, { borderColor: colors.border, backgroundColor: colors.surfaceAlt, paddingVertical: 7 }]}>
+          <View style={[styles.dot, { backgroundColor: '#059669' }]} />
+          <Text variant="caption" style={{ flex: 1 }} numberOfLines={1}>{`Using ${def.name}${state[app].detail ? ` · ${state[app].detail}` : ''}`}</Text>
+          <Pressable onPress={() => setOpen(true)} hitSlop={6}><Text variant="caption" tone="primary" weight="700">Change</Text></Pressable>
+        </View>
+        <ConnectDrawer open={open} onClose={() => setOpen(false)} initial={app} />
+      </>
+    );
+  }
   return (
     <>
       <View style={[styles.notice, { borderColor: def.color + '55', backgroundColor: def.color + '10' }]}>

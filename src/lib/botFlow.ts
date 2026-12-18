@@ -72,7 +72,7 @@ export function outputsOf(s: Step): Out[] {
     case 'action':
       return [
         { key: 'next', label: 'Then', next: s.next, tone: 'main' },
-        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
       ];
     case 'delay':
       return [{ key: 'next', label: s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
