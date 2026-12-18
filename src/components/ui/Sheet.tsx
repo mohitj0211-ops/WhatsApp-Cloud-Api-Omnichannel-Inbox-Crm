@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useReducedMotion } from '@/components/Brand';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from './Text';
@@ -46,9 +47,10 @@ export function Sheet(props: Props) {
 function BottomSheet({ open, onClose, title, subtitle, footer, locked, scroll = true, children }: Props) {
   const { colors, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
   const body = <View style={styles.body}>{children}</View>;
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={locked ? undefined : onClose} statusBarTranslucent>
+    <Modal visible={open} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={locked ? undefined : onClose} statusBarTranslucent>
       <View style={styles.root}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} onPress={locked ? undefined : onClose} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.kav}>
@@ -111,9 +113,10 @@ function MenuSheet({ open, onClose, title, menuEnd = 14, children }: Props) {
 function DialogSheet({ open, onClose, title, subtitle, footer, locked, scroll = true, width, children }: Props) {
   const { t } = useTranslation();
   const { colors, radius, shadow } = useTheme();
+  const reduced = useReducedMotion();
   const body = <View style={styles.body}>{children}</View>;
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={locked ? undefined : onClose}>
+    <Modal visible={open} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={locked ? undefined : onClose}>
       <View style={styles.center}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
