@@ -7,6 +7,7 @@
  * contacts open in a panel that slides in from the right. Narrow windows get
  * the phone-style bottom strip. `flexDirection: 'row'` mirrors under RTL.
  */
+import { LowWalletBanner } from '@/components/channels/LowWalletBanner';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
 import { AlertTriangle, Bot, Boxes, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -148,7 +149,10 @@ export default function AppLayoutWeb() {
     return (
       <AppLockGate>
         <View style={[styles.root, { backgroundColor: colors.background }]}>
-          <View style={styles.content}>{stack}</View>
+          <View style={styles.content}>
+            <LowWalletBanner />
+            {stack}
+          </View>
           {/* Full-screen pages (an open chat) hide the strip, as on phones. */}
           {HIDDEN.some((h) => pathname.startsWith(h)) ? null : (
             <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -230,6 +234,7 @@ export default function AppLayoutWeb() {
         </View>
         {/* Pages use the full width; each one caps its own reading width where it helps. */}
         <View style={styles.content}>
+          <LowWalletBanner />
           {stack}
           <ContactPanel />
           <ToastHost />
