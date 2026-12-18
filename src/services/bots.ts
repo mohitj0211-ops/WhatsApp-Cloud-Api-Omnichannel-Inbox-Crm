@@ -143,6 +143,7 @@ export type Step =
 export type TriggerKind =
   | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed' | 'razorpay_received' | 'razorpay_failed' | 'razorpay_authorized' | 'razorpay_link_expired' | 'razorpay_link_partial' | 'razorpay_dispute' | 'pabbly' | 'schedule'
   // not running yet (shown locked in the Triggers column)
+  | 'media_received'
   | 'template_delivered' | 'sheet_row' | 'order' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'missed_call' | 'incoming_call';
 export type Trigger = {
   id: string;

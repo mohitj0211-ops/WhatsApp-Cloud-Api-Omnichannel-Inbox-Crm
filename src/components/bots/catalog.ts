@@ -31,6 +31,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'new_contact', label: 'New contact', hint: 'Someone writes for the first time', Icon: UserPlus, color: G },
       { kind: 'phone_received', label: 'Phone number received', hint: 'They type a phone number in the chat', Icon: PhoneCall, color: G },
       { kind: 'optout', label: 'Opt-out (STOP)', hint: 'The contact sends STOP or unsubscribe', Icon: LogOut, color: G },
+      { kind: 'media_received', label: 'Photo, file or voice note', hint: 'They send a picture, document, voice note or location', Icon: ImageIcon, color: G, soon: true },
     ],
   },
   {
@@ -158,6 +159,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'delay', label: 'Wait', hint: 'Pause for minutes or hours', Icon: Hourglass, color: T, make: (f) => newStep('delay', f) },
       { key: 'typing', label: 'Typing…', hint: 'Show “typing” for a moment', Icon: MoreHorizontal, color: T, make: (f) => act(f, { kind: 'typing', seconds: 2 }, 'Typing') },
       { key: 'format', label: 'Format text / date', hint: 'Title case, digits, date styles…', Icon: Type, color: T, make: (f) => act(f, { kind: 'format', input: '', op: 'title', saveTo: '' }, 'Format') },
+      { key: 'start_bot', label: 'Start another bot', hint: 'Hand the chat to another of your bots', Icon: Bot, color: T, soon: true },
       { key: 'goto', label: 'Go to step', hint: 'Jump to another step', Icon: CornerDownRight, color: T, make: (f) => newStep('goto', f) },
       { key: 'wait_till', label: 'Wait until a date', hint: 'Continue on a date or a saved date', Icon: Timer, color: T, make: (f) => ({ ...(newStep('delay', f) as object), name: 'Wait until', until: { date: '', time: '10:00' } } as Step) },
     ],
