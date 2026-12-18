@@ -14,7 +14,7 @@ import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { crm } from '@/services/crm/client';
 import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
-import { botKeys, listBots, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { botKeys, listBots, listKeys, listLists, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
@@ -490,12 +490,14 @@ const ACTIONS: [ActionItem['kind'], string][] = [
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
   ['start_bot', 'Start another bot'], ['math', 'Number maths'],
+  ['list_take', 'Give the next item (coupon, slot…)'], ['list_find', 'Look up in a list'], ['list_add', 'Add a row to a list'],
 ];
 /** The "add an action" buttons, grouped by what they are about. */
 const ACTION_SETS: [string, ActionItem['kind'][]][] = [
   ['Contact and CRM', ['tag', 'crm_field', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
   ['Team and other apps', ['notify', 'sheets', 'webhook', 'meta_event']],
   ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'start_bot']],
+  ['Your lists', ['list_take', 'list_find', 'list_add']],
   ['AI', ['ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
   ['Payments', ['rzp_link', 'rzp_order', 'rzp_payment', 'rzp_refund']],
 ];
@@ -526,6 +528,9 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'rzp_payment': return { id, kind: k, paymentId: '{{ref}}' };
     case 'start_bot': return { id, kind: k, bot: '' };
     case 'math': return { id, kind: k, key: '', op: 'add', value: '1' };
+    case 'list_take': return { id, kind: k, list: '', oncePerContact: true };
+    case 'list_find': return { id, kind: k, list: '', col: '', value: '' };
+    case 'list_add': return { id, kind: k, list: '', values: {} };
     default: return { id, kind: 'webhook', url: '', method: 'POST' };
   }
 };
@@ -642,7 +647,65 @@ function FlowActionEditor({ a, botId, fields, own, onChange }: { a: ActionItem; 
       </>
     );
   }
+  if (a.kind === 'list_take' || a.kind === 'list_find' || a.kind === 'list_add') return <ListActionEditor a={a} fields={fields} onChange={onChange} />;
   return null;
+}
+
+function ListActionEditor({ a, fields, onChange }: { a: Extract<ActionItem, { kind: 'list_take' | 'list_find' | 'list_add' }>; fields: string[]; onChange: (a: ActionItem) => void }) {
+  const { channelId } = useWhatsAppConfig();
+  const lists = useQuery({ queryKey: listKeys.all(channelId), queryFn: () => listLists(channelId!), enabled: !!channelId, staleTime: 30000 });
+  const picked = lists.data?.find((l) => l.name === a.list);
+  const cols = picked?.cols ?? a.cols ?? [];
+  const pick = (name: string) => { const l = lists.data?.find((x) => x.name === name); onChange({ ...a, list: name, cols: l?.cols ?? [] } as ActionItem); };
+  const pre = a.kind !== 'list_add' && a.saveTo ? `${a.saveTo}_` : '';
+  return (
+    <>
+      <Text variant="caption" tone="muted">Which list</Text>
+      <View style={styles.wrap}>
+        {(lists.data ?? []).map((l) => <Pill key={l.name} on={a.list === l.name} label={`${l.name} · ${l.unused}/${l.count} left`} onPress={() => pick(l.name)} />)}
+        {lists.isLoading ? <Hint>Loading your lists…</Hint> : null}
+        <Pill label="+ Make or edit lists" onPress={() => router.push('/(app)/bots/lists' as never)} />
+      </View>
+      {!lists.isLoading && !(lists.data ?? []).length ? <Hint>You have no lists yet. A list is a small table you keep here, like coupon codes or appointment slots.</Hint> : null}
+      {a.kind === 'list_take' ? (
+        <>
+          <Chips value={a.col ? 'where' : 'any'} options={[['any', 'Next unused row'], ['where', 'Next unused row where…']]} onChange={(m) => onChange({ ...a, col: m === 'any' ? undefined : cols[0] ?? '', value: m === 'any' ? undefined : a.value ?? '' })} />
+          {a.col !== undefined ? (
+            <>
+              <View style={styles.wrap}>{cols.map((c) => <Pill key={c} on={a.col === c} label={c} onPress={() => onChange({ ...a, col: c })} />)}</View>
+              <TextWithFields value={a.value ?? ''} placeholder="equals, e.g. Pune or {{city}}" fields={fields} onChange={(value) => onChange({ ...a, value })} />
+            </>
+          ) : null}
+          <Chips value={a.oncePerContact ? 'once' : 'many'} options={[['once', 'One per customer'], ['many', 'A new one every time']]} onChange={(v) => onChange({ ...a, oncePerContact: v === 'once' })} />
+          <Hint>The row is marked as used by this customer so nobody else gets it. When the list runs out, the step takes its “If it failed” path.</Hint>
+        </>
+      ) : null}
+      {a.kind === 'list_find' ? (
+        <>
+          <Text variant="caption" tone="muted">Find the row where</Text>
+          <View style={styles.wrap}>{cols.map((c) => <Pill key={c} on={a.col === c} label={c} onPress={() => onChange({ ...a, col: c })} />)}</View>
+          <TextWithFields value={a.value} placeholder="equals, e.g. {{pin_code}}" fields={fields} onChange={(value) => onChange({ ...a, value })} />
+        </>
+      ) : null}
+      {a.kind !== 'list_add' ? (
+        <>
+          <FieldInput value={a.saveTo ?? ''} fields={[]} placeholder="Name to save under (optional), e.g. coupon" onChange={(saveTo) => onChange({ ...a, saveTo })} />
+          {cols.length ? <Hint>{`Saved for the next steps: ${cols.map((c) => `{{${pre}${c}}}`).join(', ')}${a.kind === 'list_find' ? `, and {{${pre || ''}found}} = yes or no` : ''}`}</Hint> : null}
+        </>
+      ) : (
+        <>
+          {cols.map((c) => (
+            <Row key={c}>
+              <Text variant="caption" style={{ width: 90 }}>{c}</Text>
+              <View style={{ flex: 1 }}><TextWithFields value={a.values[c] ?? ''} placeholder={`e.g. {{${c}}}`} fields={fields} onChange={(v) => onChange({ ...a, values: { ...a.values, [c]: v } })} /></View>
+            </Row>
+          ))}
+          {!cols.length && a.list ? <Hint>That list has no columns yet.</Hint> : null}
+          <Hint>Adds one row each time, e.g. to keep a list of booked slots or referrals.</Hint>
+        </>
+      )}
+    </>
+  );
 }
 
 // ---------- template message ----------

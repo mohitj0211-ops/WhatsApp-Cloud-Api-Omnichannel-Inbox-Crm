@@ -108,7 +108,11 @@ export type ActionItem =
   | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string }
   | { id: string; kind: 'close' }
   | { id: string; kind: 'start_bot'; bot: string; botName?: string }
-  | { id: string; kind: 'math'; key: string; op: 'add' | 'subtract' | 'multiply' | 'divide' | 'set'; value: string };
+  | { id: string; kind: 'math'; key: string; op: 'add' | 'subtract' | 'multiply' | 'divide' | 'set'; value: string }
+  /** Small in-app lists (coupons, slots, branches). `cols` remembers the list's columns so later steps can pick them. */
+  | { id: string; kind: 'list_take'; list: string; col?: string; value?: string; saveTo?: string; oncePerContact?: boolean; cols?: string[] }
+  | { id: string; kind: 'list_find'; list: string; col: string; value: string; saveTo?: string; cols?: string[] }
+  | { id: string; kind: 'list_add'; list: string; values: Record<string, string>; cols?: string[] };
 
 type Base = { id: string; name?: string; note?: string; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };
 export type Step =
@@ -419,3 +423,21 @@ export const hookLast = (c: string, botId: string, secret: string) => call<{ las
 export type RazorpayState = { connected: boolean; keyId?: string; mode?: 'test' | 'live' };
 export const razorpayGet = (c: string) => call<RazorpayState>(`${base(c)}/razorpay`);
 export const razorpaySave = (c: string, body: { keyId?: string; keySecret?: string; disconnect?: boolean }) => call<RazorpayState>(`${base(c)}/razorpay`, body);
+
+// ---------- lists: small tables a bot hands out from, looks up in or adds to ----------
+export type BotListInfo = { name: string; cols: string[]; count: number; unused: number; at: number };
+export type BotListRow = Record<string, string> & { _usedBy?: string; _usedAt?: string };
+export const listKeys = { all: (c: string | null) => ['botlists', c] as const, one: (c: string | null, n: string) => ['botlists', c, n] as const };
+export const listLists = (c: string) => call<{ lists: BotListInfo[] }>(`${base(c)}/botlists`).then((r) => r.lists);
+export const getList = (c: string, name: string) => call<{ list: BotListInfo & { rows: BotListRow[] } }>(`${base(c)}/botlists/${encodeURIComponent(name)}`).then((r) => r.list);
+export const saveList = (c: string, name: string, cols: string[], rows: BotListRow[]) => call<{ list: BotListInfo }>(`${base(c)}/botlists/${encodeURIComponent(name)}`, { cols, rows }).then((r) => r.list);
+export const removeList = (c: string, name: string) => call(`${base(c)}/botlists/${encodeURIComponent(name)}/remove`, {});
+export const listSlug = (x: string) => x.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+
+// ---------- your own templates: save a bot once, start new bots from it (shared across the owner's numbers) ----------
+export type BotTemplateInfo = { id: string; name: string; blurb: string; emoji: string; createdAt: number; steps: number };
+export const tplKeys = { all: (c: string | null) => ['bot-templates', c] as const };
+export const saveAsTemplate = (c: string, id: string, t: { name: string; blurb?: string; emoji?: string }) => call<{ template: BotTemplateInfo }>(`${base(c)}/bots/${id}/template`, t).then((r) => r.template);
+export const listTemplates = (c: string) => call<{ templates: BotTemplateInfo[] }>(`${base(c)}/bot-templates`).then((r) => r.templates);
+export const getTemplate = (c: string, tid: string) => call<{ template: { id: string; name: string; blurb: string; emoji: string }; draft: Flow; triggers: Triggers }>(`${base(c)}/bot-templates/${tid}`);
+export const removeTemplate = (c: string, tid: string) => call(`${base(c)}/bot-templates/${tid}/remove`, {});
