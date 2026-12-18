@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
+import { BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -60,6 +60,8 @@ export default function BotsScreen() {
       action={{ label: 'New bot', icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => setNewOpen(true) }}
       actions={[
         { label: 'Run history', icon: <History size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/runs') },
+        { label: 'Bot numbers', icon: <BarChart3 size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/usage' as never) },
+        { label: 'Email for bots', icon: <Mail size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/email' as never) },
         { label: 'Lists (coupons, slots)', icon: <ListIcon size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/lists' as never) },
         { label: 'Connections', icon: <Plug size={18} color={desktop ? colors.text : colors.onHero} />, onPress: () => router.push('/(app)/bots/meta') },
       ]}>
