@@ -45,8 +45,8 @@ export function Connect() {
           <Text variant="caption" weight="700">Where to find it</Text>
           <Text variant="caption" tone="muted">TagMango dashboard → Automation → Platform Integrations → copy the key (the one shown for Zapier or Pabbly works).</Text>
         </View>
-        <Input label="TagMango key" value={key} onChangeText={setKey} placeholder="Paste the key" autoCapitalize="none" autoCorrect={false} secureTextEntry />
-        <Input label="Developer Tools key (optional, loads existing customers)" value={bearer} onChangeText={setBearer} placeholder="TagMango → Developer Tools → API Keys" autoCapitalize="none" autoCorrect={false} secureTextEntry />
+        <Input label="TagMango key" value={key} onChangeText={setKey} placeholder="Paste the key" autoCapitalize="none" autoCorrect={false} secureTextEntry autoComplete="new-password" />
+        <Input label="Developer Tools key (optional, loads existing customers)" value={bearer} onChangeText={setBearer} placeholder="TagMango → Developer Tools → API Keys" autoCapitalize="none" autoCorrect={false} secureTextEntry autoComplete="new-password" />
         <Input label="Your TagMango address (only with the Developer Tools key)" value={host} onChangeText={setHost} placeholder="hub.yourbrand.com" autoCapitalize="none" autoCorrect={false} />
         {err ? <Text variant="caption" tone="danger">{err}</Text> : null}
         <Button title="Connect" loading={busy} disabled={key.trim().length < 20 || !channelId} onPress={go} />

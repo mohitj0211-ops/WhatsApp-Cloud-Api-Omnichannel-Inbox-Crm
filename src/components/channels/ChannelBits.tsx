@@ -125,6 +125,7 @@ export function SetupCard({ channel, onDone }: { channel: Channel; onDone: () =>
           keyboardType="number-pad"
           maxLength={6}
           secureTextEntry
+          autoComplete="new-password"
           placeholder="••••••"
           accessibilityLabel={t('channels.pin')}
         />

@@ -42,7 +42,7 @@ export function RazorpayPanel() {
     <View style={{ gap: 10 }}>
       <Text variant="micro" tone="muted">{'In Razorpay: Account & Settings → API Keys → Generate Key. Paste both here yourself; the secret is only shown once by Razorpay. Start with a Test key to try things without real money.'}</Text>
       <TextInput value={keyId} onChangeText={setKeyId} placeholder="Key Id (rzp_test_… or rzp_live_…)" placeholderTextColor={colors.textFaint} autoCapitalize="none" autoCorrect={false} style={input} />
-      <TextInput value={secret} onChangeText={setSecret} placeholder="Key Secret" placeholderTextColor={colors.textFaint} secureTextEntry autoCapitalize="none" autoCorrect={false} style={input} />
+      <TextInput value={secret} onChangeText={setSecret} placeholder="Key Secret" placeholderTextColor={colors.textFaint} secureTextEntry autoComplete="new-password" autoCapitalize="none" autoCorrect={false} style={input} />
       <Button title={busy ? 'Checking the keys…' : 'Connect Razorpay'} onPress={() => void run({ keyId, keySecret: secret })} disabled={busy || !keyId || !secret} />
       <Text variant="micro" tone="primary" onPress={() => void Linking.openURL('https://dashboard.razorpay.com/app/website-app-settings/api-keys')}>Open Razorpay API keys</Text>
     </View>

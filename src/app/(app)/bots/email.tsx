@@ -78,7 +78,7 @@ export default function BotEmailScreen() {
           <View style={{ width: 90 }}>{input('port', 'Port', { keyboardType: 'numeric' })}</View>
         </View>
         {input('user', 'Login email, e.g. hello@yourshop.com', { keyboardType: 'email-address' })}
-        {input('pass', d?.hasPassword ? 'Password (saved; type only to change it)' : 'Password (for Gmail, an “app password”)', { secureTextEntry: true })}
+        {input('pass', d?.hasPassword ? 'Password (saved; type only to change it)' : 'Password (for Gmail, an “app password”)', { secureTextEntry: true, autoComplete: 'new-password' })}
         {input('fromName', 'Sender name, e.g. Starbuz Clinic')}
         {input('fromEmail', 'Send from (leave empty to use the login email)', { keyboardType: 'email-address' })}
         {input('replyTo', 'Replies go to (optional)', { keyboardType: 'email-address' })}

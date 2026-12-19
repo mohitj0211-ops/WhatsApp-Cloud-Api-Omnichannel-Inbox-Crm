@@ -62,7 +62,7 @@ export function Settings({ status }: { status: TmStatus }) {
       <Section title="Bring in existing customers">
         <Card style={{ gap: 10 }}>
           <Text variant="caption" tone="muted">New activity arrives by itself. For customers who joined before connecting, add your TagMango Developer Tools key (Ultimate plan) and press the button, or import a CSV below.</Text>
-          <Input label="Developer Tools key" value={bearer} onChangeText={setBearer} placeholder={status.bearer ? 'Saved. Paste again to replace.' : 'Paste the key'} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+          <Input label="Developer Tools key" value={bearer} onChangeText={setBearer} placeholder={status.bearer ? 'Saved. Paste again to replace.' : 'Paste the key'} secureTextEntry autoComplete="new-password" autoCapitalize="none" autoCorrect={false} />
           <Input label="TagMango address" value={host} onChangeText={setHost} placeholder="hub.yourbrand.com" autoCapitalize="none" />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button size="sm" variant="secondary" title="Save key" loading={busy === 'key'} disabled={!bearer.trim() && host === status.host}

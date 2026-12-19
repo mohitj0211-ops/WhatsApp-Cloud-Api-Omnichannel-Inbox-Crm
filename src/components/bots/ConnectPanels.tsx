@@ -104,7 +104,7 @@ export function MetaPanel() {
               {s?.appId && Platform.OS === 'web' ? <Button title="Continue with Facebook" loading={busy} onPress={fbLogin} /> : null}
               {!s?.appId ? <Text variant="caption" tone="muted">Facebook sign-in is being set up for WA Starbuz. Meanwhile you can connect with a token below.</Text> : null}
               <Text variant="caption" weight="700" tone="muted">{s?.appId ? 'OR USE AN ACCESS TOKEN' : 'USE AN ACCESS TOKEN'}</Text>
-              <TextInput value={token} onChangeText={setToken} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Paste a Meta access token with ads_read"
+              <TextInput value={token} onChangeText={setToken} secureTextEntry autoComplete="new-password" autoCapitalize="none" autoCorrect={false} placeholder="Paste a Meta access token with ads_read"
                 placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
               <Button title="Connect" loading={busy} disabled={!token.trim()} onPress={() => void run(() => metaConnect(channelId!, { token: token.trim() }))} />
               <Pressable onPress={() => setHowTo((x) => !x)}><Text variant="caption" tone="primary" weight="600">{howTo ? 'Hide' : 'How do I get a token?'}</Text></Pressable>
