@@ -349,7 +349,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
       for (const a of s.items) {
         if ((a.kind === 'set_field' || a.kind === 'clear_field') && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a field.` });
         if (a.kind === 'tag' && !a.tags.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one tag.` });
-        if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
+        if (a.kind === 'assign' && a.rotate) { if ((a.members ?? []).filter((m) => m.memberEmail).length < 2) out.push({ step: s.id, level: 'error', text: `“${nm}”: pick two or more teammates to share chats between.` }); }
+        else if (a.kind === 'assign' && !a.member) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose who gets the chat.` });
         if (a.kind === 'start_bot' && !a.bot) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which bot to start.` });
         if ((a.kind === 'list_take' || a.kind === 'list_find' || a.kind === 'list_add') && !a.list) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which list to use.` });
         if (a.kind === 'list_find' && a.list && !a.col) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the column to look in.` });
@@ -373,6 +374,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
       }
     if (s.type === 'delay' && !s.until && !s.untilOpen) wait += s.minutes;
     if (s.type === 'delay' && s.until && !(s.until.field || s.until.date)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the date to wait for.` });
+    // Language versions with no words yet (the original words would be sent instead).
+    for (const src of [s as { langs?: Record<string, { text?: string }> }, ...(s.type === 'message' ? (s.items as { langs?: Record<string, { text?: string }> }[]) : [])]) for (const [lc, tr] of Object.entries(src.langs ?? {})) if (!String(tr?.text ?? '').trim()) out.push({ step: s.id, level: 'warn', text: `“${s.name || 'Message'}”: write the ${({ hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi' } as Record<string, string>)[lc] ?? lc} message, or remove that language.` });
     if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: add the catalogue id and product id(s).` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'carousel' && (!it.name || it.cards.filter((c) => c.image.trim()).length < 2)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a carousel template and add a picture link on each card.` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });

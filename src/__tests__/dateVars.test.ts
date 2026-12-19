@@ -33,3 +33,16 @@ describe('dates as customers type them', () => {
     expect(readDate('31/02', N)).toBeNull();
   });
 });
+
+describe('publish checks for the new options', () => {
+  it('asks for two teammates and for the words of an added language', () => {
+    const { checkFlow } = jest.requireActual('@/lib/botFlow') as typeof import('@/lib/botFlow');
+    const flow = { start: 'a', triggers: [{ id: 't', kind: 'keyword', match: 'is', words: ['hi'], next: 'a' }], steps: {
+      a: { id: 'a', type: 'message', name: 'Hello', items: [{ id: 'i', kind: 'text', text: 'Hi', langs: { hi: { text: '' } } }], next: 'b' },
+      b: { id: 'b', type: 'action', name: 'Assign', items: [{ id: 'x', kind: 'assign', member: '', rotate: true, members: [{ member: 'u', memberEmail: 'a@x' }] }], next: null },
+    } } as never;
+    const issues = checkFlow(flow).map((x: { text: string }) => x.text).join(' | ');
+    expect(issues).toMatch(/two or more teammates/);
+    expect(issues).toMatch(/Hindi message/);
+  });
+});
