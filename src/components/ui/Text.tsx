@@ -16,7 +16,11 @@ export type TextProps = RNTextProps & {
 
 export function Text({ variant = 'body', tone = 'default', center, weight, style, ...rest }: TextProps) {
   const { colors, type } = useTheme();
-  const scale = useScriptScale();
+  const langScale = useScriptScale();
+  // Numbers and times (badges, counts, "3h") read the same in every language: keep their size.
+  const kids = rest.children;
+  const numeric = (typeof kids === 'string' || typeof kids === 'number') && /^[\d\s.,:%+\-–hms]*$/.test(String(kids));
+  const scale = numeric ? 1 : langScale;
   const color = {
     default: colors.text,
     muted: colors.textMuted,
