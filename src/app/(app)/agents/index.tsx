@@ -37,6 +37,7 @@ export default function AgentsScreen() {
       title="AI agents"
       subtitle={channelName ? `On ${channelName}` : undefined}
       back
+      scroll
       action={channelId ? { label: 'New agent', icon: <Plus size={18} color={colors.onPrimary} />, onPress: () => setNewOpen(true) } : undefined}
       onRefresh={() => q.refetch()}
     >

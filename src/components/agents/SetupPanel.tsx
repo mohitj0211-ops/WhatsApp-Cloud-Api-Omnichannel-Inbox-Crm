@@ -18,7 +18,7 @@ export function SetupPanel({ agent, onChange }: { agent: Agent; onChange: (a: Pa
         <Pills options={[{ value: 'friendly', label: 'Friendly' }, { value: 'warm', label: 'Warm and caring' }, { value: 'formal', label: 'Formal' }]} value={[agent.tone]} onChange={([tone]) => onChange({ tone })} />
         <Text variant="bodyStrong">Language</Text>
         <Pills
-          options={[{ value: 'auto', label: 'Same as the customer' }, { value: 'english', label: 'English' }, { value: 'hindi', label: 'Hindi' }, { value: 'hinglish', label: 'Hinglish' }, { value: 'marathi', label: 'Marathi' }]}
+          options={[{ value: 'auto', label: 'Same as the customer' }, { value: 'english', label: 'English' }, { value: 'hindi', label: 'Hindi' }, { value: 'hinglish', label: 'Hinglish' }, { value: 'marathi', label: 'Marathi' }, { value: 'bengali', label: 'Bengali' }, { value: 'telugu', label: 'Telugu' }, { value: 'tamil', label: 'Tamil' }, { value: 'gujarati', label: 'Gujarati' }]}
           value={[agent.language]}
           onChange={([language]) => onChange({ language })}
         />

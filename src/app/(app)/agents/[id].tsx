@@ -109,6 +109,7 @@ export default function AgentScreen() {
       title={draft?.name ?? 'AI agent'}
       subtitle={draft ? `${MODE_LABEL[draft.mode]}${draft.role ? ` · ${draft.role}` : ''}` : undefined}
       back
+      scroll
       actions={draft ? [{ label: 'Delete agent', icon: <Trash2 size={18} color={colors.danger} />, onPress: () => void remove() }] : undefined}
       scrollKey={tab}
       footer={

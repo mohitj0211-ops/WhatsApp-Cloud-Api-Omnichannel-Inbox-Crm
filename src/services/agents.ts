@@ -48,7 +48,7 @@ export type Agent = {
   role: string;
   business: string;
   tone: 'friendly' | 'formal' | 'warm';
-  language: 'auto' | 'english' | 'hindi' | 'hinglish' | 'marathi';
+  language: 'auto' | 'english' | 'hindi' | 'hinglish' | 'marathi' | 'bengali' | 'telugu' | 'tamil' | 'gujarati';
   goals: string[];
   dos: string[];
   donts: string[];

@@ -1,7 +1,7 @@
 /** Small building blocks shared by the AI agent pages. */
 import { router } from 'expo-router';
 import { Plug, Plus, X } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Switch, Text } from '@/components/ui';
@@ -36,11 +36,14 @@ export function Lines({ label, hint, items, onChange, placeholder, max = 20 }: {
 }) {
   const { colors } = useTheme();
   const [text, setText] = useState('');
+  const box = useRef<React.ComponentRef<typeof TextInput>>(null);
   const add = () => {
     const t = text.trim();
     if (!t || items.includes(t) || items.length >= max) return;
     onChange([...items, t]);
     setText('');
+    // Stay in the box so the next line can be typed straight away.
+    setTimeout(() => box.current?.focus(), 0);
   };
   return (
     <View style={{ gap: 6 }}>
@@ -57,9 +60,11 @@ export function Lines({ label, hint, items, onChange, placeholder, max = 20 }: {
       {items.length < max ? (
         <Row>
           <TextInput
+            ref={box}
             value={text}
             onChangeText={setText}
             onSubmitEditing={add}
+            blurOnSubmit={false}
             placeholder={placeholder}
             placeholderTextColor={colors.textFaint}
             style={[s.input, { flex: 1, color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
