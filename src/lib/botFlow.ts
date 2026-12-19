@@ -298,6 +298,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
   let wait = 0;
   for (const s of Object.values(flow.steps)) {
     const nm = stepDisplayName(s);
+    // Text the builder left for the owner to finish ("<fill in price>") must never reach a customer.
+    if (/<\s*fill in[^>]*>|\[\s*fill in[^\]]*\]/i.test(JSON.stringify(s))) out.push({ step: s.id, level: 'error', text: `“${nm}” still has a part marked “fill in”. Write the real details there before publishing.` });
     if (!reach.has(s.id) && s.id !== flow.errorStep) out.push({ step: s.id, level: 'warn', text: `“${nm}” is not connected to the flow.` });
     if (s.type === 'message') {
       if (!s.items.length) out.push({ step: s.id, level: 'error', text: `“${nm}” has nothing to send.` });
