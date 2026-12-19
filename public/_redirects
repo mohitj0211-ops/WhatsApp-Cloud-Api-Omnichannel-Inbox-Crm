@@ -6,3 +6,9 @@
 /campaigns/:id         /campaigns/[id].html         200
 /channels/:id          /channels/[id].html          200
 /whatsapp/channel/:id  /whatsapp/channel/[id].html  200
+/agents/:id            /agents/[id].html  200
+/bots/:id              /bots/[id].html  200
+/broadcast/:id         /broadcast/[id].html  200
+/campaigns/old/:id     /campaigns/old/[cid].html  200
+/verify/:id            /verify/[token].html  200
+/reset-password/:id    /reset-password/[token].html  200

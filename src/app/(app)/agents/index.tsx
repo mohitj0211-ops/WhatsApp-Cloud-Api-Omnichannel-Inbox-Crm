@@ -5,7 +5,7 @@ import { BarChart3, CheckCircle2, Plus, Sparkles } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { Button, Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
-import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
+import { AiProblemCard, MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
 import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -32,6 +32,7 @@ export default function AgentsScreen() {
       <View style={{ gap: 12 }}>
         {!channelId ? <EmptyState icon={<Sparkles />} title="Connect your WhatsApp number first" body="AI agents answer customers on your WhatsApp number. Connect it first, then set up your agent here." action="Connect my number" onAction={() => router.push('/(app)/channels')} /> : null}
         {q.data && !q.data.aiReady ? <NoAiCard /> : null}
+        {q.data?.aiReady && q.data.aiProblem ? <AiProblemCard text={q.data.aiProblem.text} /> : null}
         {q.data?.budget && channelId && agents.length ? <BudgetMeter channelId={channelId} budget={q.data.budget} editable /> : null}
         {agents.length ? <Button variant="secondary" title="Results: leads, hand-overs, goals" icon={<BarChart3 size={16} color={colors.primary} />} style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/(app)/agents/results' as never)} /> : null}
         {q.isLoading ? <Skeleton h={80} r={14} /> : null}

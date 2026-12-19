@@ -2205,5 +2205,16 @@
     "session": "This device",
     "signOutHint": "Signing out removes your login from this device only. Your chats and contacts stay safe.",
     "signOut": "Sign out"
+  },
+  "aiChat": {
+    "badge": "AI: {{name}}",
+    "teamBadge": "Team",
+    "handling": "{{name}} (AI) is answering this chat",
+    "teamHas": "Your team is handling this chat. {{name}} (AI) is paused.",
+    "takeOver": "Take over",
+    "giveBack": "Give back to AI",
+    "tookOver": "You're handling this chat now. The AI won't reply.",
+    "gaveBack": "{{name}} (AI) will answer this customer's next message.",
+    "failed": "Couldn't change that. Please try again."
   }
 }

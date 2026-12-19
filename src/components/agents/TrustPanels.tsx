@@ -151,6 +151,8 @@ export function ExamPanel({ channelId, agent, dirty, aiReady, onSave, onFix, onF
           />
         )}
         {dirty && !s?.running ? <Text variant="caption" tone="muted">Your unsaved changes are saved first.</Text> : null}
+        {!s?.running && s?.interrupted ? <Text variant="caption" tone="warning">Interrupted — run again. The last exam was stopped by an app update before it finished.</Text> : null}
+        {!s?.running && !s?.interrupted && s?.error && /AI connection/.test(s.error) ? <Text variant="caption" tone="danger">{s.error}</Text> : null}
       </Card>
 
       {ex ? (

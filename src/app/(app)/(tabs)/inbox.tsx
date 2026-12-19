@@ -71,6 +71,7 @@ import { describeCrmError } from '@/services/crm/client';
 import { resolveCondition } from '@/services/crm/segments';
 import { usePins } from '@/services/inbox/pins';
 import { identifierOf } from '@/services/inbox/send';
+import { AiChatBadge, useAgentChats } from '@/components/inbox/AiHandling';
 import { useAccountInbox } from '@/services/inbox/store';
 import { previewText, renderContent } from '@/services/inbox/render';
 import { useTemplateLookup, type TemplateLookup } from '@/hooks/useTemplateLookup';
@@ -245,6 +246,7 @@ function InboxBody() {
   const owner = useIsOwner();
   const tm = useTagmangoNumbers();
   const isTm = (c: Chat) => !!tm.find(identifierOf(c));
+  const aiChats = useAgentChats();
   const allChannels = useChannels();
   const channelList = (() => {
     const map = new Map<string, { id: string; label: string; kind: string; color?: string }>();
@@ -627,6 +629,7 @@ function InboxBody() {
         <ChatList
           desktop={desktop}
           data={list}
+          extraData={aiChats.stamp}
           refreshing={pulling}
           onRefresh={async () => {
             if (!acct) return;
@@ -762,6 +765,7 @@ function InboxBody() {
                     <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontWeight: flagged ? '700' : '500' }}>
                       {nameOf(c)}
                     </Text>
+                    <AiChatBadge chat={aiChats.find(identifierOf(c))} />
                     {tm.find(identifierOf(c)) ? (
                       <View style={[styles.pill, { backgroundColor: colors.surfaceAlt, marginHorizontal: 4 }]}>
                         <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>TagMango</Text>

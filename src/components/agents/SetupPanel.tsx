@@ -111,6 +111,9 @@ export function RulesPanel({ g, onChange, channelId, budget, usage }: { g: Guard
         <Lines label="Words that bring in a person" hint="If a customer writes any of these, it hands over at once." items={g.escalationWords ?? []} onChange={(escalationWords) => set({ escalationWords })} placeholder="complaint" max={30} />
         <Field label="Message when handing over" value={g.handoverText ?? ''} onChange={(handoverText) => set({ handoverText })} lines={2} placeholder="Let me connect you with our team. They will reply here shortly." />
         <Field label="If it can’t answer" hint="Sent if the AI is unavailable. Leave empty to hand over to your team instead." value={g.fallback ?? ''} onChange={(fallback) => set({ fallback })} lines={2} placeholder="Thanks for your message! Our team will get back to you soon." />
+        <Text variant="bodyStrong">Voice notes it can’t listen to</Text>
+        <Text variant="caption" tone="muted">With an OpenAI or Gemini AI connection it listens to voice notes and answers them. Otherwise:</Text>
+        <Pills options={[{ value: 'type', label: 'Ask them to type it' }, { value: 'handover', label: 'Pass the chat to my team' }]} value={[g.voiceNote === 'handover' ? 'handover' : 'type']} onChange={([voiceNote]) => set({ voiceNote })} />
       </Card>
 
       <Card style={{ gap: 12 }}>

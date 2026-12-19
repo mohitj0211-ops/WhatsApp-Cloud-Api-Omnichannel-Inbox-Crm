@@ -66,6 +66,7 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
             <View style={[st.bubble, m.r === 'user' ? { backgroundColor: colors.primary } : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
               <Text style={{ color: m.r === 'user' ? colors.onPrimary : colors.text }}>{m.t}</Text>
             </View>
+            {m.info?.aiProblem ? <Text variant="caption" tone="danger">Your AI connection isn’t working: {m.info.aiProblem}. Fix it in Bots → Connections.</Text> : null}
             {m.info ? <Behind info={m.info} /> : null}
           </View>
         ))}

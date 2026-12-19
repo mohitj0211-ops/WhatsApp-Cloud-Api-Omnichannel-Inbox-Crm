@@ -115,6 +115,23 @@ export function Pills<T extends string>({ options, value, onChange, multi }: { o
 }
 
 /** Shown when the channel has no AI provider connected yet. */
+/** The AI provider refused (wrong or expired key, no credit…): one plain line and the way to fix it. */
+export function AiProblemCard({ text }: { text: string }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={{ borderWidth: 1, borderColor: colors.danger }}>
+      <Row style={{ alignItems: 'flex-start' }}>
+        <Plug size={20} color={colors.danger} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text variant="bodyStrong">{text}</Text>
+          <Text variant="caption" tone="muted">Until it’s fixed, your agents pass chats to your team instead of answering.</Text>
+          <Button size="sm" title="Open Connections" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => router.push('/(app)/bots/meta')} />
+        </View>
+      </Row>
+    </Card>
+  );
+}
+
 export function NoAiCard() {
   const { colors } = useTheme();
   return (

@@ -8,7 +8,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Row, Screen, Skeleton, StatusDot, Text, UnderlineTabs } from '@/components/ui';
 import { KnowledgePanel } from '@/components/agents/KnowledgePanel';
 import { GoLivePanel, HistoryPanel } from '@/components/agents/LivePanel';
-import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
+import { AiProblemCard, MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
 import { RulesPanel, SetupPanel } from '@/components/agents/SetupPanel';
 import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
@@ -202,6 +202,7 @@ export default function AgentScreen() {
       ) : (
         <View style={{ gap: 14 }}>
           {!aiReady ? <NoAiCard /> : null}
+          {aiReady && q.data?.aiProblem ? <AiProblemCard text={q.data.aiProblem.text} /> : null}
           {q.data?.budget?.warn && channelId ? <BudgetMeter channelId={channelId} budget={q.data.budget} /> : null}
           <Row gap={6}>
             <StatusDot color={modeColor(draft.mode, colors)} />

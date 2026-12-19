@@ -46,6 +46,7 @@ import { ChannelIcon } from '@/components/channels/ChannelBits';
 import { ContactChips } from '@/components/leads/ContactChips';
 import { copyableText, ForwardSheet, MessageInfo, MessageMenu, saveMessagesMedia, savableMedia } from '@/components/inbox/MessageSheets';
 import { MediaAlbum } from '@/components/inbox/MediaAlbum';
+import { AiChatBadge, AiChatBar, useAgentChats } from '@/components/inbox/AiHandling';
 import { ReactionBar, ReactionSheet } from '@/components/inbox/Reactions';
 import { collectReactions, myReaction, reactionOf, type Reaction } from '@/services/inbox/reactions';
 import { groupAlbums, rowMessages as msgsOfRow, rowTime as timeOfRow, type ThreadRow } from '@/services/inbox/albums';
@@ -276,6 +277,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   useEffect(() => () => void (idleTimer.current && clearTimeout(idleTimer.current)), []);
   const name = chat ? [chat.name?.first_name, chat.name?.last_name].filter(Boolean).join(' ') || formatPhone(identifierOf(chat)) : '…';
   const phone = chat ? identifierOf(chat) : '';
+  const aiChats = useAgentChats();
   const lastInbound = sessions.data ? (sessions.data.find((x) => x.channel === channelId)?.last_seen ?? 0) : (chat?.last_seen ?? 0);
   const expired = !!chat && (!lastInbound || now - lastInbound > DAY);
   // Desktop chat panes have room to name the header actions (unless the contact is docked beside it).
@@ -497,6 +499,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
                   <Bot size={12} color={colors.success} />
                 </View>
               ) : null}
+              <AiChatBadge chat={aiChats.find(phone)} />
             </View>
             {chat ? <ContactChips hash={chat.custom_field_hash as Record<string, unknown> | undefined} tags={chat.tags} scroll /> : null}
           </Pressable>
@@ -574,6 +577,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
           ) : null}
         </View>
       )}
+      {phone ? <AiChatBar phone={phone} /> : null}
       {reactTarget ? (
         <ReactionBar
           current={myReaction(reactions.get(reactTarget.message_id))}

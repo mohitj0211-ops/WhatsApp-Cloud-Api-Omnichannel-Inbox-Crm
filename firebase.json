@@ -27,6 +27,30 @@
       {
         "source": "/whatsapp/channel/*",
         "destination": "/whatsapp/channel/[id].html"
+      },
+      {
+        "source": "/agents/*",
+        "destination": "/agents/[id].html"
+      },
+      {
+        "source": "/bots/*",
+        "destination": "/bots/[id].html"
+      },
+      {
+        "source": "/broadcast/*",
+        "destination": "/broadcast/[id].html"
+      },
+      {
+        "source": "/campaigns/old/*",
+        "destination": "/campaigns/old/[cid].html"
+      },
+      {
+        "source": "/verify/*",
+        "destination": "/verify/[token].html"
+      },
+      {
+        "source": "/reset-password/*",
+        "destination": "/reset-password/[token].html"
       }
     ],
     "headers": [

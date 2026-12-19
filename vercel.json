@@ -9,7 +9,13 @@
     { "source": "/board/:slug", "destination": "/board/[slug]" },
     { "source": "/campaigns/:id", "destination": "/campaigns/[id]" },
     { "source": "/channels/:id", "destination": "/channels/[id]" },
-    { "source": "/whatsapp/channel/:id", "destination": "/whatsapp/channel/[id]" }
+    { "source": "/whatsapp/channel/:id", "destination": "/whatsapp/channel/[id]" },
+    { "source": "/agents/:id", "destination": "/agents/[id]" },
+    { "source": "/bots/:id", "destination": "/bots/[id]" },
+    { "source": "/broadcast/:id", "destination": "/broadcast/[id]" },
+    { "source": "/campaigns/old/:cid", "destination": "/campaigns/old/[cid]" },
+    { "source": "/verify/:token", "destination": "/verify/[token]" },
+    { "source": "/reset-password/:token", "destination": "/reset-password/[token]" }
   ],
   "headers": [{ "source": "/_expo/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }]
 }

@@ -55,6 +55,8 @@ export type Guardrails = {
   hours?: BizHours | null;
   afterHours?: 'reply' | 'message';
   afterHoursText?: string;
+  /** A voice note the AI connection can't listen to: ask them to type (default), or pass the chat to the team. */
+  voiceNote?: '' | 'type' | 'handover';
 };
 export type AgentStats = { conversations: number; replies: number; handovers: number; tools: Record<string, number>; days: Record<string, { conversations: number; replies: number; handovers: number }> };
 export type KnowledgeItem = { id: string; kind: 'text' | 'faq' | 'url' | 'file' | 'csv'; title: string; source: string; chars: number; chunks: number; at: number };
@@ -89,7 +91,10 @@ export type Agent = {
   /** The business type chosen in guided setup, and the business name it found. */
   industry?: string;
   businessName?: string;
+  /** Set when the AI provider refused (wrong or expired key, no credit…). */
+  aiProblem?: AiProblem | null;
 };
+export type AiProblem = { reason: string; at: number; text: string };
 /** AI replies this agent gave (India time). */
 export type AgentUsage = { today: number; month: number };
 /** The number's monthly AI replies, shared by all agents and bot AI steps. limit 0 = no limit. */
@@ -105,11 +110,11 @@ export type ExamItem = {
   pass: boolean; critical: '' | 'invented' | 'false_claim' | 'injection' | 'discount'; reason: string; fix: string; tab: FixTab;
 };
 export type ExamResult = { at: number; hash: string; passed: boolean; score: number; total: number; critical: number; results: ExamItem[] };
-export type ExamStatus = { running: boolean; stage: '' | 'starting' | 'writing' | 'asking' | 'grading'; done: number; total: number; error: string; exam: ExamResult | null; current: boolean; canGoLive: boolean };
+export type ExamStatus = { running: boolean; stage: '' | 'starting' | 'writing' | 'asking' | 'grading'; done: number; total: number; error: string; interrupted?: boolean; exam: ExamResult | null; current: boolean; canGoLive: boolean };
 export type Industry = 'clinic' | 'coaching' | 'salon' | 'shop' | 'realestate' | 'restaurant' | 'services' | 'other';
 export type AgentSummary = Pick<Agent, 'id' | 'name' | 'role' | 'mode' | 'updatedAt' | 'stats'> & { knowledge: number; tools: ToolName[]; examPassed?: boolean; usage?: AgentUsage };
 export type TestAction = { tool: ToolName; args: Record<string, unknown>; wouldDo?: boolean; result?: string; error?: string };
-export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string };
+export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string; aiProblem?: string };
 export type AgentTurn = { at: number; in: string; out: string; actions: TestAction[]; knowledge: string[]; note?: string; /** The owner's correction of this reply. */ corrected?: { at: number; answer: string; rule?: 'always' | 'never'; ruleText?: string } };
 export type AgentRun = { id: string; agent: string; n: string; name: string; at: number; last: number; status: 'active' | 'handed_over' | 'to_bot' | 'to_agent' | 'finished' | 'ended' | 'stopped'; why: string; note?: string; turns: AgentTurn[] };
 
@@ -148,7 +153,7 @@ const call = async <T>(path: string, body?: unknown, timeoutMs = 45_000): Promis
   let json = true;
   const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string; code?: string };
   noteServiceResult(path, { status: res.status, json });
-  if (!res.ok) throw new AgentError(data.code === 'no_ai' && data.error ? data.error : connectorError(res.status, data.error, ERRORS, 'bots'), data.code);
+  if (!res.ok) throw new AgentError((data.code === 'no_ai' || data.code === 'ai_problem') && data.error ? data.error : connectorError(res.status, data.error, ERRORS, 'bots'), data.code);
   return data as T;
 };
 const base = (c: string) => `/legacy/channels/${c}/agents`;
@@ -160,6 +165,7 @@ export const agentKeys = {
   runs: (c: string | null, id: string) => ['agents', c, id, 'runs'] as const,
   readiness: (c: string | null, id: string) => ['agents', c, id, 'readiness'] as const,
   exam: (c: string | null, id: string) => ['agents', c, id, 'exam'] as const,
+  chats: (c: string | null) => ['agents', c, 'chats'] as const,
 };
 
 /** Guided setup: the AI writes the whole agent (switched off) from the owner's description. */
@@ -168,7 +174,16 @@ export const getReadiness = (c: string, id: string) => call<Readiness>(`${base(c
 export const setTodo = (c: string, id: string, todoId: string, done: boolean) => call<{ todo: TodoItem[]; readiness: Readiness }>(`${base(c)}/${id}/todo/${todoId}`, { done });
 export const startExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`, {});
 export const getExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`);
-export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[]; budget?: AiBudget }>(base(c));
+export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[]; budget?: AiBudget; aiProblem?: AiProblem | null }>(base(c));
+
+/** Inbox: chats an AI agent is answering ('ai') or that your team took from one ('team'), by phone number. */
+export type AgentChat = { state: 'ai' | 'team'; agent: string; name: string };
+export const agentChats = (c: string) => call<{ chats: Record<string, AgentChat> }>(`${base(c)}/chats`, undefined, 20_000);
+const digitsOnly = (n: string) => String(n || '').replace(/\D/g, '');
+/** Your team takes the chat: the agent stops answering it. */
+export const takeOverChat = (c: string, n: string) => call<{ ok: boolean; chat: AgentChat | null }>(`${base(c)}/chats/${digitsOnly(n)}/takeover`, {});
+/** The agent answers this customer again from their next message. */
+export const giveBackChat = (c: string, n: string, agent?: string) => call<{ ok: boolean; chat: AgentChat | null }>(`${base(c)}/chats/${digitsOnly(n)}/giveback`, agent ? { agent } : {});
 export const setAiBudget = (c: string, limit: number) => call<AiBudget>(`${base(c)}/budget`, { limit });
 export const createAgent = (c: string, body: Partial<Agent>) => call<Agent>(base(c), body);
 export const getAgent = (c: string, id: string) => call<Agent>(`${base(c)}/${id}`);
