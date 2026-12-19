@@ -75,8 +75,14 @@ type Props = {
   onGoLive?: () => void;
   /** "Test my bot" (made-up customer chats). Hidden until provided. */
   onSelfTest?: () => void;
-  /** Plain status shown at the top of the panel: Draft · Testing · Live · Changes not live yet · Needs attention · Off. */
-  status?: string;
+  /** Off · Test · Live, shown at the top of the panel (same words as the builder). */
+  status?: 'Off' | 'Test' | 'Live';
+  /** Extra note next to it: "Changes not live yet" or "Needs attention". */
+  statusNote?: string;
+  /** The bot answers every customer now. Test mode would stop that, so the chat offers "Publish changes" instead. */
+  isLive?: boolean;
+  /** Publishes the draft and keeps the bot as it is (Live stays Live), using the builder's own checks. */
+  onPublish?: () => void;
 };
 
 export function BuildChat(p: Props) {
@@ -199,7 +205,7 @@ export function BuildChat(p: Props) {
     catch (e) {
       const g = errText(e);
       if (g.code === 'need_number') add({ id: mid(), from: 'ai', kind: 'need_number' });
-      else add({ id: mid(), from: 'ai', kind: 'text', text: g.message, tone: 'danger' });
+      else add({ id: mid(), from: 'ai', kind: 'text', text: g.message, ...(g.code === 'cancelled' ? {} : { tone: 'danger' as const }) });
     } finally { setBusy(null); }
   };
 
@@ -225,7 +231,8 @@ export function BuildChat(p: Props) {
   const actions = editing ? (
     <View style={[styles.wrap, { opacity: busy ? 0.6 : 1 }]}>
       {p.onTry ? pill('▶ Try it', p.onTry, true) : null}
-      {p.onPublishTest ? pill('Publish in Test mode', () => void publishTest(), true) : null}
+      {p.isLive && p.onPublish ? pill('Publish changes', p.onPublish, true) : null}
+      {p.onPublishTest ? pill(p.isLive ? 'Try it on my number first' : 'Publish in Test mode', () => void publishTest(), !p.isLive) : null}
       {p.onSelfTest ? pill('Test my bot', p.onSelfTest) : null}
       {pill('Explain my bot', () => void explain())}
     </View>
@@ -265,12 +272,25 @@ export function BuildChat(p: Props) {
       {m.cannot.length ? <CannotList items={m.cannot} /> : null}
       {editing && p.onPublishTest ? (
         <View style={[styles.card, { borderColor: colors.warning + '66', backgroundColor: colors.warning + '12' }]}>
-          <Text variant="caption" weight="700">Not tested yet.</Text>
-          <Text variant="micro" tone="muted">Try it in the preview, or switch on Test mode so only your number gets answers.</Text>
-          <View style={styles.wrap}>
-            {p.onTry ? pill('▶ Try it', p.onTry) : null}
-            {pill('Test on my number', () => void publishTest(), true)}
-          </View>
+          {p.isLive ? (
+            <>
+              <Text variant="caption" weight="700">Not live yet.</Text>
+              <Text variant="micro" tone="muted">Customers still get the last published version. Try it in the preview, then publish the changes.</Text>
+              <View style={styles.wrap}>
+                {p.onTry ? pill('▶ Try it', p.onTry) : null}
+                {p.onPublish ? pill('Publish changes', p.onPublish, true) : null}
+              </View>
+            </>
+          ) : (
+            <>
+              <Text variant="caption" weight="700">Not tested yet.</Text>
+              <Text variant="micro" tone="muted">Try it in the preview, or switch on Test mode so only your number gets answers.</Text>
+              <View style={styles.wrap}>
+                {p.onTry ? pill('▶ Try it', p.onTry) : null}
+                {pill('Test on my number', () => void publishTest(), true)}
+              </View>
+            </>
+          )}
         </View>
       ) : null}
     </>
@@ -493,6 +513,11 @@ export function BuildChatPanel({ open, onClose, ...p }: Props & { open: boolean;
           <View style={styles.row}>
             <Sparkles size={18} color={colors.primary} />
             <Text variant="h3" style={{ flex: 1 }}>Build with AI</Text>
+            {p.statusNote ? (
+              <View style={[styles.statusPill, { backgroundColor: (STATUS_TONE[p.statusNote] ?? colors.textMuted) + '22' }]}>
+                <Text variant="micro" weight="700" style={{ color: STATUS_TONE[p.statusNote] ?? colors.textMuted }}>{p.statusNote}</Text>
+              </View>
+            ) : null}
             {p.status ? (
               <View style={[styles.statusPill, { backgroundColor: (STATUS_TONE[p.status] ?? colors.textMuted) + '22' }]}>
                 <Text variant="micro" weight="700" style={{ color: STATUS_TONE[p.status] ?? colors.textMuted }}>{p.status}</Text>
@@ -507,7 +532,7 @@ export function BuildChatPanel({ open, onClose, ...p }: Props & { open: boolean;
   );
 }
 
-const STATUS_TONE: Record<string, string> = { Draft: '#64748B', Off: '#64748B', Testing: '#B7791F', Live: '#16A34A', 'Changes not live yet': '#B7791F', 'Needs attention': '#DC2626' };
+const STATUS_TONE: Record<string, string> = { Off: '#64748B', Test: '#B7791F', Live: '#16A34A', 'Changes not live yet': '#B7791F', 'Needs attention': '#DC2626' };
 
 /** The top-bar button that opens the chat inside a bot. */
 export function AskAiButton({ onPress }: { onPress: () => void }) {

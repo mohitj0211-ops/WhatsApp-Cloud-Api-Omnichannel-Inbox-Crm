@@ -116,3 +116,18 @@ it('in a bot: a message changes it with What changed + Undo; mockExplain; templa
   expect(pub).toHaveBeenLastCalledWith('919876543210');
   screen.getByText('Go live');
 });
+
+it('a Live bot: offers Publish changes (stays Live) and never says Test on my number', async () => {
+  mockGen.mockResolvedValueOnce(result({ changes: { summary: 'x', added: [], removed: [], changed: [{ id: 'hi', label: 'Welcome' }] } }));
+  const publish = jest.fn(), pub = jest.fn();
+  await render(<BuildChat channelId="c1" botId="b2" flow={flow} onApply={jest.fn()} onPublishTest={pub} onPublish={publish} isLive status="Live" />);
+  screen.getByText('Try it on my number first');
+  expect(screen.queryByText('Publish in Test mode')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Shorter welcome');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Not live yet.');
+  expect(screen.queryByText('Test on my number')).toBeNull();
+  await fireEvent.press(screen.getAllByText('Publish changes')[0]);
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(pub).not.toHaveBeenCalled();
+});

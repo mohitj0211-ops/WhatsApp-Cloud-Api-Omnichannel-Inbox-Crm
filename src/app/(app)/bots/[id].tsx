@@ -401,6 +401,10 @@ export default function BotStudio() {
       nums = [...new Set([...nums, n])].slice(0, 10);
     }
     if (!nums.length) throw new GenError('need_number', 'Add your number first.');
+    if (bot.enabled && bot.mode === 'live') {
+      const ok = await confirmAction({ title: 'Stop answering customers?', message: 'This bot is Live. Switching it to Test mode means only your test numbers get answers, and customers get no reply from this bot until you switch it back to Live. To keep it Live, use Publish changes instead.', confirmText: 'Switch to Test', cancelText: 'Keep it Live', destructive: true });
+      if (!ok) throw new GenError('cancelled', 'Kept it Live. Nothing changed. Use Publish changes to put your edits live.');
+    }
     const found = checkFlow(flow, triggers, crmFieldSlugs).filter((i) => i.level === 'error');
     if (found.length) { setIssues(found); throw new GenError('issues', `Fix these first: ${found.slice(0, 3).map((i) => i.text).join(' · ')}${found.length > 3 ? ` (and ${found.length - 3} more)` : ''}. Tell me and I can fix them.`); }
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -656,7 +660,10 @@ export default function BotStudio() {
           onPublishTest={publishTest}
           onGoLive={() => { setChatOpen(false); void setStatus('live'); }}
           onSelfTest={() => { setChatOpen(false); openSelfTest(); }}
-          status={liveErrors ? 'Needs attention' : !bot?.publishedAt && !bot?.published ? 'Draft' : bot?.hasChanges ? 'Changes not live yet' : !bot?.enabled ? 'Off' : bot.mode === 'live' ? 'Live' : 'Testing'}
+          status={!bot?.enabled ? 'Off' : bot.mode === 'live' ? 'Live' : 'Test'}
+          statusNote={liveErrors ? 'Needs attention' : (bot?.publishedAt || bot?.published) && bot?.hasChanges ? 'Changes not live yet' : undefined}
+          isLive={!!bot?.enabled && bot.mode === 'live'}
+          onPublish={() => { setChatOpen(false); publish(); }}
         />
       ) : null}
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
