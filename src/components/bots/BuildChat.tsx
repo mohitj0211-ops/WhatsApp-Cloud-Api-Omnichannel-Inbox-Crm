@@ -288,7 +288,7 @@ export function BuildChat(p: Props) {
           {m.remindersOn === 'done' ? (
             <>
               <Text variant="caption" tone="success" weight="700">{`✓ Reminders on: ${[m.reminders.h24 ? '1 day before' : '', m.reminders.h2 ? '2 hours before' : ''].filter(Boolean).join(' and ')}`}</Text>
-              <Text variant="micro" tone="muted">Customers who haven't written in the last 24 hours need an approved template. Pick one in Bookings → Reminders.</Text>
+              <Text variant="micro" tone="muted">Customers who haven’t written in the last 24 hours need an approved template. Pick one in Bookings → Reminders.</Text>
             </>
           ) : (
             <>
