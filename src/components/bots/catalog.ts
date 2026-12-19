@@ -153,10 +153,6 @@ export const ACTION_GROUPS: ActionGroup[] = [
     title: 'Logic & flow',
     items: [
       { key: 'condition', label: 'Condition', hint: 'Go different ways by what you know', Icon: GitBranch, color: T, make: (f) => newStep('condition', f) },
-      {
-        key: 'hours', label: 'Working hours', hint: 'Open (Mon–Sat 10–7) or closed', Icon: Clock, color: T,
-        make: (f) => ({ ...(newStep('condition', f) as object), name: 'Working hours', groups: [{ id: uid('g'), match: 'all', conds: [{ field: 'time.hour', op: 'between', value: '10-19' }, { field: 'time.weekday', op: 'is_not', value: 'sun' }], next: null }], otherwise: null } as Step),
-      },
       { key: 'router', label: 'Router (several paths)', hint: 'A different path for each value, e.g. each intent', Icon: GitFork, color: T, make: (f) => ({ ...(newStep('condition', f) as object), name: 'Router', groups: [rule(), rule()], otherwise: null } as Step) },
       { key: 'filter', label: 'Only continue if…', hint: 'Stops here unless a rule is true', Icon: GitBranch, color: T, make: (f) => ({ ...(newStep('condition', f) as object), name: 'Only continue if', groups: [rule()], otherwise: null } as Step) },
       { key: 'stay', label: 'Stay in this bot', hint: 'Other bots’ keywords can’t pull them away for a while', Icon: Hand, color: T, make: (f) => act(f, { kind: 'stay', minutes: 30 }, 'Stay in this bot') },
@@ -177,13 +173,13 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     title: 'Contact',
     items: [
-      { key: 'set_field', label: 'Save a field', hint: 'Store a value on the contact', Icon: Save, color: O, make: (f) => act(f, { kind: 'set_field', key: '', value: '' }, 'Save field') },
-      { key: 'crm_field_add', label: 'Save to CRM field', hint: 'Fill or create a CRM contact field', Icon: Database, color: O, make: (f) => act(f, { kind: 'crm_field', key: '', value: '' }, 'CRM field') },
+      { key: 'set_field', label: 'Remember for this chat', hint: 'Keep a value for later steps (not shown in Contacts)', Icon: Save, color: O, make: (f) => act(f, { kind: 'set_field', key: '', value: '' }, 'Save field') },
+      { key: 'crm_field_add', label: 'Save to contact', hint: 'Save a detail on the contact, shown in Contacts', Icon: Database, color: O, make: (f) => act(f, { kind: 'crm_field', key: '', value: '' }, 'CRM field') },
       { key: 'clear_field', label: 'Clear a field', hint: 'Empty a saved value', Icon: Trash2, color: O, make: (f) => act(f, { kind: 'clear_field', key: '' }, 'Clear field') },
       { key: 'pause', label: 'Pause automation', hint: 'Stop all bots for this contact for a while', Icon: CircleSlash, color: O, make: (f) => act(f, { kind: 'human', hours: 24 }, 'Pause automation') },
       { key: 'human', label: 'Talk to a human', hint: 'Bot goes quiet, your team replies', Icon: Hand, color: O, make: (f) => act(f, { kind: 'human', hours: 12 }, 'Hand over') },
       { key: 'tag', label: 'Add / remove tag', hint: 'Tag the contact in the CRM', Icon: Tag, color: O, make: (f) => act(f, { kind: 'tag', op: 'add', tags: [] }, 'Tag') },
-      { key: 'assign', label: 'Assign to agent', hint: 'Give the chat to a teammate', Icon: Headphones, color: O, make: (f) => act(f, { kind: 'assign', member: '' }, 'Assign') },
+      { key: 'assign', label: 'Assign to teammate', hint: 'Give the chat to a teammate', Icon: Headphones, color: O, make: (f) => act(f, { kind: 'assign', member: '' }, 'Assign') },
       { key: 'close', label: 'Close the chat', hint: 'Mark the conversation done', Icon: CircleSlash, color: O, make: (f) => act(f, { kind: 'close' }, 'Close chat') },
       { key: 'optout', label: 'Opt out', hint: 'Stop broadcasts to this contact', Icon: LogOut, color: O, make: (f) => act(f, { kind: 'optout' }, 'Opt out') },
       { key: 'board', label: 'Move on the board', hint: 'Move the lead to a board column', Icon: Columns3, color: O, make: (f) => act(f, { kind: 'board', field: '', column: '' }, 'Move on board') },

@@ -29,16 +29,16 @@ const APPS: Record<string, Omit<Tile, 'items' | 'id'>> = {
   webhook: { name: 'Other apps', sub: 'Send or receive data with any app', color: '#0891B2', Icon: Webhook },
 };
 const GROUP_LOOK: Record<string, Omit<Tile, 'items' | 'id'>> = {
-  Messages: { name: 'WhatsApp messages', sub: 'Texts, media, buttons, lists', color: '#059669', brand: 'whatsapp', Icon: MessageCircle },
-  Ask: { name: 'Ask the customer', sub: 'Collect answers', color: '#7C3AED', Icon: Blocks },
+  Messages: { name: 'Messages', sub: 'Texts, media, buttons, lists', color: '#059669', brand: 'whatsapp', Icon: MessageCircle },
+  Ask: { name: 'Ask', sub: 'Collect answers', color: '#7C3AED', Icon: Blocks },
   'Ads & broadcasts': { name: 'Broadcasts', sub: 'Template buttons and delivery', color: '#0050C8', Icon: Radio },
   'Logic & flow': { name: 'Logic & flow', sub: 'Conditions, waits, splits', color: '#0D9488', Icon: Workflow },
-  'Contact & chat': { name: 'Contact & chat', sub: 'Tags, fields, assignment', color: '#D97706', Icon: Tag },
-  Contact: { name: 'Contact & chat', sub: 'Tags, fields, assignment', color: '#D97706', Icon: Tag },
-  'Schedule & calls': { name: 'Schedule & calls', sub: 'Dates, SLA, calls', color: '#0D9488', Icon: Clock },
+  'Contact & chat': { name: 'Contact', sub: 'Tags, fields, assignment', color: '#D97706', Icon: Tag },
+  Contact: { name: 'Contact', sub: 'Tags, fields, assignment', color: '#D97706', Icon: Tag },
+  'Schedule & calls': { name: 'Schedules', sub: 'Dates, SLA, calls', color: '#0D9488', Icon: Clock },
   'AI & team': { name: 'Team', sub: 'Alerts to your team', color: '#475569', Icon: Blocks },
-  'Apps & data': { name: 'Other apps', sub: 'Orders and payments', color: '#DB2777', Icon: Blocks },
-  'Data & apps': { name: 'Other apps', sub: 'Orders and payments', color: '#DB2777', Icon: Blocks },
+  'Apps & data': { name: 'Orders', sub: 'Store orders and payments', color: '#DB2777', Icon: Blocks },
+  'Data & apps': { name: 'Email & lists', sub: 'Emails, coupons and lists', color: '#DB2777', Icon: Blocks },
 };
 
 export function tilesOf(groups: { title: string; items: Item[] }[]): Tile[] {
@@ -114,7 +114,7 @@ export function AppPicker({ kind, onPick, hint, hotkey, autoFocus }: { kind: 'tr
               {tiles.map((t) => (
                 <Pressable key={t.id} onPress={() => setOpen(t.id)} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                   {t.brand ? <View style={{ marginBottom: 2 }}><BrandLogo brand={t.brand} size={40} /></View> : <View style={[styles.tileIcon, { backgroundColor: t.color + '1A' }]}><t.Icon size={20} color={t.color} /></View>}
-                  <Text variant="caption" weight="700" numberOfLines={1} style={{ textAlign: 'center' }}>{t.name}</Text>
+                  <Text variant="caption" weight="700" numberOfLines={2} style={{ textAlign: 'center' }}>{t.name}</Text>
                   <Text variant="micro" tone="muted" numberOfLines={2} style={{ textAlign: 'center' }}>{t.sub}</Text>
                   <View style={styles.meta}>
                     <Text variant="micro" tone="faint">{t.items.length} {kind === 'triggers' ? (t.items.length === 1 ? 'trigger' : 'triggers') : t.items.length === 1 ? 'step' : 'steps'}</Text>

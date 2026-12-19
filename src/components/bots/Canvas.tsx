@@ -11,7 +11,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
 import { STEP_META, choiceList, fmtMinutes, layout, outputsOf, reachable, uid, type Out } from '@/lib/botFlow';
-import { actionStepTitle, actionSummary, isAutoActionName, triggerTargets } from '@/lib/botFlow';
+import { actionStepTitle, actionSummary, isAutoActionName, plainField, triggerTargets } from '@/lib/botFlow';
 import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } from '@/services/bots';
 import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -519,8 +519,8 @@ function StepCard({
               />
             </View>
             <Text variant="micro" tone="muted">
-              {step.kind === 'collect' ? `Collects ${(step.fields ?? []).map((f) => f.label || f.key).filter(Boolean).join(', ') || 'details'}` : `Waits for ${step.kind === 'choice' ? 'a choice' : `a ${step.kind}`}`}
-              {step.saveTo ? ` · saves to {{${step.saveTo}}}` : ''}
+              {step.kind === 'collect' ? `Collects ${(step.fields ?? []).map((f) => f.label || f.key).filter(Boolean).join(', ') || 'details'}` : `Waits for ${({ choice: 'a choice', text: 'a typed answer', number: 'a number', email: 'an email', phone: 'a phone number', date: 'a date', location: 'their location', media: 'a photo or file', address: 'an address', regex: 'a matching answer' } as Record<string, string>)[step.kind ?? 'text'] ?? 'an answer'}`}
+              {step.saveTo ? ` · saves as “${plainField(step.saveTo)}”` : ''}
             </Text>
           </>
         ) : null}
@@ -536,7 +536,7 @@ function StepCard({
             ))
           : null}
         {step.type === 'delay' ? <Text variant="bodyStrong">{step.untilOpen ? 'Wait until we are open' : step.until ? (step.until.field ? `Wait until the date in ${step.until.field || 'a field'}` : `Wait until ${step.until.date || 'a date'}`) : `Wait ${fmtMinutes(step.minutes)}`}</Text> : null}
-        {step.type === 'foreach' ? <Text variant="caption">{step.list ? `Repeats for each item in {{${step.list.replace(/[{}]/g, '')}}} (up to ${step.max ?? 20})` : 'Choose the list in the panel'}</Text> : null}
+        {step.type === 'foreach' ? <Text variant="caption">{step.list ? `Repeats for each item in “${plainField(step.list)}” (up to ${step.max ?? 20})` : 'Choose the list in the panel'}</Text> : null}
         {step.type === 'goto' ? <Text variant="caption" tone="muted">{step.target ? `Jumps to “${flow.steps[step.target]?.name ?? 'step'}”` : 'Choose where to jump in the panel'}</Text> : null}
 
         <View style={{ gap: 6, marginTop: 2 }} onLayout={(e) => { outsY.current = e.nativeEvent.layout.y; emit(); }}>

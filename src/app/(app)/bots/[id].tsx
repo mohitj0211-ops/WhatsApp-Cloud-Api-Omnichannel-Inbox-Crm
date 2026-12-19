@@ -44,7 +44,7 @@ export default function BotStudio() {
   const qc = useQueryClient();
   const crmFields = useFields();
   const crmFieldSlugs = crmFields.data ? crmFields.data.flatMap((f) => [f.slug, f.name].filter(Boolean) as string[]) : undefined;
-  const q = useQuery({ queryKey: botKeys.one(channelId, id), queryFn: () => getBot(channelId!, id), enabled: !!channelId && !!id, staleTime: Infinity });
+  const q = useQuery({ queryKey: botKeys.one(channelId, id), queryFn: () => getBot(channelId!, id), enabled: !!channelId && !!id, staleTime: 0, refetchOnWindowFocus: false });
   const list = qc.getQueryData<{ number: string }>(botKeys.list(channelId));
 
   const [bot, setBot] = useState<Bot | null>(null);
@@ -85,14 +85,15 @@ export default function BotStudio() {
   const loaded = useRef(false);
 
   useEffect(() => {
-    if (!q.data || loaded.current) return;
+    // Only the copy fetched now (not an older one kept in memory): no stale header, and edits start from the newest draft.
+    if (!q.data || loaded.current || !q.isFetchedAfterMount) return;
     loaded.current = true;
     baseRef.current = q.data.draftAt;
     setBot(q.data);
     setFlow(withTriggers(q.data.draft, q.data.triggers));
     setTestNumbers(q.data.testNumbers);
     setName(q.data.name);
-  }, [q.data]);
+  }, [q.data, q.isFetchedAfterMount]);
 
   const stats = useQuery({ queryKey: botKeys.stats(channelId, id), queryFn: () => botStats(channelId!, id), enabled: !!channelId && !!bot && (numbers || tab === 'settings'), refetchInterval: 15000 });
 

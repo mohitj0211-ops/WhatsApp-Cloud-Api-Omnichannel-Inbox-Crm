@@ -43,7 +43,7 @@ export default function BotUsageScreen() {
         {u ? (
           <>
             <View style={styles.wrap}>
-              {([['People who talked to a bot', u.total.runs], ['Messages the bots sent', u.total.sent], ['Conversations finished', u.total.finished], ['Goals reached', u.total.goals]] as const).map(([l, v]) => (
+              {([['Conversations started', u.total.runs], ['Messages the bots sent', u.total.sent], ['Conversations finished', u.total.finished], ['Goals reached', u.total.goals]] as const).map(([l, v]) => (
                 <View key={l} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                   <Text variant="h2" style={{ fontVariant: ['tabular-nums'] }}>{fmt(v)}</Text>
                   <Text variant="caption" tone="muted">{l}</Text>
@@ -60,7 +60,7 @@ export default function BotUsageScreen() {
                     </View>
                   ))}
                 </View>
-                <Text variant="micro" tone="muted">{`${daily[0][0]} to ${daily[daily.length - 1][0]}`}</Text>
+                <Text variant="micro" tone="muted">{(() => { const f = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }); const a0 = daily[0][0], b0 = daily[daily.length - 1][0]; return a0 === b0 ? `On ${f(a0)}` : `${f(a0)} to ${f(b0)}`; })()}</Text>
               </View>
             ) : null}
             <ScrollView horizontal>

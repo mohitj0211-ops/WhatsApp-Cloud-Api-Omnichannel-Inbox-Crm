@@ -89,7 +89,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
             <View key={v.v} style={[styles.ver, { borderColor: colors.border }]}>
               <History size={14} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
-                <Text variant="caption" weight="600">Version {v.v}{i === 0 ? ' · live' : ''}</Text>
+                <Text variant="caption" weight="600">Version {v.v}{i === 0 ? ' · published (the one that runs)' : ''}</Text>
                 <Text variant="micro" tone="muted">{new Date(v.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {v.steps} step{v.steps === 1 ? "" : "s"}</Text>
               </View>
               <Pill label="Restore to draft" onPress={() => onRevert(v.v)} />
@@ -111,9 +111,9 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
               <Text variant="micro" tone="faint" style={{ width: 64 }}>{new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
               <Text variant="micro" style={{ flex: 1 }} tone={/fail|error|stopped/.test(l.ev) ? 'danger' : 'default'}>
                 {l.n ? `…${l.n.slice(-4)} ` : ''}
-                {EV[l.ev] ?? l.ev}
+                {EV[l.ev] ?? l.ev.replace(/_/g, ' ')}
                 {l.step ? ` · ${stepName(l.step)}` : ''}
-                {l.x ? ` · “${l.x}”` : ''}
+                {l.x ? ` · ${plainX(l.x)}` : ''}
                 {l.v ? ` ${l.v}` : ''}
                 {l.err ? ` · ${l.err}` : ''}
               </Text>
@@ -144,7 +144,22 @@ const EV: Record<string, string> = {
   error: 'error',
   retry: 'retried',
   rerun: 're-ran',
+  send_retried: 'a message hit a hiccup and was sent again',
+  ai_fallback: "the AI didn't answer in time, so the customer got your hand-over message",
+  bot_generated: 'bot made from a description',
+  bot_edited_by_ai: 'bot changed with a prompt',
+  generate_failed: "couldn't make a bot from the description",
+  locked: 'locked', unlocked: 'unlocked', all_off: 'all bots paused', all_on: 'bots resumed',
+  copied_in: 'copied from another number', schedule: 'scheduled start', agent_returned: 'back from the AI agent',
 };
+/** A start's reason in plain words: “keyword: hi” → “typed “hi””, “from_bot: …” → “from another bot”. */
+const START_KIND: Record<string, string> = { keyword: 'typed', from_bot: 'from another bot', any: 'any message', default: 'nothing else matched', no_match: 'nothing else matched', new_contact: 'first message', first_daily: 'first message today', ctwa: 'came from an ad', template_button: 'tapped a broadcast button', media_received: 'sent a file', webhook: 'another app', order: 'store order', schedule: 'schedule', sla: 'no reply from the team', date_based: 'a date', tag_added: 'tag added', tag_removed: 'tag removed', field_changed: 'field changed', chat_closed: 'chat closed', chat_opened: 'chat reopened', agent_assigned: 'chat assigned', optout: 'sent STOP', incoming_call: 'WhatsApp call', missed_call: 'missed call', phone_received: 'sent a phone number', sheet_row: 'new sheet row', template_delivered: 'message delivered' };
+function plainX(x: string) {
+  const m = /^([a-z_]+): ([\s\S]*)$/.exec(x);
+  if (!m || !START_KIND[m[1]]) return `“${x}”`;
+  if (m[1] === 'from_bot') return START_KIND.from_bot;
+  return `${START_KIND[m[1]]}${m[2] && m[2] !== '(webhook)' && m[2] !== '(schedule)' ? ` “${m[2]}”` : ''}`;
+}
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();

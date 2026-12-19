@@ -444,7 +444,10 @@ const condPlaceholder = (c: Cond) =>
   : c.op === 'within_days' || c.op === 'ago_days' ? 'Number of days, e.g. 3'
   : DATE_OPS.includes(c.op) ? 'Date, e.g. 2026-12-25 or {{today}}'
   : c.field === 'time.hour' ? 'Hour 0–23, e.g. 18 for 6 pm' : 'Value';
+const COMMON_OPS: Cond['op'][] = ['is', 'is_not', 'contains', 'is_set', 'is_not_set'];
 function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { type: 'condition' }>; fields: string[]; onChange: (s: Step) => void }) {
+  // Five everyday checks first; the rest behind “More checks” (a chosen one always stays visible).
+  const [allOps, setAllOps] = useState(false);
   const { colors } = useTheme();
   const setG = (gid: string, f: (g: (typeof step.groups)[number]) => (typeof step.groups)[number]) => onChange({ ...step, groups: step.groups.map((g) => (g.id === gid ? f(g) : g)) });
   const PRESETS: [string, Cond[], 'all' | 'any'][] = [
@@ -488,7 +491,8 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
                   </>
                 ) : (
                   <View style={styles.wrap}>
-                    {OPS.filter((o) => (DATE_OPS.includes(o) ? c.field.startsWith('var:') || c.field === 'time.date' : true)).map((o) => <Pill key={o} on={c.op === o} label={opLabel(o)} onPress={() => setC({ op: o })} />)}
+                    {OPS.filter((o) => (DATE_OPS.includes(o) ? c.field.startsWith('var:') || c.field === 'time.date' : true)).filter((o) => allOps || COMMON_OPS.includes(o) || c.op === o).map((o) => <Pill key={o} on={c.op === o} label={opLabel(o)} onPress={() => setC({ op: o })} />)}
+                    <Pill label={allOps ? 'Fewer checks' : 'More checks…'} onPress={() => setAllOps((x) => !x)} />
                   </View>
                 )}
                 {c.field === 'business_hours' || NO_VALUE.includes(c.op) ? null : c.field === 'time.weekday' ? (
@@ -514,7 +518,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 
 // ---------- action ----------
 const ACTIONS: [ActionItem['kind'], string][] = [
-  ['set_field', 'Save a field'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to CRM field'],
+  ['set_field', 'Remember for this chat'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to contact'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['board', 'Move on the board'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
   ['human', 'Talk to a human'], ['webhook', 'Send to another app'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],

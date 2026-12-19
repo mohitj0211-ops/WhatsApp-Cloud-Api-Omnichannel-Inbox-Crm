@@ -812,31 +812,37 @@ export function withTriggers(flow: Flow, legacy?: Triggers): Flow {
 }
 
 /** One line describing an action, for cards and the preview. */
+const VAR_WORDS: Record<string, string> = { name: 'their name', first_name: 'their first name', number: 'their number', phone: 'their number', today: 'today’s date', tomorrow: 'tomorrow’s date', now: 'the time now', time: 'the time', weekday: 'the weekday', last_message: 'their last message', payment_link: 'the payment link', ticket: 'the ticket number' };
+/** A saved field's key in plain words: lead_status → “Lead status”. */
+export const plainField = (k?: string) => { const x = String(k ?? '').replace(/^var:/, '').replace(/[{}]/g, '').replace(/[_.]+/g, ' ').trim(); return x ? x[0].toUpperCase() + x.slice(1) : 'a field'; };
+/** Text with {{fields}} shown as plain words: “Hi {{lead_name}}” → “Hi [Lead name]”. */
+export const plainVars = (t?: string) => String(t ?? '').replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_m, k: string) => `[${VAR_WORDS[k] ?? plainField(k)}]`);
+
 export function actionSummary(a: ActionItem): string {
   switch (a.kind) {
-    case 'set_field': return `Set ${a.key || 'field'} = “${a.value}”`;
-    case 'clear_field': return `Clear ${a.key || 'field'}`;
+    case 'set_field': return a.key ? `Remember ${plainField(a.key)}: ${plainVars(a.value) || '(empty)'}` : 'Remember a detail (choose the field)';
+    case 'clear_field': return `Clear ${plainField(a.key)}`;
     case 'human': return `Hand over to a human (bot quiet ${a.hours ?? 12}h)`;
     case 'tag': return `${a.op === 'add' ? 'Add' : 'Remove'} tag${a.tags.length > 1 ? 's' : ''} ${a.tags.join(', ') || '(none yet)'}`;
-    case 'crm_field': return `CRM ${a.key || 'field'} = “${a.value}”`;
+    case 'crm_field': return a.key ? `Save on the contact: ${plainField(a.key)} = ${plainVars(a.value) || '(empty)'}` : 'Save on the contact (choose the field)';
     case 'assign': return `Assign to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Close the chat';
     case 'board': return a.column ? `Move to ${a.column}${a.boardLabel ? ` on ${a.boardLabel}` : ''}` : 'Move on the board';
     case 'start_bot': return `Start bot “${a.botName || 'choose one'}”`;
     case 'agent': return `Hand over to AI agent ${a.agentName || '…'}`;
     case 'email': return `Email ${a.to || '…'}: ${a.subject || ''}`;
-    case 'ticket': return `Ticket number ${a.prefix ?? ''}${'0'.repeat(Math.max(0, (a.pad ?? 4) - 1))}1… as {{${a.saveTo || 'ticket'}}}`;
-    case 'list_take': return `Give the next ${a.list || 'item'}${a.col ? ` where ${a.col} = ${a.value || '…'}` : ''}`;
-    case 'list_find': return `Look up ${a.col || '…'} = ${a.value || '…'} in ${a.list || 'a list'}`;
+    case 'ticket': return `Ticket number like ${a.prefix ?? ''}${'0'.repeat(Math.max(0, (a.pad ?? 4) - 1))}1`;
+    case 'list_take': return `Give the next ${a.list ? plainField(a.list).toLowerCase() : 'item'}${a.col ? ` where ${a.col} is ${plainVars(a.value) || '…'}` : ''}`;
+    case 'list_find': return `Look up ${a.col || '…'} “${plainVars(a.value) || '…'}” in ${a.list ? plainField(a.list).toLowerCase() : 'a list'}`;
     case 'list_add': return `Add a row to ${a.list || 'a list'}`;
-    case 'math': return `${({ add: 'Add', subtract: 'Subtract', multiply: 'Multiply', divide: 'Divide', set: 'Set' } as Record<string, string>)[a.op]} ${a.value} ${a.op === 'set' ? 'as' : a.op === 'add' ? 'to' : a.op === 'subtract' ? 'from' : 'on'} ${a.key || 'field'}`;
+    case 'math': return `${({ add: 'Add', subtract: 'Subtract', multiply: 'Multiply', divide: 'Divide', set: 'Set' } as Record<string, string>)[a.op]} ${plainVars(a.value)} ${a.op === 'set' ? 'as' : a.op === 'add' ? 'to' : a.op === 'subtract' ? 'from' : 'on'} ${plainField(a.key)}`;
     case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
     case 'optout': return 'Opt the contact out';
     case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} ${a.sheetTitle || 'Google Sheet'}${a.sheet ? ` · ${a.sheet}` : ''}`;
-    case 'format': return `Format → {{${a.saveTo || 'field'}}} (${a.op})`;
+    case 'format': return `Tidy up the text, save as ${plainField(a.saveTo)}`;
     case 'typing': return `Show “typing…” for ${a.seconds ?? 2}s`;
     case 'meta_event': return `Tell Meta: ${a.event}`;
-    case 'webhook': return `${a.method ?? 'POST'} ${a.url ? (() => { try { return new URL(a.url).host; } catch { return 'webhook'; } })() : 'webhook'}`;
+    case 'webhook': { const host = a.url ? (() => { try { return new URL(a.url).host; } catch { return ''; } })() : ''; return /pabbly/i.test(host) || (a as { provider?: string }).provider === 'pabbly' ? 'Sends to Pabbly' : /zapier/i.test(host) ? 'Sends to Zapier' : /make\.com|integromat/i.test(host) ? 'Sends to Make' : host ? `Sends to ${host}` : 'Send to another app (add its link)'; }
     default: return 'Action';
   }
 }

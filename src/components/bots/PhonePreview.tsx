@@ -9,8 +9,17 @@ import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { Text } from '@/components/ui';
 import { simAnswer, simRun, uid, type SimBubble, type SimState } from '@/lib/botFlow';
 import type { Flow } from '@/services/bots';
+import { TRIGGER_DEF } from './catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 
+/** The customer's first message in the preview: the keyword that starts this bot, or what starts it. */
+function opener(flow: Flow): string {
+  const ts = flow.triggers ?? [];
+  const t = ts.find((x) => x.next === flow.start) ?? ts[0];
+  if (!t) return 'Hi';
+  if (t.kind === 'keyword') return t.words?.find((w) => w.trim()) ?? 'Hi';
+  return `(Starts when: ${TRIGGER_DEF[t.kind]?.label ?? t.kind.replace(/_/g, ' ')})`;
+}
 const fresh = (): SimState => ({ step: null, wait: null, vars: { _name: 'Priya Sharma', _number: '919876543210' }, ended: true });
 
 export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: string; onStep?: (id: string | null) => void }) {
@@ -18,7 +27,7 @@ export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: s
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [first] = useState(() => simRun(flow, fresh(), flow.start));
   const [st, setSt] = useState<SimState>(first.st);
-  const [chat, setChat] = useState<SimBubble[]>(() => [{ id: 'hello', from: 'me', text: 'Hi' }, ...first.out]);
+  const [chat, setChat] = useState<SimBubble[]>(() => [{ id: 'hello', from: 'me', text: opener(flow) }, ...first.out]);
   const [text, setText] = useState('');
   const [openList, setOpenList] = useState<string | null>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -26,7 +35,7 @@ export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: s
   const restart = () => {
     const r = simRun(flow, fresh(), flow.start);
     setSt(r.st);
-    setChat([{ id: 'hello', from: 'me', text: 'Hi' }, ...r.out]);
+    setChat([{ id: 'hello', from: 'me', text: opener(flow) }, ...r.out]);
     onStep?.(r.st.step);
   };
 
