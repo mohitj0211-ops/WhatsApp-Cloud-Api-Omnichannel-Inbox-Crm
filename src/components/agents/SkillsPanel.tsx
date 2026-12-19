@@ -11,6 +11,8 @@ import { TOOL_INFO, type AgentSkills } from '@/services/agents';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Field, Lines, Pills, ToggleCard } from './parts';
+import { SheetPicker } from '@/components/bots/SheetPicker';
+import { HookLinkSetup } from '@/components/bots/PabblySimple';
 
 type Props = { channelId: string; skills: AgentSkills; onChange: (s: AgentSkills) => void };
 
@@ -115,16 +117,15 @@ export function SkillsPanel({ channelId, skills, onChange }: Props) {
         body={TOOL_INFO.add_to_sheet.body}
         on={!!sh.on}
         onChange={(on) => set('sheet', { ...sh, on })}
-        note={sh.on && google.data && !google.data.connected ? 'Google is not connected yet. Connect it in Bots → Connections.' : undefined}
+        note={sh.on && google.data && !google.data.connected ? 'Tap “Connect Google” below.' : sh.on && !sh.sheet ? 'Pick your sheet, or tap “Create a new sheet for me”.' : undefined}
       >
-        <Field label="Google Sheet link" value={sh.sheet ?? ''} onChange={(sheet) => set('sheet', { ...sh, sheet })} keyboard="url" placeholder="https://docs.google.com/spreadsheets/d/…" />
-        <Field label="Tab name (optional)" value={sh.tab ?? ''} onChange={(tab) => set('sheet', { ...sh, tab })} placeholder="Sheet1" />
+        <SheetPicker channelId={channelId} value={{ spreadsheetId: sh.sheet, sheetTitle: sh.sheetTitle, sheet: sh.tab }} onChange={(v) => set('sheet', { ...sh, sheet: v.spreadsheetId, sheetTitle: v.sheetTitle, tab: v.sheet })} columns={sh.columns ?? ['Name', 'Phone', 'Date']} newTitle={sh.newTitle} />
         <Lines label="Columns to fill" hint="The headings in your sheet. New ones are added if missing." items={sh.columns ?? []} onChange={(columns) => set('sheet', { ...sh, columns })} placeholder="Name" max={20} />
         <Field label="When to add a row" value={sh.when ?? ''} onChange={(when) => set('sheet', { ...sh, when })} placeholder="Once you have their name, city and preferred batch" />
       </ToggleCard>
 
       <ToggleCard title={TOOL_INFO.webhook.title} body={TOOL_INFO.webhook.body} on={!!wh.on} onChange={(on) => set('webhook', { ...wh, on })} note={wh.on && !/^https:\/\//.test(wh.url ?? '') ? 'Add an address that starts with https://' : undefined}>
-        <Field label="Address to send to" value={wh.url ?? ''} onChange={(url) => set('webhook', { ...wh, url })} keyboard="url" placeholder="https://connect.pabbly.com/workflow/…" />
+        <HookLinkSetup channelId={channelId} url={wh.url ?? ''} provider={wh.provider} fields={[...(crm.fields ?? []).map((f) => (typeof f === 'string' ? f : f.key)).filter(Boolean)]} onChange={(v) => set('webhook', { ...wh, ...v })} />
         <Field label="When to send" value={wh.when ?? ''} onChange={(when) => set('webhook', { ...wh, when })} placeholder="When they confirm a booking" />
       </ToggleCard>
 

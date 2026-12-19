@@ -1,12 +1,13 @@
-/** Plain-language Pabbly Connect setup, for the trigger (Pabbly → bot) and the action (bot → Pabbly). No JSON, no code. */
+/** Plain-language Pabbly Connect / Zapier / Make setup, for the trigger (Pabbly → bot) and the action (bot → Pabbly). No JSON, no code. */
 import * as Clipboard from 'expo-clipboard';
 import { Check, Copy } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
+import { HOOK_APPS, hookAppOf, hookLinkProblem, linkIn, sampleFor, type HookApp } from '@/lib/integrations';
 import { toast } from '@/lib/toast';
-import { hookLast, type ActionItem, type Trigger } from '@/services/bots';
+import { hookLast, testStep, type ActionItem, type Trigger } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BrandLogo } from './BrandLogo';
 import { Box, Hint, Pill, TextWithFields, useDataItems } from './StepEditor';
@@ -106,28 +107,60 @@ export function PabblyTrigger({ t, link, channelId, botId, onChange }: { t: Trig
   );
 }
 
-/** The bot sends the contact's details to a Pabbly workflow. */
-export function PabblyAction({ a, fields, onChange, testing, onTest, result }: { a: Extract<ActionItem, { kind: 'webhook' }>; fields: string[]; onChange: (a: ActionItem) => void; testing: boolean; onTest: () => void; result: { ok: boolean; status?: number; error?: string } | null }) {
+/** The bot sends the contact's details to a Pabbly / Zapier / Make workflow: open the app, copy its link, tap “Paste link”, done (a test goes out by itself). */
+export function PabblyAction({ a, fields, onChange, testing, onTest, result, app = 'pabbly' }: { a: Extract<ActionItem, { kind: 'webhook' }>; fields: string[]; onChange: (a: ActionItem) => void; testing: boolean; onTest: (a?: ActionItem) => void; result: { ok: boolean; status?: number; error?: string } | null; app?: HookApp }) {
   const { colors } = useTheme();
+  const info = HOOK_APPS[app];
   const send = a.send ?? {};
   const set = (p: Partial<NonNullable<typeof a.send>>) => onChange({ ...a, send: { ...send, ...p } });
   const extra = a.extra ?? [];
   const items = useDataItems();
   const [pick, setPick] = useState(false);
+  const [typed, setTyped] = useState(false);
   const addData = (field: string, label: string) => { onChange({ ...a, extra: [...extra, { k: slug(label) || field, v: `{{${field}}}` }] }); setPick(false); };
   const groups: { title: string; rows: typeof items }[] = [];
   for (const d of items) { if (['name', 'number'].includes(d.field)) continue; const title = d.group === 'contact' ? 'About the contact' : d.group === 'trigger' ? `From the trigger · ${d.source}` : `From step · ${d.source}`; const g = groups.find((x) => x.title === title); if (g) g.rows.push(d); else groups.push({ title, rows: [d] }); }
-  const okUrl = /^https:\/\/\S+/.test(a.url.trim());
+  const problem = hookLinkProblem(a.url, app);
+  const okUrl = /^https:\/\/\S+/.test(a.url.trim()) && !problem;
+  const applyLink = (raw: string) => {
+    const url = linkIn(raw) || raw.trim();
+    const next = { ...a, url, method: 'POST' as const, provider: hookAppOf(url) || app };
+    onChange(next);
+    if (/^https:\/\/\S+$/.test(url) && !hookLinkProblem(url, app)) onTest(next);
+  };
+  const paste = async () => {
+    try {
+      const txt = await Clipboard.getStringAsync();
+      if (!linkIn(txt)) { toast(`No link found. Copy the link in ${info.name} first, or type it below.`); setTyped(true); return; }
+      applyLink(txt);
+    } catch { setTyped(true); toast('Your browser blocked pasting. Paste the link in the box instead.'); }
+  };
   return (
     <View style={{ gap: 14 }}>
-      <Step n={1} title="In Pabbly, start a workflow with “Webhook by Pabbly”" done={okUrl}>
-        <Hint>Pabbly shows a “Webhook URL” (a web link). Copy it.</Hint>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{app === 'pabbly' ? <BrandLogo brand="pabbly" size={30} /> : null}<Text variant="caption" weight="700">{`Send the details to ${info.name}`}</Text></View>
+      <Step n={1} title={`Open ${info.name}`} done={okUrl}>
+        <Hint>{info.start}</Hint>
+        <Pressable onPress={() => void Linking.openURL(info.open)} style={[styles.btn, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">{`Open ${info.name}`}</Text></Pressable>
       </Step>
-      <Step n={2} title="Paste that link here" done={okUrl}>
-        <Box value={a.url} placeholder="Paste the Pabbly webhook link" onChangeText={(url) => onChange({ ...a, url: url.trim(), method: 'POST' })} />
-        {a.url && !okUrl ? <Text variant="micro" tone="danger">The link must start with https://</Text> : null}
+      <Step n={2} title="Copy its link" done={okUrl}>
+        <Hint>{info.where}</Hint>
       </Step>
-      <Step n={3} title="Choose what to send to Pabbly">
+      <Step n={3} title="Paste it here" done={okUrl}>
+        <Pressable onPress={() => void paste()} disabled={testing} style={[styles.big, { backgroundColor: colors.primary, opacity: testing ? 0.6 : 1 }]}>
+          <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? `Sending a test to ${info.name}…` : okUrl ? 'Paste a different link' : 'Paste link'}</Text>
+        </Pressable>
+        {typed || a.url ? <Box value={a.url} placeholder={`Or paste the ${info.name} link here`} onChangeText={(url) => onChange({ ...a, url: url.trim(), method: 'POST' })} /> : <Pressable onPress={() => setTyped(true)}><Text variant="micro" tone="muted">Type or paste it yourself</Text></Pressable>}
+        {problem ? <Text variant="micro" tone="danger">{problem}</Text> : null}
+        <Hint>{`We send a test with sample details straight away, so ${info.name} learns every field.`}</Hint>
+        {result ? (
+          <View style={[styles.row, { borderColor: (result.ok ? colors.success : colors.danger) + '55', backgroundColor: result.ok ? colors.successSoft : colors.dangerSoft, flexDirection: 'column', alignItems: 'flex-start' }]}>
+            <Text variant="caption" weight="700">{result.ok ? `✓ ${info.name} received it` : `${info.name} didn't get it`}</Text>
+            <Text variant="micro" tone="muted">{result.ok ? info.after : result.error || 'Check the link and try again.'}</Text>
+          </View>
+        ) : null}
+        {okUrl && !testing ? <Pressable onPress={() => onTest()}><Text variant="micro" tone="primary" weight="700">Send a test again</Text></Pressable> : null}
+      </Step>
+      <Step n={4} title={`What to send to ${info.name}`}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Pill on={send.phone !== false} label="Phone number" onPress={() => set({ phone: send.phone === false })} />
           <Pill on={send.name !== false} label="Name" onPress={() => set({ name: send.name === false })} />
@@ -136,7 +169,7 @@ export function PabblyAction({ a, fields, onChange, testing, onTest, result }: {
         {extra.map((x, i) => (
           <View key={i} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-              <Box value={x.k} placeholder="Name Pabbly will show, e.g. interest" onChangeText={(k) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, k } : y)) })} style={{ flex: 1 }} />
+              <Box value={x.k} placeholder={`Name ${info.name} will show, e.g. interest`} onChangeText={(k) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, k } : y)) })} style={{ flex: 1 }} />
               <Pressable onPress={() => onChange({ ...a, extra: extra.filter((_, j) => j !== i) })} hitSlop={6}><Text variant="micro" tone="danger" weight="700">Remove</Text></Pressable>
             </View>
             <TextWithFields value={x.v} placeholder="Value: pick with Insert data, or type text" fields={fields} onChange={(v) => onChange({ ...a, extra: extra.map((y, j) => (j === i ? { ...y, v } : y)) })} />
@@ -160,13 +193,6 @@ export function PabblyAction({ a, fields, onChange, testing, onTest, result }: {
           </View>
         ) : null}
       </Step>
-      <Step n={4} title="Send a test" done={!!result?.ok}>
-        <Pressable onPress={onTest} disabled={testing || !okUrl} style={[styles.big, { backgroundColor: colors.primary, opacity: testing || !okUrl ? 0.5 : 1 }]}>
-          <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Sending…' : 'Send a test to Pabbly'}</Text>
-        </Pressable>
-        <Hint>Pabbly receives sample details. Then in Pabbly press “Save” on the webhook step so it learns the fields, and add your next step there.</Hint>
-        {result ? <Text variant="caption" weight="700" style={{ color: result.ok ? colors.success : colors.danger }}>{result.ok ? 'Pabbly received it.' : result.error || 'Pabbly did not accept it. Check the link.'}</Text> : null}
-      </Step>
     </View>
   );
 }
@@ -176,3 +202,40 @@ const styles = StyleSheet.create({
   big: { paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, padding: 8 },
 });
+
+/** For an AI agent's “send details to another app”: pick the app, paste its link, a test goes out by itself. */
+export function HookLinkSetup({ channelId, url, provider, fields, onChange }: { channelId: string; url: string; provider?: HookApp; fields: string[]; onChange: (v: { url: string; provider?: HookApp }) => void }) {
+  const { colors } = useTheme();
+  const app: HookApp = provider ?? (hookAppOf(url) || 'pabbly');
+  const info = HOOK_APPS[app];
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ ok: boolean; error?: string } | null>(null);
+  const test = async (u: string) => {
+    setBusy(true); setRes(null);
+    try { const r = await testStep(channelId, { kind: 'webhook', provider: hookAppOf(u) || app, url: u, method: 'POST', send: { phone: true, name: true, all: true } }, sampleFor(fields)); setRes({ ok: r.ok, error: r.error }); }
+    catch (e) { setRes({ ok: false, error: e instanceof Error ? e.message : 'Could not send the test.' }); }
+    finally { setBusy(false); }
+  };
+  const applyRaw = (raw: string) => { const u = linkIn(raw) || raw.trim(); onChange({ url: u, provider: hookAppOf(u) || app }); if (/^https:\/\/\S+$/.test(u) && !hookLinkProblem(u, app)) void test(u); };
+  const paste = async () => {
+    try { const t = await Clipboard.getStringAsync(); if (linkIn(t)) applyRaw(t); else toast(`No link found. Copy the link in ${info.name} first, or type it below.`); }
+    catch { toast('Your browser blocked pasting. Paste the link in the box instead.'); }
+  };
+  const problem = hookLinkProblem(url, app);
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {(['pabbly', 'zapier', 'make'] as const).map((x) => <Pill key={x} on={x === app} label={HOOK_APPS[x].name} onPress={() => { setRes(null); onChange({ url, provider: x }); }} />)}
+      </View>
+      <Hint>{`1. ${info.start} 2. ${info.where} 3. Tap “Paste link”.`}</Hint>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+        <Pressable onPress={() => void Linking.openURL(info.open)} style={[styles.btn, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">{`Open ${info.name}`}</Text></Pressable>
+        <Pressable onPress={() => void paste()} disabled={busy} style={[styles.btn, { backgroundColor: colors.primary }]}><Text variant="micro" weight="700" style={{ color: '#fff' }}>{busy ? 'Sending a test…' : 'Paste link'}</Text></Pressable>
+        {url && !problem ? <Pressable onPress={() => void test(url)} disabled={busy} style={[styles.btn, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">Send a test</Text></Pressable> : null}
+      </View>
+      <Box value={url} placeholder={`Or paste the ${info.name} link here`} onChangeText={(u) => onChange({ url: u.trim(), provider: app })} />
+      {problem ? <Text variant="micro" tone="danger">{problem}</Text> : null}
+      {res ? <Text variant="caption" weight="700" style={{ color: res.ok ? colors.success : colors.danger }}>{res.ok ? `✓ ${info.name} received it. ${info.after}` : res.error || `${info.name} didn't get it. Check the link.`}</Text> : null}
+    </View>
+  );
+}

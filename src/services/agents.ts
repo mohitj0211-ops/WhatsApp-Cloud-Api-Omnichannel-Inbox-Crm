@@ -22,8 +22,8 @@ export type AgentSkills = {
   template?: { on?: boolean; items?: { name: string; lang?: string; when?: string; params?: string[] }[] };
   media?: { on?: boolean; items?: { title: string; url: string; kind: 'image' | 'video' | 'document'; caption?: string; when?: string }[] };
   payment?: { on?: boolean; maxAmount?: number };
-  sheet?: { on?: boolean; sheet?: string; tab?: string; columns?: string[]; when?: string };
-  webhook?: { on?: boolean; url?: string; when?: string };
+  sheet?: { on?: boolean; sheet?: string; tab?: string; columns?: string[]; when?: string; sheetTitle?: string; newTitle?: string };
+  webhook?: { on?: boolean; url?: string; when?: string; provider?: 'pabbly' | 'zapier' | 'make' };
   startBot?: { on?: boolean; bots?: { id: string; name: string; when?: string }[] };
   endChat?: { on?: boolean };
 };

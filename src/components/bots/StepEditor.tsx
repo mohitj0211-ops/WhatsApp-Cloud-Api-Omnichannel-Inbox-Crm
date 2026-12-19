@@ -2,7 +2,7 @@
 import { ConnectNotice } from './ConnectDrawer';
 import { PabblyAction } from './PabblySimple';
 import { ArrowDown, ArrowUp, Braces, ChevronDown, ChevronRight, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
@@ -21,6 +21,7 @@ import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
 import { SheetPicker } from './SheetPicker';
+import { HOOK_APPS, hookAppOf, matchColumns, sampleFor } from '@/lib/integrations';
 import { useQuery } from '@tanstack/react-query';
 import { createField, fieldLabel, USER_FIELD_TYPES, type UserFieldType } from '@/services/crm/fields';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -1096,21 +1097,30 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   const [cols, setCols] = useState<string[]>([]);
   const gq = useQuery({ queryKey: ['bots', 'google', channelId], queryFn: () => googleStatus(channelId!), enabled: a.kind === 'sheets' && !!channelId });
   const [info, setInfo] = useState<SheetInfo | null>(null);
+  // A picked sheet: our columns follow its row 1 ("Phone" → "Mobile Number"), so rows land under the right headings.
+  useEffect(() => {
+    if (a.kind !== 'sheets' || a.op === 'lookup' || !info?.columns.length) return;
+    const next = matchColumns(a.columns, info.columns);
+    if (next.some((c, i) => c.col !== a.columns[i]?.col)) { onChange({ ...a, columns: next }); toast('Matched the columns to your sheet'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info?.id, info?.tab]);
   const [wtest, setWtest] = useState<{ ok: boolean; status?: number; response?: string; raw?: string; saved?: Record<string, string> | null; error?: string } | null>(null);
-  const runWebhookTest = async () => {
-    if (!channelId || a.kind !== 'webhook') return;
+  const runWebhookTest = async (override?: ActionItem) => {
+    const act0 = override ?? a;
+    if (!channelId || act0.kind !== 'webhook') return;
+    const act = act0;
     setTesting(true);
     setWtest(null);
     try {
-      const res = await testStep(channelId, a);
+      const res = await testStep(channelId, act, sampleFor(fields));
       setWtest(res);
       // Keep the examples of already-saved values up to date with the real reply.
       if (res.ok && res.raw) {
         try {
           const rows = flattenJson(JSON.parse(res.raw));
-          const samples = { ...(a.samples ?? {}) };
-          for (const m of a.responseMap ?? []) { const hit = rows.find((r) => r.path === m.path); if (hit && m.field) samples[m.field] = hit.value.slice(0, 200); }
-          onChange({ ...a, samples });
+          const samples = { ...(act.samples ?? {}) };
+          for (const m of act.responseMap ?? []) { const hit = rows.find((r) => r.path === m.path); if (hit && m.field) samples[m.field] = hit.value.slice(0, 200); }
+          onChange({ ...act, samples });
         } catch { /* not JSON */ }
       }
     } catch (e) { setWtest({ ok: false, error: e instanceof Error ? e.message : 'Could not run the test.' }); }
@@ -1135,27 +1145,30 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
     setTesting(false);
   };
   const [more, setMore] = useState(a.kind === 'webhook' && (!!a.headers?.length || a.bodyMode === 'custom' || !!a.responseMap?.length));
-  const autoSimple = a.kind === 'webhook' && !a.provider && (!a.url || /pabbly\.com/i.test(a.url));
-  if (a.kind === 'webhook' && (a.provider === 'pabbly' || autoSimple)) {
+  const hookApp = a.kind === 'webhook' ? (a.provider && a.provider !== 'custom' ? a.provider : !a.provider ? (a.url ? hookAppOf(a.url) : 'pabbly') : '') : '';
+  if (a.kind === 'webhook' && hookApp) {
     return (
       <>
-        <PabblyAction a={a.provider ? a : { ...a, provider: 'pabbly', method: 'POST' }} fields={fields} onChange={onChange} testing={testing} onTest={() => void runWebhookTest()} result={wtest} />
-        <Pressable onPress={() => onChange({ ...a, provider: 'custom' })}><Text variant="micro" tone="muted">Use my own link instead of Pabbly</Text></Pressable>
+        <PabblyAction app={hookApp} a={a.provider ? a : { ...a, provider: hookApp, method: 'POST' }} fields={fields} onChange={onChange} testing={testing} onTest={(x) => void runWebhookTest(x)} result={wtest} />
+        <View style={styles.wrap}>
+          {(['pabbly', 'zapier', 'make'] as const).filter((x) => x !== hookApp).map((x) => <Pill key={x} label={`Use ${HOOK_APPS[x].name} instead`} onPress={() => { setWtest(null); onChange({ ...a, provider: x }); }} />)}
+          <Pill label="My own link (CRM, server)" onPress={() => { setWtest(null); onChange({ ...a, provider: 'custom' }); }} />
+        </View>
       </>
     );
   }
   if (a.kind === 'webhook') {
     return (
       <>
-        {!a.url || /pabbly\.com/i.test(a.url) ? <Pressable onPress={() => onChange({ ...a, provider: 'pabbly', method: 'POST' })} style={[styles.testBtn, { backgroundColor: colors.primary }]}><Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>Use the simple Pabbly setup</Text></Pressable> : null}
+        {!a.url || hookAppOf(a.url) ? <View style={styles.wrap}>{(['pabbly', 'zapier', 'make'] as const).map((x) => <Pill key={x} label={`Simple ${HOOK_APPS[x].name} setup`} onPress={() => onChange({ ...a, provider: x, method: 'POST' })} />)}</View> : null}
         <Box value={a.url} placeholder="https://… (Pabbly, Zapier, Make, your CRM or server)" onChangeText={(url) => onChange({ ...a, url })} />
         <Chips value={a.method ?? 'POST'} options={[['POST', 'POST'], ['GET', 'GET'], ['PUT', 'PUT']]} onChange={(m) => onChange({ ...a, method: m as 'POST' })} />
-        <Pressable onPress={runWebhookTest} disabled={testing || !a.url} style={[styles.testBtn, { opacity: testing || !a.url ? 0.5 : 1 }]}>
-          <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Testing…' : 'Test this step'}</Text>
+        <Pressable onPress={() => void runWebhookTest()} disabled={testing || !a.url} style={[styles.testBtn, { opacity: testing || !a.url ? 0.5 : 1 }]}>
+          <Text variant="caption" weight="700" style={{ color: '#fff' }}>{testing ? 'Sending…' : 'Send a test'}</Text>
         </Pressable>
         {wtest ? (
           <View style={[styles.dataBox, { borderColor: wtest.ok ? colors.success + '55' : colors.danger + '55', backgroundColor: wtest.ok ? colors.successSoft : colors.dangerSoft }]}>
-            <Text variant="caption" weight="700">{wtest.ok ? `It worked (status ${wtest.status})` : 'It did not work'}</Text>
+            <Text variant="caption" weight="700">{wtest.ok ? '✓ The other app received it' : 'The other app didn’t get it'}</Text>
             {wtest.error ? <Text variant="micro">{wtest.error}</Text> : null}
             {wtest.ok && wtest.raw && a.kind === 'webhook' ? (() => {
               let rows: { path: string; value: string }[] = [];
@@ -1231,7 +1244,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
         <Chips value={a.op} options={[['append', 'Add a row'], ['update', 'Update row (or add)'], ['lookup', 'Find a row']]} onChange={(op) => onChange({ ...a, op: op as 'append' })} />
         {google ? (
           <>
-            <SheetPicker channelId={channelId} value={{ spreadsheetId: a.spreadsheetId, sheetTitle: a.sheetTitle, sheet: a.sheet }} onChange={(v) => onChange({ ...a, mode: 'google', ...v })} onInfo={setInfo} />
+            <SheetPicker channelId={channelId} value={{ spreadsheetId: a.spreadsheetId, sheetTitle: a.sheetTitle, sheet: a.sheet }} onChange={(v) => onChange({ ...a, mode: 'google', ...v })} onInfo={setInfo} columns={a.op === 'lookup' ? [] : a.columns.map((c) => c.col)} newTitle={a.newTitle} />
             {info?.columns.length ? (
               <>
                 <Text variant="caption" tone="muted">Columns in this tab (tap to map):</Text>

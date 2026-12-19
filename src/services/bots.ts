@@ -71,7 +71,7 @@ export type ActionItem =
       headers?: { k: string; v: string }[];
       bodyMode?: 'all' | 'custom';
       /** Pabbly: the simple setup (flat body, no JSON). */
-      provider?: 'pabbly' | 'custom';
+      provider?: 'pabbly' | 'zapier' | 'make' | 'custom';
       send?: { phone?: boolean; name?: boolean; all?: boolean };
       extra?: { k: string; v: string }[];
       body?: string;
@@ -95,6 +95,8 @@ export type ActionItem =
       mode?: 'google' | 'script';
       spreadsheetId?: string;
       sheetTitle?: string;
+      /** Name for “Create a new sheet for me” (set when a bot is made from a description). */
+      newTitle?: string;
       samples?: Record<string, string>;
     }
   | { id: string; kind: 'format'; input: string; op: 'upper' | 'lower' | 'title' | 'trim' | 'first_word' | 'digits' | 'replace' | 'number' | 'date'; from?: string; to?: string; pattern?: string; addDays?: number; saveTo: string }
@@ -423,6 +425,7 @@ export const googleStatus = (c: string) => call<GoogleStatus>(`${base(c)}/google
 export const googleOauth = (c: string, code: string, redirectUri: string) => call<GoogleStatus>(`${base(c)}/google/oauth`, { code, redirectUri });
 export const googleDisconnect = (c: string) => call<GoogleStatus>(`${base(c)}/google/disconnect`, {});
 export const googleSheet = (c: string, url: string, tab?: string) => call<SheetInfo>(`${base(c)}/google/sheet`, { url, tab });
+export const googleCreateSheet = (c: string, title: string, columns: string[]) => call<SheetInfo & { url: string }>(`${base(c)}/google/create-sheet`, { title, columns });
 export const googleToken = (c: string) => call<{ token: string }>(`${base(c)}/google/token`).then((r) => r.token);
 
 export type AiSettings = { provider: '' | 'anthropic' | 'openai' | 'gemini'; model: string; hasKey: boolean; system: string; knowledge: string; fallback: string; maxPerDay: number; defaults: Record<string, string> };
@@ -430,7 +433,7 @@ export const aiGet = (c: string) => call<AiSettings>(`${base(c)}/botai`);
 export const aiSave = (c: string, body: Partial<Omit<AiSettings, 'hasKey' | 'defaults'>> & { key?: string; clearKey?: boolean }) => call<AiSettings>(`${base(c)}/botai`, body);
 export const aiTest = (c: string, question: string) => call<{ ok: boolean; reply: string }>(`${base(c)}/botai/test`, { question });
 
-export const testStep = (c: string, action: unknown, sample?: Record<string, string>, confirmWrite?: boolean) => call<{ ok: boolean; status?: number; response?: string; raw?: string; found?: boolean; saved?: Record<string, string> | null; error?: string }>(`${base(c)}/bots/test-step`, { action, sample, confirmWrite });
+export const testStep = (c: string, action: unknown, sample?: Record<string, string>, confirmWrite?: boolean) => call<{ ok: boolean; status?: number; response?: string; raw?: string; found?: boolean; saved?: Record<string, string> | null; error?: string; received?: boolean; app?: string }>(`${base(c)}/bots/test-step`, { action, sample, confirmWrite });
 
 
 // ---------- Meta catalogue, carousel templates, captured webhook events ----------
