@@ -72,9 +72,9 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
     setMenu(false);
     if (!r) return;
     const ok = await confirmAction({
-      title: from === 'failed' ? 'Re-run from the failed step?' : 'Re-run the whole conversation?',
-      message: `This sends real WhatsApp messages to ${r.name || `+${r.n}`} again, using the bot's current published version.`,
-      confirmText: 'Re-run',
+      title: from === 'failed' ? 'Send again from the failed step?' : 'Run the whole conversation again?',
+      message: `This will message +${r.n}${r.name ? ` (${r.name})` : ''} again on WhatsApp, for real, using the bot's current published version. Only do this if the customer is still waiting for an answer.`,
+      confirmText: `Yes, message +${r.n}`,
       cancelText: 'Cancel',
     });
     if (!ok) return;
@@ -104,13 +104,13 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
             <Text variant="h3" numberOfLines={1}>{r ? `${r.botName} · ${r.name || `+${r.n}`}` : 'Run'}</Text>
             {r ? (
               <>
-                <Pressable onPress={() => { void Clipboard.setStringAsync(r.id); toast('Run ID copied'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Text variant="micro" tone="muted">Run ID: {r.id}</Text>
-                  <Copy size={11} color={colors.textMuted} />
-                </Pressable>
                 <Text variant="micro" tone="muted">
                   Started {when(r.at)} · +{r.n} · {triggerText(r.trigger)} · {r.sent} message{r.sent === 1 ? '' : 's'} sent
                 </Text>
+                <Pressable onPress={() => { void Clipboard.setStringAsync(r.id); toast('Reference copied. Share it with support if you need help with this conversation.'); }} accessibilityRole="button" accessibilityLabel="Copy a reference for support" style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Copy size={11} color={colors.textFaint} />
+                  <Text variant="micro" tone="faint">Copy a reference for support</Text>
+                </Pressable>
               </>
             ) : null}
           </View>
@@ -122,10 +122,10 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
               <Text variant="micro" weight="700" style={{ color: tone(runStatusOf(r).tone) }}>{runStatusOf(r).label}</Text>
             </View>
             <View>
-              <Pressable disabled={busy || !q.data?.botExists} onPress={() => setMenu((m) => !m)} style={[styles.btn, { backgroundColor: colors.primary, opacity: busy || !q.data?.botExists ? 0.5 : 1 }]}>
-                <RotateCcw size={14} color={colors.onPrimary} />
-                <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Re-running…' : 'Re-run'}</Text>
-                <ChevronDown size={14} color={colors.onPrimary} />
+              <Pressable disabled={busy || !q.data?.botExists} onPress={() => setMenu((m) => !m)} accessibilityRole="button" accessibilityLabel="Run again for this customer" style={[styles.btn, { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, opacity: busy || !q.data?.botExists ? 0.5 : 1 }]}>
+                <RotateCcw size={14} color={colors.textMuted} />
+                <Text variant="caption" weight="700" tone="muted">{busy ? 'Sending…' : 'Run again…'}</Text>
+                <ChevronDown size={14} color={colors.textMuted} />
               </Pressable>
               {menu ? (
                 <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>

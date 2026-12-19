@@ -257,6 +257,8 @@ export type BotSummary = {
   steps: number;
   /** Automatic retries for temporary errors (0–5). */
   retry: number;
+  /** When the draft last changed (to spot two people editing at once). */
+  draftAt?: number;
 };
 export type Bot = BotSummary & { draft: Flow; published: Flow | null; versions: { v: number; at: number; steps: number }[] };
 export type BotStats = { started: number; finished: number; steps: Record<string, { reached: number; out: Record<string, number> }> };
@@ -277,6 +279,7 @@ const ERRORS: Record<string, string> = {
   bot_gone: 'This bot no longer exists or is not published.',
   window_closed: 'More than 24 hours have passed since this customer last wrote, so WhatsApp only allows a template now. It can be re-run after they message again.',
   step_gone: 'That step is no longer in the published bot.',
+  edit_conflict: 'Someone else changed this bot after you opened it. Reload to see their changes.',
 };
 
 const call = async <T>(path: string, body?: unknown): Promise<T> => {
@@ -297,7 +300,7 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
   let json = true;
   const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string };
   noteServiceResult(path, { status: res.status, json });
-  if (!res.ok) throw new Error(connectorError(res.status, data.error, ERRORS, 'bots'));
+  if (!res.ok) throw Object.assign(new Error(connectorError(res.status, data.error, ERRORS, 'bots')), { code: data.error ?? '' });
   return data as T;
 };
 
@@ -314,7 +317,8 @@ export const listBots = (c: string) => call<{ off: boolean; number: string; rows
 export const getBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}`).then((r) => r.bot);
 export const createBot = (c: string, b: { name: string; draft: Flow; triggers: Triggers; testNumbers: string[] }) =>
   call<{ bot: Bot }>(`${base(c)}/bots`, b).then((r) => r.bot);
-export const saveBot = (c: string, id: string, patch: Partial<{ name: string; draft: Flow; triggers: Triggers; testNumbers: string[]; retry: number; folder: string; labels: string[] }>) =>
+/** `base` = the draftAt the editor loaded: the server refuses a draft based on an older copy (code edit_conflict). */
+export const saveBot = (c: string, id: string, patch: Partial<{ name: string; draft: Flow; triggers: Triggers; testNumbers: string[]; retry: number; folder: string; labels: string[]; base: number; force: boolean }>) =>
   call<{ ok: true; bot: BotSummary }>(`${base(c)}/bots/${id}`, patch).then((r) => r.bot);
 export const publishBot = (c: string, id: string) => call<{ bot: Bot }>(`${base(c)}/bots/${id}/publish`, {}).then((r) => r.bot);
 export const enableBot = (c: string, id: string, enabled: boolean, mode?: 'test' | 'live') =>
@@ -478,9 +482,10 @@ export const getBotUsage = (c: string, days = 30) => call<BotUsage>(`${base(c)}/
 
 // ---------- make or change a bot from a plain-language description ----------
 export type GenChanges = { summary: string; added: { id: string; label: string }[]; removed: { id: string; label: string }[]; changed: { id: string; label: string }[] };
-export type GenResult = { bot: { name: string; draft: Flow }; summary: string; notes: string[]; warnings: string[]; repaired?: boolean; changes?: GenChanges };
+/** todo: what the owner still has to fill in or connect; cannot: what the description asked for that bots can't do yet. */
+export type GenResult = { bot: { name: string; draft: Flow }; summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[]; ready?: boolean; repaired?: boolean; changes?: GenChanges };
 /** Thrown by generateBot: `code` is no_ai (no AI key), too_many, ai_failed, ai_bad_answer… with a plain `message`. */
-export class GenError extends Error { constructor(public code: string, message: string) { super(message); } }
+export class GenError extends Error { cannot: string[] = []; constructor(public code: string, message: string) { super(message); } }
 export type GenContext = { templates?: { name: string; language?: string; preview?: string }[]; fields?: string[]; tags?: string[]; team?: { userId: string; name: string; email?: string }[] };
 export const generateBot = async (c: string, prompt: string, ctx: GenContext = {}, botId?: string): Promise<GenResult> => {
   if (!env.legacyUrl) throw new GenError('off', 'Bots are not available here.');
@@ -490,6 +495,6 @@ export const generateBot = async (c: string, prompt: string, ctx: GenContext = {
     body: JSON.stringify({ prompt, ...(botId ? { botId } : {}), ...ctx }),
   });
   const data = (await res.json().catch(() => ({}))) as GenResult & { error?: string; message?: string };
-  if (!res.ok) throw new GenError(data.error ?? 'failed', data.message || connectorError(res.status, data.error, ERRORS, 'bots'));
+  if (!res.ok) throw Object.assign(new GenError(data.error ?? 'failed', data.message || connectorError(res.status, data.error, ERRORS, 'bots')), { cannot: data.cannot ?? [] });
   return data;
 };

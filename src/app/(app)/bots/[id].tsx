@@ -21,7 +21,7 @@ import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
 import { ChangeWithPrompt, GenNotesBanner, takeGenNotes } from '@/components/bots/PromptBot';
 import { StepPicker } from '@/components/bots/StepPicker';
-import { Text } from '@/components/ui';
+import { Button, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
 import { STEP_META, actionStepTitle, actionSummary, checkFlow, isAutoActionName, entryPoints, outputsOf, setOut, setTriggerOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
 import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef, type TriggerDef } from '@/components/bots/catalog';
@@ -62,7 +62,12 @@ export default function BotStudio() {
   const [numbers, setNumbers] = useState(false);
   const [menu, setMenu] = useState<Menu>(null);
   const [issues, setIssues] = useState<Issue[] | null>(null);
-  const [save, setSave] = useState<'saved' | 'saving' | 'error'>('saved');
+  // 'idle' until the first real edit: opening a bot never saves anything.
+  const [save, setSave] = useState<'idle' | 'saved' | 'saving' | 'error' | 'conflict'>('idle');
+  /** The draft version this editor is based on; the server refuses saves from an older copy. */
+  const baseRef = useRef<number | undefined>(undefined);
+  const flowRef = useRef<Flow | null>(null);
+  flowRef.current = flow;
   const [busy, setBusy] = useState(false);
   const [paletteQ, setPaletteQ] = useState('');
   const [pTab, setPTab] = useState<'triggers' | 'actions'>('actions');
@@ -82,6 +87,7 @@ export default function BotStudio() {
   useEffect(() => {
     if (!q.data || loaded.current) return;
     loaded.current = true;
+    baseRef.current = q.data.draftAt;
     setBot(q.data);
     setFlow(withTriggers(q.data.draft, q.data.triggers));
     setTestNumbers(q.data.testNumbers);
@@ -102,12 +108,14 @@ export default function BotStudio() {
         const body = pending.current;
         pending.current = {};
         try {
-          const s = await saveBot(channelId!, id, body);
+          const s = await saveBot(channelId!, id, { ...body, ...(body.draft !== undefined && baseRef.current ? { base: baseRef.current } : {}) });
+          if (s.draftAt) baseRef.current = s.draftAt;
           setBot((b) => (b ? { ...b, ...s } : b));
           setSave(Object.keys(pending.current).length ? 'saving' : 'saved');
           void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
         } catch (e) {
           pending.current = { ...body, ...pending.current };
+          if ((e as { code?: string }).code === 'edit_conflict') { setSave('conflict'); return; }
           setSave('error');
           toast((e as Error).message);
         }
@@ -144,6 +152,8 @@ export default function BotStudio() {
       if (lockedRef.current) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; }
       // The first step the triggers lead to (older parts of the app still read `start`).
       const next = { ...raw, start: entryPoints(raw)[0] ?? (raw.start && raw.steps[raw.start] ? raw.start : null) };
+      // Nothing really changed (a card re-measured itself, a field was re-set to the same value): don't save.
+      if (flowRef.current && JSON.stringify(flowRef.current) === JSON.stringify(next)) return;
       setFlow((cur) => {
         const now = Date.now();
         const coalesce = key && lastEdit.current.key === key && now - lastEdit.current.at < 1200;
@@ -291,7 +301,8 @@ export default function BotStudio() {
     setBusy(true);
     try {
       if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-      await saveBot(channelId!, id, { draft: flow, testNumbers, name });
+      const sv = await saveBot(channelId!, id, { draft: flow, testNumbers, name, ...(baseRef.current ? { base: baseRef.current } : {}) });
+      if (sv.draftAt) baseRef.current = sv.draftAt;
       pending.current = {};
       setSave('saved');
       const b = await publishBot(channelId!, id);
@@ -338,6 +349,7 @@ export default function BotStudio() {
     if (!ok) return;
     try {
       const b = await revertBot(channelId!, id, v);
+      baseRef.current = b.draftAt;
       setBot(b);
       update(b.draft);
       toast(`Version ${v} restored to the draft`);
@@ -449,8 +461,33 @@ export default function BotStudio() {
     </View>
   );
 
+  const reloadFromServer = async () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    pending.current = {};
+    loaded.current = false;
+    past.current = []; future.current = []; syncHist();
+    setSave('idle');
+    await q.refetch();
+  };
+  const keepMine = async () => {
+    try {
+      const sv = await saveBot(channelId!, id, { ...pending.current, draft: flow, force: true });
+      pending.current = {};
+      if (sv.draftAt) baseRef.current = sv.draftAt;
+      setSave('saved');
+    } catch (e) { setSave('error'); toast((e as Error).message); }
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: desktop ? 0 : insets.top }}>
+      {save === 'conflict' ? (
+        <View style={[styles.conflict, { backgroundColor: colors.warning + '1F', borderBottomColor: colors.warning + '55' }]}>
+          <AlertTriangle size={15} color={colors.warning} />
+          <Text variant="caption" weight="600" style={{ flex: 1 }}>Someone else edited this bot after you opened it, so your last change was not saved. Reload to see their version, or keep yours (their changes are then replaced).</Text>
+          <Button size="sm" variant="secondary" title="Reload" onPress={() => void reloadFromServer()} />
+          <Button size="sm" variant="ghost" title="Keep mine" onPress={() => void keepMine()} />
+        </View>
+      ) : null}
       {/* top bar */}
       <View style={[styles.top, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
         <Pressable onPress={leave} hitSlop={8} style={styles.iconBtn}>
@@ -465,7 +502,7 @@ export default function BotStudio() {
           <Text variant="micro" weight="700" tone="muted">{bot.published ? `Version ${bot.version}` : 'Not published yet'}</Text>
         </View>
         <Text variant="micro" tone={save === 'error' ? 'danger' : 'faint'} style={{ marginLeft: 4 }}>
-          {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : 'Draft saved'}
+          {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : save === 'saved' ? 'Draft saved' : save === 'conflict' ? 'Not saved' : ''}
         </Text>
         <View style={{ flex: 1 }} />
         {liveIssues.length ? (
@@ -638,10 +675,22 @@ export default function BotStudio() {
         sub={errorsCount ? undefined : 'These are warnings; you can still publish.'}
         flow={{ start: null, steps: {} }}
         actions={[
-          ...(issues ?? []).map((i) => ({
-            label: `${i.level === 'error' ? '⛔' : '⚠️'} ${i.text}`,
-            onPress: () => { if (i.step) { setSelected(i.step); setTab('edit'); revealCard(i.step); } else if (/keyword/.test(i.text)) setTab('settings'); },
-          })),
+          ...(issues ?? []).flatMap((i) => [
+            {
+              label: `${i.level === 'error' ? '⛔' : '⚠️'} ${i.text}`,
+              onPress: () => { if (i.step) { setSelected(i.step); setTab('edit'); revealCard(i.step); } else if (/keyword/.test(i.text)) setTab('settings'); },
+            },
+            ...(i.fix && i.step && flow.steps[i.step]?.type === 'question' ? [{
+              label: `✅ Fix it: ${i.fix.label}`,
+              onPress: () => {
+                const st = flow.steps[i.step!] as Extract<Step, { type: 'question' }>;
+                const fixed = { ...st, kind: i.fix!.questionKind as typeof st.kind };
+                update({ ...flow, steps: { ...flow.steps, [st.id]: fixed } });
+                setIssues((cur) => (cur ?? []).filter((x) => x !== i));
+                toast('Fixed. Check the “try again” message on that question too.');
+              },
+            }] : []),
+          ]),
           ...(errorsCount ? [] : [{ label: '🚀 Publish anyway', onPress: () => void doPublish() }]),
         ]}
         onClose={() => setIssues(null)}
@@ -667,6 +716,7 @@ function Center({ text, loading }: { text?: string; loading?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  conflict: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, flexWrap: 'wrap' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   iconBtn: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '700', minWidth: 120, flexShrink: 1, width: 360, paddingVertical: 4, outlineStyle: 'none' } as never,

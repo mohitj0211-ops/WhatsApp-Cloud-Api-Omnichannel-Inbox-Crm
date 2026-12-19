@@ -40,7 +40,7 @@ export function useGenContext(): GenContext {
 }
 
 /** Notes from the description that the builder shows once, when the new bot opens. */
-type Pending = { summary: string; notes: string[]; warnings: string[] };
+type Pending = { summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[] };
 const pendingNotes = new Map<string, Pending>();
 export const takeGenNotes = (botId: string) => { const p = pendingNotes.get(botId); pendingNotes.delete(botId); return p ?? null; };
 
@@ -78,7 +78,7 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
       const r = await generateBot(channelId, text.trim(), ctx);
       const b = await createBot(channelId, { name: name.trim() || r.bot.name || 'New bot', draft: { start: null, steps: {} }, triggers: { keywords: [], fallback: false, fallbackEvery: 0, anyMessage: false }, testNumbers });
       await saveBot(channelId, b.id, { draft: r.bot.draft });
-      pendingNotes.set(b.id, { summary: r.summary, notes: r.notes ?? [], warnings: r.warnings ?? [] });
+      pendingNotes.set(b.id, { summary: r.summary, notes: r.notes ?? [], warnings: r.warnings ?? [], todo: r.todo, cannot: r.cannot });
       setText('');
       onCreated(b.id);
     } catch (e) {
@@ -98,6 +98,7 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
       </View>
       {busy ? <Working /> : null}
       {err ? (err.code === 'no_ai' ? <NoAi /> : <Text variant="caption" tone="danger">{err.message}</Text>) : null}
+      {err?.cannot?.length ? <CannotList items={err.cannot} /> : null}
       <Text variant="micro" tone="muted">The new bot starts switched off. You check it in the builder, try it in the preview, then switch it on.</Text>
       <Button title={busy ? 'Building your bot…' : 'Create my bot'} icon={busy ? undefined : <Sparkles size={16} color={colors.onPrimary} />} disabled={busy || !text.trim()} onPress={() => void create()} />
     </View>
@@ -107,7 +108,8 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
 /** Banner in the builder after a bot was made from a description. */
 export function GenNotesBanner({ notes, onClose }: { notes: Pending; onClose: () => void }) {
   const { colors } = useTheme();
-  const items = [...notes.notes, ...notes.warnings];
+  // Owner jobs first (fill in, pick, connect); the model's own tips after. Technical clean-up notes stay hidden.
+  const items = notes.todo ? [...notes.todo, ...notes.notes] : [...notes.notes, ...notes.warnings];
   return (
     <View style={[styles.banner, { backgroundColor: colors.warning + '14', borderColor: colors.warning + '55' }]}>
       <View style={{ flex: 1, gap: 4 }}>
@@ -116,9 +118,10 @@ export function GenNotesBanner({ notes, onClose }: { notes: Pending; onClose: ()
         {items.length ? (
           <>
             <Text variant="caption" weight="700">Check these before publishing:</Text>
-            {items.slice(0, 8).map((n, i) => <Text key={i} variant="caption">{`• ${n}`}</Text>)}
+            {items.slice(0, 10).map((n, i) => <Text key={i} variant="caption">{`• ${n}`}</Text>)}
           </>
-        ) : null}
+        ) : <Text variant="caption">Nothing to fill in: try it in the preview, then publish.</Text>}
+        {notes.cannot?.length ? <CannotList items={notes.cannot} /> : null}
         <Text variant="micro" tone="muted">Fill in anything marked “fill in”, try it in the preview, then publish. It stays off until you switch it on.</Text>
       </View>
       <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close"><X size={16} color={colors.textMuted} /></Pressable>
@@ -188,14 +191,16 @@ export function ChangeWithPrompt({ open, botId, flow, onApply, onClose }: { open
                     {!ch.added.length && !ch.changed.length && !ch.removed.length ? <Text variant="caption" tone="muted">No steps change (only the start or triggers).</Text> : null}
                   </View>
                 ) : null}
-                {[...(res.notes ?? []), ...(res.warnings ?? [])].length ? (
+                {(() => { const list = res.todo ? [...res.todo, ...(res.notes ?? [])] : [...(res.notes ?? []), ...(res.warnings ?? [])]; return list.length ? (
                   <View style={[styles.banner, { backgroundColor: colors.warning + '14', borderColor: colors.warning + '55' }]}>
                     <AlertTriangle size={15} color={colors.warning} />
                     <View style={{ flex: 1, gap: 2 }}>
-                      {[...(res.notes ?? []), ...(res.warnings ?? [])].slice(0, 8).map((n, i) => <Text key={i} variant="caption">{`• ${n}`}</Text>)}
+                      <Text variant="caption" weight="700">Check these before publishing:</Text>
+                      {list.slice(0, 10).map((n, i) => <Text key={i} variant="caption">{`• ${n}`}</Text>)}
                     </View>
                   </View>
-                ) : null}
+                ) : null; })()}
+                {res.cannot?.length ? <CannotList items={res.cannot} /> : null}
                 <Text variant="micro" tone="muted">Apply changes the draft only. You can undo it with Undo, and nothing goes live until you publish.</Text>
                 <View style={[styles.wrap, { justifyContent: 'flex-end' }]}>
                   <Button variant="ghost" title="Discard" onPress={() => { setRes(null); }} />
@@ -207,6 +212,20 @@ export function ChangeWithPrompt({ open, botId, flow, onApply, onClose }: { open
         </Pressable>
       </Pressable>
     </Modal>
+  );
+}
+
+/** What the description asked for that bots can't do yet, said honestly. */
+function CannotList({ items }: { items: string[] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.banner, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="caption" weight="700">{"This bot can't do these yet:"}</Text>
+        {items.slice(0, 8).map((n, i) => <Text key={i} variant="caption" tone="muted">{`• ${n}`}</Text>)}
+        <Text variant="micro" tone="faint">We've noted them so we can add them in a future update.</Text>
+      </View>
+    </View>
   );
 }
 

@@ -228,7 +228,26 @@ export function layout(flow: Flow): { col: Record<string, number>; columns: stri
   return { col, columns };
 }
 
-export type Issue = { step?: string; level: 'error' | 'warn'; text: string };
+/** fix: a one-tap repair the issues list can offer (today: set a question's answer type). */
+export type Issue = { step?: string; level: 'error' | 'warn'; text: string; fix?: { label: string; questionKind: string } };
+
+/**
+ * What kind of answer a question's wording asks for: “Your name?” → text, “Your mobile number?” → phone,
+ * “Which date?” → date, “Your email?” → email, “How many…” → number. null when it isn't clear.
+ * (The bot generator on the server uses the same rules.)
+ */
+export function kindFromWording(text: string): 'text' | 'number' | 'email' | 'phone' | 'date' | null {
+  const t = (text || '').toLowerCase();
+  if (/e-?mail|ईमेल/.test(t)) return 'email';
+  if (/(phone|mobile|whatsapp|contact) ?(no|number|num)|\bnumber to (call|reach)|फ़ोन|फोन|मोबाइल/.test(t)) return 'phone';
+  if (/\b(date|which day|what day|when would|when do you|kab)\b|तारीख/.test(t)) return 'date';
+  if (/\b(name|naam)\b|नाम/.test(t)) return 'text';
+  if (/\b(city|town|area|address|shehar)\b|शहर/.test(t)) return 'text';
+  if (/\b(how many|age|budget|quantity|how much|kitne)\b/.test(t)) return 'number';
+  return null;
+}
+const ANSWER_LABEL: Record<string, string> = { text: 'a typed answer (like a name or a city)', number: 'a number', email: 'an email address', phone: 'a phone number', date: 'a date' };
+const FIX_LABEL: Record<string, string> = { text: 'Accept any typed answer', number: 'Expect a number', email: 'Expect an email', phone: 'Expect a phone number', date: 'Expect a date' };
 const WA_BUTTON_MAX = 20;
 const slugOfField = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 /** crmSlugs: the CRM fields that exist (pass undefined while they are still loading, so nothing is flagged by mistake). */
@@ -297,6 +316,12 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (new Set(ts).size < ts.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: two choices have the same title. WhatsApp needs each one to be different.` });
         if (cs.length > 10) out.push({ step: s.id, level: 'error', text: `“${nm}”: WhatsApp allows up to 10 choices.` });
         if (cs.some((c) => !c.next) && !s.next) out.push({ step: s.id, level: 'warn', text: `“${nm}”: some choices lead nowhere, so the bot stops after them. Connect them with the “+” dot.` });
+      }
+      {
+        const want = kindFromWording(s.text);
+        const kind = s.kind || 'text';
+        if (want && want !== kind && ['text', 'number', 'email', 'phone', 'date'].includes(kind))
+          out.push({ step: s.id, level: 'warn', text: `“${nm}” asks for ${ANSWER_LABEL[want]}, but it only accepts ${ANSWER_LABEL[kind]}, so customers' answers would be refused again and again.`, fix: { label: FIX_LABEL[want], questionKind: want } });
       }
       if (s.text.length > 1024) out.push({ step: s.id, level: 'error', text: `“${nm}”: the question is too long for WhatsApp (${s.text.length} characters; the most is 1024).` });
       if (s.kind === 'regex' && (() => { try { new RegExp(s.pattern || '.+', 'i'); return false; } catch { return true; } })()) out.push({ step: s.id, level: 'error', text: `“${nm}”: the answer pattern is not valid, so every answer would be accepted. Fix or clear it.` });

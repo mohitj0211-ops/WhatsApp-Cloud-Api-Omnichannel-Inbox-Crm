@@ -68,6 +68,23 @@ export default function BotsScreen() {
     .filter((b) => !fq || `${b.name} ${(b.labels ?? []).join(' ')} ${b.triggers.keywords.flatMap((k) => k.words).join(' ')}`.toLowerCase().includes(fq))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'busy' ? b.started - a.started : b.updatedAt - a.updatedAt));
 
+  // No WhatsApp number yet: nothing can be built, so say what to do first instead of a "New bot" that can't work.
+  if (!channelId) {
+    return (
+      <Screen title="Bots" subtitle="Automatic replies on WhatsApp" hero back={false} scroll maxWidth={1100}>
+        <View style={{ gap: 14, marginTop: 8 }}>
+          {(channels.data ?? []).length ? <ChannelSwitcher /> : null}
+          <View style={[styles.card, { maxWidth: 560, alignSelf: 'center', alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.ic, { backgroundColor: colors.primarySoft }]}><Plug size={20} color={colors.primary} /></View>
+            <Text variant="h3" center>{(channels.data ?? []).length ? 'Choose your WhatsApp number' : 'Connect your WhatsApp number first'}</Text>
+            <Text variant="caption" tone="muted" center>{(channels.data ?? []).length ? 'Pick the number above that your bots should answer on.' : 'Bots reply to your customers from your WhatsApp Business number. Connect it once, then come back here to make your first bot.'}</Text>
+            {(channels.data ?? []).length ? null : <Button title="Connect WhatsApp number" icon={<Plug size={16} color={colors.onPrimary} />} onPress={() => router.push('/(app)/channels')} />}
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
       action={{ label: 'New bot', icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => setNewOpen(true) }}
@@ -110,6 +127,11 @@ export default function BotsScreen() {
               </Pressable>
             ))}
           </View>
+        ) : null}
+        {q.isError ? (
+          <Pressable onPress={() => void q.refetch()} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
+            <Text variant="caption" weight="600" tone="danger" style={{ flex: 1 }}>{`Your bots couldn't be loaded (${(q.error as Error)?.message || 'no connection'}). Tap to try again.`}</Text>
+          </Pressable>
         ) : null}
         {all.length && !rows.length ? <Text tone="muted">No bot matches. Try another word or show All.</Text> : null}
         <View style={styles.grid}>
@@ -291,7 +313,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
     return { ...flow, steps };
   };
   const create = async () => {
-    if (!channelId) return;
+    if (!channelId) { showAlert('Connect your WhatsApp number first', 'Bots answer on your WhatsApp Business number. Connect it under Channels, then make the bot.'); return; }
     setBusy(true);
     try {
       let b;
