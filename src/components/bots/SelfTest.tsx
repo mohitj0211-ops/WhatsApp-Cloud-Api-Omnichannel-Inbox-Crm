@@ -134,7 +134,7 @@ export function SelfTestPanel({ open, onClose, test, flow, onOpenStep, onPublish
 function Journey({ j, open, onToggle, onOpenStep }: { j: SelfTestJourney; open: boolean; onToggle: () => void; onOpenStep?: (sid: string) => void }) {
   const { colors, scheme } = useTheme();
   const c = j.ok ? (j.tip ? colors.warning : colors.success) : colors.danger;
-  const step = j.problem?.step;
+  const step = j.problem?.step ?? j.tip?.step;
   return (
     <View style={[styles.row, { borderColor: j.ok ? colors.border : colors.danger + '66' }]}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={`${j.ok ? 'Worked' : 'Stuck'}: ${j.title}. ${open ? 'Hide' : 'Show'} the chat`} style={styles.head}>
@@ -193,6 +193,7 @@ const OUTCOME: Record<string, string> = {
   other_bot: 'Worked: another bot takes over',
   customer_left: 'Worked: the customer stopped replying and the bot closed the chat',
   waiting: 'Worked: the bot is waiting for the customer',
+  gave_up: 'The bot stopped after wrong answers',
 };
 
 const styles = StyleSheet.create({
