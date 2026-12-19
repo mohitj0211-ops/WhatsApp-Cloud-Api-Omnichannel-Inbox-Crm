@@ -8,7 +8,7 @@ import { Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Row, Screen, Skeleton, StatusDot, Text, UnderlineTabs } from '@/components/ui';
 import { KnowledgePanel } from '@/components/agents/KnowledgePanel';
 import { GoLivePanel, HistoryPanel } from '@/components/agents/LivePanel';
-import { AiProblemCard, MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
+import { AiProblemCard, MODE_LABEL, modeColor, NoAiCard, PendingLines, useIsClient } from '@/components/agents/parts';
 import { RulesPanel, SetupPanel } from '@/components/agents/SetupPanel';
 import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
@@ -99,7 +99,16 @@ export default function AgentScreen() {
     })();
   }, [q.data, channelId, id, fields.data, qc]);
 
-  const dirty = !!draft && !!saved && JSON.stringify(editable(draft)) !== JSON.stringify(editable(saved));
+  // Lines typed in a box but not added yet count as changes, and Save adds them first.
+  const pendingRef = useRef(new Map<string, () => void>());
+  const [pendingCount, setPendingCount] = useState(0);
+  const reportPending = useCallback((k: string, commit: (() => void) | null) => {
+    if (commit) pendingRef.current.set(k, commit);
+    else pendingRef.current.delete(k);
+    setPendingCount(pendingRef.current.size);
+  }, []);
+
+  const dirty = (!!draft && !!saved && JSON.stringify(editable(draft)) !== JSON.stringify(editable(saved))) || pendingCount > 0;
   const change = (p: Partial<Agent>) => setDraft((d) => (d ? { ...d, ...p } : d));
   /** `learned`: a correction or a new answer may have added an Always/Never rule on the server; keep it (and any unsaved rule edits). */
   const refresh = useCallback(async (learned = false) => {
@@ -129,7 +138,7 @@ export default function AgentScreen() {
   const save = async () => {
     if (!draft || !channelId) return false;
     setSaving(true);
-    // A line typed in a box but not added yet (a goal, a test number…) is added when its box loses focus.
+    for (const commit of [...pendingRef.current.values()]) commit();
     Keyboard.dismiss();
     await new Promise((r) => setTimeout(r, 80));
     const cur = draftRef.current ?? draft;
@@ -204,6 +213,7 @@ export default function AgentScreen() {
 
   const aiReady = q.data?.aiReady !== false;
   return (
+    <PendingLines.Provider value={reportPending}>
     <Screen
       title={(isClient && draft?.name) || 'AI agent'}
       subtitle={draft && isClient ? `${MODE_LABEL[draft.mode]}${draft.role ? ` · ${draft.role}` : ''}` : undefined}
@@ -314,6 +324,7 @@ export default function AgentScreen() {
         </Pressable>
       </Modal>
     </Screen>
+    </PendingLines.Provider>
   );
 }
 

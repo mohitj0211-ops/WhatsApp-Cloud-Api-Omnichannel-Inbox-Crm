@@ -142,41 +142,53 @@ const label12 = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 };
-/** One day: open or closed, and from–to times picked from a list (stored as "09:00-18:00" or "closed"). */
+/** One day: open or closed, and one or more from–to times picked from a list ("10:00-13:00,16:00-19:00" or "closed"). */
 function DayHours({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const { colors } = useTheme();
-  const m = /^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$/.exec(value);
   const closed = /closed/i.test(value) || !value.trim();
-  const from = m ? `${m[1].padStart(2, '0')}:${m[2]}` : '09:00';
-  const to = m ? `${m[3].padStart(2, '0')}:${m[4]}` : '18:00';
-  const [pick, setPick] = useState<'from' | 'to' | null>(null);
-  const set = (f: string, t: string) => onChange(`${f}-${t}`);
+  const parts = closed ? [] : value.split(',').map((r) => r.trim()).filter(Boolean);
+  const parsed = parts.map((r) => /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(r));
+  const unreadable = parsed.some((x) => !x);
+  const ranges: [string, string][] = parsed.filter((x): x is RegExpExecArray => !!x).map((x) => [`${x[1].padStart(2, '0')}:${x[2]}`, `${x[3].padStart(2, '0')}:${x[4]}`]);
+  if (!closed && !ranges.length) ranges.push(['09:00', '18:00']);
+  const [pick, setPick] = useState<{ i: number; end: 0 | 1 } | null>(null);
+  const write = (rs: [string, string][]) => onChange(rs.length ? rs.map(([f, t]) => `${f}-${t}`).join(',') : 'closed');
+  const setTime = (i: number, end: 0 | 1, t: string) => write(ranges.map((r, j) => (j === i ? (end ? [r[0], t] : [t, r[1]]) : r)) as [string, string][]);
+  const current = pick ? ranges[pick.i]?.[pick.end] : '';
   return (
     <View style={{ gap: 6 }}>
       <Row style={{ alignItems: 'center' }}>
         <Text variant="bodyStrong" style={{ width: 100 }}>{label}</Text>
-        <Switch value={!closed} onChange={(on) => onChange(on ? `${from}-${to}` : 'closed')} />
+        <Switch value={!closed} onChange={(on) => onChange(on ? '09:00-18:00' : 'closed')} />
         <Text variant="caption" tone="muted">{closed ? 'Closed' : 'Open'}</Text>
-        {!closed ? (
-          <Row gap={6} style={{ flex: 1, flexWrap: 'wrap' }}>
-            <Pressable accessibilityRole="button" onPress={() => setPick('from')} style={[ss.time, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text variant="caption">{label12(from)}</Text></Pressable>
-            <Text variant="caption" tone="muted">to</Text>
-            <Pressable accessibilityRole="button" onPress={() => setPick('to')} style={[ss.time, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text variant="caption">{label12(to)}</Text></Pressable>
-          </Row>
-        ) : null}
       </Row>
-      {!closed && from === to ? <Text variant="caption" tone="danger">Opening and closing times can’t be the same.</Text> : null}
-      {!closed && !m && value.trim() ? <Text variant="caption" tone="warning">Pick the times again: “{value}” couldn’t be read.</Text> : null}
+      {!closed
+        ? ranges.map(([from, to], i) => (
+            <Row key={i} gap={6} style={{ flexWrap: 'wrap', paddingLeft: 8 }}>
+              <Pressable accessibilityRole="button" onPress={() => setPick({ i, end: 0 })} style={[ss.time, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text variant="caption">{label12(from)}</Text></Pressable>
+              <Text variant="caption" tone="muted">to</Text>
+              <Pressable accessibilityRole="button" onPress={() => setPick({ i, end: 1 })} style={[ss.time, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text variant="caption">{label12(to)}</Text></Pressable>
+              {ranges.length > 1 ? <Pressable accessibilityRole="button" onPress={() => write(ranges.filter((_, j) => j !== i))} hitSlop={6}><Text variant="caption" tone="danger">Remove</Text></Pressable> : null}
+              {from === to ? <Text variant="caption" tone="danger">Opening and closing times can’t be the same.</Text> : null}
+            </Row>
+          ))
+        : null}
+      {!closed && ranges.length < 3 ? (
+        <Pressable accessibilityRole="button" onPress={() => write([...ranges, [ranges.at(-1)?.[1] ?? '16:00', '19:00']])} style={{ paddingLeft: 8 }}>
+          <Text variant="caption" tone="primary">+ Add a break (a second time range)</Text>
+        </Pressable>
+      ) : null}
+      {!closed && unreadable ? <Text variant="caption" tone="warning">Part of “{value}” couldn’t be read. Check the times above.</Text> : null}
       <Modal visible={!!pick} transparent animationType="fade" onRequestClose={() => setPick(null)}>
         <Pressable style={ss.scrim} onPress={() => setPick(null)}>
           <Pressable style={[ss.sheet, { backgroundColor: colors.surface }]} onPress={(e) => e.stopPropagation()}>
-            <Text variant="h3">{label}: {pick === 'from' ? 'opens at' : 'closes at'}</Text>
+            <Text variant="h3">{label}: {pick?.end ? 'closes at' : 'opens at'}</Text>
             <ScrollView style={{ maxHeight: 360 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {TIMES.map((t) => {
-                  const on = t === (pick === 'from' ? from : to);
+                  const on = t === current;
                   return (
-                    <Pressable key={t} onPress={() => { if (pick === 'from') set(t, to); else set(from, t); setPick(null); }} style={[ss.time, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}>
+                    <Pressable key={t} onPress={() => { if (pick) setTime(pick.i, pick.end, t); setPick(null); }} style={[ss.time, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}>
                       <Text variant="caption">{label12(t)}</Text>
                     </Pressable>
                   );

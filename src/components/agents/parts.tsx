@@ -1,7 +1,7 @@
 /** Small building blocks shared by the AI agent pages. */
 import { router } from 'expo-router';
 import { Plug, Plus, X } from 'lucide-react-native';
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Switch, Text } from '@/components/ui';
@@ -30,6 +30,12 @@ export function Field({ label, hint, value, onChange, placeholder, lines = 1, ke
   );
 }
 
+/**
+ * Text typed in a list box but not added yet. The page counts it as a change and adds it when
+ * the owner presses Save, so one tap is enough.
+ */
+export const PendingLines = createContext<((key: string, commit: (() => void) | null) => void) | null>(null);
+
 /** A list of short lines the user can add to and remove from (goals, rules, keywords…). */
 export function Lines({ label, hint, items, onChange, placeholder, max = 20, check, keyboard }: {
   label: string; hint?: string; items: string[]; onChange: (v: string[]) => void; placeholder?: string; max?: number;
@@ -57,6 +63,15 @@ export function Lines({ label, hint, items, onChange, placeholder, max = 20, che
     if (refocus) setTimeout(() => box.current?.focus(), 0);
   };
   const add = () => commit(true);
+  const report = useContext(PendingLines);
+  const key = useId();
+  const commitRef = useRef(commit);
+  useEffect(() => { commitRef.current = commit; });
+  const pending = !!text.trim();
+  useEffect(() => {
+    report?.(key, pending ? () => commitRef.current(false) : null);
+    return () => report?.(key, null);
+  }, [report, key, pending]);
   return (
     <View style={{ gap: 6 }}>
       <Text variant="bodyStrong">{label}</Text>
