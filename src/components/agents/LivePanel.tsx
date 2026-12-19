@@ -9,7 +9,7 @@ import { agentKeys, agentRuns, TOOL_INFO, type Agent, type AgentMode, type Agent
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { CorrectReply } from './LearnPanel';
-import { Lines, Pills, ToggleCard } from './parts';
+import { Lines, ToggleCard } from './parts';
 
 export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, onOpenExam }: {
   agent: Agent; onChange: (a: Partial<Agent>) => void; onMode: (m: AgentMode) => void; saving: boolean; aiReady: boolean; examOk: boolean; onOpenExam: () => void;
@@ -20,12 +20,27 @@ export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, 
   return (
     <View style={{ gap: 12 }}>
       <Card style={{ gap: 10 }}>
-        <Text variant="h3">Status</Text>
-        <Pills
-          options={[{ value: 'off', label: 'Off' }, { value: 'test', label: 'Test (only test numbers)' }, { value: 'live', label: 'Live (all customers)' }]}
-          value={[agent.mode]}
-          onChange={([m]) => onMode(m as AgentMode)}
-        />
+        <Text variant="h3">Who it answers</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(['off', 'test', 'live'] as const).map((m) => {
+            const on = agent.mode === m;
+            const c = m === 'live' ? colors.success : m === 'test' ? colors.warning : colors.textMuted;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => onMode(m)}
+                disabled={saving}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={m === 'off' ? 'Off: not answering anyone' : m === 'test' ? 'Test: only your test numbers' : 'Live: all your customers'}
+                style={[st.seg, { borderColor: on ? c : colors.border, backgroundColor: on ? (m === 'live' ? colors.successSoft : m === 'test' ? colors.warningSoft : colors.surfaceAlt) : colors.surface }]}
+              >
+                <Text variant="bodyStrong" style={{ color: on ? c : colors.text }}>{m === 'off' ? 'Off' : m === 'test' ? 'Test' : 'Live'}</Text>
+                <Text variant="micro" tone="muted" center>{m === 'off' ? 'Not answering anyone' : m === 'test' ? 'Only your test numbers' : 'All your customers'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Text variant="caption" tone="muted">
           {agent.mode === 'live'
             ? 'It is answering customers now, whenever one of the starts below matches.'
@@ -180,6 +195,7 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
 }
 
 const st = StyleSheet.create({
+  seg: { flex: 1, borderWidth: 1.5, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', gap: 2, minHeight: 56, justifyContent: 'center' },
   input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15 },
   run: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
 });
