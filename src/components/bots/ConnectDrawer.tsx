@@ -50,7 +50,7 @@ export function useConnections() {
     google: { connected: !!g.data?.connected, detail: g.data?.connected ? g.data.email || 'Google account' : 'Not connected' },
     meta: { connected: !!m.data?.connected, detail: m.data?.connected ? m.data.accountName || 'Ad account' : 'Not connected' },
     razorpay: { connected: !!rz.data?.connected, detail: rz.data?.connected ? `${rz.data.mode === 'live' ? 'Live' : 'Test'} keys saved` : 'Not connected' },
-    ai: { connected: !!(a.data?.provider && a.data.hasKey), detail: a.data?.provider && a.data.hasKey ? `${{ anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini' }[a.data.provider]} key saved` : 'Not connected' },
+    ai: { connected: !!(a.data?.provider && a.data.hasKey), detail: a.data?.provider && a.data.hasKey ? 'AI replies: On' : 'Not connected' },
   };
   return { state, count: Object.values(state).filter((x) => x.connected).length };
 }

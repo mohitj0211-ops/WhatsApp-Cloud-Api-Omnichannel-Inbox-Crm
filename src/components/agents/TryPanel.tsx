@@ -20,20 +20,28 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
   const [msgs, setMsgs] = useState<Msg[]>(agent.greeting ? [{ r: 'assistant', t: agent.greeting }] : []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [failed, setFailed] = useState<{ text: string; why: string } | null>(null);
 
-  const send = async () => {
-    const t = text.trim();
+  const send = async (again?: string) => {
+    const t = (again ?? text).trim();
     if (!t || busy) return;
-    setText(''); setErr('');
+    if (!again) setText('');
+    setFailed(null);
     const history = msgs.map(({ r, t: m }) => ({ r, t: m }));
     setMsgs((m) => [...m, { r: 'user', t }]);
     setBusy(true);
     try {
-      const r = await testAgent(channelId, agent.id, t, history, agent);
+      // Only what shapes the answer is sent (not the conversations or the exam).
+      const draft: Partial<Agent> = {
+        name: agent.name, role: agent.role, business: agent.business, tone: agent.tone, language: agent.language, goals: agent.goals, dos: agent.dos, donts: agent.donts,
+        greeting: agent.greeting, skills: agent.skills, guardrails: agent.guardrails,
+      };
+      const r = await testAgent(channelId, agent.id, t, history, draft);
       setMsgs((m) => [...m, { r: 'assistant', t: r.reply || '(no message)', info: r }]);
     } catch (e) {
-      setErr((e as Error).message);
+      // Take the unanswered message back out, so trying again doesn't send it twice.
+      setMsgs((m) => (m.length && m[m.length - 1].r === 'user' && m[m.length - 1].t === t ? m.slice(0, -1) : m));
+      setFailed({ text: t, why: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -45,9 +53,9 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text variant="h3">Try it</Text>
-            <Text variant="caption" tone="muted">Chat as a customer. It uses your latest changes, even unsaved ones. Nothing is sent on WhatsApp and nothing is really saved, tagged or paid.</Text>
+            <Text variant="caption" tone="muted">Chat as a customer. It uses your latest changes, even ones you haven’t saved yet. Nothing is sent on WhatsApp and nothing is really saved, tagged or paid.</Text>
           </View>
-          <Button size="sm" variant="ghost" icon={<RotateCcw size={16} color={colors.textMuted} />} title="Start over" onPress={() => { setMsgs(agent.greeting ? [{ r: 'assistant', t: agent.greeting }] : []); setErr(''); }} />
+          <Button size="sm" variant="ghost" icon={<RotateCcw size={16} color={colors.textMuted} />} title="Start over" onPress={() => { setMsgs(agent.greeting ? [{ r: 'assistant', t: agent.greeting }] : []); setFailed(null); }} />
         </Row>
         {!aiReady ? <Text variant="caption" tone="warning" style={{ marginTop: 8 }}>Connect an AI provider in Bots → Connections to try your agent.</Text> : null}
       </Card>
@@ -62,7 +70,18 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
           </View>
         ))}
         {busy ? <Text variant="caption" tone="muted">Typing…</Text> : null}
-        {err ? <Text variant="caption" tone="danger">{err}</Text> : null}
+        {failed ? (
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <View style={[st.bubble, { backgroundColor: colors.surfaceAlt, borderColor: colors.danger, borderWidth: 1 }]}>
+              <Text>{failed.text}</Text>
+            </View>
+            <Text variant="caption" tone="danger">Couldn’t get a reply. {failed.why}</Text>
+            <Row gap={6}>
+              <Button size="sm" title="Try again" icon={<RotateCcw size={14} color={colors.onPrimary} />} onPress={() => void send(failed.text)} />
+              <Button size="sm" variant="ghost" title="Discard" onPress={() => setFailed(null)} />
+            </Row>
+          </View>
+        ) : null}
       </View>
 
       <Row>

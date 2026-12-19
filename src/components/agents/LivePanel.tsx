@@ -66,6 +66,26 @@ export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, 
 }
 
 const STATUS: Record<AgentRun['status'], string> = { active: 'Talking now', handed_over: 'Handed to your team', to_bot: 'Passed to a bot', finished: 'Finished', ended: 'Ended (quiet)', stopped: 'Stopped' };
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** How a conversation started, in a short line ("Keyword: <whole message>" from older records included). */
+const startedBy = (why: string) => {
+  const m = /^Keyword: ([\s\S]*)$/.exec(why);
+  if (!m) return why;
+  const t = m[1].trim();
+  return `Started by: “${t.length > 40 ? `${t.slice(0, 40)}…` : t}”`;
+};
+const SENTENCE: Partial<Record<ToolName, string>> = {
+  handover: 'Handed the chat to your team',
+  back_to_bot: 'Passed the chat back to the bot',
+  start_bot: 'Passed the chat to a bot',
+  end_chat: 'Marked the chat done',
+};
+/** One thing the agent did, as a plain sentence. */
+const activity = (a: { tool: ToolName; result?: string; error?: string }) => {
+  const title = TOOL_INFO[a.tool]?.title ?? 'Do something';
+  if (a.error) return `Couldn’t ${title.charAt(0).toLowerCase()}${title.slice(1)}: ${a.error}`;
+  return SENTENCE[a.tool] ?? a.result ?? title;
+};
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function HistoryPanel({ channelId, agent }: { channelId: string; agent: Agent }) {
@@ -76,7 +96,8 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
   const runs = useQuery({ queryKey: [...agentKeys.runs(channelId, agent.id), find], queryFn: () => agentRuns(channelId, agent.id, find), refetchInterval: 20000 });
   const s = agent.stats;
   const days = Object.entries(s?.days ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 14);
-  const tools = Object.entries(s?.tools ?? {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  // Hand-overs also happen without the AI's action (words like “person”, reply limits): count them all, so the numbers agree.
+  const tools = Object.entries({ ...(s?.tools ?? {}), handover: s?.handovers ?? 0 }).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   return (
     <View style={{ gap: 12 }}>
       <Row style={{ flexWrap: 'wrap' }}>
@@ -99,7 +120,7 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
           {days.map(([d, v]) => (
             <Row key={d} style={{ justifyContent: 'space-between' }}>
               <Text variant="caption">{new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</Text>
-              <Text variant="caption" tone="muted">{v.conversations} chats · {v.replies} replies · {v.handovers} handed over</Text>
+              <Text variant="caption" tone="muted">{plural(v.conversations, 'chat')} · {plural(v.replies, 'reply', 'replies')} · {v.handovers} handed over</Text>
             </Row>
           ))}
         </Card>
@@ -126,7 +147,7 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
             <Pressable onPress={() => setOpen(open === r.id ? null : r.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{r.name || `+${r.n}`}</Text>
-                <Text variant="micro" tone="muted">{when(r.at)} · {STATUS[r.status] ?? r.status} · {r.turns.length} messages{r.why ? ` · ${r.why}` : ''}</Text>
+                <Text variant="micro" tone="muted">{when(r.at)} · {STATUS[r.status] ?? r.status} · {plural(r.turns.length, 'message')}{r.why ? ` · ${startedBy(r.why)}` : ''}</Text>
               </View>
               {open === r.id ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
             </Pressable>
@@ -139,7 +160,7 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
                     {t.knowledge.length ? <Text variant="micro" tone="muted">Read: {t.knowledge.join(', ')}</Text> : null}
                     {t.actions.map((a, j) => (
                       <Text key={j} variant="micro" tone={a.error ? 'danger' : 'muted'}>
-                        {TOOL_INFO[a.tool]?.title ?? a.tool}: {a.error ?? a.result ?? 'done'}
+                        {activity(a)}
                       </Text>
                     ))}
                     {t.note ? <Text variant="micro" tone="muted">{t.note}</Text> : null}

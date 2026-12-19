@@ -5,7 +5,7 @@ import { CheckCircle2, Plus, Sparkles } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
-import { MODE_LABEL, modeColor, NoAiCard } from '@/components/agents/parts';
+import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -17,6 +17,8 @@ export default function AgentsScreen() {
   const newAgent = () => router.push('/(app)/agents/new');
 
   const agents = q.data?.agents ?? [];
+  const isClient = useIsClient();
+  if (!isClient) return <Screen title="AI agents" back><Skeleton h={80} r={14} /></Screen>;
   return (
     <Screen
       title="AI agents"
@@ -47,7 +49,7 @@ export default function AgentsScreen() {
                 <Text variant="h3">{a.name}</Text>
                 {a.role ? <Text variant="caption" tone="muted" numberOfLines={2}>{a.role}</Text> : null}
                 <Text variant="micro" tone="muted">
-                  {a.knowledge} knowledge items · {a.tools.length ? a.tools.map((t) => TOOL_INFO[t]?.title.toLowerCase() ?? t).slice(0, 3).join(', ') + (a.tools.length > 3 ? '…' : '') : 'only chats'}
+                  {a.knowledge} knowledge {a.knowledge === 1 ? 'item' : 'items'} · {a.tools.length ? a.tools.map((t) => TOOL_INFO[t]?.title.toLowerCase() ?? t).slice(0, 3).join(', ') + (a.tools.length > 3 ? '…' : '') : 'only chats'}
                 </Text>
                 {a.examPassed ? (
                   <Row gap={4}>
@@ -56,7 +58,7 @@ export default function AgentsScreen() {
                   </Row>
                 ) : null}
                 <Text variant="micro" tone="muted">
-                  {a.stats?.conversations ?? 0} conversations · {a.stats?.handovers ?? 0} handed to your team
+                  {a.stats?.conversations ?? 0} {a.stats?.conversations === 1 ? 'conversation' : 'conversations'} · {a.stats?.handovers ?? 0} handed to your team
                 </Text>
               </View>
               <Row gap={6}>

@@ -1,8 +1,8 @@
 /** What the agent may do besides talking: each skill is a switch with a plain explanation. */
 import { useQuery } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react-native';
+import { Plus, Search, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
@@ -65,16 +65,11 @@ export function SkillsPanel({ channelId, skills, onChange }: Props) {
 
       <ToggleCard title={TOOL_INFO.save_field.title} body={TOOL_INFO.save_field.body} on={!!crm.on} onChange={(on) => set('crm', { ...crm, on })}>
         <Text variant="bodyStrong">Details it may save</Text>
-        {fieldOpts.length ? (
-          <Pills
-            multi
-            options={fieldOpts}
-            value={(crm.fields ?? []).map((f) => f.key)}
-            onChange={(keys) => set('crm', { ...crm, fields: keys.map((k) => ({ key: k, label: fieldOpts.find((o) => o.value === k)?.label ?? k, crm: true })) })}
-          />
-        ) : (
-          <Text variant="caption" tone="muted">You have no contact fields yet. Add them in Contacts → Fields, or leave this empty to let it save any detail for this chat only.</Text>
-        )}
+        <FieldPicker
+          options={fieldOpts}
+          chosen={crm.fields ?? []}
+          onChange={(list) => set('crm', { ...crm, fields: list })}
+        />
       </ToggleCard>
 
       <ToggleCard title={TOOL_INFO.tag.title} body={TOOL_INFO.tag.body} on={!!tg.on} onChange={(on) => set('tags', { ...tg, on })} note={tg.on && !(tg.allowed ?? []).length ? 'Choose at least one tag it may use.' : undefined}>
@@ -178,6 +173,74 @@ function MediaList({ items, onChange }: { items: Media[]; onChange: (v: Media[])
           <Button size="sm" variant="secondary" icon={<Plus size={16} color={colors.primaryText} />} title="Add" disabled={!ok} onPress={() => { onChange([...items, { ...d, title: d.title.trim(), url: d.url.trim() }]); setD({ title: '', url: '', kind: 'document', caption: '', when: '' }); }} />
         </Card>
       ) : null}
+    </View>
+  );
+}
+
+// Fields people usually want an agent to collect come first.
+const COMMON = ['name', 'city', 'email', 'phone', 'age', 'budget', 'course', 'service', 'product', 'date', 'time', 'location', 'address', 'requirement', 'interest', 'source', 'company', 'gender', 'pincode'];
+const rankOf = (label: string) => {
+  const l = label.toLowerCase();
+  const i = COMMON.findIndex((w) => l.includes(w));
+  return i < 0 ? COMMON.length : i;
+};
+
+/** Chosen fields as removable chips, then a short list of likely ones with a search box (not a wall of 40+). */
+function FieldPicker({ options, chosen, onChange }: {
+  options: { value: string; label: string }[];
+  chosen: { key: string; label?: string; crm?: boolean }[];
+  onChange: (f: { key: string; label?: string; crm?: boolean }[]) => void;
+}) {
+  const { colors } = useTheme();
+  const [q, setQ] = useState('');
+  const [all, setAll] = useState(false);
+  const picked = new Set(chosen.map((f) => f.key));
+  const rest = options
+    .filter((o) => !picked.has(o.value))
+    .filter((o) => !q.trim() || `${o.label} ${o.value}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => rankOf(a.label) - rankOf(b.label) || a.label.localeCompare(b.label));
+  const shown = q.trim() || all ? rest : rest.slice(0, 10);
+  return (
+    <View style={{ gap: 8 }}>
+      <Text variant="bodyStrong">Details it may save</Text>
+      {chosen.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {chosen.map((f) => (
+            <Pressable
+              key={f.key}
+              onPress={() => onChange(chosen.filter((x) => x.key !== f.key))}
+              accessibilityLabel={`Remove ${f.label ?? f.key}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderColor: colors.primary, backgroundColor: colors.primarySoft }}
+            >
+              <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '600' }}>{f.label || options.find((o) => o.value === f.key)?.label || f.key}</Text>
+              <X size={14} color={colors.primaryText} />
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <Text variant="caption" tone="muted">None chosen: it can still note details for this chat only. Pick the ones to save to the contact.</Text>
+      )}
+      {options.length ? (
+        <>
+          <Row style={{ borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 10 }} gap={6}>
+            <Search size={16} color={colors.textMuted} />
+            <TextInput value={q} onChangeText={setQ} placeholder={`Find a field (${options.length} in total)`} placeholderTextColor={colors.textFaint} style={{ flex: 1, paddingVertical: 9, fontSize: 15, color: colors.text }} />
+          </Row>
+          <Pills
+            multi
+            options={shown}
+            value={[]}
+            onChange={([k]) => {
+              const o = options.find((x) => x.value === k);
+              if (o) { onChange([...chosen, { key: o.value, label: o.label, crm: true }]); setQ(''); }
+            }}
+          />
+          {!q.trim() && !all && rest.length > 10 ? <Button size="sm" variant="ghost" title={`Show all ${rest.length}`} style={{ alignSelf: 'flex-start' }} onPress={() => setAll(true)} /> : null}
+          {q.trim() && !rest.length ? <Text variant="caption" tone="muted">No field matches “{q.trim()}”. Add it in Contacts → Fields.</Text> : null}
+        </>
+      ) : (
+        <Text variant="caption" tone="muted">You have no contact fields yet. Add them in Contacts → Fields.</Text>
+      )}
     </View>
   );
 }

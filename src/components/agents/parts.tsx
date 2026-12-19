@@ -1,7 +1,7 @@
 /** Small building blocks shared by the AI agent pages. */
 import { router } from 'expo-router';
 import { Plug, Plus, X } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Switch, Text } from '@/components/ui';
@@ -142,3 +142,11 @@ const s = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
 });
+
+const noSubscribe = () => () => {};
+/**
+ * False while the web page is being rendered on the server and while it hydrates, true after.
+ * Pages that show saved data (from the phone's cache) render a placeholder first, so the first
+ * render in the browser matches the server's HTML (no hydration mismatch).
+ */
+export const useIsClient = () => useSyncExternalStore(noSubscribe, () => true, () => false);

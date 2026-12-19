@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, EmptyState, Row, Screen, Text } from '@/components/ui';
-import { Field, NoAiCard, Pills } from '@/components/agents/parts';
+import { Field, NoAiCard, Pills, useIsClient } from '@/components/agents/parts';
 import { showAlert } from '@/lib/dialog';
 import { agentKeys, agentsEnabled, createAgent, generateAgent, listAgents, type Industry } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -61,9 +61,10 @@ export default function NewAgentScreen() {
     return () => clearInterval(t);
   }, [make.isPending, site]);
 
-  const aiReady = list.data?.aiReady !== false;
+  const isClient = useIsClient();
+  const aiReady = !isClient || list.data?.aiReady !== false;
   const enough = desc.trim().length >= 30;
-  if (!channelId) {
+  if (isClient && !channelId) {
     return (
       <Screen title="New AI agent" back>
         <EmptyState icon={<Sparkles />} title="Connect your WhatsApp number first" body="AI agents answer customers on your WhatsApp number. Connect it, then come back here." action="Connect my number" onAction={() => router.push('/(app)/channels')} />

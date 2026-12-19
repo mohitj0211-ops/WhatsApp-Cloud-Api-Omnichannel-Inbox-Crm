@@ -1,14 +1,14 @@
 /** One AI agent: setup, knowledge, skills, rules, a practice chat, going live and its conversations. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
+import { CheckCircle2, MoreHorizontal, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Row, Screen, Skeleton, StatusDot, Text, UnderlineTabs } from '@/components/ui';
 import { KnowledgePanel } from '@/components/agents/KnowledgePanel';
 import { GoLivePanel, HistoryPanel } from '@/components/agents/LivePanel';
-import { MODE_LABEL, modeColor, NoAiCard } from '@/components/agents/parts';
+import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
 import { RulesPanel, SetupPanel } from '@/components/agents/SetupPanel';
 import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
@@ -37,6 +37,8 @@ export default function AgentScreen() {
   const [tab, setTab] = useState<Tab>(TABS.includes(tab0 as Tab) ? (tab0 as Tab) : 'setup');
   const [draft, setDraft] = useState<Agent | null>(null);
   const [saving, setSaving] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const isClient = useIsClient();
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -135,23 +137,31 @@ export default function AgentScreen() {
   const aiReady = q.data?.aiReady !== false;
   return (
     <Screen
-      title={draft?.name ?? 'AI agent'}
-      subtitle={draft ? `${MODE_LABEL[draft.mode]}${draft.role ? ` · ${draft.role}` : ''}` : undefined}
+      title={(isClient && draft?.name) || 'AI agent'}
+      subtitle={draft && isClient ? `${MODE_LABEL[draft.mode]}${draft.role ? ` · ${draft.role}` : ''}` : undefined}
       back
       scroll
-      actions={draft ? [{ label: 'Delete agent', icon: <Trash2 size={18} color={colors.danger} />, onPress: () => void remove() }] : undefined}
+      actions={draft ? [{ label: 'More', icon: <MoreHorizontal size={18} color={colors.text} />, onPress: () => setMoreOpen(true) }] : undefined}
       scrollKey={tab}
       footer={
-        dirty ? (
-          <Row style={{ justifyContent: 'flex-end' }}>
-            <Button variant="ghost" title="Undo changes" onPress={() => q.data && setDraft({ ...q.data, knowledge: draft?.knowledge, stats: draft?.stats })} />
-            <Button title="Save changes" loading={saving} onPress={() => void save()} />
+        draft && tab !== 'history' ? (
+          <Row style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            {dirty ? (
+              <Text variant="caption" tone="warning" style={{ flex: 1, minWidth: 120 }}>Unsaved changes</Text>
+            ) : (
+              <Row gap={4} style={{ flex: 1, minWidth: 120 }}>
+                <CheckCircle2 size={14} color={colors.success} />
+                <Text variant="caption" tone="success">All changes saved</Text>
+              </Row>
+            )}
+            {dirty ? <Button variant="ghost" title="Undo changes" onPress={() => q.data && setDraft({ ...q.data, knowledge: draft?.knowledge, stats: draft?.stats })} /> : null}
+            <Button title={dirty ? 'Save changes' : 'Saved'} loading={saving} disabled={!dirty} onPress={() => void save()} />
           </Row>
         ) : undefined
       }
     >
-      {!draft ? (
-        q.isError ? <Text tone="danger">{(q.error as Error).message}</Text> : <Skeleton h={200} r={14} />
+      {!draft || !isClient ? (
+        q.isError && isClient ? <Text tone="danger">{(q.error as Error).message}</Text> : <Skeleton h={200} r={14} />
       ) : (
         <View style={{ gap: 14 }}>
           {!aiReady ? <NoAiCard /> : null}
@@ -186,6 +196,28 @@ export default function AgentScreen() {
           {tab === 'history' && channelId ? <HistoryPanel channelId={channelId} agent={draft} /> : null}
         </View>
       )}
+      <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
+        <Pressable style={st.scrim} onPress={() => setMoreOpen(false)}>
+          <Pressable style={[st.sheet, { backgroundColor: colors.surface }]} onPress={(e) => e.stopPropagation()}>
+            <Text variant="h3">{draft?.name ?? 'AI agent'}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { setMoreOpen(false); void remove(); }}
+              style={[st.item, { borderColor: colors.border }]}
+            >
+              <Trash2 size={18} color={colors.danger} />
+              <Text tone="danger">Delete this agent</Text>
+            </Pressable>
+            <Button variant="ghost" title="Close" onPress={() => setMoreOpen(false)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 },
+  sheet: { borderRadius: 16, padding: 16, gap: 10, maxWidth: 420, width: '100%', alignSelf: 'center' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10 },
+});

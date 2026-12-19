@@ -11,7 +11,7 @@ import { toast } from '@/lib/toast';
 import { addKnowledge, editKnowledge, fileToBase64, getKnowledge, removeKnowledge, searchKnowledge, type AddKnowledge, type KnowledgeItem } from '@/services/agents';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { Field } from './parts';
+import { Field, Pills } from './parts';
 
 type Kind = 'text' | 'faq' | 'url' | 'file' | 'csv';
 const KIND_LABEL: Record<Kind, string> = { text: 'Note', faq: 'Questions & answers', url: 'Web page', file: 'File', csv: 'Price list' };
@@ -22,6 +22,7 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
+  const [wholeSite, setWholeSite] = useState(true);
   const [faqs, setFaqs] = useState<{ q: string; a: string }[]>([{ q: '', a: '' }]);
   const [open, setOpen] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -44,7 +45,7 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
     });
     const a = res.canceled ? null : res.assets[0];
     if (!a) return;
-    if ((a.size ?? 0) > 1_400_000) return showAlert('That file is too big', 'Files up to about 1.4 MB can be added. Split a long document into smaller parts.');
+    if ((a.size ?? 0) > 10_000_000) return showAlert('That file is too big', 'Files up to 10 MB can be added. Split a very long document into smaller parts.');
     try {
       const fileBase64 = await fileToBase64(a.uri, (a as { file?: Blob }).file ?? null);
       add.mutate({ kind: 'file', fileName: a.name, fileBase64, title: title.trim() || undefined });
@@ -56,10 +57,10 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
   const submit = () => {
     if (kind === 'text') return add.mutate({ kind: 'text', title: title.trim() || 'Note', text });
     if (kind === 'csv') return add.mutate({ kind: 'csv', title: title.trim() || 'Price list', text });
-    if (kind === 'url') return add.mutate({ kind: 'url', url: url.trim(), title: title.trim() || undefined });
+    if (kind === 'url') return add.mutate({ kind: 'url', url: url.trim(), title: title.trim() || undefined, pages: wholeSite ? 10 : 1 });
     if (kind === 'faq') return add.mutate({ kind: 'faq', title: title.trim() || undefined, faqs: faqs.filter((f) => f.q.trim() && f.a.trim()) });
   };
-  const ready = kind === 'text' || kind === 'csv' ? text.trim().length > 0 : kind === 'url' ? /^https?:\/\/\S+\.\S+/.test(url.trim()) : kind === 'faq' ? faqs.some((f) => f.q.trim() && f.a.trim()) : true;
+  const ready = kind === 'text' || kind === 'csv' ? text.trim().length > 0 : kind === 'url' ? /^(https?:\/\/)?[^\s/]+\.[^\s]+/i.test(url.trim()) : kind === 'faq' ? faqs.some((f) => f.q.trim() && f.a.trim()) : true;
 
   const remove = async (it: KnowledgeItem) => {
     const ok = await confirmAction({ title: `Forget “${it.title}”?`, message: 'The agent stops using this. You can add it again any time.', confirmText: 'Forget', cancelText: 'Cancel', destructive: true });
@@ -94,10 +95,14 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
           {kind !== 'faq' ? <Field label="Name (optional)" value={title} onChange={setTitle} placeholder={kind === 'csv' ? 'Price list' : 'For example: Course fees'} /> : null}
           {kind === 'text' ? <Field label="What should it know?" value={text} onChange={setText} lines={8} placeholder="Paste or type anything: fees, batch timings, address, refund policy…" /> : null}
           {kind === 'csv' ? (
-            <Field label="Products and prices" hint="Paste from a spreadsheet: one product per line, with a heading row (for example: Product, Price, Details)." value={text} onChange={setText} lines={8} placeholder={'Product, Price, Details\nBaby massage course, 2999, 6 weeks online'} />
+            <Field label="Products and prices" hint="Copy the rows from Excel or Google Sheets and paste them here, with the heading row first. Prices like 2,999 are fine." value={text} onChange={setText} lines={8} placeholder={'Product, Price, Details\nBaby massage course, 2999, 6 weeks online'} />
           ) : null}
-          {kind === 'url' ? <Field label="Web page address" hint="The agent reads this page once now. Add it again later to refresh it." value={url} onChange={setUrl} keyboard="url" placeholder="https://yourwebsite.com/pricing" /> : null}
-          {kind === 'file' ? <Text variant="caption" tone="muted">PDF, Word (.docx), CSV or text files, up to about 1.4 MB. The text is read out of the file; pictures inside are skipped.</Text> : null}
+          {kind === 'url' ? <Field label="Website address" hint="The agent reads it once now. Add it again later to refresh it." value={url} onChange={setUrl} keyboard="url" placeholder="www.yourwebsite.com" /> : null}
+          {kind === 'url' ? (
+            <Pills options={[{ value: 'site', label: 'Read up to 10 pages of my site' }, { value: 'page', label: 'Only this page' }]} value={[wholeSite ? 'site' : 'page']} onChange={([v]) => setWholeSite(v === 'site')} />
+          ) : null}
+          {kind === 'url' && add.isPending && wholeSite ? <Text variant="caption" tone="muted">Reading your pages… this can take up to a minute.</Text> : null}
+          {kind === 'file' ? <Text variant="caption" tone="muted">PDF, Word (.docx), CSV or text files, up to 10 MB. The text is read out of the file; pictures inside are skipped.</Text> : null}
           {kind === 'faq'
             ? faqs.map((f, i) => (
                 <Card key={i} elevated={false} style={{ backgroundColor: colors.surfaceAlt, gap: 8 }}>
@@ -111,7 +116,7 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
           {kind === 'file' ? (
             <Button title="Choose a file" icon={<Upload size={18} color={colors.onPrimary} />} loading={add.isPending} onPress={pickFile} />
           ) : (
-            <Button title={kind === 'url' ? 'Read this page' : 'Add to knowledge'} loading={add.isPending} disabled={!ready} onPress={submit} />
+            <Button title={kind === 'url' ? (wholeSite ? 'Read my site' : 'Read this page') : 'Add to knowledge'} loading={add.isPending} disabled={!ready} onPress={submit} />
           )}
         </View>
       </Card>

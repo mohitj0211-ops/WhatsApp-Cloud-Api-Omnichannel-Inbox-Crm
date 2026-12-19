@@ -14,7 +14,7 @@ import { noteServiceResult } from '@/services/productFeedback';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type AgentMode = 'off' | 'test' | 'live';
-export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'end_chat';
+export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat';
 export type AgentSkills = {
   crm?: { on?: boolean; fields?: { key: string; label?: string; crm?: boolean }[] };
   tags?: { on?: boolean; allowed?: string[]; ids?: Record<string, string>; rules?: string };
@@ -94,21 +94,33 @@ export class AgentError extends Error {
 }
 
 const ERRORS: Record<string, string> = {};
-const call = async <T>(path: string, body?: unknown): Promise<T> => {
+const call = async <T>(path: string, body?: unknown, timeoutMs = 45_000): Promise<T> => {
   if (!env.legacyUrl) throw new AgentError('AI agents are not available here.');
-  const res = await fetch(`${env.legacyUrl}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: {
-      authorization: `Bearer ${tokenFor(activeAccountId())}`,
-      'x-client-id': activeClientId(),
-      ...originHeaders(),
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch((e: unknown) => {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(`${env.legacyUrl}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        authorization: `Bearer ${tokenFor(activeAccountId())}`,
+        'x-client-id': activeClientId(),
+        ...originHeaders(),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctl.signal,
+    });
+  } catch (e) {
     noteServiceResult(path, { error: e });
-    throw e;
-  });
+    // "Failed to fetch", a dropped connection or our own time limit: say it plainly.
+    throw new AgentError(
+      (e as Error)?.name === 'AbortError' ? 'It took too long to answer. Please try again.' : 'Couldn’t reach the server. Check your internet and try again.',
+      'network',
+    );
+  } finally {
+    clearTimeout(timer);
+  }
   let json = true;
   const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string; code?: string };
   noteServiceResult(path, { status: res.status, json });
@@ -127,7 +139,7 @@ export const agentKeys = {
 };
 
 /** Guided setup: the AI writes the whole agent (switched off) from the owner's description. */
-export const generateAgent = (c: string, body: { description: string; website?: string; industry?: string }) => call<Agent>(`${base(c)}/generate`, body);
+export const generateAgent = (c: string, body: { description: string; website?: string; industry?: string }) => call<Agent>(`${base(c)}/generate`, body, 150_000);
 export const getReadiness = (c: string, id: string) => call<Readiness>(`${base(c)}/${id}/readiness`);
 export const setTodo = (c: string, id: string, todoId: string, done: boolean) => call<{ todo: TodoItem[]; readiness: Readiness }>(`${base(c)}/${id}/todo/${todoId}`, { done });
 export const startExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`, {});
@@ -139,18 +151,18 @@ export const saveAgent = (c: string, id: string, body: Partial<Agent>) => call<A
 export const setAgentMode = (c: string, id: string, mode: AgentMode) => call<Agent>(`${base(c)}/${id}/mode`, { mode });
 export const removeAgent = (c: string, id: string) => call<{ ok: boolean }>(`${base(c)}/${id}/remove`, {});
 export const testAgent = (c: string, id: string, text: string, history: { r: 'user' | 'assistant'; t: string }[], draft?: Partial<Agent>) =>
-  call<TestReply>(`${base(c)}/${id}/test`, { text, history, draft });
+  call<TestReply>(`${base(c)}/${id}/test`, { text, history, draft }, 120_000);
 export const agentRuns = (c: string, id: string, q?: string) => call<{ runs: AgentRun[] }>(`${base(c)}/${id}/runs${q ? `?q=${encodeURIComponent(q)}` : ''}`);
 export const searchKnowledge = (c: string, id: string, q: string) => call<{ hits: TestReply['knowledge'] }>(`${base(c)}/${id}/search`, { q });
 
 export type AddKnowledge =
   | { kind: 'text'; title: string; text: string }
   | { kind: 'faq'; title?: string; faqs: { q: string; a: string }[] }
-  | { kind: 'url'; url: string; title?: string }
+  | { kind: 'url'; url: string; title?: string; pages?: number }
   | { kind: 'csv'; title: string; text: string }
   | { kind: 'file'; fileName: string; fileBase64: string; title?: string };
 export const addKnowledge = (c: string, id: string, body: AddKnowledge) =>
-  call<{ id: string; title: string; kind: string; chars: number; chunks: number; preview: string }>(`${base(c)}/${id}/knowledge`, body);
+  call<{ id: string; title: string; kind: string; chars: number; chunks: number; preview: string; pages?: number }>(`${base(c)}/${id}/knowledge`, body, 150_000);
 export const getKnowledge = (c: string, id: string, docId: string) => call<{ id: string; kind: string; title: string; source: string; text: string; chunks: number }>(`${base(c)}/${id}/knowledge/${docId}`);
 export const editKnowledge = (c: string, id: string, docId: string, body: { title?: string; text?: string }) => call<{ id: string }>(`${base(c)}/${id}/knowledge/${docId}`, body);
 export const removeKnowledge = (c: string, id: string, docId: string) => call<{ ok: boolean }>(`${base(c)}/${id}/knowledge/${docId}/remove`, {});
@@ -180,5 +192,6 @@ export const TOOL_INFO: Record<ToolName, { title: string; body: string }> = {
   add_to_sheet: { title: 'Add a row to a Google Sheet', body: 'Writes the details it collected as a new row in your sheet.' },
   webhook: { title: 'Send details to another app', body: 'Sends the collected details to an address you give (Pabbly, Zapier, your own system).' },
   start_bot: { title: 'Hand back to a bot', body: 'Starts one of your bots, for example the menu or a booking flow.' },
+  back_to_bot: { title: 'Hand back to the bot that sent the customer', body: 'Passes the chat back to the bot it came from when its job is done.' },
   end_chat: { title: 'Mark the chat done', body: 'Marks the conversation as done in the inbox when it’s clearly finished.' },
 };
