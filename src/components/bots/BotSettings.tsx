@@ -69,7 +69,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
         </View>
         {link ? (
           <View style={{ gap: 6 }}>
-            <Hint>To test: switch to Test, then from a test number open this link (or send “{firstWord || 'your keyword'}” to {channelNumber}).</Hint>
+            <Hint>{firstWord ? <>To test: switch to Test, then from a test number open this link (or send “{firstWord}” to {channelNumber}).</> : <>To test: switch to Test, then from a test number send a message to {channelNumber} that would start this bot.</>}</Hint>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <SmallAction icon={<Copy size={13} color={colors.primaryText} />} label="Copy test link" onPress={() => { void Clipboard.setStringAsync(link); toast('Test link copied'); }} />
               <SmallAction icon={<ExternalLink size={13} color={colors.primaryText} />} label="Open in WhatsApp" onPress={() => void Linking.openURL(link)} />

@@ -12,7 +12,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function LanguageScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, radius } = useTheme();
   const language = useSettingsStore((s) => s.language);
   const setLanguage = useSettingsStore((s) => s.setLanguage);
@@ -25,7 +25,7 @@ export default function LanguageScreen() {
     const needsReload = await applyLanguage(code);
     setBusy(null);
     const picked = LANGUAGES.find((l) => l.code === code);
-    if (!needsReload) toast(t('language.saved', { defaultValue: 'The app is now in {{name}}.', name: picked?.native ?? code }), { tone: 'success' });
+    if (!needsReload) toast(i18n.getFixedT(code)('language.saved', { defaultValue: 'The app is now in {{name}}.', name: picked?.native ?? code }), { tone: 'success' });
     if (needsReload && Platform.OS !== 'web') {
       const ok = await confirmAction({
         title: t('language.reloadTitle'),
