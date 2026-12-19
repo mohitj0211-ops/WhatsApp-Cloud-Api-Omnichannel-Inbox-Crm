@@ -4,7 +4,7 @@
  * edge. An empty dot shows "+": tapping it adds the next step already connected.
  * Lines are drawn from each dot to the step it points at.
  */
-import { GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, Repeat, HelpCircle, Trash2, Zap } from 'lucide-react-native';
+import { CalendarDays, GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, Repeat, HelpCircle, Trash2, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -33,6 +33,7 @@ export const STEP_ICON: Record<StepType, typeof MessageSquare> = {
   split: GitFork,
   goto: CornerDownRight,
   foreach: Repeat,
+  booking: CalendarDays,
 };
 
 type Props = {
@@ -537,6 +538,7 @@ function StepCard({
           : null}
         {step.type === 'delay' ? <Text variant="bodyStrong">{step.untilOpen ? 'Wait until we are open' : step.until ? (step.until.field ? `Wait until the date in ${step.until.field || 'a field'}` : `Wait until ${step.until.date || 'a date'}`) : `Wait ${fmtMinutes(step.minutes)}`}</Text> : null}
         {step.type === 'foreach' ? <Text variant="caption">{step.list ? `Repeats for each item in “${plainField(step.list)}” (up to ${step.max ?? 20})` : 'Choose the list in the panel'}</Text> : null}
+        {step.type === 'booking' ? <Text variant="caption">{`${step.text || 'Pick a day'} · free days, then times${step.service ? ` · ${step.service}` : ''}`}</Text> : null}
         {step.type === 'goto' ? <Text variant="caption" tone="muted">{step.target ? `Jumps to “${flow.steps[step.target]?.name ?? 'step'}”` : 'Choose where to jump in the panel'}</Text> : null}
 
         <View style={{ gap: 6, marginTop: 2 }} onLayout={(e) => { outsY.current = e.nativeEvent.layout.y; emit(); }}>

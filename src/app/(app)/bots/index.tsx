@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
+import { CalendarDays, FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -37,6 +37,7 @@ export default function BotsScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const pageLinks: { label: string; icon: (c: string) => React.ReactNode; go: () => void }[] = [
     { label: 'Run history', icon: (c) => <History size={18} color={c} />, go: () => router.push('/(app)/bots/runs') },
+    { label: 'Bookings', icon: (c) => <CalendarDays size={18} color={c} />, go: () => router.push('/(app)/bots/bookings' as never) },
     { label: 'Bot numbers', icon: (c) => <BarChart3 size={18} color={c} />, go: () => router.push('/(app)/bots/usage' as never) },
     { label: 'Results (bots and AI agents)', icon: (c) => <BarChart3 size={18} color={c} />, go: () => router.push('/(app)/agents/results' as never) },
     { label: 'Email for bots', icon: (c) => <Mail size={18} color={c} />, go: () => router.push('/(app)/bots/email' as never) },

@@ -166,6 +166,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'math', label: 'Number maths', hint: 'Add points, total a cart, count tries', Icon: Calculator, color: T, make: (f) => act(f, { kind: 'math', key: '', op: 'add', value: '1' }, 'Number maths') },
       { key: 'ticket', label: 'Ticket number', hint: 'A running number like NG-0001 for each request', Icon: Ticket, color: T, make: (f) => act(f, { kind: 'ticket', prefix: 'T-', pad: 4, start: 1, counter: 'ticket', saveTo: 'ticket' }, 'Ticket number') },
       { key: 'goto', label: 'Go to step', hint: 'Jump to another step', Icon: CornerDownRight, color: T, make: (f) => newStep('goto', f) },
+      { key: 'booking', label: 'Book a slot', hint: 'Free days and times from your Bookings calendar; books it and confirms', Icon: CalendarDays, color: T, make: (f) => newStep('booking', f) },
       { key: 'foreach', label: 'For each item', hint: 'Repeat steps for every item in a list (order items, slots…)', Icon: Repeat, color: T, make: (f) => newStep('foreach', f) },
       { key: 'wait_till', label: 'Wait until a date', hint: 'Continue on a date or a saved date', Icon: Timer, color: T, make: (f) => ({ ...(newStep('delay', f) as object), name: 'Wait until', until: { date: '', time: '10:00' } } as Step) },
     ],

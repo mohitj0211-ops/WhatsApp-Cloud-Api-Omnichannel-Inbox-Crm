@@ -8,6 +8,8 @@ import { Button, Card, Row, Text } from '@/components/ui';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { botKeys, googleStatus, listBots, razorpayGet } from '@/services/bots';
 import { TOOL_INFO, type AgentSkills } from '@/services/agents';
+import { getBooking } from '@/services/booking';
+import { router } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { PassAgentSkill } from './LearnPanel';
@@ -38,6 +40,8 @@ export function SkillsPanel({ channelId, skills, onChange, agentId }: Props) {
   const wh = skills.webhook ?? {};
   const sb = skills.startBot ?? {};
   const ec = skills.endChat ?? {};
+  const bk = skills.booking ?? {};
+  const bookings = useQuery({ queryKey: ['booking', channelId], queryFn: () => getBooking(channelId) });
 
   const fieldOpts = (fields.data ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug }));
   const tagList = (tags.data ?? []) as { id: string; name: string }[];
@@ -85,6 +89,10 @@ export function SkillsPanel({ channelId, skills, onChange, agentId }: Props) {
           onChange={(allowed) => set('tags', { ...tg, allowed, ids: Object.fromEntries(allowed.map((n) => [n, tagList.find((t) => t.name === n)?.id ?? ''])) })}
         />
         <Field label="When to use them (optional)" value={tg.rules ?? ''} onChange={(rules) => set('tags', { ...tg, rules })} lines={2} placeholder="“Hot lead” when they want to join this month." />
+      </ToggleCard>
+
+      <ToggleCard title={TOOL_INFO.book_slot.title} body="Checks free times in your Bookings calendar, books the slot the customer picks, sends the confirmation, and can cancel or move it. Reminders go out as set in Bookings." on={!!bk.on} onChange={(on) => set('booking', { ...bk, on })} note={bk.on && bookings.data && !bookings.data.ready ? 'Set your services and working hours in Bookings first.' : undefined}>
+        <Button size="sm" variant="secondary" title="Open Bookings (hours, services, reminders)" onPress={() => router.push('/(app)/bots/bookings' as never)} />
       </ToggleCard>
 
       <ToggleCard title={TOOL_INFO.send_template.title} body={TOOL_INFO.send_template.body} on={!!tp.on} onChange={(on) => set('template', { ...tp, on })} note={tp.on && !(tp.items ?? []).length ? 'Choose the templates it may send.' : undefined}>

@@ -435,6 +435,7 @@ function storyOf(step: RunStep): string {
   if (step.type === 'condition' && o.path) return o.path === 'Otherwise' ? 'No rule matched, so it went the “Otherwise” way.' : `${String(o.path)} matched.`;
   if (step.type === 'split' && o.path) return `Took path ${String(o.path)}.`;
   if (step.type === 'goto') return o.note ? String(o.note) : `Jumped to ${q(i.jumpTo ?? 'a step')}.`;
+  if (step.type === 'booking') return o.booked ? `Booked ${String(o.booked)}.` : o.path ? `${String(o.path)}.` : o.note ? `${String(o.note)}.` : '';
   if (step.type === 'foreach') return `Repeated for ${String(o.using ?? 0)} item${o.using === 1 ? '' : 's'}.${o.note ? ` ${String(o.note)}` : ''}`;
   if (step.type === 'delay') return o.note ? `${String(o.note)}.` : 'Waited, then carried on.';
   if (step.type === 'action') {

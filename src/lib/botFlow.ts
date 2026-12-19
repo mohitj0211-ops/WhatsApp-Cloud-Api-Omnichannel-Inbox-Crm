@@ -17,8 +17,9 @@ export const STEP_META: Record<StepType, { label: string; color: string; hint: s
   split: { label: 'A/B split', color: '#B8437A', hint: 'Send people down random paths' },
   goto: { label: 'Go to step', color: '#4F625C', hint: 'Jump to another step' },
   foreach: { label: 'For each item', color: '#7A5C12', hint: 'Repeat steps for every item in a list' },
+  booking: { label: 'Book a slot', color: '#0E7490', hint: 'Shows free days and times from your Bookings calendar and books one' },
 };
-export const STEP_ORDER: StepType[] = ['message', 'question', 'condition', 'action', 'delay', 'split', 'goto', 'foreach'];
+export const STEP_ORDER: StepType[] = ['message', 'question', 'booking', 'condition', 'action', 'delay', 'split', 'goto', 'foreach'];
 
 export function newStep(type: StepType, flow: Flow): Step {
   const id = uid('s');
@@ -41,6 +42,8 @@ export function newStep(type: StepType, flow: Flow): Step {
       return { id, name, type, target: null };
     case 'foreach':
       return { id, name, type, list: '', max: 20, body: null, next: null };
+    case 'booking':
+      return { id, name, type, text: 'Pick a day for your appointment 👇', next: null, noSlots: null, cancelled: null };
   }
 }
 
@@ -77,12 +80,19 @@ export function outputsOf(s: Step): Out[] {
         { key: 'next', label: s.items.some((a) => a.kind === 'agent') ? 'When the agent hands back' : s.items.some((a) => a.kind === 'calendly_link') ? 'Booked' : 'Then', next: s.next, tone: 'main' },
         ...s.items.flatMap((a) => (a.kind === 'calendly_link' ? [{ key: `k:${a.id}`, label: `Not booked in ${fmtMinutes((a.waitHours ?? 24) * 60)}`, next: a.notBookedNext ?? null, tone: 'muted' as const }] : [])),
         ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify', 'list_take', 'email', 'wa_send', 'calendly_link'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+        ...s.items.flatMap((a) => (a.kind === 'rzp_link' ? [{ key: `p:${a.id}`, label: 'When paid', next: a.paidNext ?? null, tone: 'main' as const }] : [])),
         ...s.items.flatMap((a) => (a.kind === 'human' && a.timeoutMin ? [{ key: `h:${a.id}`, label: `Team didn't reply in ${fmtMinutes(a.timeoutMin)}`, next: a.timeoutNext ?? null, tone: 'warn' as const }] : [])),
       ];
     case 'delay':
       return [{ key: 'next', label: s.untilOpen ? 'When we are open' : s.until ? (s.until.field ? `On the date in ${s.until.field || 'a field'}` : `On ${s.until.date || 'a date'}`) : `After ${fmtMinutes(s.minutes)}`, next: s.next, tone: 'main' }];
     case 'split':
       return s.branches.map((b, i) => ({ key: `b:${b.id}`, label: `${String.fromCharCode(65 + i)} · ${b.pct}%`, next: b.next }));
+    case 'booking':
+      return [
+        { key: 'next', label: 'Booked', next: s.next, tone: 'main' },
+        { key: 'noSlots', label: 'No free times', next: s.noSlots, tone: 'warn' },
+        { key: 'cancelled', label: 'Didn’t book', next: s.cancelled, tone: 'muted' },
+      ];
     case 'foreach':
       return [
         { key: 'body', label: 'For each item', next: s.body, tone: 'main' },
@@ -109,6 +119,7 @@ export function setOut(s: Step, key: string, to: string | null): Step {
   } else if (k === 'g' && c.type === 'condition') c.groups = c.groups.map((g) => (g.id === id ? { ...g, next: to } : g));
   else if (k === 'b' && c.type === 'split') c.branches = c.branches.map((b) => (b.id === id ? { ...b, next: to } : b));
   else if (k === 'target' && c.type === 'goto') c.target = to;
+  else if (k === 'p' && c.type === 'action') c.items = c.items.map((a) => (a.id === id && a.kind === 'rzp_link' ? { ...a, paidNext: to } : a));
   else if (k === 'h' && c.type === 'action') c.items = c.items.map((a) => (a.id === id && a.kind === 'human' ? { ...a, timeoutNext: to } : a));
   else if (k === 'k' && c.type === 'action') c.items = c.items.map((a) => (a.id === id && a.kind === 'calendly_link' ? { ...a, notBookedNext: to } : a));
   else (c as Record<string, unknown>)[k] = to;
@@ -366,6 +377,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });
     if (s.type === 'foreach' && !s.list.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field that holds the list.` });
     if (s.type === 'foreach' && !s.body) out.push({ step: s.id, level: 'error', text: `“${nm}”: connect the steps to repeat for each item.` });
+    if (s.type === 'booking' && !s.text.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the message shown above the free days.` });
     if (s.type === 'goto' && !s.target) out.push({ step: s.id, level: 'error', text: `“${nm}” doesn't say where to jump.` });
     if (s.type === 'split' && s.branches.reduce((a, b) => a + b.pct, 0) !== 100) out.push({ step: s.id, level: 'warn', text: `“${nm}”: the paths don't add up to 100%.` });
   }
@@ -525,6 +537,11 @@ export function simRun(flow: Flow, st: SimState, from: string | null | undefined
       id = pick?.next ?? null;
     } else if (s.type === 'foreach') {
       out.push({ id: uid('n'), from: 'note', text: `🔁 repeats “${s.body ? flow.steps[s.body]?.name ?? 'steps' : 'steps'}” for each item in {{${s.list.replace(/[{}]/g, '') || 'list'}}} (skipped in preview)` });
+      id = s.next ?? null;
+    } else if (s.type === 'booking') {
+      out.push({ id: uid('m'), from: 'bot', text: fillVars(s.text, s2.vars), list: { button: 'Pick a day', rows: ['Free days from your Bookings calendar', 'Cancel'] }, step: id });
+      out.push({ id: uid('n'), from: 'note', text: '📅 Then free times, then it books (try it on your test number). The preview carries on as “Booked”.' });
+      Object.assign(s2.vars, { booking_date: 'Monday, 21 December', booking_time: '10:30 am', booking_service: 'appointment' });
       id = s.next ?? null;
     } else if (s.type === 'goto') id = s.target ?? null;
   }

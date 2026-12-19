@@ -72,6 +72,15 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
           {step.branches.length < 5 ? <AddLink label="Add path" onPress={() => onChange({ ...step, branches: [...step.branches, { id: uid('b'), pct: 0, next: null }] })} /> : null}
         </Section>
       ) : null}
+      {step.type === 'booking' ? (
+        <Section title="Book a slot">
+          <Box value={step.text} placeholder="Message above the free days, e.g. Pick a day for your visit 👇" onChangeText={(text) => onChange({ ...step, text })} />
+          <Box value={step.service ?? ''} placeholder="Service (optional; empty = the customer picks if you have several)" onChangeText={(service) => onChange({ ...step, service: service || undefined })} />
+          <Box value={step.noSlotsText ?? ''} placeholder="Message when nothing is free (optional)" onChangeText={(noSlotsText) => onChange({ ...step, noSlotsText: noSlotsText || undefined })} />
+          <Hint>{'The customer sees your free days, then free times, as WhatsApp lists, and the booking is saved in Bookings with a confirmation message. Afterwards use {{booking_date}}, {{booking_time}} and {{booking_service}}. Connect “Booked”, “No free times” and “Didn’t book” on the card.'}</Hint>
+          <Pressable onPress={() => router.push('/(app)/bots/bookings' as never)}><Text variant="caption" tone="primary" weight="700">Set your services, hours and reminders in Bookings →</Text></Pressable>
+        </Section>
+      ) : null}
       {step.type === 'foreach' ? (
         <Section title="Repeat for each item">
           <FieldInput value={step.list.replace(/[{}]/g, '')} fields={fields} placeholder="Field holding the list, e.g. order_items" onChange={(list) => onChange({ ...step, list })} />
@@ -632,7 +641,7 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
                   <Chips value={String(a.expiryMin ?? 1440)} options={[['60', '1 hour'], ['1440', '1 day'], ['10080', '7 days'], ['43200', '30 days']]} onChange={(v) => set(a.id, { ...a, expiryMin: Number(v) })} />
                 </>
               ) : null}
-              <Hint>{a.kind === 'rzp_link' ? 'The link is saved as {{payment_link}}; put it in your next message. It expires after the time you pick.' : 'The order id is saved as {{order_id}}.'}</Hint>
+              <Hint>{a.kind === 'rzp_link' ? 'The link is saved as {{payment_link}}; put it in your next message. It expires after the time you pick. To carry on once they pay, connect “When paid” on the card (set up Bookings → Payments once).' : 'The order id is saved as {{order_id}}.'}</Hint>
             </>
           ) : null}
           {a.kind === 'rzp_refund' || a.kind === 'rzp_payment' ? (

@@ -14,7 +14,7 @@ import { noteServiceResult } from '@/services/productFeedback';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type AgentMode = 'off' | 'test' | 'live';
-export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat' | 'pass_to_agent' | 'alert_team' | 'calendly_link';
+export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat' | 'pass_to_agent' | 'alert_team' | 'calendly_link' | 'check_slots' | 'book_slot' | 'cancel_booking' | 'reschedule_booking';
 export type AgentSkills = {
   crm?: { on?: boolean; fields?: { key: string; label?: string; crm?: boolean }[] };
   tags?: { on?: boolean; allowed?: string[]; ids?: Record<string, string>; rules?: string };
@@ -32,6 +32,8 @@ export type AgentSkills = {
   alertTeam?: { on?: boolean; to?: string; memberName?: string; template?: { id?: string; kind?: 'template'; name: string; language: string; params: string[]; preview?: string } | null; when?: string };
   /** "Book with Calendly": sends a one-time booking link for this event type. */
   calendly?: { on?: boolean; eventType?: string; eventName?: string; when?: string; text?: string };
+  /** Book into the built-in calendar (Bookings): check free times, book, cancel, move. */
+  booking?: { on?: boolean };
 };
 export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[] };
 export type Guardrails = {
@@ -241,6 +243,10 @@ export const TOOL_INFO: Record<ToolName, { title: string; body: string }> = {
   pass_to_agent: { title: 'Pass to another AI agent', body: 'Hands the chat to another of your AI agents when the customer needs that one, for example from Sales to Support.' },
   alert_team: { title: 'Alert my team on WhatsApp', body: 'Sends your team a WhatsApp (an approved template) with the customer’s details when there is a hot lead or something urgent.' },
   calendly_link: { title: 'Book with Calendly', body: 'Sends the customer a one-time Calendly link to pick a time. It only says “booked” after Calendly confirms the booking.' },
+  check_slots: { title: 'Check free times', body: 'Tells the customer which days and times are free in your Bookings calendar.' },
+  book_slot: { title: 'Book appointments', body: 'Books a free day and time in your Bookings calendar and sends the confirmation. It never says “booked” unless the booking really worked.' },
+  cancel_booking: { title: 'Cancel a booking', body: 'Cancels the customer’s next booking when they ask.' },
+  reschedule_booking: { title: 'Move a booking', body: 'Moves the customer’s next booking to another free time.' },
 };
 
 // ---------- getting better over time, several agents, results ----------

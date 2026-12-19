@@ -11,7 +11,7 @@ import { activeAccountId, tokenFor } from '@/stores/accounts';
 import { originHeaders } from '@/services/sso/client';
 import { noteServiceResult } from '@/services/productFeedback';
 
-export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto' | 'foreach';
+export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto' | 'foreach' | 'booking';
 
 export type Choice = { id: string; title: string; desc?: string; next?: string | null; /** Position of a template's quick-reply button. */ index?: number };
 export type MsgHeader = { type: 'none' | 'text' | 'image' | 'video' | 'document'; text?: string; url?: string };
@@ -58,7 +58,7 @@ export type ActionItem =
   | { id: string; kind: 'set_field'; key: string; value: string }
   | { id: string; kind: 'clear_field'; key: string }
   | { id: string; kind: 'human'; hours?: number; /** If nobody from the team writes within this many minutes, continue at timeoutNext. */ timeoutMin?: number; timeoutNext?: string | null }
-  | { id: string; kind: 'rzp_link'; amount: string; description?: string; expiryMin?: number; saveTo?: string }
+  | { id: string; kind: 'rzp_link'; amount: string; description?: string; expiryMin?: number; saveTo?: string; /** When the link is paid, the bot carries on here (Bookings → Payments must be set up). */ paidNext?: string | null }
   | { id: string; kind: 'rzp_order'; amount: string; saveTo?: string }
   | { id: string; kind: 'rzp_refund'; paymentId?: string; amount?: string }
   | { id: string; kind: 'rzp_payment'; paymentId?: string }
@@ -171,6 +171,8 @@ export type Step =
   | (Base & { type: 'split'; branches: { id: string; pct: number; next?: string | null }[] })
   /** Repeat `body` once per item of a list saved in a field (JSON list or one item per line), then go to `next`. */
   | (Base & { type: 'foreach'; list: string; path?: string; max?: number; body?: string | null; next?: string | null })
+  /** Book a slot in the built-in calendar (Bookings): free days, then times; `next` when booked. */
+  | (Base & { type: 'booking'; text: string; service?: string; confirm?: boolean; noSlotsText?: string; next?: string | null; noSlots?: string | null; cancelled?: string | null })
   | (Base & { type: 'goto'; target?: string | null; /** Stop looping after this many jumps (default 3) and go to `after` instead. */ maxLoops?: number; after?: string | null });
 
 export type TriggerKind =
