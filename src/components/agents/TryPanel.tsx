@@ -1,7 +1,7 @@
 /** A practice chat: the real agent answers, but nothing is sent on WhatsApp and no step really runs. */
 import { BookOpen, RotateCcw, Send, Wrench } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
 import { TOOL_INFO, testAgent, type Agent, type TestReply } from '@/services/agents';
@@ -16,7 +16,12 @@ const argText = (a: Record<string, unknown>) =>
     .join(' · ');
 
 export function TryPanel({ channelId, agent, aiReady }: { channelId: string; agent: Agent; aiReady: boolean }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // WhatsApp's own chat colours, so the practice chat looks like the real thing.
+  const wall = scheme === 'dark' ? '#0B141A' : '#EFE7DD';
+  const inBub = scheme === 'dark' ? '#202C33' : '#FFFFFF';
+  const outBub = scheme === 'dark' ? '#005C4B' : '#D9FDD3';
   const [msgs, setMsgs] = useState<Msg[]>(agent.greeting ? [{ r: 'assistant', t: agent.greeting }] : []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,42 +65,62 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
         {!aiReady ? <Text variant="caption" tone="warning" style={{ marginTop: 8 }}>Connect an AI provider in Bots → Connections to try your agent.</Text> : null}
       </Card>
 
-      <View style={{ gap: 8 }}>
-        {msgs.map((m, i) => (
-          <View key={i} style={{ alignItems: m.r === 'user' ? 'flex-end' : 'flex-start', gap: 4 }}>
-            <View style={[st.bubble, m.r === 'user' ? { backgroundColor: colors.primary } : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
-              <Text style={{ color: m.r === 'user' ? colors.onPrimary : colors.text }}>{m.t}</Text>
-            </View>
-            {m.info?.aiProblem ? <Text variant="caption" tone="danger">Your AI connection isn’t working: {m.info.aiProblem}. Fix it in Bots → Connections.</Text> : null}
-            {m.info ? <Behind info={m.info} /> : null}
+      <View style={[st.chat, { borderColor: colors.border }]}>
+        <View style={[st.chatTop, { backgroundColor: scheme === 'dark' ? '#202C33' : '#075E54' }]}>
+          <View style={st.chatAvatar}><Text style={{ color: '#fff', fontWeight: '700' }}>{(agent.name || 'A').slice(0, 1).toUpperCase()}</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" style={{ color: '#fff' }} numberOfLines={1}>{agent.name || 'Your agent'}</Text>
+            <Text variant="micro" style={{ color: '#d1fae5' }}>{busy ? 'typing…' : 'practice chat · nothing is sent'}</Text>
           </View>
-        ))}
-        {busy ? <Text variant="caption" tone="muted">Typing…</Text> : null}
-        {failed ? (
-          <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            <View style={[st.bubble, { backgroundColor: colors.surfaceAlt, borderColor: colors.danger, borderWidth: 1 }]}>
-              <Text>{failed.text}</Text>
+        </View>
+        <ScrollView ref={scroll} style={{ backgroundColor: wall, height: 440 }} contentContainerStyle={{ padding: 12, gap: 8 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          {!msgs.length && !failed ? (
+            <View style={[st.note, { backgroundColor: scheme === 'dark' ? '#1f2c34' : '#FFF5C4' }]}>
+              <Text variant="micro" style={{ color: scheme === 'dark' ? '#e9edef' : '#54400b' }}>Write the way a customer would, e.g. “What are your fees?” or “Can I book for Saturday?”</Text>
             </View>
-            <Text variant="caption" tone="danger">Couldn’t get a reply. {failed.why}</Text>
-            <Row gap={6}>
-              <Button size="sm" title="Try again" icon={<RotateCcw size={14} color={colors.onPrimary} />} onPress={() => void send(failed.text)} />
-              <Button size="sm" variant="ghost" title="Discard" onPress={() => setFailed(null)} />
-            </Row>
-          </View>
-        ) : null}
+          ) : null}
+          {msgs.map((m, i) => (
+            <View key={i} style={{ alignItems: m.r === 'user' ? 'flex-end' : 'flex-start', gap: 4 }}>
+              <View style={[st.bubble, { backgroundColor: m.r === 'user' ? outBub : inBub }, m.r === 'user' ? { borderTopRightRadius: 2 } : { borderTopLeftRadius: 2 }]}>
+                <Text style={{ color: colors.text, fontSize: 14.5, lineHeight: 20 }}>{m.t}</Text>
+              </View>
+              {m.info ? <Behind info={m.info} /> : null}
+            </View>
+          ))}
+          {busy ? (
+            <View style={[st.bubble, { backgroundColor: inBub, alignSelf: 'flex-start', borderTopLeftRadius: 2 }]}>
+              <Text variant="caption" tone="muted">typing…</Text>
+            </View>
+          ) : null}
+          {failed ? (
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              <View style={[st.bubble, { backgroundColor: outBub, borderColor: colors.danger, borderWidth: 1, borderTopRightRadius: 2 }]}>
+                <Text style={{ color: colors.text }}>{failed.text}</Text>
+              </View>
+              <Text variant="caption" tone="danger">Couldn’t get a reply. {failed.why}</Text>
+              <Row gap={6}>
+                <Button size="sm" title="Try again" icon={<RotateCcw size={14} color={colors.onPrimary} />} onPress={() => void send(failed.text)} />
+                <Button size="sm" variant="ghost" title="Discard" onPress={() => setFailed(null)} />
+              </Row>
+            </View>
+          ) : null}
+        </ScrollView>
+        <View style={[st.bar, { backgroundColor: scheme === 'dark' ? '#1f2c34' : '#F0F2F5' }]}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={() => void send()}
+            blurOnSubmit={false}
+            accessibilityLabel="Message as a customer"
+            placeholder="Write as a customer…"
+            placeholderTextColor={colors.textFaint}
+            style={[st.input, { color: colors.text, backgroundColor: inBub }]}
+          />
+          <Pressable onPress={() => void send()} disabled={!text.trim() || busy} accessibilityRole="button" accessibilityLabel="Send" style={[st.send, { opacity: !text.trim() || busy ? 0.5 : 1 }]}>
+            <Send size={18} color="#fff" />
+          </Pressable>
+        </View>
       </View>
-
-      <Row>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={() => void send()}
-          placeholder="Write as a customer…"
-          placeholderTextColor={colors.textFaint}
-          style={[st.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-        />
-        <Button icon={<Send size={18} color={colors.onPrimary} />} title="Send" loading={busy} disabled={!text.trim()} onPress={() => void send()} />
-      </Row>
     </View>
   );
 }
@@ -129,7 +154,13 @@ function Behind({ info }: { info: TestReply }) {
 }
 
 const st = StyleSheet.create({
-  bubble: { maxWidth: '85%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
+  bubble: { maxWidth: '85%', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  chat: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  chatTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  chatAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' },
+  note: { alignSelf: 'center', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, maxWidth: '90%' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8 },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#00A884', alignItems: 'center', justifyContent: 'center' },
   behind: { maxWidth: '85%', borderRadius: 10, padding: 8, gap: 4 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  input: { flex: 1, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontSize: 15 },
 });

@@ -2,9 +2,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { BarChart3, CheckCircle2, Plus, Sparkles } from 'lucide-react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
 import { AiProblemCard, MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
 import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
@@ -36,7 +36,12 @@ export default function AgentsScreen() {
         {q.data?.budget && channelId && agents.length ? <BudgetMeter channelId={channelId} budget={q.data.budget} editable /> : null}
         {agents.length ? <Button variant="secondary" title="Results: leads, hand-overs, goals" icon={<BarChart3 size={16} color={colors.primary} />} style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/(app)/agents/results' as never)} /> : null}
         {q.isLoading ? <Skeleton h={80} r={14} /> : null}
-        {q.isError ? <Text tone="danger">{(q.error as Error).message}</Text> : null}
+        {q.isError ? (
+          <View style={[st.err, { backgroundColor: colors.dangerSoft }]}>
+            <Text variant="caption" weight="600" tone="danger" style={{ flex: 1 }}>{`Your agents couldn't be loaded (${(q.error as Error).message || 'no connection'}). Check your internet and try again.`}</Text>
+            <Button size="sm" variant="secondary" title="Try again" onPress={() => void q.refetch()} />
+          </View>
+        ) : null}
         {q.data && !agents.length ? (
           <EmptyState
             icon={<Sparkles />}
@@ -46,37 +51,72 @@ export default function AgentsScreen() {
             onAction={newAgent}
           />
         ) : null}
-        {agents.map((a) => (
-          <Card key={a.id} onPress={() => router.push({ pathname: '/(app)/agents/[id]', params: { id: a.id } })}>
-            <Row style={{ alignItems: 'flex-start' }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="h3">{a.name}</Text>
+        <View style={st.grid}>
+        {agents.map((a) => {
+          const c = modeColor(a.mode, colors);
+          const means = a.mode === 'live' ? 'Answering your customers' : a.mode === 'test' ? 'Answering only your test numbers' : 'Not answering anyone';
+          const tools = a.tools.map((t) => TOOL_INFO[t]?.title.toLowerCase() ?? t);
+          return (
+            <Card key={a.id} style={st.card} onPress={() => router.push({ pathname: '/(app)/agents/[id]', params: { id: a.id } })}>
+              <View style={{ gap: 10 }} accessible accessibilityLabel={`${a.name}, ${MODE_LABEL[a.mode]}: ${means}`}>
+                <Row style={{ alignItems: 'center' }} gap={12}>
+                  <Avatar name={a.name} size={44} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="h3" numberOfLines={1}>{a.name}</Text>
+                    <Text variant="micro" tone="muted" numberOfLines={1}>{means}</Text>
+                  </View>
+                  <View style={[st.pill, { backgroundColor: c + '22' }]}>
+                    <StatusDot color={c} size={7} />
+                    <Text variant="micro" weight="700" style={{ color: c }}>{MODE_LABEL[a.mode]}</Text>
+                  </View>
+                </Row>
                 {a.role ? <Text variant="caption" tone="muted" numberOfLines={2}>{a.role}</Text> : null}
-                <Text variant="micro" tone="muted">
-                  {a.knowledge} knowledge {a.knowledge === 1 ? 'item' : 'items'} · {a.tools.length ? a.tools.map((t) => TOOL_INFO[t]?.title.toLowerCase() ?? t).slice(0, 3).join(', ') + (a.tools.length > 3 ? '…' : '') : 'only chats'}
-                </Text>
-                {a.examPassed ? (
-                  <Row gap={4}>
-                    <CheckCircle2 size={12} color={colors.success} />
-                    <Text variant="micro" tone="success">Passed the exam</Text>
-                  </Row>
-                ) : null}
-                <Text variant="micro" tone="muted">
-                  {a.usage ? `${a.usage.month} AI ${a.usage.month === 1 ? 'reply' : 'replies'} this month · ` : ''}{a.stats?.conversations ?? 0} {a.stats?.conversations === 1 ? 'conversation' : 'conversations'} · {a.stats?.handovers ?? 0} handed to your team
-                </Text>
+                <View style={st.chips}>
+                  {a.examPassed ? (
+                    <View style={[st.chip, { backgroundColor: colors.successSoft }]}>
+                      <CheckCircle2 size={12} color={colors.success} />
+                      <Text variant="micro" weight="700" tone="success">Passed the exam</Text>
+                    </View>
+                  ) : (
+                    <View style={[st.chip, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="700" tone="muted">Exam not passed yet</Text></View>
+                  )}
+                  <View style={[st.chip, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="600">Knows {a.knowledge} {a.knowledge === 1 ? 'thing' : 'things'}</Text></View>
+                  {tools.length ? <View style={[st.chip, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="600" numberOfLines={1}>Can {tools.slice(0, 2).join(', ')}{tools.length > 2 ? ` +${tools.length - 2}` : ''}</Text></View> : null}
+                </View>
+                <View style={[st.stats, { borderTopColor: colors.border }]}>
+                  <Stat n={a.stats?.conversations ?? 0} label={a.stats?.conversations === 1 ? 'chat' : 'chats'} />
+                  <Stat n={a.stats?.handovers ?? 0} label="handed to team" />
+                  {a.usage ? <Stat n={a.usage.month} label="AI replies this month" /> : null}
+                </View>
               </View>
-              <Row gap={6}>
-                <StatusDot color={modeColor(a.mode, colors)} />
-                <Text variant="caption">{MODE_LABEL[a.mode]}</Text>
-              </Row>
-            </Row>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
+        </View>
       </View>
 
     </Screen>
   );
 }
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+      <Text variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <Text variant="micro" tone="muted">{label}</Text>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  card: { flexGrow: 1, flexBasis: 320 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '100%' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  err: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12 },
+});
 
 /** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
 export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

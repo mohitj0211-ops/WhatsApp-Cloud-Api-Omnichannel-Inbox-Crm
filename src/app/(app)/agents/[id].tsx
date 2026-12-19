@@ -204,13 +204,21 @@ export default function AgentScreen() {
           {!aiReady ? <NoAiCard /> : null}
           {aiReady && q.data?.aiProblem ? <AiProblemCard text={q.data.aiProblem.text} /> : null}
           {q.data?.budget?.warn && channelId ? <BudgetMeter channelId={channelId} budget={q.data.budget} /> : null}
-          <Row gap={6}>
+          <Pressable
+            onPress={() => setTab('live')}
+            accessibilityRole="button"
+            accessibilityLabel="Change who it answers"
+            style={({ pressed }) => [st.status, { backgroundColor: modeColor(draft.mode, colors) + (pressed ? '2E' : '1A'), borderColor: modeColor(draft.mode, colors) + '40' }]}
+          >
             <StatusDot color={modeColor(draft.mode, colors)} />
-            <Text variant="caption" tone="muted">
-              {q.data?.usage ? `AI replies: ${q.data.usage.today} today · ${q.data.usage.month} this month · ` : ''}
-              {draft.mode === 'live' ? 'Live: answering customers' : draft.mode === 'test' ? `Test: answering ${draft.testNumbers.length} test number${draft.testNumbers.length === 1 ? '' : 's'} only` : 'Off: answering nobody'}
-            </Text>
-          </Row>
+            <View style={{ flex: 1, minWidth: 160 }}>
+              <Text variant="bodyStrong" style={{ color: modeColor(draft.mode, colors) }}>
+                {draft.mode === 'live' ? 'Live: answering your customers' : draft.mode === 'test' ? `Test: answering only ${draft.testNumbers.length} test number${draft.testNumbers.length === 1 ? '' : 's'}` : 'Off: not answering anyone'}
+              </Text>
+              {q.data?.usage ? <Text variant="micro" tone="muted">AI replies: {q.data.usage.today} today, {q.data.usage.month} this month</Text> : null}
+            </View>
+            <Text variant="caption" weight="700" tone="primary">{draft.mode === 'live' ? 'Change' : draft.mode === 'test' ? 'Go live…' : 'Switch on…'}</Text>
+          </Pressable>
           <UnderlineTabs<Tab>
             value={tab}
             onChange={(t) => { setTab(t); if (t === 'history' || t === 'setup' || t === 'improve') void refresh(); }}
@@ -259,6 +267,7 @@ export default function AgentScreen() {
 }
 
 const st = StyleSheet.create({
+  status: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, minHeight: 48, flexWrap: 'wrap' },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 },
   sheet: { borderRadius: 16, padding: 16, gap: 10, maxWidth: 420, width: '100%', alignSelf: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10 },
