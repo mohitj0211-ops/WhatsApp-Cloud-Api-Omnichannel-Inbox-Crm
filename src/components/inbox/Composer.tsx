@@ -82,6 +82,7 @@ export function Composer({
   const [preparing, setPreparing] = useState(false);
   const [scheduling, setScheduling] = useState<'text' | 'files' | null>(null);
   const lead = useLead(chat.id);
+  const pickedAt = useRef(0);
   // Values for {{first_name}} etc.: the lead (fetched now if still loading), else the chat's own name.
   const leadForFill = async (): Promise<Lead> =>
     lead.data ??
@@ -186,6 +187,7 @@ export function Composer({
       <QuickReplySuggest
         text={text}
         onPick={async (r) => {
+          pickedAt.current = Date.now();
           const ctx = senderContext();
           const who = await leadForFill();
           if (r.kind === 'QUICK') {
@@ -269,6 +271,8 @@ export function Composer({
                 ? ({
                     onKeyPress: (e: { nativeEvent: { key: string; shiftKey?: boolean }; preventDefault: () => void }) => {
                       if (e.nativeEvent.key !== 'Enter' || e.nativeEvent.shiftKey || slashQuery(text) !== null) return;
+                      // The Enter that picked a quick reply only inserts it, so it can be read before sending.
+                      if (Date.now() - pickedAt.current < 600) { e.preventDefault(); return; }
                       e.preventDefault();
                       sendNowText();
                     },
