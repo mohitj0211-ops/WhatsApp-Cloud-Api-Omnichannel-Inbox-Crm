@@ -58,7 +58,7 @@ export default function AgentsScreen() {
           const tools = a.tools.map((t) => TOOL_INFO[t]?.title.toLowerCase() ?? t);
           return (
             <Card key={a.id} style={st.card} onPress={() => router.push({ pathname: '/(app)/agents/[id]', params: { id: a.id } })}>
-              <View style={{ gap: 10 }} accessible accessibilityLabel={`${a.name}, ${MODE_LABEL[a.mode]}: ${means}`}>
+              <View style={{ gap: 10 }}>
                 <Row style={{ alignItems: 'center' }} gap={12}>
                   <Avatar name={a.name} size={44} />
                   <View style={{ flex: 1, gap: 2 }}>
