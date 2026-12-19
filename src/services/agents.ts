@@ -65,7 +65,7 @@ export type Guardrails = {
   voiceNote?: '' | 'type' | 'handover';
 };
 export type AgentStats = { conversations: number; replies: number; handovers: number; tools: Record<string, number>; days: Record<string, { conversations: number; replies: number; handovers: number }> };
-export type KnowledgeItem = { id: string; kind: 'text' | 'faq' | 'url' | 'file' | 'csv'; title: string; source: string; chars: number; chunks: number; at: number };
+export type KnowledgeItem = { id: string; kind: 'text' | 'faq' | 'url' | 'file' | 'csv'; title: string; source: string; chars: number; chunks: number; at: number; /** When a website item was last read (it is read again once a week). */ readAt?: number; readError?: string };
 export type Agent = {
   id: string;
   name: string;
@@ -211,6 +211,8 @@ export const addKnowledge = (c: string, id: string, body: AddKnowledge) =>
   call<{ id: string; title: string; kind: string; chars: number; chunks: number; preview: string; pages?: number }>(`${base(c)}/${id}/knowledge`, body, 150_000);
 export const getKnowledge = (c: string, id: string, docId: string) => call<{ id: string; kind: string; title: string; source: string; text: string; chunks: number }>(`${base(c)}/${id}/knowledge/${docId}`);
 export const editKnowledge = (c: string, id: string, docId: string, body: { title?: string; text?: string }) => call<{ id: string }>(`${base(c)}/${id}/knowledge/${docId}`, body);
+/** Read a website item again now. `changed`: the text is different (the exam should be run again). */
+export const refreshKnowledge = (c: string, id: string, docId: string) => call<{ ok: boolean; changed: boolean; readAt: number }>(`${base(c)}/${id}/knowledge/${docId}/refresh`, {}, 150_000);
 export const removeKnowledge = (c: string, id: string, docId: string) => call<{ ok: boolean }>(`${base(c)}/${id}/knowledge/${docId}/remove`, {});
 
 const toB64 = (buf: ArrayBuffer) => {

@@ -1,14 +1,14 @@
 /** What the agent knows: notes, questions and answers, web pages, files and price lists. */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
-import { BookOpen, FileText, Globe, ListChecks, Search, Table, Trash2, Upload } from 'lucide-react-native';
+import { BookOpen, FileText, Globe, ListChecks, RefreshCw, Search, Table, Trash2, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Row, SegmentedControl, Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { addKnowledge, editKnowledge, fileToBase64, getKnowledge, removeKnowledge, searchKnowledge, type AddKnowledge, type KnowledgeItem } from '@/services/agents';
+import { addKnowledge, editKnowledge, fileToBase64, getKnowledge, refreshKnowledge, removeKnowledge, searchKnowledge, type AddKnowledge, type KnowledgeItem } from '@/services/agents';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Field, Pills } from './parts';
@@ -16,6 +16,10 @@ import { Field, Pills } from './parts';
 type Kind = 'text' | 'faq' | 'url' | 'file' | 'csv';
 const KIND_LABEL: Record<Kind, string> = { text: 'Note', faq: 'Questions & answers', url: 'Web page', file: 'File', csv: 'Price list' };
 
+const readWhen = (t: number) => {
+  const days = Math.floor((Date.now() - t) / 864e5);
+  return days <= 0 ? 'Read today' : days === 1 ? 'Read yesterday' : `Read ${days} days ago`;
+};
 export function KnowledgePanel({ channelId, agentId, items, onChanged }: { channelId: string; agentId: string; items: KnowledgeItem[]; onChanged: () => void }) {
   const { colors } = useTheme();
   const [kind, setKind] = useState<Kind>('text');
@@ -25,6 +29,13 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
   const [wholeSite, setWholeSite] = useState(true);
   const [faqs, setFaqs] = useState<{ q: string; a: string }[]>([{ q: '', a: '' }]);
   const [open, setOpen] = useState<string | null>(null);
+  const [rereading, setRereading] = useState<string | null>(null);
+  const reread = async (it: KnowledgeItem) => {
+    setRereading(it.id);
+    try { const r = await refreshKnowledge(channelId, agentId, it.id); onChanged(); toast(r.changed ? 'Read again: the website changed, so the agent now uses the new text. Run the exam again to check its answers.' : 'Read again: nothing changed on the website.'); }
+    catch (e) { showAlert('Could not read it again', (e as Error).message); onChanged(); }
+    finally { setRereading(null); }
+  };
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<{ title: string; text: string }[] | null>(null);
 
@@ -97,7 +108,7 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
           {kind === 'csv' ? (
             <Field label="Products and prices" hint="Copy the rows from Excel or Google Sheets and paste them here, with the heading row first. Prices like 2,999 are fine." value={text} onChange={setText} lines={8} placeholder={'Product, Price, Details\nBaby massage course, 2999, 6 weeks online'} />
           ) : null}
-          {kind === 'url' ? <Field label="Website address" hint="The agent reads it once now. Add it again later to refresh it." value={url} onChange={setUrl} keyboard="url" placeholder="www.yourwebsite.com" /> : null}
+          {kind === 'url' ? <Field label="Website address" hint="The agent reads it now and again every week, so price or timing changes reach it." value={url} onChange={setUrl} keyboard="url" placeholder="www.yourwebsite.com" /> : null}
           {kind === 'url' ? (
             <Pills options={[{ value: 'site', label: 'Read up to 10 pages of my site' }, { value: 'page', label: 'Only this page' }]} value={[wholeSite ? 'site' : 'page']} onChange={([v]) => setWholeSite(v === 'site')} />
           ) : null}
@@ -132,7 +143,13 @@ export function KnowledgePanel({ channelId, agentId, items, onChanged }: { chann
               <Text variant="micro" tone="muted" numberOfLines={1}>
                 {KIND_LABEL[it.kind] ?? 'Note'} · {it.chars.toLocaleString()} characters{it.source ? ` · ${it.source}` : ''}
               </Text>
+              {it.kind === 'url' ? <Text variant="micro" tone={it.readError ? 'danger' : 'muted'} numberOfLines={2}>{readWhen(it.readAt ?? it.at)}{it.readError ? ` · Last try: ${it.readError}` : ' · read again by itself every week'}</Text> : null}
             </View>
+            {it.kind === 'url' ? (
+              <Pressable hitSlop={8} disabled={rereading === it.id} onPress={() => void reread(it)} accessibilityRole="button" accessibilityLabel={`Read ${it.title} again`} style={{ opacity: rereading === it.id ? 0.4 : 1, marginRight: 10 }}>
+                <RefreshCw size={18} color={colors.primaryText} />
+              </Pressable>
+            ) : null}
             <Pressable hitSlop={8} onPress={() => void remove(it)} accessibilityLabel={`Forget ${it.title}`}>
               <Trash2 size={18} color={colors.danger} />
             </Pressable>
