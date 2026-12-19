@@ -341,6 +341,9 @@ export const removeBot = (c: string, id: string) => call(`${base(c)}/bots/${id}/
 export const lockBot = (c: string, id: string, locked: boolean) => call<{ bot: BotSummary }>(`${base(c)}/bots/${id}/lock`, { locked }).then((r) => r.bot);
 /** Copies a bot (as a draft, switched off) to another channel of the same owner. Connections to apps are not copied. */
 export const copyBotTo = (c: string, id: string, toChannelId: string) => call<{ bot: BotSummary }>(`${base(c)}/bots/${id}/copy`, { toChannelId }).then((r) => r.bot);
+/** A bot as a file (links to apps, sheets, teammates and alert numbers are left out), and a new bot (Off, Test mode) from such a file. */
+export const exportBot = (c: string, id: string) => call<{ file: { name: string } }>(`${base(c)}/bots/${id}/export`).then((r) => r.file);
+export const importBot = (c: string, file: unknown) => call<{ bot: BotSummary }>(`${base(c)}/bots/import`, { file }).then((r) => r.bot);
 export const resetBotStats = (c: string, id: string) => call(`${base(c)}/bots/${id}/resetstats`, {});
 export const setAllBotsOff = (c: string, off: boolean) => call(`${base(c)}/bots`, { off });
 // "Test my bot": pretend customers play the draft on the server (nothing is sent). UI: components/bots/SelfTest.tsx.

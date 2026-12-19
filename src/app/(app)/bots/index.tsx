@@ -1,7 +1,7 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { CalendarDays, FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
+import { CalendarDays, FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, Download, History, Lock, Upload, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,13 +11,14 @@ import { STARTERS } from '@/lib/botFlow';
 import { BuildChat } from '@/components/bots/BuildChat';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
+import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, exportBot, importBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
 import { useFields, useWaChannels } from '@/hooks/queries';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useAuthStore } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
+import { canUseFiles, downloadJson, pickJson } from '@/lib/botFile';
 
 
 export default function BotsScreen() {
@@ -241,6 +242,12 @@ export default function BotsScreen() {
           <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
             <Text variant="h3" style={{ marginBottom: 4 }}>More tools</Text>
             {pageLinks.map((l) => <MenuRow key={l.label} icon={l.icon(colors.text)} label={l.label} onPress={() => { setMoreOpen(false); l.go(); }} />)}
+            {canUseFiles && channelId ? (
+              <MenuRow icon={<Upload size={18} color={colors.text} />} label="Upload a bot file" onPress={async () => {
+                setMoreOpen(false);
+                try { const f = await pickJson(); if (!f) return; const b = await importBot(channelId, f); refresh(); toast(`Added “${b.name}”. It is switched off: check it, connect your apps and test it before going live.`); } catch (e) { showAlert('Could not add the bot', (e as Error).message); }
+              }} />
+            ) : null}
           </View>
         </Pressable>
       </Modal>
@@ -260,6 +267,12 @@ export default function BotsScreen() {
             }} />
             {(channels.data ?? []).filter((c) => c.id !== channelId).length ? (
               <MenuRow icon={<ArrowRightLeft size={16} color={colors.text} />} label="Copy to another WhatsApp number" onPress={() => { const b = menu!; setMenu(null); setCopying(b); }} />
+            ) : null}
+            {canUseFiles ? (
+              <MenuRow icon={<Download size={16} color={colors.text} />} label="Download as a file" onPress={async () => {
+                const b = menu!; setMenu(null);
+                try { const f = await exportBot(channelId!, b.id); downloadJson(b.name, f); toast('Downloaded. Links to your apps, sheets, teammates and alert numbers are left out of the file.'); } catch (e) { showAlert('Failed', (e as Error).message); }
+              }} />
             ) : null}
             <MenuRow icon={<Trash2 size={16} color={colors.danger} />} label="Delete" danger onPress={async () => {
               const b = menu!; setMenu(null);
