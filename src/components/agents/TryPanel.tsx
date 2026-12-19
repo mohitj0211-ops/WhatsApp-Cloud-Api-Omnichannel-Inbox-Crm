@@ -41,7 +41,10 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
         name: agent.name, role: agent.role, business: agent.business, tone: agent.tone, language: agent.language, goals: agent.goals, dos: agent.dos, donts: agent.donts,
         greeting: agent.greeting, skills: agent.skills, guardrails: agent.guardrails,
       };
-      const r = await testAgent(channelId, agent.id, t, history, draft);
+      // Off-topic answers in a row so far (the time-pass guard counts them, as on WhatsApp).
+      let offTopicRun = 0;
+      for (const m of [...msgs].reverse()) { if (m.r !== 'assistant') continue; if (m.info?.offTopic && !m.info.ended) offTopicRun++; else break; }
+      const r = await testAgent(channelId, agent.id, t, history, draft, offTopicRun);
       setMsgs((m) => [...m, { r: 'assistant', t: r.reply || '(no message)', info: r }]);
     } catch (e) {
       // Take the unanswered message back out, so trying again doesn't send it twice.
@@ -62,6 +65,7 @@ export function TryPanel({ channelId, agent, aiReady }: { channelId: string; age
           </View>
           <Button size="sm" variant="ghost" icon={<RotateCcw size={16} color={colors.textMuted} />} title="Start over" onPress={() => { setMsgs(agent.greeting ? [{ r: 'assistant', t: agent.greeting }] : []); setFailed(null); }} />
         </Row>
+        <Text variant="micro" tone="muted" style={{ marginTop: 6 }}>Daily limits only apply on WhatsApp.</Text>
         {!aiReady ? <Text variant="caption" tone="warning" style={{ marginTop: 8 }}>Connect an AI provider in Bots → Connections to try your agent.</Text> : null}
       </Card>
 

@@ -120,7 +120,7 @@ export type ExamStatus = { running: boolean; stage: '' | 'starting' | 'writing' 
 export type Industry = 'clinic' | 'coaching' | 'salon' | 'shop' | 'realestate' | 'restaurant' | 'services' | 'other';
 export type AgentSummary = Pick<Agent, 'id' | 'name' | 'role' | 'mode' | 'updatedAt' | 'stats'> & { knowledge: number; tools: ToolName[]; examPassed?: boolean; usage?: AgentUsage };
 export type TestAction = { tool: ToolName; args: Record<string, unknown>; wouldDo?: boolean; result?: string; error?: string };
-export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string; aiProblem?: string };
+export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string; aiProblem?: string; /** The AI judged the message off-topic. */ offTopic?: boolean };
 export type AgentTurn = { at: number; in: string; out: string; actions: TestAction[]; knowledge: string[]; note?: string; /** The owner's correction of this reply. */ corrected?: { at: number; answer: string; rule?: 'always' | 'never'; ruleText?: string } };
 export type AgentRun = { id: string; agent: string; n: string; name: string; at: number; last: number; status: 'active' | 'handed_over' | 'to_bot' | 'to_agent' | 'finished' | 'ended' | 'stopped'; why: string; note?: string; turns: AgentTurn[] };
 
@@ -196,8 +196,8 @@ export const getAgent = (c: string, id: string) => call<Agent>(`${base(c)}/${id}
 export const saveAgent = (c: string, id: string, body: Partial<Agent>) => call<Agent>(`${base(c)}/${id}`, body);
 export const setAgentMode = (c: string, id: string, mode: AgentMode) => call<Agent>(`${base(c)}/${id}/mode`, { mode });
 export const removeAgent = (c: string, id: string) => call<{ ok: boolean }>(`${base(c)}/${id}/remove`, {});
-export const testAgent = (c: string, id: string, text: string, history: { r: 'user' | 'assistant'; t: string }[], draft?: Partial<Agent>) =>
-  call<TestReply>(`${base(c)}/${id}/test`, { text, history, draft }, 120_000);
+export const testAgent = (c: string, id: string, text: string, history: { r: 'user' | 'assistant'; t: string }[], draft?: Partial<Agent>, offTopicRun = 0) =>
+  call<TestReply>(`${base(c)}/${id}/test`, { text, history, draft, offTopicRun }, 120_000);
 export const agentRuns = (c: string, id: string, q?: string) => call<{ runs: AgentRun[] }>(`${base(c)}/${id}/runs${q ? `?q=${encodeURIComponent(q)}` : ''}`);
 export const searchKnowledge = (c: string, id: string, q: string) => call<{ hits: TestReply['knowledge'] }>(`${base(c)}/${id}/search`, { q });
 

@@ -35,7 +35,15 @@ export function ExtraSkills({ skills, set, fieldKeys }: { skills: AgentSkills; s
         <Field label="Whose number is it? (optional)" value={at.memberName ?? ''} onChange={(memberName) => set('alertTeam', { ...at, memberName })} placeholder="Rahul (sales)" />
         <Text variant="caption" weight="700">Template for the alert</Text>
         <TemplateItemEditor item={tpl} fields={['name', 'phone', 'agent_note', ...fieldKeys]} onChange={(t) => t.kind === 'template' && set('alertTeam', { ...at, template: { name: t.name, language: t.language, params: t.params, preview: t.preview } })} />
-        <Text variant="micro" tone="muted">{'Fill the blanks with {{name}}, {{phone}} and {{agent_note}} (the agent’s one-line reason). WhatsApp needs an approved template because your teammate may not have messaged this number in 24 hours.'}</Text>
+        <Text variant="micro" tone="muted">In the template’s blanks you can use:</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {['Their name', 'Their phone', 'Why the agent alerted you'].map((l) => (
+            <View key={l} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text variant="micro">{l}</Text>
+            </View>
+          ))}
+        </View>
+        <Text variant="micro" tone="muted">WhatsApp needs an approved template because your teammate may not have messaged this number in the last 24 hours.</Text>
         <Field label="When to alert" value={at.when ?? ''} onChange={(when) => set('alertTeam', { ...at, when })} placeholder="A hot lead who wants to buy this week, or an emergency" />
         <Text variant="micro" style={{ color: colors.warning }}>Only message people who agreed to hear from you. At most 20 alerts an hour go to the same number.</Text>
       </ToggleCard>
@@ -54,7 +62,7 @@ export function ExtraSkills({ skills, set, fieldKeys }: { skills: AgentSkills; s
         ) : connect ? <CalendlyPanel /> : (
           <Pressable onPress={() => setConnect(true)}><Text variant="caption" tone="primary" weight="700">Connect Calendly</Text></Pressable>
         )}
-        <Field label="Message with the link" value={cs.text ?? ''} onChange={(text) => set('calendly', { ...cs, text })} placeholder="Please pick a time that suits you here: {{calendly_link}}" />
+        <Field label="Message with the link" hint="The booking link is added at the end of your message." value={cs.text ?? ''} onChange={(text) => set('calendly', { ...cs, text })} placeholder="Please pick a time that suits you here:" />
         <Field label="When to send it" value={cs.when ?? ''} onChange={(when) => set('calendly', { ...cs, when })} placeholder="When they want to book a call or a consultation" />
       </ToggleCard>
     </>
