@@ -31,6 +31,7 @@ import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { parseTemplate, uploadSendMedia } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
+import { DateChips, LanguageVersions, RotateAssign } from './BestExtras';
 
 type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
 
@@ -273,6 +274,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               onChange={(c) => set(i, it.kind === 'list' ? { ...it, rows: c } : { ...it, buttons: c })}
             />
           ) : null}
+          {it.kind === 'text' || it.kind === 'list' ? <LanguageVersions value={it.langs} choices={it.kind === 'list' ? it.rows : it.buttons ?? []} titleMax={it.kind === 'list' || (it.buttons ?? []).length > 3 ? 24 : 20} onChange={(langs) => set(i, { ...it, langs } as MessageItem)} /> : null}
         </Section>
       ))}
       <View>
@@ -338,6 +340,7 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
     <>
       <Section title="Question">
         <TextWithFields value={step.text} placeholder="What do you want to ask?" fields={fields} onChange={(text) => onChange({ ...step, text })} />
+        {step.kind !== 'collect' && !step.dynamic ? <LanguageVersions value={step.langs} choices={step.kind === 'choice' ? step.choices ?? [] : []} titleMax={step.display === 'list' || (step.choices ?? []).length > 3 ? 24 : 20} onChange={(langs) => onChange({ ...step, langs })} /> : null}
       </Section>
       <Section title="Answer type">
         <Chips value={step.kind} options={KINDS} onChange={(kind) => onChange({ ...step, kind: kind as QuestionKind, ...(isDefaultRetry(step.retry) && RETRY_BY[kind as QuestionKind] ? { retry: RETRY_BY[kind as QuestionKind] } : {}), choices: kind === 'choice' ? step.choices?.length ? step.choices : [{ id: uid('c'), title: '', next: null }, { id: uid('c'), title: '', next: null }] : step.choices })} />
@@ -983,11 +986,16 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
   if (a.kind === 'assign') {
     return (
       <>
-        <View style={{ gap: 6 }}>
-          {(team.data ?? []).map((m) => <Pill key={m.userId} on={a.member === m.userId} label={m.name || m.email} onPress={() => onChange({ ...a, member: m.userId, memberName: m.name || m.email, memberEmail: m.email })} />)}
-          {team.isLoading ? <Hint>Loading your team…</Hint> : null}
-        </View>
-        <Hint>Hands the chat to this teammate in the inbox.</Hint>
+        <RotateAssign rotate={a.rotate} members={a.members} team={team.data ?? []} onChange={(x) => onChange({ ...a, ...x })} />
+        {!a.rotate ? (
+          <>
+            <View style={{ gap: 6 }}>
+              {(team.data ?? []).map((m) => <Pill key={m.userId} on={a.member === m.userId} label={m.name || m.email} onPress={() => onChange({ ...a, member: m.userId, memberName: m.name || m.email, memberEmail: m.email })} />)}
+            </View>
+            <Hint>Hands the chat to this teammate in the inbox.</Hint>
+          </>
+        ) : null}
+        {team.isLoading ? <Hint>Loading your team…</Hint> : null}
       </>
     );
   }
@@ -1538,6 +1546,7 @@ export function TextWithFields({ value, placeholder, fields, onChange }: { value
               ))}
             </View>
           ))}
+          {!needle ? <DateChips onInsert={(v) => { onChange(`${value}${value && !value.endsWith(' ') && !value.endsWith('\n') ? ' ' : ''}${v}`); setOpen(false); }} /> : null}
           {!hasSteps && !needle ? <Text variant="micro" tone="faint">Answers from earlier steps appear here. Connect this step after an “Ask” step, another app or a Sheet lookup to use their values.</Text> : null}
           <Text variant="micro" tone="faint">Only data that exists at this point is listed. Values saved by steps that come after this one can’t be used here.</Text>
         </View>

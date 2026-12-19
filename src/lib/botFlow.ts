@@ -4,6 +4,7 @@
  * in-browser simulator behind the phone preview. The simulator follows the same
  * rules as the engine on the connector (src/bots.js there).
  */
+import { previewExtra } from '@/lib/dateVars';
 import type { ActionItem, BizHours, Choice, Cond, Flow, MessageItem, Step, StepType, Trigger, Triggers } from '@/services/bots';
 
 export const uid = (p = 'x') => `${p}${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
@@ -425,15 +426,17 @@ const VALID: Record<string, (x: string) => boolean> = {
   phone: (x) => x.replace(/\D/g, '').length >= 10 && x.replace(/\D/g, '').length <= 15,
   date: validDate,
 };
-const norm = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+const norm = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 export function fillVars(text: string, vars: Record<string, string>) {
-  return text.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_, k: string) => {
+  const plain = (k: string) => {
     if (k === 'name') return vars._name ?? '';
     if (k === 'first_name') return (vars._name ?? '').split(' ')[0];
     if (k === 'number' || k === 'phone') return vars._number ?? '';
     return vars[k] ?? '';
-  });
+  };
+  // {{today+3}}, {{now+2h|hh:mm A}}, {{name|there}} as the engine shows them
+  return text.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*(?:([+-])\s*(\d{1,5})\s*([dhm])?)?\s*(?:\|\s*([^{}|]{1,40}?)\s*)?\}\}/g, (_m, k: string, sign?: string, num?: string, unit?: string, pat?: string) => previewExtra(k, sign, num, unit, pat, plain) ?? plain(k));
 }
 
 const numOf = (t: string) => { const x = String(t ?? '').replace(/[₹$,\s]/g, ''); return x === '' ? NaN : Number(x); };
@@ -837,7 +840,7 @@ const VAR_WORDS: Record<string, string> = { name: 'their name', first_name: 'the
 /** A saved field's key in plain words: lead_status → “Lead status”. */
 export const plainField = (k?: string) => { const x = String(k ?? '').replace(/^var:/, '').replace(/[{}]/g, '').replace(/[_.]+/g, ' ').trim(); return x ? x[0].toUpperCase() + x.slice(1) : 'a field'; };
 /** Text with {{fields}} shown as plain words: “Hi {{lead_name}}” → “Hi [Lead name]”. */
-export const plainVars = (t?: string) => String(t ?? '').replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_m, k: string) => `[${VAR_WORDS[k] ?? plainField(k)}]`);
+export const plainVars = (t?: string) => String(t ?? '').replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*(?:[+-]\s*\d{1,5}\s*[dhm]?)?\s*(?:\|[^{}]{1,40})?\}\}/g, (_m, k: string) => `[${VAR_WORDS[k] ?? plainField(k)}]`);
 
 export function actionSummary(a: ActionItem): string {
   switch (a.kind) {

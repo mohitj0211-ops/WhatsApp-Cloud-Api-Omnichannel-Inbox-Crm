@@ -30,7 +30,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'first_daily', label: 'First message of the day', hint: 'The contact’s first message each day', Icon: Sun, color: G },
       { kind: 'new_contact', label: 'New contact', hint: 'Someone writes for the first time', Icon: UserPlus, color: G },
       { kind: 'phone_received', label: 'Phone number received', hint: 'They type a phone number in the chat', Icon: PhoneCall, color: G },
-      { kind: 'optout', label: 'Opt-out (STOP)', hint: 'The contact sends STOP or unsubscribe', Icon: LogOut, color: G },
+      { kind: 'optout', label: 'Opt-out (STOP)', hint: 'The contact sends STOP, unsubscribe, band karo or बंद करो', Icon: LogOut, color: G },
       { kind: 'media_received', label: 'Photo, file or voice note', hint: 'They send a picture, document, voice note or location', Icon: ImageIcon, color: G },
     ],
   },

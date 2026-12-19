@@ -15,10 +15,12 @@ export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay'
 
 export type Choice = { id: string; title: string; desc?: string; next?: string | null; /** Position of a template's quick-reply button. */ index?: number };
 export type MsgHeader = { type: 'none' | 'text' | 'image' | 'video' | 'document'; text?: string; url?: string };
+/** The same message in other languages: { hi: { text, choices: { <button id>: 'title' } } }. Only the words change. */
+export type Langs = Record<string, { text?: string; choices?: Record<string, string> }>;
 export type MessageItem =
-  | { id: string; kind: 'text'; text: string; buttons?: Choice[]; header?: MsgHeader; footer?: string }
+  | { id: string; kind: 'text'; text: string; buttons?: Choice[]; header?: MsgHeader; footer?: string; langs?: Langs }
   | { id: string; kind: 'media'; media: 'image' | 'video' | 'document' | 'audio'; url: string; caption?: string; filename?: string }
-  | { id: string; kind: 'list'; text: string; button?: string; rows: Choice[]; header?: MsgHeader; footer?: string }
+  | { id: string; kind: 'list'; text: string; button?: string; rows: Choice[]; header?: MsgHeader; footer?: string; langs?: Langs }
   | { id: string; kind: 'cta'; text: string; title: string; url: string; header?: MsgHeader; footer?: string }
   | { id: string; kind: 'location'; lat: string; lng: string; name?: string; address?: string }
   | { id: string; kind: 'contact'; name: string; phone: string; email?: string }
@@ -111,7 +113,7 @@ export type ActionItem =
   | { id: string; kind: 'notify'; to: string[]; text: string }
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[]; tagIds?: Record<string, string> }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
-  | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string }
+  | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string; /** Share chats between `members` in turn. */ rotate?: boolean; members?: { member: string; memberName?: string; memberEmail?: string }[] }
   | { id: string; kind: 'close' }
   | { id: string; kind: 'board'; field: string; column: string; boardLabel?: string }
   | { id: string; kind: 'start_bot'; bot: string; botName?: string }
@@ -136,6 +138,7 @@ export type Step =
       type: 'question';
       kind: QuestionKind;
       text: string;
+      langs?: Langs;
       choices?: Choice[];
       display?: 'buttons' | 'list';
       listButton?: string;
