@@ -18,7 +18,7 @@ export type MsgHeader = { type: 'none' | 'text' | 'image' | 'video' | 'document'
 /** The same message in other languages: { hi: { text, choices: { <button id>: 'title' } } }. Only the words change. */
 export type Langs = Record<string, { text?: string; choices?: Record<string, string> }>;
 export type MessageItem =
-  | { id: string; kind: 'text'; text: string; buttons?: Choice[]; header?: MsgHeader; footer?: string; langs?: Langs }
+  | { id: string; kind: 'text'; text: string; buttons?: Choice[]; header?: MsgHeader; footer?: string; langs?: Langs; /** Other ways to say it: one of text + variants is picked at random each time. */ variants?: string[] }
   | { id: string; kind: 'media'; media: 'image' | 'video' | 'document' | 'audio'; url: string; caption?: string; filename?: string }
   | { id: string; kind: 'list'; text: string; button?: string; rows: Choice[]; header?: MsgHeader; footer?: string; langs?: Langs }
   | { id: string; kind: 'cta'; text: string; title: string; url: string; header?: MsgHeader; footer?: string }

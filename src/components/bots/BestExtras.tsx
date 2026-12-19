@@ -119,6 +119,30 @@ export function RotateAssign({ rotate, members, team, onChange }: { rotate?: boo
   );
 }
 
+/** Other ways to say the same message: one is picked at random each time. */
+export function Variants({ value, onChange }: { value?: string[]; onChange: (v: string[] | undefined) => void }) {
+  const { colors } = useTheme();
+  const list = value ?? [];
+  const set = (l: string[]) => onChange(l.length ? l : undefined);
+  return (
+    <View style={{ gap: 6 }}>
+      {list.map((v, i) => (
+        <View key={i} style={s.row}>
+          <View style={{ flex: 1 }}><Field value={v} multiline placeholder={`Another way to say it (${i + 2})`} onChangeText={(t) => set(list.map((x, j) => (j === i ? t : x)))} /></View>
+          <Pressable onPress={() => set(list.filter((_, j) => j !== i))} hitSlop={6} accessibilityRole="button" accessibilityLabel="Remove this wording"><X size={15} color={colors.textMuted} /></Pressable>
+        </View>
+      ))}
+      {list.length < 3 ? (
+        <Pressable onPress={() => set([...list, ''])} style={s.link} accessibilityRole="button">
+          <Plus size={14} color={colors.primaryText} />
+          <Text variant="caption" tone="primary" weight="600">Add another way to say it</Text>
+        </Pressable>
+      ) : null}
+      {list.length ? <Note>Each time, one of these is sent at random, so repeat customers don’t see the exact same words.</Note> : null}
+    </View>
+  );
+}
+
 /** One-tap dates to put in a message. */
 export const DATE_SNIPPETS: [string, string][] = [
   ['Today’s date', '{{today|DD MMM YYYY}}'],

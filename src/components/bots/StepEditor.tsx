@@ -31,7 +31,7 @@ import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { parseTemplate, uploadSendMedia } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
-import { DateChips, HoursChoice, LanguageVersions, RotateAssign, SharedHours } from './BestExtras';
+import { DateChips, HoursChoice, LanguageVersions, RotateAssign, SharedHours, Variants } from './BestExtras';
 
 type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
 
@@ -254,7 +254,10 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               <Box value={it.email ?? ''} placeholder="Email (optional)" onChangeText={(email) => set(i, { ...it, email })} />
             </>
           ) : (
-            <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
+            <>
+              <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
+              {it.kind === 'text' ? <Variants value={it.variants} onChange={(variants) => set(i, { ...it, variants })} /> : null}
+            </>
           )}
           {it.kind === 'cta' ? (
             <>
