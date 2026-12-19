@@ -9,7 +9,7 @@ import { agentKeys, agentRuns, TOOL_INFO, type Agent, type AgentMode, type Agent
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { CorrectReply } from './LearnPanel';
-import { Lines, ToggleCard } from './parts';
+import { checkPhone, Lines, ToggleCard } from './parts';
 
 export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, onOpenExam }: {
   agent: Agent; onChange: (a: Partial<Agent>) => void; onMode: (m: AgentMode) => void; saving: boolean; aiReady: boolean; examOk: boolean; onOpenExam: () => void;
@@ -64,7 +64,7 @@ export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, 
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <Lines label="Test numbers" hint="With country code, for example 919876543210. In Test mode it answers only these." items={agent.testNumbers} onChange={(testNumbers) => onChange({ testNumbers: testNumbers.map((n) => n.replace(/[^0-9]/g, '')).filter((n) => n.length >= 10) })} placeholder="919876543210" max={10} />
+        <Lines label="Test numbers" hint="With country code, for example 919876543210. In Test mode it answers only these." items={agent.testNumbers} onChange={(testNumbers) => onChange({ testNumbers })} check={checkPhone} keyboard="phone-pad" placeholder="919876543210" max={10} />
       </Card>
 
       <Text variant="h3">When it starts a conversation</Text>

@@ -31,20 +31,32 @@ export function Field({ label, hint, value, onChange, placeholder, lines = 1, ke
 }
 
 /** A list of short lines the user can add to and remove from (goals, rules, keywords…). */
-export function Lines({ label, hint, items, onChange, placeholder, max = 20 }: {
+export function Lines({ label, hint, items, onChange, placeholder, max = 20, check, keyboard }: {
   label: string; hint?: string; items: string[]; onChange: (v: string[]) => void; placeholder?: string; max?: number;
+  /** Cleans a line before it's added, or says what's wrong with it. */
+  check?: (t: string) => { value: string } | { error: string };
+  keyboard?: 'phone-pad';
 }) {
   const { colors } = useTheme();
   const [text, setText] = useState('');
+  const [err, setErr] = useState('');
   const box = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const add = () => {
-    const t = text.trim();
-    if (!t || items.includes(t) || items.length >= max) return;
+  const commit = (refocus: boolean) => {
+    let t = text.trim();
+    if (!t) return;
+    if (check) {
+      const r = check(t);
+      if ('error' in r) { setErr(r.error); return; }
+      t = r.value;
+    }
+    setErr('');
+    if (items.includes(t) || items.length >= max) { setText(''); return; }
     onChange([...items, t]);
     setText('');
     // Stay in the box so the next line can be typed straight away.
-    setTimeout(() => box.current?.focus(), 0);
+    if (refocus) setTimeout(() => box.current?.focus(), 0);
   };
+  const add = () => commit(true);
   return (
     <View style={{ gap: 6 }}>
       <Text variant="bodyStrong">{label}</Text>
@@ -64,6 +76,9 @@ export function Lines({ label, hint, items, onChange, placeholder, max = 20 }: {
             value={text}
             onChangeText={setText}
             onSubmitEditing={add}
+            // Typed but not added: keep it when they move on (or press Save).
+            onBlur={() => commit(false)}
+            keyboardType={keyboard ?? 'default'}
             blurOnSubmit={false}
             placeholder={placeholder}
             placeholderTextColor={colors.textFaint}
@@ -72,6 +87,7 @@ export function Lines({ label, hint, items, onChange, placeholder, max = 20 }: {
           <Button size="sm" variant="secondary" icon={<Plus size={16} color={colors.primaryText} />} title="Add" onPress={add} disabled={!text.trim()} />
         </Row>
       ) : null}
+      {err ? <Text variant="caption" tone="danger">{err}</Text> : null}
     </View>
   );
 }
@@ -161,6 +177,15 @@ const s = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 38, justifyContent: 'center' },
 });
+
+/** A WhatsApp number with country code: 10-digit Indian numbers get 91 in front. */
+export const checkPhone = (t: string): { value: string } | { error: string } => {
+  let d = t.replace(/[^0-9]/g, '').replace(/^00/, '');
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10) d = `91${d}`;
+  if (d.length < 11 || d.length > 15) return { error: 'Enter the full WhatsApp number with country code, for example 919876543210.' };
+  return { value: d };
+};
 
 const noSubscribe = () => () => {};
 /**

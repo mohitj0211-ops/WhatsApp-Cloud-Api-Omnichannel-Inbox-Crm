@@ -1,7 +1,9 @@
 /** Who the agent is (persona, business, tone, language) and the rules it keeps. */
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, Row, Switch, Text } from '@/components/ui';
+import { useTheme } from '@/theme/ThemeProvider';
 import type { Agent, AgentUsage, AiBudget, BizHours, Guardrails } from '@/services/agents';
 
 import { BudgetMeter } from './TrustPanels';
@@ -121,7 +123,7 @@ export function RulesPanel({ g, onChange, channelId, budget, usage }: { g: Guard
         {hours ? (
           <>
             {DAYS.map((d) => (
-              <Field key={d.k} label={d.label} value={hours[d.k] ?? ''} onChange={(v) => set({ hours: { ...hours, [d.k]: v } })} placeholder="09:00-18:00 or closed" />
+              <DayHours key={d.k} label={d.label} value={hours[d.k] ?? (d.k === 'sun' ? 'closed' : '09:00-18:00')} onChange={(v) => set({ hours: { ...hours, [d.k]: v } })} />
             ))}
             <Text variant="bodyStrong">Outside these hours</Text>
             <Pills options={[{ value: 'reply', label: 'Keep replying' }, { value: 'message', label: 'Send a closed message' }]} value={[g.afterHours ?? 'reply']} onChange={([afterHours]) => set({ afterHours })} />
@@ -134,3 +136,62 @@ export function RulesPanel({ g, onChange, channelId, budget, usage }: { g: Guard
     </View>
   );
 }
+
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+const label12 = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+};
+/** One day: open or closed, and from–to times picked from a list (stored as "09:00-18:00" or "closed"). */
+function DayHours({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const { colors } = useTheme();
+  const m = /^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$/.exec(value);
+  const closed = /closed/i.test(value) || !value.trim();
+  const from = m ? `${m[1].padStart(2, '0')}:${m[2]}` : '09:00';
+  const to = m ? `${m[3].padStart(2, '0')}:${m[4]}` : '18:00';
+  const [pick, setPick] = useState<'from' | 'to' | null>(null);
+  const set = (f: string, t: string) => onChange(`${f}-${t}`);
+  return (
+    <View style={{ gap: 6 }}>
+      <Row style={{ alignItems: 'center' }}>
+        <Text variant="bodyStrong" style={{ width: 100 }}>{label}</Text>
+        <Switch value={!closed} onChange={(on) => onChange(on ? `${from}-${to}` : 'closed')} />
+        <Text variant="caption" tone="muted">{closed ? 'Closed' : 'Open'}</Text>
+        {!closed ? (
+          <Row gap={6} style={{ flex: 1, flexWrap: 'wrap' }}>
+            <Pressable accessibilityRole="button" onPress={() => setPick('from')} style={[ss.time, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text variant="caption">{label12(from)}</Text></Pressable>
+            <Text variant="caption" tone="muted">to</Text>
+            <Pressable accessibilityRole="button" onPress={() => setPick('to')} style={[ss.time, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text variant="caption">{label12(to)}</Text></Pressable>
+          </Row>
+        ) : null}
+      </Row>
+      {!closed && from === to ? <Text variant="caption" tone="danger">Opening and closing times can’t be the same.</Text> : null}
+      {!closed && !m && value.trim() ? <Text variant="caption" tone="warning">Pick the times again: “{value}” couldn’t be read.</Text> : null}
+      <Modal visible={!!pick} transparent animationType="fade" onRequestClose={() => setPick(null)}>
+        <Pressable style={ss.scrim} onPress={() => setPick(null)}>
+          <Pressable style={[ss.sheet, { backgroundColor: colors.surface }]} onPress={(e) => e.stopPropagation()}>
+            <Text variant="h3">{label}: {pick === 'from' ? 'opens at' : 'closes at'}</Text>
+            <ScrollView style={{ maxHeight: 360 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {TIMES.map((t) => {
+                  const on = t === (pick === 'from' ? from : to);
+                  return (
+                    <Pressable key={t} onPress={() => { if (pick === 'from') set(t, to); else set(from, t); setPick(null); }} style={[ss.time, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}>
+                      <Text variant="caption">{label12(t)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const ss = StyleSheet.create({
+  time: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 },
+  sheet: { borderRadius: 16, padding: 16, gap: 10, maxWidth: 460, width: '100%', alignSelf: 'center' },
+});

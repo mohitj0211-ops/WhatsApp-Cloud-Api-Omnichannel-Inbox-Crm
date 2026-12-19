@@ -1,11 +1,13 @@
 /** What the agent may do besides talking: each skill is a switch with a plain explanation. */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
-import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { keys, useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
+import { showAlert } from '@/lib/dialog';
+import { createField } from '@/services/crm/fields';
 import { botKeys, googleStatus, listBots, razorpayGet } from '@/services/bots';
 import { TOOL_INFO, type AgentSkills } from '@/services/agents';
 import { getBooking } from '@/services/booking';
@@ -72,7 +74,6 @@ export function SkillsPanel({ channelId, skills, onChange, agentId }: Props) {
       </ToggleCard>
 
       <ToggleCard title={TOOL_INFO.save_field.title} body={TOOL_INFO.save_field.body} on={!!crm.on} onChange={(on) => set('crm', { ...crm, on })}>
-        <Text variant="bodyStrong">Details it may save</Text>
         <FieldPicker
           options={fieldOpts}
           chosen={crm.fields ?? []}
@@ -208,6 +209,21 @@ function FieldPicker({ options, chosen, onChange }: {
   const { colors } = useTheme();
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
+  const qc = useQueryClient();
+  const [making, setMaking] = useState(false);
+  // New fields are made right here (and appear in the old panel by themselves).
+  const makeField = async (label: string) => {
+    setMaking(true);
+    try {
+      const r = (await createField({ name: label, type: 'text', taken: options.map((o) => o.value) })) as { slug?: string };
+      if (r.slug) { onChange([...chosen, { key: r.slug, label, crm: true }]); setQ(''); }
+      void qc.invalidateQueries({ queryKey: keys.fields });
+    } catch (e) {
+      showAlert('Could not create the field', (e as Error).message);
+    } finally {
+      setMaking(false);
+    }
+  };
   const picked = new Set(chosen.map((f) => f.key));
   const rest = options
     .filter((o) => !picked.has(o.value))
@@ -234,12 +250,12 @@ function FieldPicker({ options, chosen, onChange }: {
       ) : (
         <Text variant="caption" tone="muted">None chosen: it can still note details for this chat only. Pick the ones to save to the contact.</Text>
       )}
+      <Row style={{ borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 10 }} gap={6}>
+            <Search size={16} color={colors.textMuted} />
+            <TextInput value={q} onChangeText={setQ} placeholder={options.length ? `Find or create a field (${options.length} in total)` : 'Create a field, e.g. Budget'} placeholderTextColor={colors.textFaint} style={{ flex: 1, paddingVertical: 9, fontSize: 15, color: colors.text }} />
+          </Row>
       {options.length ? (
         <>
-          <Row style={{ borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 10 }} gap={6}>
-            <Search size={16} color={colors.textMuted} />
-            <TextInput value={q} onChangeText={setQ} placeholder={`Find a field (${options.length} in total)`} placeholderTextColor={colors.textFaint} style={{ flex: 1, paddingVertical: 9, fontSize: 15, color: colors.text }} />
-          </Row>
           <Pills
             multi
             options={shown}
@@ -250,11 +266,15 @@ function FieldPicker({ options, chosen, onChange }: {
             }}
           />
           {!q.trim() && !all && rest.length > 10 ? <Button size="sm" variant="ghost" title={`Show all ${rest.length}`} style={{ alignSelf: 'flex-start' }} onPress={() => setAll(true)} /> : null}
-          {q.trim() && !rest.length ? <Text variant="caption" tone="muted">No field matches “{q.trim()}”. Add it in Contacts → Fields.</Text> : null}
         </>
-      ) : (
-        <Text variant="caption" tone="muted">You have no contact fields yet. Add them in Contacts → Fields.</Text>
-      )}
+      ) : null}
+      {q.trim() && !rest.some((o) => o.label.trim().toLowerCase() === q.trim().toLowerCase()) && !chosen.some((f) => (f.label ?? f.key).trim().toLowerCase() === q.trim().toLowerCase()) ? (
+        <Row>
+          {!rest.length ? <Text variant="caption" tone="muted" style={{ flex: 1 }}>No field called “{q.trim()}” yet.</Text> : <View style={{ flex: 1 }} />}
+          <Button size="sm" variant="secondary" icon={<Plus size={14} color={colors.text} />} title={`Create “${q.trim()}”`} loading={making} onPress={() => void makeField(q.trim())} />
+        </Row>
+      ) : null}
+      {!options.length && !q.trim() ? <Text variant="caption" tone="muted">Type a detail above, like “Budget”, to create it as a contact field.</Text> : null}
     </View>
   );
 }

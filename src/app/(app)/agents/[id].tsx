@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, MoreHorizontal, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Row, Screen, Skeleton, StatusDot, Text, UnderlineTabs } from '@/components/ui';
 import { KnowledgePanel } from '@/components/agents/KnowledgePanel';
@@ -38,24 +38,41 @@ export default function AgentScreen() {
   const { id, tab: tab0 } = useLocalSearchParams<{ id: string; tab?: string }>();
   const { channelId } = useWhatsAppConfig();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: agentKeys.one(channelId, id), queryFn: () => getAgent(channelId!, id), enabled: !!channelId && !!id });
+  // networkMode 'always': never sit "paused" (grey forever) because the browser briefly reported being offline.
+  const q = useQuery({ queryKey: agentKeys.one(channelId, id), queryFn: () => getAgent(channelId!, id), enabled: !!channelId && !!id, networkMode: 'always', retry: 1 });
   const [tab, setTab] = useState<Tab>(TABS.includes(tab0 as Tab) ? (tab0 as Tab) : 'setup');
   const [draft, setDraft] = useState<Agent | null>(null);
   const [saving, setSaving] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const isClient = useIsClient();
-  const loaded = useRef(false);
-
+  // The saved copy the draft started from. A newer copy from the server (a cached page refreshing, a
+  // background save) replaces the draft only while the owner hasn't edited anything: no false "Unsaved changes".
+  const [saved, setSaved] = useState<Agent | null>(null);
+  if (q.data && q.data !== saved) {
+    // (Adjusting state while rendering, as React suggests for "the data changed".)
+    const untouched = !draft || !saved || JSON.stringify(editable(draft)) === JSON.stringify(editable(saved));
+    setSaved(q.data);
+    if (untouched) setDraft(q.data);
+  }
+  const draftRef = useRef<Agent | null>(null);
+  useEffect(() => { draftRef.current = draft; }, [draft]);
+  const base = useRef<Agent | null>(null);
+  useEffect(() => { base.current = saved; }, [saved]);
+  // Still grey after a while: say so and offer to try again.
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (q.data && !loaded.current) { setDraft(q.data); loaded.current = true; }
-  }, [q.data]);
+    if (draft) return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [draft]);
 
   // Details the agent saves must exist as contact fields: create missing ones here (in this panel), once per visit.
+  // Done on the saved copy and saved straight away, so opening the page never shows "Unsaved changes".
   const fields = useFields();
   const fieldsDone = useRef(false);
   useEffect(() => {
-    const crm = draft?.skills?.crm;
-    if (fieldsDone.current || !draft || !fields.data || !crm?.on || !(crm.fields ?? []).length) return;
+    const saved = q.data, crm = saved?.skills?.crm;
+    if (fieldsDone.current || !saved || !channelId || !fields.data || !crm?.on || !(crm.fields ?? []).length) return;
     fieldsDone.current = true;
     const have = new Map(fields.data.flatMap((f) => [[f.slug, f.slug], [(f.name || '').trim().toLowerCase(), f.slug]] as [string, string][]));
     const find = (f: { key: string; label?: string }) => have.get(f.key) ?? have.get((f.label ?? '').trim().toLowerCase()) ?? have.get(f.key.replace(/_/g, ' '));
@@ -69,13 +86,20 @@ export default function AgentScreen() {
           if (r.slug) { have.set(r.slug, r.slug); have.set(label.toLowerCase(), r.slug); made.push(label); }
         } catch { /* left as is: it is created the first time a detail is saved */ }
       }
-      const next = (crm.fields ?? []).map((f) => (BUILT_IN.has(f.key) ? f : { ...f, key: find(f) ?? f.key }));
       if (made.length) { toast(`Added contact ${made.length === 1 ? 'field' : 'fields'}: ${made.join(', ')}`); void qc.invalidateQueries({ queryKey: keys.fields }); }
-      if (next.some((f, i) => f.key !== crm.fields![i].key)) setDraft((d) => (d ? { ...d, skills: { ...d.skills, crm: { ...crm, fields: next } } } : d));
+      const next = (crm.fields ?? []).map((f) => (BUILT_IN.has(f.key) ? f : { ...f, key: find(f) ?? f.key }));
+      if (!next.some((f, i) => f.key !== crm.fields![i].key)) return;
+      try {
+        const a = await saveAgent(channelId, id, { skills: { ...saved.skills, crm: { ...crm, fields: next } } });
+        const merged = { ...(qc.getQueryData<Agent>(agentKeys.one(channelId, id)) ?? saved), ...a };
+        // Keep any edit made meanwhile; only the field keys change.
+        setDraft((d) => (d && base.current && JSON.stringify(editable(d)) !== JSON.stringify(editable(base.current)) ? { ...d, skills: { ...d.skills, crm: { ...(d.skills.crm ?? {}), fields: next } } } : d));
+        qc.setQueryData(agentKeys.one(channelId, id), merged);
+      } catch { /* the keys still work: details are matched again when saved */ }
     })();
-  }, [draft, fields.data, qc]);
+  }, [q.data, channelId, id, fields.data, qc]);
 
-  const dirty = !!draft && !!q.data && JSON.stringify(editable(draft)) !== JSON.stringify(editable(q.data));
+  const dirty = !!draft && !!saved && JSON.stringify(editable(draft)) !== JSON.stringify(editable(saved));
   const change = (p: Partial<Agent>) => setDraft((d) => (d ? { ...d, ...p } : d));
   /** `learned`: a correction or a new answer may have added an Always/Never rule on the server; keep it (and any unsaved rule edits). */
   const refresh = useCallback(async (learned = false) => {
@@ -105,8 +129,12 @@ export default function AgentScreen() {
   const save = async () => {
     if (!draft || !channelId) return false;
     setSaving(true);
+    // A line typed in a box but not added yet (a goal, a test number…) is added when its box loses focus.
+    Keyboard.dismiss();
+    await new Promise((r) => setTimeout(r, 80));
+    const cur = draftRef.current ?? draft;
     try {
-      const a = await saveAgent(channelId, id, editable(draft));
+      const a = await saveAgent(channelId, id, editable(cur));
       qc.setQueryData(agentKeys.one(channelId, id), { ...q.data, ...a });
       setDraft((d) => (d ? { ...d, ...a } : a));
       void qc.invalidateQueries({ queryKey: agentKeys.list(channelId) });
@@ -194,14 +222,34 @@ export default function AgentScreen() {
                 <Text variant="caption" tone="success">All changes saved</Text>
               </Row>
             )}
-            {dirty ? <Button variant="ghost" title="Undo changes" onPress={() => q.data && setDraft({ ...q.data, knowledge: draft?.knowledge, stats: draft?.stats })} /> : null}
+            {dirty ? <Button variant="ghost" title="Undo changes" onPress={() => saved && setDraft({ ...saved, knowledge: draft?.knowledge, stats: draft?.stats })} /> : null}
             <Button title={dirty ? 'Save changes' : 'Saved'} loading={saving} disabled={!dirty} onPress={() => void save()} />
           </Row>
         ) : undefined
       }
     >
       {!draft || !isClient ? (
-        q.isError && isClient ? <Text tone="danger">{(q.error as Error).message}</Text> : <Skeleton h={200} r={14} />
+        q.isError && isClient ? (
+          <View style={{ gap: 10 }}>
+            <Text tone="danger">{(q.error as Error).message}</Text>
+            <Button title="Try again" style={{ alignSelf: 'flex-start' }} onPress={() => void q.refetch()} />
+          </View>
+        ) : isClient && !channelId ? (
+          <View style={{ gap: 10 }}>
+            <Text tone="muted">Choose your WhatsApp number first, then open the agent again.</Text>
+            <Button title="Back to AI agents" style={{ alignSelf: 'flex-start' }} onPress={() => router.replace('/(app)/agents')} />
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            <Skeleton h={200} r={14} />
+            {slow && isClient ? (
+              <Row>
+                <Text variant="caption" tone="muted" style={{ flex: 1 }}>This is taking longer than usual.</Text>
+                <Button size="sm" title="Try again" loading={q.isFetching} onPress={() => { setSlow(false); void q.refetch(); }} />
+              </Row>
+            ) : null}
+          </View>
+        )
       ) : (
         <View style={{ gap: 14 }}>
           {!aiReady ? <NoAiCard /> : null}
