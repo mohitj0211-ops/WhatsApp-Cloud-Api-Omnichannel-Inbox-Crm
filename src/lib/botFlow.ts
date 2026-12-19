@@ -4,7 +4,7 @@
  * in-browser simulator behind the phone preview. The simulator follows the same
  * rules as the engine on the connector (src/bots.js there).
  */
-import { previewExtra } from '@/lib/dateVars';
+import { previewExtra, readDate } from '@/lib/dateVars';
 import type { ActionItem, BizHours, Choice, Cond, Flow, MessageItem, Step, StepType, Trigger, Triggers } from '@/services/bots';
 
 export const uid = (p = 'x') => `${p}${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
@@ -411,6 +411,7 @@ export type SimBubble = { id: string; from: 'bot' | 'me' | 'note'; text: string;
 export type SimState = { step: string | null; wait: null | { kind: 'choice' | 'question'; tries: number }; vars: Record<string, string>; ended: boolean };
 const validDate = (x: string) => {
   const t = x.trim();
+  if (readDate(t)) return true; // 24/12, 25 Dec, kal, monday…
   const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(t);
   if (m) {
     const d = +m[1], mo = +m[2], y = +m[3] < 100 ? 2000 + +m[3] : +m[3];

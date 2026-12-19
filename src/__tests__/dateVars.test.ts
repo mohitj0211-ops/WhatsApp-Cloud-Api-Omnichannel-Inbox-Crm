@@ -22,3 +22,14 @@ describe('date maths and defaults in {{fields}} (previews)', () => {
     expect(plainVars('See you {{appointment_date-1|DD MMM}}')).toBe('See you [Appointment date]');
   });
 });
+
+describe('dates as customers type them', () => {
+  it('reads Indian date styles in India time', () => {
+    const { readDate } = jest.requireActual('@/lib/dateVars') as typeof import('@/lib/dateVars');
+    const N = Date.UTC(2026, 11, 19, 6, 30);
+    expect(readDate('24/12', N)).toBe('2026-12-24');
+    expect(readDate('kal', N)).toBe('2026-12-20');
+    expect(readDate('25 Dec', N)).toBe('2026-12-25');
+    expect(readDate('31/02', N)).toBeNull();
+  });
+});
