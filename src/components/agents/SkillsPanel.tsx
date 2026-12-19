@@ -10,13 +10,14 @@ import { botKeys, googleStatus, listBots, razorpayGet } from '@/services/bots';
 import { TOOL_INFO, type AgentSkills } from '@/services/agents';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { PassAgentSkill } from './LearnPanel';
 import { Field, Lines, Pills, ToggleCard } from './parts';
 import { SheetPicker } from '@/components/bots/SheetPicker';
 import { HookLinkSetup } from '@/components/bots/PabblySimple';
 
-type Props = { channelId: string; skills: AgentSkills; onChange: (s: AgentSkills) => void };
+type Props = { channelId: string; skills: AgentSkills; onChange: (s: AgentSkills) => void; agentId?: string };
 
-export function SkillsPanel({ channelId, skills, onChange }: Props) {
+export function SkillsPanel({ channelId, skills, onChange, agentId }: Props) {
   const set = <K extends keyof AgentSkills>(k: K, v: AgentSkills[K]) => onChange({ ...skills, [k]: v });
   const fields = useFields();
   const tags = useTags();
@@ -142,6 +143,7 @@ export function SkillsPanel({ channelId, skills, onChange }: Props) {
       </ToggleCard>
 
       <ToggleCard title={TOOL_INFO.end_chat.title} body={TOOL_INFO.end_chat.body} on={!!ec.on} onChange={(on) => set('endChat', { on })} />
+      <PassAgentSkill channelId={channelId} selfId={agentId} skills={skills} onChange={onChange} />
     </View>
   );
 }

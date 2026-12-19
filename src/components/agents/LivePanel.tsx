@@ -8,6 +8,7 @@ import { Button, Card, Row, StatTile, Text } from '@/components/ui';
 import { agentKeys, agentRuns, TOOL_INFO, type Agent, type AgentMode, type AgentRun, type ToolName } from '@/services/agents';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { CorrectReply } from './LearnPanel';
 import { Lines, Pills, ToggleCard } from './parts';
 
 export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, onOpenExam }: {
@@ -53,6 +54,7 @@ export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, 
 
       <Text variant="h3">When it starts a conversation</Text>
       <ToggleCard title="Every new chat" body="Someone writes to you for the first time (or after a long gap) and no bot picks it up." on={t.newChats} onChange={(newChats) => setT({ newChats })} />
+      <ToggleCard title="Let the AI decide" body="For a new chat, the AI reads the customer’s first message and picks the best agent (by each agent’s job) among the agents that have this on. Useful with two or more agents, like Sales and Support. Only one agent ever answers a chat." on={!!t.aiPick} onChange={(aiPick) => setT({ aiPick })} />
       <ToggleCard title="Any message no bot answers" body="It takes every message your bots don’t handle. Your bots always go first." on={t.anyMessage} onChange={(anyMessage) => setT({ anyMessage })} />
       <Card>
         <Lines label="Keywords" hint="When a message contains one of these words, it starts, even if a bot would answer." items={t.keywords} onChange={(keywords) => setT({ keywords: keywords.map((k) => k.toLowerCase()) })} placeholder="fees" max={30} />
@@ -65,7 +67,7 @@ export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, 
   );
 }
 
-const STATUS: Record<AgentRun['status'], string> = { active: 'Talking now', handed_over: 'Handed to your team', to_bot: 'Passed to a bot', finished: 'Finished', ended: 'Ended (quiet)', stopped: 'Stopped' };
+const STATUS: Record<AgentRun['status'], string> = { active: 'Talking now', handed_over: 'Handed to your team', to_bot: 'Passed to a bot', to_agent: 'Passed to another AI agent', finished: 'Finished', ended: 'Ended (quiet)', stopped: 'Stopped' };
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** How a conversation started, in a short line ("Keyword: <whole message>" from older records included). */
 const startedBy = (why: string) => {
@@ -157,6 +159,7 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
                   <View key={i} style={{ gap: 4 }}>
                     {t.in ? <Text variant="caption"><Text variant="caption" tone="muted">Customer: </Text>{t.in}</Text> : null}
                     {t.out ? <Text variant="caption"><Text variant="caption" tone="primary">{agent.name}: </Text>{t.out}</Text> : null}
+                    {t.out && t.in ? <CorrectReply channelId={channelId} agentId={agent.id} runId={r.id} index={i} turn={t} /> : null}
                     {t.knowledge.length ? <Text variant="micro" tone="muted">Read: {t.knowledge.join(', ')}</Text> : null}
                     {t.actions.map((a, j) => (
                       <Text key={j} variant="micro" tone={a.error ? 'danger' : 'muted'}>

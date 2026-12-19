@@ -38,6 +38,7 @@ export default function BotsScreen() {
   const pageLinks: { label: string; icon: (c: string) => React.ReactNode; go: () => void }[] = [
     { label: 'Run history', icon: (c) => <History size={18} color={c} />, go: () => router.push('/(app)/bots/runs') },
     { label: 'Bot numbers', icon: (c) => <BarChart3 size={18} color={c} />, go: () => router.push('/(app)/bots/usage' as never) },
+    { label: 'Results (bots and AI agents)', icon: (c) => <BarChart3 size={18} color={c} />, go: () => router.push('/(app)/agents/results' as never) },
     { label: 'Email for bots', icon: (c) => <Mail size={18} color={c} />, go: () => router.push('/(app)/bots/email' as never) },
     { label: 'Lists (coupons, slots)', icon: (c) => <ListIcon size={18} color={c} />, go: () => router.push('/(app)/bots/lists' as never) },
     { label: 'Connections', icon: (c) => <Plug size={18} color={c} />, go: () => router.push('/(app)/bots/meta') },

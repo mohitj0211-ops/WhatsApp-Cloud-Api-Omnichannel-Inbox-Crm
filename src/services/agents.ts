@@ -14,7 +14,7 @@ import { noteServiceResult } from '@/services/productFeedback';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type AgentMode = 'off' | 'test' | 'live';
-export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat';
+export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat' | 'pass_to_agent';
 export type AgentSkills = {
   crm?: { on?: boolean; fields?: { key: string; label?: string; crm?: boolean }[] };
   tags?: { on?: boolean; allowed?: string[]; ids?: Record<string, string>; rules?: string };
@@ -26,6 +26,8 @@ export type AgentSkills = {
   webhook?: { on?: boolean; url?: string; when?: string; provider?: 'pabbly' | 'zapier' | 'make' };
   startBot?: { on?: boolean; bots?: { id: string; name: string; when?: string }[] };
   endChat?: { on?: boolean };
+  /** Pass the chat to another AI agent on this number. */
+  passAgent?: { on?: boolean; agents?: { id: string; name: string; when?: string }[] };
 };
 export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[] };
 export type Guardrails = {
@@ -69,7 +71,7 @@ export type Agent = {
   greeting: string;
   mode: AgentMode;
   testNumbers: string[];
-  triggers: { newChats: boolean; anyMessage: boolean; keywords: string[] };
+  triggers: { newChats: boolean; anyMessage: boolean; keywords: string[]; /** New chats: the AI picks the best of the agents that have this on. */ aiPick?: boolean };
   skills: AgentSkills;
   guardrails: Guardrails;
   stats?: AgentStats;
@@ -108,8 +110,8 @@ export type Industry = 'clinic' | 'coaching' | 'salon' | 'shop' | 'realestate' |
 export type AgentSummary = Pick<Agent, 'id' | 'name' | 'role' | 'mode' | 'updatedAt' | 'stats'> & { knowledge: number; tools: ToolName[]; examPassed?: boolean; usage?: AgentUsage };
 export type TestAction = { tool: ToolName; args: Record<string, unknown>; wouldDo?: boolean; result?: string; error?: string };
 export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string };
-export type AgentTurn = { at: number; in: string; out: string; actions: TestAction[]; knowledge: string[]; note?: string };
-export type AgentRun = { id: string; agent: string; n: string; name: string; at: number; last: number; status: 'active' | 'handed_over' | 'to_bot' | 'finished' | 'ended' | 'stopped'; why: string; note?: string; turns: AgentTurn[] };
+export type AgentTurn = { at: number; in: string; out: string; actions: TestAction[]; knowledge: string[]; note?: string; /** The owner's correction of this reply. */ corrected?: { at: number; answer: string; rule?: 'always' | 'never'; ruleText?: string } };
+export type AgentRun = { id: string; agent: string; n: string; name: string; at: number; last: number; status: 'active' | 'handed_over' | 'to_bot' | 'to_agent' | 'finished' | 'ended' | 'stopped'; why: string; note?: string; turns: AgentTurn[] };
 
 export class AgentError extends Error {
   constructor(message: string, public code?: string) { super(message); }
@@ -217,4 +219,30 @@ export const TOOL_INFO: Record<ToolName, { title: string; body: string }> = {
   start_bot: { title: 'Hand back to a bot', body: 'Starts one of your bots, for example the menu or a booking flow.' },
   back_to_bot: { title: 'Hand back to the bot that sent the customer', body: 'Passes the chat back to the bot it came from when its job is done.' },
   end_chat: { title: 'Mark the chat done', body: 'Marks the conversation as done in the inbox when it’s clearly finished.' },
+  pass_to_agent: { title: 'Pass to another AI agent', body: 'Hands the chat to another of your AI agents when the customer needs that one, for example from Sales to Support.' },
 };
+
+// ---------- getting better over time, several agents, results ----------
+export type Unanswered = { id: string; question: string; count: number; last: number; again: boolean; fromExamOnly: boolean; examples: string[] };
+export type UnansweredList = { items: Unanswered[]; answered: number };
+export const unansweredKey = (c: string | null, id: string) => ['agents', c, id, 'unanswered'] as const;
+export const listUnanswered = (c: string, id: string) => call<UnansweredList>(`${base(c)}/${id}/unanswered`);
+export const answerUnanswered = (c: string, id: string, uid: string, answer: string, question?: string) =>
+  call<UnansweredList & { message: string }>(`${base(c)}/${id}/unanswered/${uid}/answer`, { answer, question });
+export const dismissUnanswered = (c: string, id: string, uid: string) => call<UnansweredList>(`${base(c)}/${id}/unanswered/${uid}/dismiss`, {});
+export const correctReply = (c: string, id: string, body: { run: string; turn: number; answer: string; question?: string; rule?: 'always' | 'never'; ruleText?: string }) =>
+  call<{ ok: boolean; message: string; turn: AgentTurn }>(`${base(c)}/${id}/correct`, body);
+
+export type AgentNote = { agentId: string; agent: string; text: string; at: number; by: 'ai' | 'auto' };
+export const memoryKey = (c: string | null, n: string) => ['agents', c, 'memory', n] as const;
+export const agentMemory = (c: string, n: string) => call<{ notes: AgentNote[] }>(`/legacy/channels/${c}/agent-memory/${n.replace(/\D/g, '')}`);
+export const clearAgentMemory = (c: string, n: string, agentId?: string) => call<{ ok: boolean }>(`/legacy/channels/${c}/agent-memory/${n.replace(/\D/g, '')}/clear`, { agentId });
+
+export type ResultDay = { day: string; conversations: number; leads: number; handovers: number; goals: number };
+export type ResultRow = {
+  id: string; name: string; mode: string; conversations: number; leads: number; handovers: number; goals: number;
+  handledAlonePct: number | null; conversionPct: number | null; topQuestions: { question: string; count: number }[]; daily: ResultDay[];
+  customers?: number; bookings?: number | null; passedToAgent?: number; aiReplies?: number; unanswered?: number; finished?: number;
+};
+export type Results = { days: number; from: string; to: string; total: { conversations: number; leads: number; handovers: number; goals: number; aiReplies: number; bookings: number | null; handledAlonePct: number | null }; daily: ResultDay[]; agents: ResultRow[]; bots: ResultRow[] };
+export const getResults = (c: string, days: number) => call<Results>(`/legacy/channels/${c}/results?days=${days}`);

@@ -1,10 +1,10 @@
 /** AI agents: assistants that chat with customers on WhatsApp, set up once per channel. */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { CheckCircle2, Plus, Sparkles } from 'lucide-react-native';
+import { BarChart3, CheckCircle2, Plus, Sparkles } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
+import { Button, Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
 import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
 import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
@@ -33,6 +33,7 @@ export default function AgentsScreen() {
         {!channelId ? <EmptyState icon={<Sparkles />} title="Connect your WhatsApp number first" body="AI agents answer customers on your WhatsApp number. Connect it first, then set up your agent here." action="Connect my number" onAction={() => router.push('/(app)/channels')} /> : null}
         {q.data && !q.data.aiReady ? <NoAiCard /> : null}
         {q.data?.budget && channelId && agents.length ? <BudgetMeter channelId={channelId} budget={q.data.budget} editable /> : null}
+        {agents.length ? <Button variant="secondary" title="Results: leads, hand-overs, goals" icon={<BarChart3 size={16} color={colors.primary} />} style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/(app)/agents/results' as never)} /> : null}
         {q.isLoading ? <Skeleton h={80} r={14} /> : null}
         {q.isError ? <Text tone="danger">{(q.error as Error).message}</Text> : null}
         {q.data && !agents.length ? (

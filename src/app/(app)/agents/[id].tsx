@@ -12,6 +12,7 @@ import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agent
 import { RulesPanel, SetupPanel } from '@/components/agents/SetupPanel';
 import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
+import { UnansweredCard } from '@/components/agents/LearnPanel';
 import { BudgetMeter, ExamPanel, ReadinessCard } from '@/components/agents/TrustPanels';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
@@ -23,8 +24,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /** Contact details that aren't custom fields. */
 const BUILT_IN = new Set(['name', 'phone', 'email', 'first_name', 'last_name']);
-type Tab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'try' | 'exam' | 'live' | 'history';
-const TABS: Tab[] = ['setup', 'knowledge', 'skills', 'rules', 'try', 'exam', 'live', 'history'];
+type Tab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'try' | 'exam' | 'live' | 'history' | 'improve';
+const TABS: Tab[] = ['setup', 'knowledge', 'skills', 'rules', 'try', 'exam', 'live', 'history', 'improve'];
 
 /** Only the parts the user edits are sent back. */
 const editable = (a: Agent): Partial<Agent> => ({
@@ -180,7 +181,7 @@ export default function AgentScreen() {
       actions={draft ? [{ label: 'More', icon: <MoreHorizontal size={18} color={colors.text} />, onPress: () => setMoreOpen(true) }] : undefined}
       scrollKey={tab}
       footer={
-        draft && tab !== 'history' ? (
+        draft && tab !== 'history' && tab !== 'improve' ? (
           <Row style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             {dirty ? (
               <Text variant="caption" tone="warning" style={{ flex: 1, minWidth: 120 }}>Unsaved changes</Text>
@@ -211,7 +212,7 @@ export default function AgentScreen() {
           </Row>
           <UnderlineTabs<Tab>
             value={tab}
-            onChange={(t) => { setTab(t); if (t === 'history' || t === 'setup') void refresh(); }}
+            onChange={(t) => { setTab(t); if (t === 'history' || t === 'setup' || t === 'improve') void refresh(); }}
             options={[
               { value: 'setup', label: 'Setup' },
               { value: 'knowledge', label: 'Knowledge', count: draft.knowledge?.length ?? 0 },
@@ -221,17 +222,19 @@ export default function AgentScreen() {
               { value: 'exam', label: draft.exam?.passed && draft.examCurrent ? 'Exam ✓' : 'Exam' },
               { value: 'live', label: 'Go live' },
               { value: 'history', label: 'Conversations' },
+              { value: 'improve', label: 'Improve' },
             ]}
           />
           {tab === 'setup' && channelId ? <ReadinessCard channelId={channelId} agentId={id} dirty={dirty} onFix={runExamNow} /> : null}
           {tab === 'setup' ? <SetupPanel agent={draft} onChange={change} /> : null}
           {tab === 'knowledge' && channelId ? <KnowledgePanel channelId={channelId} agentId={id} items={draft.knowledge ?? []} onChanged={() => void refresh()} /> : null}
-          {tab === 'skills' && channelId ? <SkillsPanel channelId={channelId} skills={draft.skills ?? {}} onChange={(skills) => change({ skills })} /> : null}
+          {tab === 'skills' && channelId ? <SkillsPanel channelId={channelId} agentId={id} skills={draft.skills ?? {}} onChange={(skills) => change({ skills })} /> : null}
           {tab === 'rules' ? <RulesPanel g={draft.guardrails ?? {}} onChange={(guardrails) => change({ guardrails })} channelId={channelId ?? undefined} budget={q.data?.budget} usage={q.data?.usage} /> : null}
           {tab === 'try' && channelId ? <TryPanel channelId={channelId} agent={draft} aiReady={aiReady} /> : null}
           {tab === 'exam' && channelId ? <ExamPanel channelId={channelId} agent={draft} dirty={dirty} aiReady={aiReady} onSave={save} onFix={fix} onFinished={() => void refresh()} autoStart={autoExam} onAutoStarted={autoStarted} /> : null}
           {tab === 'live' ? <GoLivePanel agent={draft} onChange={change} onMode={(m) => void mode(m)} saving={saving} aiReady={aiReady} examOk={!!draft.exam?.passed && !!draft.examCurrent && !dirty} onOpenExam={() => setTab('exam')} /> : null}
           {tab === 'history' && channelId ? <HistoryPanel channelId={channelId} agent={draft} /> : null}
+          {tab === 'improve' && channelId ? <UnansweredCard channelId={channelId} agentId={id} onChanged={() => void refresh()} /> : null}
         </View>
       )}
       <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>

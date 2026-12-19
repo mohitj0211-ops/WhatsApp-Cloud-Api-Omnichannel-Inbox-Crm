@@ -31,6 +31,7 @@ import { TagPickerSheet } from '@/components/inbox/ChatSubSheets';
 import { fieldText, trashLead, type Lead } from '@/services/crm/leads';
 import { addNote, deleteNote, listNotes } from '@/services/crm/notes';
 import { formatPhone } from '@/lib/phone';
+import { AgentMemoryCard } from '@/components/agents/LearnPanel';
 import { formatWhen } from '@/lib/time';
 import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
@@ -351,6 +352,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
               </View>
             ) : null}
           </Card>
+          <AgentMemoryCard phone={l.phone} />
           </>
         ) : (
           <Notes lead={l} canEdit={can.update} />
