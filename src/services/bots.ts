@@ -334,6 +334,13 @@ export const lockBot = (c: string, id: string, locked: boolean) => call<{ bot: B
 export const copyBotTo = (c: string, id: string, toChannelId: string) => call<{ bot: BotSummary }>(`${base(c)}/bots/${id}/copy`, { toChannelId }).then((r) => r.bot);
 export const resetBotStats = (c: string, id: string) => call(`${base(c)}/bots/${id}/resetstats`, {});
 export const setAllBotsOff = (c: string, off: boolean) => call(`${base(c)}/bots`, { off });
+// "Test my bot": pretend customers play the draft on the server (nothing is sent). UI: components/bots/SelfTest.tsx.
+export type SelfTestMsg = { from: 'customer' | 'bot' | 'note'; text: string; buttons?: string[]; step?: string; tap?: boolean; silent?: boolean };
+export type SelfTestJourney = { id: string; kind: 'path' | 'ai'; title: string; ok: boolean; outcome: string; problem: { kind: string; step: string | null; stepName: string; text: string; fix: string } | null; tip: { text: string; fix: string } | null; chat: SelfTestMsg[] };
+export type SelfTestResult = { at: number; total: number; worked: number; stuck: number; summary: string; journeys: SelfTestJourney[]; aiNote?: string; ai?: boolean; skipped?: number; draftAt?: number | null };
+export type SelfTestView = { running: boolean; stage: string; error: string; result: SelfTestResult | null };
+export const startSelfTest = (c: string, id: string, draft?: Flow, ai = true) => call<SelfTestView>(`${base(c)}/bots/${id}/selftest`, { ...(draft ? { draft } : {}), ai });
+export const getSelfTest = (c: string, id: string) => call<SelfTestView>(`${base(c)}/bots/${id}/selftest`);
 export const botStats = (c: string, id: string) => call<{ stats: BotStats; active: number; logs: BotLog[] }>(`${base(c)}/bots/${id}/stats`);
 
 // ---------- run history ----------

@@ -20,6 +20,7 @@ import { Palette } from '@/components/bots/Palette';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
 import { ChangeWithPrompt, GenNotesBanner, takeGenNotes } from '@/components/bots/PromptBot';
+import { SelfTestButton, SelfTestPanel, selfTestLine, useSelfTest } from '@/components/bots/SelfTest';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Button, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -75,6 +76,8 @@ export default function BotStudio() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const selfTest = useSelfTest(channelId, id);
+  const [testOpen, setTestOpen] = useState<null | 'test' | 'publish'>(null);
   const [genNotes, setGenNotes] = useState(() => takeGenNotes(id));
   const [tips, setTips] = useState(() => Platform.OS === 'web' && !tipsSeen());
   const past = useRef<Flow[]>([]);
@@ -322,7 +325,13 @@ export default function BotStudio() {
     if (bot?.locked) { toast('This bot is locked. Tap Unlock at the top to publish changes.'); return; }
     const found = checkFlow(flow, triggers, crmFieldSlugs);
     if (found.length) { setIssues(found); toast(found.some((i) => i.level === 'error') ? 'Fix the problems listed first, then tap Publish again.' : 'Check the notes listed, then publish.'); }
-    else void doPublish();
+    // Tested this exact draft and every customer got an answer: publish straight away. Otherwise recommend the test (never required).
+    else if (selfTest.current(flow) && selfTest.result && !selfTest.result.stuck) void doPublish();
+    else setTestOpen('publish');
+  };
+  const openSelfTest = () => {
+    setTestOpen('test');
+    if (!selfTest.running && !selfTest.current(flow)) void selfTest.run(flow).then((r) => { if (r) toast(selfTestLine(r)); });
   };
   const setStatus = async (s: 'off' | 'test' | 'live') => {
     if (!bot) return;
@@ -529,6 +538,7 @@ export default function BotStudio() {
         <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
         <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
+        {Object.keys(flow.steps).length ? <SelfTestButton test={selfTest} flow={flow} onPress={openSelfTest} /> : null}
         <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
           <Rocket size={15} color={colors.onPrimary} />
           <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'}</Text>
@@ -546,6 +556,7 @@ export default function BotStudio() {
         </View>
       ) : null}
       {genNotes ? <View style={{ padding: 8, paddingBottom: 0 }}><GenNotesBanner notes={genNotes} onClose={() => setGenNotes(null)} flow={flow} onOpenStep={openStep} /></View> : null}
+      <SelfTestPanel open={!!testOpen} onClose={() => setTestOpen(null)} test={selfTest} flow={flow} onOpenStep={openStep} onPublish={testOpen === 'publish' ? () => { setTestOpen(null); void doPublish(); } : undefined} />
       <ChangeWithPrompt open={promptOpen} botId={id} flow={flow} onClose={() => setPromptOpen(false)} onApply={(d) => { update(d); toast('Changed. Use Undo if you want it back.'); }} onOpenStep={openStep} />
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
         {/* palette */}
