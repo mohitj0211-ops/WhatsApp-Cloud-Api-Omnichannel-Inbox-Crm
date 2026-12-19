@@ -77,13 +77,16 @@ export default function AgentScreen() {
 
   const dirty = !!draft && !!q.data && JSON.stringify(editable(draft)) !== JSON.stringify(editable(q.data));
   const change = (p: Partial<Agent>) => setDraft((d) => (d ? { ...d, ...p } : d));
-  const refresh = useCallback(async () => {
+  /** `learned`: a correction or a new answer may have added an Always/Never rule on the server; keep it (and any unsaved rule edits). */
+  const refresh = useCallback(async (learned = false) => {
     const fresh = await q.refetch();
     // Knowledge, numbers and the exam come from the server; the user's unsaved edits stay.
     if (fresh.data) {
       const f = fresh.data;
-      setDraft((d) => (d ? { ...d, knowledge: f.knowledge, stats: f.stats, mode: f.mode, exam: f.exam, examCurrent: f.examCurrent, todo: f.todo } : f));
+      const merge = (mine: string[] = [], theirs: string[] = []) => [...mine, ...theirs.filter((x) => !mine.includes(x))];
+      setDraft((d) => (d ? { ...d, knowledge: f.knowledge, stats: f.stats, mode: f.mode, exam: f.exam, examCurrent: f.examCurrent, todo: f.todo, ...(learned ? { dos: merge(d.dos, f.dos), donts: merge(d.donts, f.donts) } : {}) } : f));
     }
+    if (learned) void qc.invalidateQueries({ queryKey: agentKeys.exam(channelId, id) });
     void qc.invalidateQueries({ queryKey: agentKeys.list(channelId) });
     void qc.invalidateQueries({ queryKey: agentKeys.readiness(channelId, id) });
   }, [q, qc, channelId, id]);
@@ -242,8 +245,8 @@ export default function AgentScreen() {
           {tab === 'try' && channelId ? <TryPanel channelId={channelId} agent={draft} aiReady={aiReady} /> : null}
           {tab === 'exam' && channelId ? <ExamPanel channelId={channelId} agent={draft} dirty={dirty} aiReady={aiReady} onSave={save} onFix={fix} onFinished={() => void refresh()} autoStart={autoExam} onAutoStarted={autoStarted} /> : null}
           {tab === 'live' ? <GoLivePanel agent={draft} onChange={change} onMode={(m) => void mode(m)} saving={saving} aiReady={aiReady} examOk={!!draft.exam?.passed && !!draft.examCurrent && !dirty} onOpenExam={() => setTab('exam')} /> : null}
-          {tab === 'history' && channelId ? <HistoryPanel channelId={channelId} agent={draft} /> : null}
-          {tab === 'improve' && channelId ? <UnansweredCard channelId={channelId} agentId={id} onChanged={() => void refresh()} /> : null}
+          {tab === 'history' && channelId ? <HistoryPanel channelId={channelId} agent={draft} onLearned={() => void refresh(true)} /> : null}
+          {tab === 'improve' && channelId ? <UnansweredCard channelId={channelId} agentId={id} onChanged={() => void refresh(true)} /> : null}
         </View>
       )}
       <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>

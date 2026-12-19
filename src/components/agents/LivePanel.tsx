@@ -105,7 +105,7 @@ const activity = (a: { tool: ToolName; result?: string; error?: string }) => {
 };
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export function HistoryPanel({ channelId, agent }: { channelId: string; agent: Agent }) {
+export function HistoryPanel({ channelId, agent, onLearned }: { channelId: string; agent: Agent; /** A reply was corrected: the agent's knowledge, rules and exam state changed. */ onLearned?: () => void }) {
   const { colors } = useTheme();
   const [q, setQ] = useState('');
   const [find, setFind] = useState('');
@@ -174,7 +174,7 @@ export function HistoryPanel({ channelId, agent }: { channelId: string; agent: A
                   <View key={i} style={{ gap: 4 }}>
                     {t.in ? <Text variant="caption"><Text variant="caption" tone="muted">Customer: </Text>{t.in}</Text> : null}
                     {t.out ? <Text variant="caption"><Text variant="caption" tone="primary">{agent.name}: </Text>{t.out}</Text> : null}
-                    {t.out && t.in ? <CorrectReply channelId={channelId} agentId={agent.id} runId={r.id} index={i} turn={t} /> : null}
+                    {t.out && t.in ? <CorrectReply channelId={channelId} agentId={agent.id} runId={r.id} index={i} turn={t} onSaved={onLearned} /> : null}
                     {t.knowledge.length ? <Text variant="micro" tone="muted">Read: {t.knowledge.join(', ')}</Text> : null}
                     {t.actions.map((a, j) => (
                       <Text key={j} variant="micro" tone={a.error ? 'danger' : 'muted'}>
