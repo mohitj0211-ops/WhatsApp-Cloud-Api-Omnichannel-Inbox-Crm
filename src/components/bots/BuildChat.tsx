@@ -223,7 +223,7 @@ export function BuildChat(p: Props) {
     </Pressable>
   );
   const actions = editing ? (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { opacity: busy ? 0.6 : 1 }]}>
       {p.onTry ? pill('▶ Try it', p.onTry, true) : null}
       {p.onPublishTest ? pill('Publish in Test mode', () => void publishTest(), true) : null}
       {p.onSelfTest ? pill('Test my bot', p.onSelfTest) : null}
@@ -307,7 +307,6 @@ export function BuildChat(p: Props) {
             {m.summary ? <Text variant="caption">{m.summary}</Text> : null}
             {builtBody(m)}
             <Text variant="micro" tone="muted">It stays off until you publish it. Tell me anything to change, in your own words.</Text>
-            {actions}
           </>;
         case 'changed': {
           const ch = m.changes;
@@ -345,7 +344,6 @@ export function BuildChat(p: Props) {
             {m.bullets.map((b, i) => <Text key={i} variant="caption">{`• ${b}`}</Text>)}
             {p.flow ? <StepList flow={p.flow} onAsk={(label) => setText(`Change the step “${label}”: `)} /> : null}
             {needsBlock(m.needs)}
-            {actions}
           </>;
         case 'template': {
           const d = m.draft;
@@ -417,8 +415,7 @@ export function BuildChat(p: Props) {
                 <View style={styles.wrap}>
                   {['Make the welcome message shorter', 'Add a Hindi option', 'After booking, send the details to my Google Sheet', 'Outside business hours, say we are closed'].map((x) => pill(x, () => setText(x)))}
                 </View>
-                {actions}
-              </>
+                  </>
             ) : (
               <>
                 <Text variant="body">Hi! Tell me about your business and what the bot should do, in your own words and any language. I may ask 2–3 quick questions, then I’ll build it.</Text>
@@ -435,6 +432,7 @@ export function BuildChat(p: Props) {
         ) : msgs.map(bubble)}
         {busy ? <Working label={busy} /> : null}
       </ScrollView>
+      {actions}
       <View style={[styles.inputRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
         <TextInput
           value={text}

@@ -1,0 +1,118 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+const mockColors = new Proxy({}, { get: () => '#888888' });
+jest.mock('@/theme/ThemeProvider', () => ({ useTheme: () => ({ colors: mockColors }) }));
+jest.mock('@/hooks/queries', () => ({
+  useTemplates: () => ({ data: [], refetch: async () => ({ data: [{ name: 'visit_reminder', language: 'en', status: 'approved' }] }) }),
+  useFields: () => ({ data: [] }), useTags: () => ({ data: [] }), useTeam: () => ({ data: [] }),
+}));
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('@/hooks/useDesktop', () => ({ useDesktop: () => true }));
+jest.mock('@/stores/whatsapp', () => ({ useWhatsAppConfig: () => ({ channelId: 'c1' }) }));
+jest.mock('@/components/ui', () => {
+  const { Text: T, Pressable } = jest.requireActual('react-native');
+  return {
+    Text: ({ children, ...p }: { children?: unknown }) => <T {...p}>{children as string}</T>,
+    Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"><T>{title}</T></Pressable>,
+  };
+});
+jest.mock('@/components/bots/ConnectDrawer', () => ({ ConnectNotice: ({ text }: { text: string }) => { const { Text: T } = jest.requireActual('react-native'); return <T>{text}</T>; } }));
+const mockGen = jest.fn();
+jest.mock('@/services/bots', () => {
+  class GenError extends Error { cannot: string[] = []; code: string; constructor(c: string, message: string) { super(message); this.code = c; } }
+  return {
+    GenError,
+    generateBot: (...a: unknown[]) => mockGen(...a),
+    createBot: jest.fn(async () => ({ id: 'b9' })),
+    saveBot: jest.fn(async () => ({})),
+    googleStatus: jest.fn(async () => ({ connected: true })),
+  };
+});
+const mockPlan = jest.fn(), mockExplain = jest.fn(), mockDraft = jest.fn(), mockSubmit = jest.fn(), mockSetup = jest.fn();
+jest.mock('@/services/botChat', () => ({
+  planBot: (...a: unknown[]) => mockPlan(...a), explainFlow: (...a: unknown[]) => mockExplain(...a), draftTemplate: (...a: unknown[]) => mockDraft(...a),
+  submitTemplate: (...a: unknown[]) => mockSubmit(...a), ensureCrmSetup: (...a: unknown[]) => mockSetup(...a),
+}));
+
+import { BuildChat, getBotChat } from '@/components/bots/BuildChat';
+
+const flow = { start: 'hi', triggers: [{ id: 't', kind: 'keyword', words: ['hi'], next: 'hi' }], steps: { hi: { id: 'hi', type: 'message', items: [{ kind: 'text', text: 'Welcome' }], next: null } } } as never;
+const result = (extra = {}) => ({ bot: { name: 'Salon bot', draft: flow }, summary: 'Books salon visits.', notes: [], warnings: [], todo: ['Fill in your prices'], cannot: ['Phone calls'], connect: [], does: ['Starts when someone writes “hi”.', 'Asks the service.'], templateNeeds: [], ...extra });
+
+beforeEach(() => { jest.clearAllMocks(); mockSetup.mockResolvedValue({ fields: ['Visit Day'], tags: ['Booking'], failed: [] }); });
+
+it('new bot: asks the questions once, tapped answers go into the reply, then builds and opens the bot', async () => {
+  mockPlan.mockResolvedValueOnce({ ready: false, understood: 'A salon booking bot', questions: [{ q: 'What are your timings?', options: ['10 am - 7 pm'] }], brief: '' });
+  mockPlan.mockResolvedValueOnce({ ready: true, questions: [], understood: '', brief: 'I run a salon\n(We asked: What are your timings?)\nWhat are your timings: 10 am - 7 pm' });
+  mockGen.mockResolvedValueOnce(result());
+  const created = jest.fn();
+  await render(<BuildChat channelId="c1" name="" testNumbers={['919767610197']} onCreated={created} />);
+  await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'I run a salon');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('1. What are your timings?');
+  await fireEvent.press(screen.getByText('10 am - 7 pm'));
+  expect(screen.getByLabelText('Describe your bot').props.value).toBe('What are your timings: 10 am - 7 pm');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await waitFor(() => expect(created).toHaveBeenCalledWith('b9'));
+  expect(mockPlan.mock.calls[1][1].map((t: { r: string }) => t.r)).toEqual(['user', 'assistant', 'user']);
+  expect(mockGen.mock.calls[0][1]).toMatch(/10 am - 7 pm/);
+  const saved = getBotChat('b9')!;
+  expect(saved.at(-1)).toMatchObject({ kind: 'built', name: 'Salon bot', todo: ['Fill in your prices'], cannot: ['Phone calls'] });
+});
+
+it('new bot: no AI connected shows the plain connect notice', async () => {
+  const { GenError } = jest.requireMock('@/services/bots');
+  mockPlan.mockRejectedValueOnce(new GenError('no_ai', 'Connect an AI provider'));
+  await render(<BuildChat channelId="c1" onCreated={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'A bot for my gym');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText(/Connect your AI key once/);
+});
+
+it('in a bot: a message changes it with What changed + Undo; mockExplain; template only sent on tap; publish asks for a number', async () => {
+  mockGen.mockResolvedValueOnce(result({ changes: { summary: 'Shorter welcome', added: [], removed: [], changed: [{ id: 'hi', label: 'Welcome' }] }, templateNeeds: [{ step: 'hi', why: 'It starts without the customer writing first', text: 'Welcome' }] }));
+  const apply = jest.fn(), before = jest.fn(async () => {}), selfTest = jest.fn();
+  const { GenError } = jest.requireMock('@/services/bots');
+  const pub = jest.fn().mockRejectedValueOnce(new GenError('need_number', 'x')).mockResolvedValueOnce('Test mode is on.');
+  await render(<BuildChat channelId="c1" botId="b1" flow={flow} onApply={apply} beforeAi={before} onPublishTest={pub} onTry={jest.fn()} onSelfTest={selfTest} onGoLive={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Make the welcome shorter');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Changed “Welcome”');
+  expect(before).toHaveBeenCalled();
+  expect(mockGen.mock.calls[0][3]).toBe('b1');
+  expect(apply).toHaveBeenCalledTimes(1);
+  screen.getByText('Added contact field “Visit Day”');
+  screen.getByText('Not tested yet.');
+  await fireEvent.press(screen.getByText('Undo this change'));
+  expect(apply).toHaveBeenLastCalledWith(flow);
+  await screen.findByText('Undone');
+
+  mockExplain.mockResolvedValueOnce({ bullets: ['Starts when someone writes “hi”.'], templateNeeds: [] });
+  await fireEvent.press(screen.getAllByText('Explain my bot')[0]);
+  await screen.findByText('• Starts when someone writes “hi”.');
+  await fireEvent.press(screen.getByText('See all 1 steps'));
+  await fireEvent.press(screen.getByText('Ask in chat to change this'));
+  expect(screen.getByLabelText('Tell the AI what to change').props.value).toBe('Change the step “Welcome”: ');
+
+  mockDraft.mockResolvedValueOnce({ name: 'visit_reminder', category: 'UTILITY', language: 'en', body: 'Hi {{1}}, see you on {{2}}.', examples: { 1: 'Priya', 2: '20 Dec' }, buttons: ['Yes'], footer: '' });
+  await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Write a template for a reminder one day before');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Hi Priya, see you on 20 Dec.');
+  expect(mockDraft.mock.calls[0][1]).toBe('a reminder one day before');
+  expect(mockSubmit).not.toHaveBeenCalled();
+  mockSubmit.mockResolvedValueOnce({ name: 'visit_reminder', status: 'pending' });
+  await fireEvent.press(screen.getByText('Send to WhatsApp for approval'));
+  await screen.findByText('Waiting for WhatsApp’s approval');
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByText('Check again'));
+  await screen.findByText('✓ Approved by WhatsApp');
+
+  await fireEvent.press(screen.getAllByText('Publish in Test mode')[0]);
+  const box = await screen.findByLabelText('Your WhatsApp number');
+  await fireEvent.changeText(box, '98765 43210');
+  await fireEvent.press(screen.getByText('Use this number'));
+  await screen.findByText('Test mode is on.');
+  expect(pub).toHaveBeenLastCalledWith('919876543210');
+  screen.getByText('Go live');
+});
