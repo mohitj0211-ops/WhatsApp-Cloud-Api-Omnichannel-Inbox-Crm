@@ -12,7 +12,8 @@ import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
 import { createBot, GenError, generateBot, googleStatus, saveBot, type Flow, type GenChanges, type GenConnect, type GenContext, type GenResult } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
-import { ConnectNotice } from './ConnectDrawer';
+import { ConnectDrawer, ConnectNotice } from './ConnectDrawer';
+import { useCalendly } from './ActionsExtra';
 
 export const PROMPT_EXAMPLES: [string, string][] = [
   ['🦷 Dental clinic', 'Welcome menu for my dental clinic: when someone says hi, greet them and show Book appointment, Prices and Talk to doctor. Booking asks their name and preferred date and tags them Appointment. Prices shows our treatment list. Talk to doctor hands over to the team.'],
@@ -108,9 +109,12 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
 
 const LINK_APP: Record<string, string> = { pabbly: 'Pabbly', zapier: 'Zapier', make: 'Make' };
 /** Is this connection job done in the current draft? */
-function connectDone(c: GenConnect, flow: Flow | undefined): boolean {
-  const st = flow?.steps?.[c.step] as { items?: { kind: string; spreadsheetId?: string; url?: string; to?: string }[] } | undefined;
+function connectDone(c: GenConnect, flow: Flow | undefined, calendlyOn = false): boolean {
+  const st = flow?.steps?.[c.step] as { items?: { kind: string; spreadsheetId?: string; url?: string; to?: string; template?: { name?: string } | null; useText?: boolean; eventType?: string }[] } | undefined;
   const items = st?.items ?? [];
+  if (c.kind === 'template') return items.some((a) => a.kind === 'wa_send' && (!!a.template?.name || !!a.useText));
+  if (c.kind === 'calendly') return calendlyOn;
+  if (c.kind === 'calendly_event') return items.some((a) => a.kind === 'calendly_link' && !!a.eventType);
   if (c.kind === 'google' || c.kind === 'sheet') return items.some((a) => a.kind === 'sheets' && !!a.spreadsheetId);
   if (c.kind === 'email') return false;
   return items.some((a) => a.kind === 'webhook' && /^https:\/\/\S+/.test(a.url ?? ''));
@@ -121,16 +125,18 @@ export function ConnectButtons({ items, flow, onOpen }: { items: GenConnect[]; f
   const { channelId } = useWhatsAppConfig();
   const needGoogle = items.some((c) => c.kind === 'google' || c.kind === 'sheet');
   const g = useQuery({ queryKey: ['bots', 'google', channelId], queryFn: () => googleStatus(channelId!), enabled: !!channelId && needGoogle });
+  const cal = useCalendly();
+  const [calOpen, setCalOpen] = useState(false);
   const shown = items.filter((c, i) => items.findIndex((x) => x.step === c.step && x.kind === c.kind) === i).slice(0, 8);
   if (!shown.length) return null;
   return (
     <View style={{ gap: 6 }}>
       <Text variant="caption" weight="700">Connect your apps:</Text>
       {shown.map((c) => {
-        const done = connectDone(c, flow);
-        const title = c.kind === 'google' || c.kind === 'sheet' ? (g.data && !g.data.connected ? 'Connect Google' : 'Pick or create the sheet') : LINK_APP[c.kind] ? `Paste ${LINK_APP[c.kind]} link` : c.kind === 'email' ? 'Set up email' : 'Paste the app link';
+        const done = connectDone(c, flow, !!cal.data?.connected);
+        const title = c.kind === 'template' ? 'Pick a template' : c.kind === 'calendly' ? 'Connect Calendly' : c.kind === 'calendly_event' ? 'Pick the Calendly event' : c.kind === 'google' || c.kind === 'sheet' ? (g.data && !g.data.connected ? 'Connect Google' : 'Pick or create the sheet') : LINK_APP[c.kind] ? `Paste ${LINK_APP[c.kind]} link` : c.kind === 'email' ? 'Set up email' : 'Paste the app link';
         return (
-          <Pressable key={c.kind + c.step} onPress={() => onOpen(c.step)} accessibilityRole="button" style={[styles.connect, { borderColor: done ? colors.success + '66' : colors.primary, backgroundColor: done ? colors.successSoft : colors.primarySoft }]}>
+          <Pressable key={c.kind + c.step} onPress={() => (c.kind === 'calendly' && !done ? setCalOpen(true) : onOpen(c.step))} accessibilityRole="button" style={[styles.connect, { borderColor: done ? colors.success + '66' : colors.primary, backgroundColor: done ? colors.successSoft : colors.primarySoft }]}>
             {done ? <Check size={15} color={colors.success} /> : null}
             <View style={{ flex: 1 }}>
               <Text variant="caption" weight="700" tone={done ? undefined : 'primary'}>{done ? `${title} · done` : title}</Text>
@@ -139,6 +145,7 @@ export function ConnectButtons({ items, flow, onOpen }: { items: GenConnect[]; f
           </Pressable>
         );
       })}
+      <ConnectDrawer open={calOpen} onClose={() => setCalOpen(false)} initial="calendly" />
     </View>
   );
 }
