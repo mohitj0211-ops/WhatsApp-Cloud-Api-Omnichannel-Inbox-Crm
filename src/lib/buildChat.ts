@@ -37,9 +37,9 @@ export function mergeAnswer(current: string, question: string, answer: string): 
   return [...lines, line].join('\n');
 }
 
-type AnyStep = { id?: string; type?: string; name?: string; text?: string; next?: string | null; otherwise?: string | null; noMatch?: string | null; noInput?: string | null; failed?: string | null; body?: string; target?: string;
-  items?: { kind?: string; text?: string; buttons?: { next?: string | null }[]; rows?: { next?: string | null }[] }[]; choices?: { next?: string | null }[]; groups?: { next?: string | null }[]; branches?: { next?: string | null }[] };
-const KIND_WORDS: Record<string, string> = { message: 'Sends a message', question: 'Asks a question', condition: 'Checks something', action: 'Does something', delay: 'Waits', split: 'A/B split', goto: 'Jumps to another step', foreach: 'Repeats for each item' };
+type AnyStep = { id?: string; type?: string; noSlots?: string | null; cancelled?: string | null; name?: string; text?: string; next?: string | null; otherwise?: string | null; noMatch?: string | null; noInput?: string | null; failed?: string | null; body?: string; target?: string;
+  items?: { kind?: string; text?: string; notBookedNext?: string | null; timeoutNext?: string | null; paidNext?: string | null; buttons?: { next?: string | null }[]; rows?: { next?: string | null }[] }[]; choices?: { next?: string | null }[]; groups?: { next?: string | null }[]; branches?: { next?: string | null }[] };
+const KIND_WORDS: Record<string, string> = { booking: 'Books a slot', message: 'Sends a message', question: 'Asks a question', condition: 'Checks something', action: 'Does something', delay: 'Waits', split: 'A/B split', goto: 'Jumps to another step', foreach: 'Repeats for each item' };
 const AI_KINDS = new Set(['ai_reply', 'ai_intent', 'ai_extract', 'ai_language', 'agent']);
 
 /** Steps in the order a customer meets them (from the starts), then any others, with a plain label. */
@@ -52,7 +52,8 @@ export function stepsInOrder(flow: { start?: string | null; triggers?: { next?: 
     if (order.includes(id)) continue;
     order.push(id);
     const st = steps[id];
-    const nx = [st.next, st.otherwise, st.noMatch, st.noInput, st.failed, st.body, st.target,
+    const nx = [st.next, st.otherwise, st.noMatch, st.noInput, st.failed, st.body, st.target, st.noSlots, st.cancelled,
+      ...(st.items ?? []).flatMap((i) => [i.notBookedNext, i.timeoutNext, i.paidNext]),
       ...(st.items ?? []).flatMap((i) => [...(i.buttons ?? []), ...(i.rows ?? [])].map((b) => b.next)),
       ...(st.choices ?? []).map((c) => c.next), ...(st.groups ?? []).map((g) => g.next), ...(st.branches ?? []).map((b) => b.next)];
     for (const n of nx) if (n && steps[n] && !order.includes(n)) q.push(n);

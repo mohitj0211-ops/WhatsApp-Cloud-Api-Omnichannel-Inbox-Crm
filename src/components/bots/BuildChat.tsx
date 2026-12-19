@@ -7,7 +7,8 @@
  */
 import { MessageCircle, Send, Sparkles, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Text } from '@/components/ui';
 import { useTemplates } from '@/hooks/queries';
@@ -485,11 +486,12 @@ function StepList({ flow, onAsk }: { flow: Flow; onAsk: (label: string) => void 
 export function BuildChatPanel({ open, onClose, ...p }: Props & { open: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const desktop = useDesktop();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: colors.overlay, alignItems: desktop ? 'flex-end' : 'stretch' }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.overlay, { backgroundColor: colors.overlay, alignItems: desktop ? 'flex-end' : 'stretch' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.panel, { backgroundColor: colors.background, borderColor: colors.border, width: desktop ? 460 : '100%' }]}>
+        <View style={[styles.panel, { backgroundColor: colors.background, borderColor: colors.border, width: desktop ? 460 : '100%', paddingTop: 14 + (desktop ? 0 : insets.top), paddingBottom: 14 + (desktop ? 0 : insets.bottom) }]}>
           <View style={styles.row}>
             <Sparkles size={18} color={colors.primary} />
             <Text variant="h3" style={{ flex: 1 }}>Build with AI</Text>
@@ -502,7 +504,7 @@ export function BuildChatPanel({ open, onClose, ...p }: Props & { open: boolean;
           </View>
           <BuildChat {...p} />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

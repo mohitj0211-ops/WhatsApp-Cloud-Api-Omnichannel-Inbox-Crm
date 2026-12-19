@@ -44,5 +44,7 @@ describe('Build with AI chat helpers', () => {
     expect(rows.map((r) => r.label)).toEqual(['Welcome!', 'Your name?', 'Answer with AI', 'Waits']);
     expect(rows[2].ai).toBe(true);
     expect(rows[1].kind).toBe('Asks a question');
+    const b = stepsInOrder({ triggers: [{ next: 'bk' }], steps: { bk: { type: 'booking', text: 'Pick a day', next: null, noSlots: 'full' }, full: { type: 'message', items: [{ kind: 'text', text: 'Fully booked' }] } } });
+    expect(b.map((r) => r.kind)).toEqual(['Books a slot', 'Sends a message']);
   });
 });
