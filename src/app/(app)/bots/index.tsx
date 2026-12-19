@@ -11,8 +11,8 @@ import { STARTERS } from '@/lib/botFlow';
 import { DescribeBot } from '@/components/bots/PromptBot';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary } from '@/services/bots';
-import { useWaChannels } from '@/hooks/queries';
+import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
+import { useFields, useWaChannels } from '@/hooks/queries';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -271,6 +271,21 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [how, setHow] = useState<'describe' | 'template'>('describe');
+  const crmFields = useFields();
+  // A template's question may also save to a CRM field this account doesn't have: keep the answer in the bot only,
+  // so a new bot can be published straight away (the field can be linked later on the step).
+  const fitToCrm = (flow: Flow): Flow => {
+    if (!crmFields.data) return flow;
+    const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    const have = new Set(crmFields.data.flatMap((f) => [f.slug, f.name].filter(Boolean).map((x) => slug(String(x)))));
+    const steps = Object.fromEntries(
+      Object.entries(flow.steps).map(([id, st]) => {
+        const s = st as { crmField?: string };
+        return [id, s.crmField && !have.has(slug(s.crmField)) ? { ...(st as object), crmField: '' } : st];
+      }),
+    ) as Flow['steps'];
+    return { ...flow, steps };
+  };
   const create = async () => {
     if (!channelId) return;
     setBusy(true);
@@ -282,7 +297,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
       } else {
         const st = STARTERS.find((s) => s.key === pick)!;
         const { flow, triggers } = st.build();
-        b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: flow, triggers, testNumbers: TEST_DEFAULT });
+        b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: fitToCrm(flow), triggers, testNumbers: TEST_DEFAULT });
       }
       setName('');
       setPick('blank');

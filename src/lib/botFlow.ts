@@ -692,7 +692,7 @@ export const STARTERS: Starter[] = [
     emoji: '⭐',
     group: 'Engage',
     build: () => {
-      const a = uid('s'), c = uid('s'), good = uid('s'), bad = uid('s'), why = uid('s'), save = uid('s');
+      const a = uid('s'), c = uid('s'), good = uid('s'), bad = uid('s'), why = uid('s'), thanks = uid('s'), save = uid('s');
       const flow: Flow = {
         start: a,
         steps: {
@@ -701,7 +701,8 @@ export const STARTERS: Starter[] = [
           [c]: { id: c, name: 'Happy?', type: 'condition', groups: [{ id: uid('g'), match: 'any', conds: [{ field: 'var:rating', op: 'starts', value: '5' }, { field: 'var:rating', op: 'starts', value: '4' }], next: good }], otherwise: bad },
           [good]: { id: good, name: 'Thank you', type: 'message', items: [{ id: uid('i'), kind: 'cta', text: 'Thank you so much 🙏 It would mean a lot if you shared this on Google.', title: 'Leave a review', url: 'https://g.page/r/your-review-link' }], next: null },
           [bad]: { id: bad, name: 'Sorry', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'We are sorry it wasn’t great 😔', buttons: [] }], next: why },
-          [why]: { id: why, name: 'What went wrong', type: 'question', kind: 'text', text: 'Could you tell us what went wrong? Our team will look into it personally.', saveTo: 'feedback', crmField: 'feedback', retry: 'Please type a few words.', attempts: 2, expiry: 2880, next: save, noMatch: save, noInput: null },
+          [why]: { id: why, name: 'What went wrong', type: 'question', kind: 'text', text: 'Could you tell us what went wrong? Our team will look into it personally.', saveTo: 'feedback', crmField: 'feedback', retry: 'Please type a few words.', attempts: 2, expiry: 2880, next: thanks, noMatch: thanks, noInput: null },
+          [thanks]: { id: thanks, name: 'Thanks for telling us', type: 'message', items: [{ id: uid('i'), kind: 'text', text: 'Thank you for telling us 🙏 Someone from our team will get back to you here soon.', buttons: [] }], next: save },
           [save]: { id: save, name: 'Flag for the team', type: 'action', items: [{ id: uid('a'), kind: 'tag', op: 'add', tags: ['Unhappy customer'] }, { id: uid('a'), kind: 'human', hours: 24 }], next: null },
         },
       };
