@@ -46,7 +46,7 @@ const pendingNotes = new Map<string, Pending>();
 export const takeGenNotes = (botId: string) => { const p = pendingNotes.get(botId); pendingNotes.delete(botId); return p ?? null; };
 
 const WAITING = ['Reading your description…', 'Planning the steps…', 'Writing the messages…', 'Connecting the paths…', 'Checking everything works…'];
-function Working({ label }: { label?: string }) {
+export function Working({ label }: { label?: string }) {
   const { colors } = useTheme();
   const [i, setI] = useState(0);
   useEffect(() => { const t = setInterval(() => setI((x) => Math.min(x + 1, WAITING.length - 1)), 4500); return () => clearInterval(t); }, []);
@@ -61,7 +61,7 @@ function Working({ label }: { label?: string }) {
   );
 }
 
-function NoAi() {
+export function NoAi() {
   return <ConnectNotice app="ai" text="Connect your AI key once to make and change bots from a description. Then tap the button again." />;
 }
 
@@ -259,7 +259,7 @@ export function ChangeWithPrompt({ open, botId, flow, onApply, onClose, onOpenSt
 }
 
 /** What the description asked for that bots can't do yet, said honestly. */
-function CannotList({ items }: { items: string[] }) {
+export function CannotList({ items }: { items: string[] }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.banner, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>

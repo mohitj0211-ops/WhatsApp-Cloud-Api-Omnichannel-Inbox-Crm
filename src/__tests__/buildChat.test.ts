@@ -1,0 +1,48 @@
+import { fillExamples, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
+
+describe('Build with AI chat helpers', () => {
+  it('reads what a message asks for; anything else is a change', () => {
+    expect(intentOf('Explain my bot')).toBe('explain');
+    expect(intentOf('what does my bot do?')).toBe('explain');
+    expect(intentOf('Write a WhatsApp template for a reminder one day before')).toBe('template');
+    expect(intentOf('try it')).toBe('try');
+    expect(intentOf('Publish in test mode')).toBe('publish_test');
+    expect(intentOf('Test my bot')).toBe('selftest');
+    expect(intentOf('Make the welcome shorter and explain prices')).toBe('change');
+    expect(intentOf('welcome message mein hindi option add karo')).toBe('change');
+  });
+  it('takes the template wording out of the request', () => {
+    expect(templateAbout('Write a template for: reminder before visit')).toBe('reminder before visit');
+    expect(templateAbout('create whatsapp template')).toBe('');
+  });
+  it('shows example values in the template preview', () => {
+    expect(fillExamples('Hi {{1}}, see you on {{2}}', { 1: 'Priya', 2: '20 Dec' })).toBe('Hi Priya, see you on 20 Dec');
+    expect(fillExamples('Hi {{1}}', {})).toBe('Hi {{1}}');
+  });
+  it('turns a typed number into a test number', () => {
+    expect(testNumberOf('98765 43210')).toBe('919876543210');
+    expect(testNumberOf('+91 98765-43210')).toBe('919876543210');
+    expect(testNumberOf('098765 43210')).toBe('919876543210');
+    expect(testNumberOf('12345')).toBeNull();
+  });
+  it('merges tapped answers, one line per question', () => {
+    let t = mergeAnswer('', 'What are your timings?', '10 am - 7 pm');
+    t = mergeAnswer(t, 'Prices?', 'Haircut 300');
+    t = mergeAnswer(t, 'What are your timings?', '9 am - 9 pm');
+    expect(t).toBe('Prices: Haircut 300\nWhat are your timings: 9 am - 9 pm');
+  });
+  it('lists steps in the order a customer meets them, in plain words', () => {
+    const rows = stepsInOrder({
+      triggers: [{ next: 'hi' }],
+      steps: {
+        orphan: { type: 'delay', next: null },
+        ask: { type: 'question', text: 'Your name?', next: 'ai' },
+        hi: { type: 'message', items: [{ kind: 'text', text: 'Welcome!', buttons: [{ next: 'ask' }] }], next: null },
+        ai: { type: 'action', name: 'Answer with AI', items: [{ kind: 'ai_reply' }], next: null },
+      },
+    });
+    expect(rows.map((r) => r.label)).toEqual(['Welcome!', 'Your name?', 'Answer with AI', 'Waits']);
+    expect(rows[2].ai).toBe(true);
+    expect(rows[1].kind).toBe('Asks a question');
+  });
+});

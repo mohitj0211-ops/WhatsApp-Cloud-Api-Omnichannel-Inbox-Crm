@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFields } from '@/hooks/queries';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, BarChart3, GitBranch, History, Keyboard, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Sparkles, Undo2, Wand2 } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, GitBranch, History, Keyboard, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,8 +19,10 @@ import { AppsButton } from '@/components/bots/ConnectDrawer';
 import { Palette } from '@/components/bots/Palette';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
-import { ChangeWithPrompt, GenNotesBanner, takeGenNotes } from '@/components/bots/PromptBot';
+import { GenNotesBanner, takeGenNotes } from '@/components/bots/PromptBot';
 import { SelfTestButton, SelfTestPanel, selfTestLine, useSelfTest } from '@/components/bots/SelfTest';
+import { AskAiButton, BuildChatPanel, takeOpenChat } from '@/components/bots/BuildChat';
+import { testNumberOf } from '@/lib/buildChat';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Button, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
@@ -29,7 +31,7 @@ import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef,
 import { TriggerEditor } from '@/components/bots/TriggerEditor';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { botKeys, botStats, enableBot, getBot, lockBot, publishBot, revertBot, saveBot, type Bot, type Flow, type Step, type Trigger, type Triggers } from '@/services/bots';
+import { GenError, botKeys, botStats, enableBot, getBot, lockBot, publishBot, revertBot, saveBot, type Bot, type Flow, type Step, type Trigger, type Triggers } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -75,9 +77,9 @@ export default function BotStudio() {
   const [previewKey, setPreviewKey] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
-  const [promptOpen, setPromptOpen] = useState(false);
   const selfTest = useSelfTest(channelId, id);
   const [testOpen, setTestOpen] = useState<null | 'test' | 'publish'>(null);
+  const [chatOpen, setChatOpen] = useState(() => takeOpenChat(id));
   const [genNotes, setGenNotes] = useState(() => takeGenNotes(id));
   const [tips, setTips] = useState(() => Platform.OS === 'web' && !tipsSeen());
   const past = useRef<Flow[]>([]);
@@ -369,6 +371,56 @@ export default function BotStudio() {
     }
   };
 
+  // ---------- "Build with AI" chat helpers ----------
+  /** Sends any edit still waiting, so the AI changes the latest draft. */
+  const flushSave = async () => {
+    if (!timer.current && !Object.keys(pending.current).length) return;
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    const body = pending.current;
+    pending.current = {};
+    try {
+      const sv = await saveBot(channelId!, id, { ...body, ...(body.draft !== undefined && baseRef.current ? { base: baseRef.current } : {}) });
+      if (sv.draftAt) baseRef.current = sv.draftAt;
+      setSave('saved');
+    } catch (e) {
+      pending.current = { ...body, ...pending.current };
+      if ((e as { code?: string }).code === 'edit_conflict') setSave('conflict');
+      throw new GenError('save', 'Your latest edits are not saved yet. Reload the bot, then ask again.');
+    }
+  };
+  /** Publish the draft and switch on Test mode (only the test numbers get answers). */
+  const publishTest = async (number?: string): Promise<string> => {
+    if (!bot) throw new GenError('failed', 'The bot is still loading. Try again in a moment.');
+    if (bot.locked) throw new GenError('locked', 'This bot is locked. Tap Unlock at the top first.');
+    let nums = testNumbers;
+    if (number) {
+      const n = testNumberOf(number);
+      if (!n) throw new GenError('bad_number', 'That number doesn’t look right. Type your 10-digit mobile number, or the full number with country code.');
+      nums = [...new Set([...nums, n])].slice(0, 10);
+    }
+    if (!nums.length) throw new GenError('need_number', 'Add your number first.');
+    const found = checkFlow(flow, triggers, crmFieldSlugs).filter((i) => i.level === 'error');
+    if (found.length) { setIssues(found); throw new GenError('issues', `Fix these first: ${found.slice(0, 3).map((i) => i.text).join(' · ')}${found.length > 3 ? ` (and ${found.length - 3} more)` : ''}. Tell me and I can fix them.`); }
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    const left = pending.current;
+    pending.current = {};
+    try {
+      const sv = await saveBot(channelId!, id, { ...left, draft: flow, testNumbers: nums, ...(baseRef.current ? { base: baseRef.current } : {}) });
+      if (sv.draftAt) baseRef.current = sv.draftAt;
+      setTestNumbers(nums);
+      setSave('saved');
+      const pb = await publishBot(channelId!, id);
+      const b = await enableBot(channelId!, id, true, 'test');
+      setBot({ ...pb, ...b });
+      setIssues(null);
+      void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
+    } catch (e) {
+      throw new GenError('failed', `Could not publish: ${(e as Error).message}`);
+    }
+    const word = flow.triggers?.find((t) => t.kind === 'keyword' && t.words?.length)?.words?.[0];
+    return `Test mode is on. Only ${nums.map((n) => `+${n}`).join(', ')} will get answers. ${word ? `Send “${word}” to your business number on WhatsApp to try it.` : 'Message your business number on WhatsApp to try it.'} When you're happy, tap Go live.`;
+  };
+
   /** Opens a step's editor (from the “connect your apps” buttons). */
   const openStep = (sid: string) => { setSelected(sid); setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); };
   const sel = selected ? flow.steps[selected] : null;
@@ -534,7 +586,7 @@ export default function BotStudio() {
         {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
         {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
         <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
-        <TopBtn label="Change with a prompt" onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setPromptOpen(true); }}><Sparkles size={17} color={colors.primary} /></TopBtn>
+        <AskAiButton onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setChatOpen(true); }} />
         <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
         <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
         {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
@@ -557,7 +609,23 @@ export default function BotStudio() {
       ) : null}
       {genNotes ? <View style={{ padding: 8, paddingBottom: 0 }}><GenNotesBanner notes={genNotes} onClose={() => setGenNotes(null)} flow={flow} onOpenStep={openStep} /></View> : null}
       <SelfTestPanel open={!!testOpen} onClose={() => setTestOpen(null)} test={selfTest} flow={flow} onOpenStep={openStep} onPublish={testOpen === 'publish' ? () => { setTestOpen(null); void doPublish(); } : undefined} />
-      <ChangeWithPrompt open={promptOpen} botId={id} flow={flow} onClose={() => setPromptOpen(false)} onApply={(d) => { update(d); toast('Changed. Use Undo if you want it back.'); }} onOpenStep={openStep} />
+      {channelId ? (
+        <BuildChatPanel
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+          channelId={channelId}
+          botId={id}
+          flow={flow}
+          onApply={(d) => update(d)}
+          beforeAi={flushSave}
+          onOpenStep={(sid) => { setChatOpen(false); openStep(sid); }}
+          onTry={() => { setChatOpen(false); setPreviewKey((k) => k + 1); setTab('preview'); setPw((p) => (p === 'hidden' ? 'normal' : p)); }}
+          onPublishTest={publishTest}
+          onGoLive={() => { setChatOpen(false); void setStatus('live'); }}
+          onSelfTest={() => { setChatOpen(false); openSelfTest(); }}
+          status={liveErrors ? 'Needs attention' : !bot?.publishedAt && !bot?.published ? 'Draft' : bot?.hasChanges ? 'Changes not live yet' : !bot?.enabled ? 'Off' : bot.mode === 'live' ? 'Live' : 'Testing'}
+        />
+      ) : null}
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
         {/* palette */}
         {desktop ? (

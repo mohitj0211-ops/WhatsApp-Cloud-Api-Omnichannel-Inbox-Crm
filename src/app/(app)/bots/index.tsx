@@ -8,7 +8,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } f
 import { Button, Screen, Skeleton, Text } from '@/components/ui';
 import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
-import { DescribeBot } from '@/components/bots/PromptBot';
+import { BuildChat } from '@/components/bots/BuildChat';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
@@ -372,7 +372,9 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
             <TextInput value={name} onChangeText={setName} accessibilityLabel="Bot name (optional)" placeholder="e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
           </View>
           {how === 'describe' && channelId ? (
-            <DescribeBot channelId={channelId} name={name} testNumbers={TEST_DEFAULT} onCreated={(id) => { setName(''); onClose(); onCreated(id); }} />
+            <View style={{ height: 470 }}>
+              <BuildChat channelId={channelId} name={name} testNumbers={TEST_DEFAULT} onCreated={(id) => { setName(''); onClose(); onCreated(id); }} />
+            </View>
           ) : null}
           {how === 'describe' ? (
             <Pressable onPress={() => setHow('template')} accessibilityRole="button" style={[styles.altRow, { borderTopColor: colors.border }]}>
