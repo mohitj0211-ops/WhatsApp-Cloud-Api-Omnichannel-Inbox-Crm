@@ -9,7 +9,7 @@ import { useFields } from '@/hooks/queries';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertTriangle, BarChart3, GitBranch, History, Keyboard, Maximize2, PanelRightClose, PanelRightOpen, Lock, ChevronLeft, CornerDownRight, Flag, Link2Off, LocateFixed, Minus, Plus, Redo2, Rocket, Search, Undo2, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Canvas } from '@/components/bots/Canvas';
@@ -43,6 +43,8 @@ export default function BotStudio() {
   const { channelId } = useWhatsAppConfig();
   const { colors } = useTheme();
   const desktop = useDesktop();
+  // Wide screens have room for words next to the status; narrower laptops keep the header on one line.
+  const roomy = useWindowDimensions().width >= 1440;
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const crmFields = useFields();
@@ -543,6 +545,46 @@ export default function BotStudio() {
     } catch (e) { setSave('error'); toast((e as Error).message); }
   };
 
+  const statusHint = !bot.enabled ? 'answering nobody' : bot.mode === 'live' ? 'answering customers' : 'only your test numbers';
+  const publishBtn = (
+    <Pressable onPress={publish} disabled={busy} accessibilityRole="button" accessibilityLabel={bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }, !desktop && { height: 40, paddingHorizontal: 12 }]}>
+      <Rocket size={15} color={colors.onPrimary} />
+      <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? (desktop ? 'Publish changes' : 'Publish') : 'Publish'}</Text>
+      {bot.publishedAt && bot.hasChanges ? <View style={[styles.changes, { backgroundColor: colors.warning, borderColor: colors.surface }]} /> : null}
+    </Pressable>
+  );
+  const tools = (
+    <>
+        {!desktop && save !== 'idle' ? (
+          <Text variant="micro" tone={save === 'error' ? 'danger' : 'faint'}>
+            {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : save === 'saved' ? 'Saved' : 'Not saved'}
+          </Text>
+        ) : null}
+        {liveIssues.length ? (
+          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} ${liveIssues.length === 1 ? 'thing' : 'things'} to check before publishing`} {...(Platform.OS === 'web' ? ({ title: 'See what to fix before publishing' } as object) : {})} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
+            <AlertTriangle size={13} color={liveErrors ? colors.danger : colors.warning} />
+            <Text variant="micro" weight="700" style={{ color: liveErrors ? colors.danger : colors.warning }}>{liveErrors ? `${liveErrors} to fix` : `${liveIssues.length} to check`}</Text>
+          </Pressable>
+        ) : Object.keys(flow.steps).length ? (
+          <View style={[styles.status, { backgroundColor: colors.success + '1F' }]} {...(Platform.OS === 'web' ? ({ title: 'No problems found' } as object) : {})}>
+            <Text variant="micro" weight="700" style={{ color: colors.success }}>✓ Ready</Text>
+          </View>
+        ) : null}
+        <AskAiButton onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setChatOpen(true); }} />
+        <AppsButton />
+        <View style={[styles.sep, { backgroundColor: colors.border }]} />
+        <TopBtn label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
+        <TopBtn label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
+        {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
+        <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
+        <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
+        <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
+        {Object.keys(flow.steps).length ? <SelfTestButton test={selfTest} flow={flow} onPress={openSelfTest} /> : null}
+        {desktop ? publishBtn : null}
+    </>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: desktop ? 0 : insets.top }}>
       {save === 'conflict' ? (
@@ -554,49 +596,40 @@ export default function BotStudio() {
         </View>
       ) : null}
       {/* top bar */}
-      <View style={[styles.top, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
-        <Pressable onPress={leave} hitSlop={8} style={styles.iconBtn}>
+      <View style={[styles.top, { borderBottomColor: colors.border, backgroundColor: colors.surface }, !desktop && { height: 52, paddingHorizontal: 6 }]}>
+        <Pressable onPress={leave} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to bots" style={[styles.iconBtn, !desktop && { width: 44, height: 44 }]}>
           <ChevronLeft size={20} color={colors.text} />
         </Pressable>
-        <TextInput value={name} editable={!bot.locked} accessibilityLabel="Bot name" onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }]} />
-        <View style={[styles.status, { backgroundColor: statusColor + '22' }]}>
+        <TextInput value={name} editable={!bot.locked} accessibilityLabel="Bot name" onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }, !desktop && { width: undefined, flex: 1, minWidth: 60, fontSize: 16 }]} />
+        <Pressable
+          onPress={() => { setTab('settings'); setPw((p) => (p === 'hidden' ? 'normal' : p)); }}
+          accessibilityRole="button"
+          accessibilityLabel={`${statusLabel}: ${statusHint}. Change in Settings`}
+          {...(Platform.OS === 'web' ? ({ title: `${statusHint}. Tap to switch Off, Test or Live` } as object) : {})}
+          style={[styles.status, styles.statusBtn, { backgroundColor: statusColor + '22' }]}
+        >
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
           <Text variant="micro" weight="700" style={{ color: statusColor }}>{statusLabel}</Text>
-        </View>
-        <View style={[styles.status, { backgroundColor: colors.surfaceAlt }]}>
-          <Text variant="micro" weight="700" tone="muted">{bot.published ? `Version ${bot.version}` : 'Not published yet'}</Text>
-        </View>
-        <Text variant="micro" tone={save === 'error' ? 'danger' : 'faint'} style={{ marginLeft: 4 }}>
-          {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : save === 'saved' ? 'Draft saved' : save === 'conflict' ? 'Not saved' : ''}
-        </Text>
-        <View style={{ flex: 1 }} />
-        {liveIssues.length ? (
-          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} ${liveIssues.length === 1 ? 'thing' : 'things'} to check before publishing`} {...(Platform.OS === 'web' ? ({ title: 'See what to fix before publishing' } as object) : {})} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
-            <AlertTriangle size={13} color={liveErrors ? colors.danger : colors.warning} />
-            <Text variant="micro" weight="700" style={{ color: liveErrors ? colors.danger : colors.warning }}>{liveErrors ? `${liveErrors} to fix` : `${liveIssues.length} to check`}</Text>
-          </Pressable>
-        ) : Object.keys(flow.steps).length ? (
-          <View style={[styles.status, { backgroundColor: colors.success + '1F' }]} {...(Platform.OS === 'web' ? ({ title: 'No problems found' } as object) : {})}>
-            <Text variant="micro" weight="700" style={{ color: colors.success }}>✓ Ready</Text>
+          {roomy ? <Text variant="micro" style={{ color: statusColor }}>{statusHint}</Text> : null}
+        </Pressable>
+        {roomy ? (
+          <View style={[styles.status, { backgroundColor: bot.published && bot.hasChanges ? colors.warningSoft : colors.surfaceAlt }]}>
+            <Text variant="micro" weight="700" tone={bot.published && bot.hasChanges ? 'warning' : 'muted'}>{!bot.published ? 'Draft: not published yet' : bot.hasChanges ? 'Changes not live yet' : `Version ${bot.version} is live`}</Text>
           </View>
         ) : null}
-        <AppsButton />
-        <TopBtn label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
-        <TopBtn label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
-        {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
-        {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
-        <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
-        <AskAiButton onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setChatOpen(true); }} />
-        <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
-        <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
-        {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
-        {Object.keys(flow.steps).length ? <SelfTestButton test={selfTest} flow={flow} onPress={openSelfTest} /> : null}
-        <Pressable onPress={publish} disabled={busy} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
-          <Rocket size={15} color={colors.onPrimary} />
-          <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'}</Text>
-          {bot.publishedAt && bot.hasChanges ? <View style={[styles.changes, { backgroundColor: colors.warning, borderColor: colors.surface }]} /> : null}
-        </Pressable>
+        {desktop ? (
+          <Text variant="micro" tone={save === 'error' ? 'danger' : 'faint'} style={{ marginLeft: 4 }}>
+            {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : save === 'saved' ? 'Draft saved' : save === 'conflict' ? 'Not saved' : ''}
+          </Text>
+        ) : null}
+        {desktop ? <View style={{ flex: 1 }} /> : null}
+        {desktop ? tools : publishBtn}
       </View>
+      {!desktop ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.toolsPhone, { borderBottomColor: colors.border, backgroundColor: colors.surface }]} contentContainerStyle={styles.toolsRow}>
+          {tools}
+        </ScrollView>
+      ) : null}
 
       {bot.locked ? (
         <View style={[styles.lockBar, { backgroundColor: colors.warning + '1F', borderBottomColor: colors.border }]}>
@@ -803,6 +836,10 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   iconBtn: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '700', minWidth: 120, flexShrink: 1, width: 360, paddingVertical: 4, outlineStyle: 'none' } as never,
+  statusBtn: { minHeight: 28, paddingHorizontal: 10 },
+  sep: { width: 1, height: 22, marginHorizontal: 2 },
+  toolsPhone: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth },
+  toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, height: 50 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   publish: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 14, height: 36 },
