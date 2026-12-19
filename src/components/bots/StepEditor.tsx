@@ -31,7 +31,7 @@ import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { parseTemplate, uploadSendMedia } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
-import { DateChips, LanguageVersions, RotateAssign } from './BestExtras';
+import { DateChips, HoursChoice, LanguageVersions, RotateAssign, SharedHours } from './BestExtras';
 
 type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
 
@@ -434,8 +434,11 @@ const DAY_LABELS: [keyof BizHours, string][] = [['mon', 'Mon'], ['tue', 'Tue'], 
 /** Opening hours for each day, India time. Each day: "09:00-18:00", two shifts "10:00-14:00, 15:00-19:00", or closed. */
 function HoursEditor({ hours, onChange }: { hours: BizHours; onChange: (h: BizHours) => void }) {
   const { colors } = useTheme();
+  const choice = <HoursChoice shared={hours.shared} onChange={(shared) => onChange({ ...hours, shared })} />;
+  if (hours.shared) return <View style={{ gap: 6 }}>{choice}<SharedHours /></View>;
   return (
     <View style={{ gap: 6 }}>
+      {choice}
       {DAY_LABELS.map(([d, l]) => {
         const v = String(hours[d] ?? 'closed');
         const closed = v === 'closed' || !v;

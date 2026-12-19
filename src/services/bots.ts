@@ -53,7 +53,7 @@ export type CondOp =
   | 'is' | 'is_not' | 'contains' | 'not_contains' | 'starts' | 'ends' | 'in_list' | 'gt' | 'lt' | 'gte' | 'lte' | 'is_set' | 'is_not_set' | 'between'
   | 'date_before' | 'date_after' | 'date_on' | 'within_days' | 'ago_days' | 'is_open' | 'is_closed';
 /** Opening hours, India time: "09:00-18:00", "10:00-14:00, 15:00-17:00" or "closed"; holidays as YYYY-MM-DD. */
-export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[] };
+export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[]; /** Use the number's own business hours (set once, shared by every bot). */ shared?: boolean };
 export type Cond = { field: string; op: CondOp; value?: string; /** Business hours rule only. */ hours?: BizHours };
 export type CondGroup = { id: string; match: 'all' | 'any'; conds: Cond[]; next?: string | null };
 export type ActionItem =
@@ -344,6 +344,9 @@ export const copyBotTo = (c: string, id: string, toChannelId: string) => call<{ 
 /** A bot as a file (links to apps, sheets, teammates and alert numbers are left out), and a new bot (Off, Test mode) from such a file. */
 export const exportBot = (c: string, id: string) => call<{ file: { name: string } }>(`${base(c)}/bots/${id}/export`).then((r) => r.file);
 export const importBot = (c: string, file: unknown) => call<{ bot: BotSummary }>(`${base(c)}/bots/import`, { file }).then((r) => r.bot);
+/** The number's own business hours and holidays (India time), shared by every bot step set to use them. */
+export const getBotHours = (c: string) => call<{ hours: BizHours; saved: boolean; openNow: boolean }>(`${base(c)}/bothours`);
+export const saveBotHours = (c: string, hours: BizHours) => call<{ hours: BizHours; openNow: boolean }>(`${base(c)}/bothours`, { hours });
 export const resetBotStats = (c: string, id: string) => call(`${base(c)}/bots/${id}/resetstats`, {});
 export const setAllBotsOff = (c: string, off: boolean) => call(`${base(c)}/bots`, { off });
 // "Test my bot": pretend customers play the draft on the server (nothing is sent). UI: components/bots/SelfTest.tsx.

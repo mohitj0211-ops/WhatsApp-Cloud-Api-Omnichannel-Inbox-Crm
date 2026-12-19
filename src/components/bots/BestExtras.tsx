@@ -5,12 +5,15 @@
  * - DateChips: one-tap dates for a message ({{today+3|DD MMM}} and friends)
  */
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Plus, X } from 'lucide-react-native';
 
 import { Text } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { Choice, Langs } from '@/services/bots';
+import { getBotHours, saveBotHours, type BizHours, type Choice, type Langs } from '@/services/bots';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { toast } from '@/lib/toast';
 
 export const LANGS: [string, string][] = [['hi', 'Hindi'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['bn', 'Bengali'], ['ta', 'Tamil'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['pa', 'Punjabi']];
 const langName = (c: string) => LANGS.find(([k]) => k === c)?.[1] ?? c;
@@ -135,7 +138,57 @@ export function DateChips({ onInsert }: { onInsert: (snippet: string) => void })
   );
 }
 
+const DAYS: [keyof BizHours, string][] = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+/** Choose between the number's business hours (shared by all bots) and this step's own hours. */
+export function HoursChoice({ shared, onChange }: { shared?: boolean; onChange: (shared: boolean) => void }) {
+  return (
+    <View style={s.wrap}>
+      <Chip label="My business hours" on={!!shared} onPress={() => onChange(true)} />
+      <Chip label="Special hours for this step" on={!shared} onPress={() => onChange(false)} />
+    </View>
+  );
+}
+/** The number's business hours and holidays, edited once and used by every step set to “My business hours”. */
+export function SharedHours() {
+  const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['bot-hours', channelId], queryFn: () => getBotHours(channelId!), enabled: !!channelId });
+  const [edited, setH] = useState<BizHours | null>(null);
+  const h = edited ?? q.data?.hours ?? null;
+  const [busy, setBusy] = useState(false);
+  if (!h) return <Note>{q.isError ? 'Could not load your business hours. Try again in a moment.' : 'Loading your business hours…'}</Note>;
+  const save = async () => {
+    setBusy(true);
+    try { const r = await saveBotHours(channelId!, h!); setH(r.hours); void qc.invalidateQueries({ queryKey: ['bot-hours', channelId] }); toast(`Saved. Every bot on this number now uses these hours (${r.openNow ? 'open' : 'closed'} right now).`); }
+    catch (e) { toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <View style={[s.card, { borderColor: colors.border }]}>
+      <Text variant="caption" weight="700">Your business hours (India time){q.data ? ` · ${q.data.openNow ? 'open now' : 'closed now'}` : ''}</Text>
+      {DAYS.map(([d, l]) => {
+        const v = String(h[d] ?? 'closed');
+        const closed = v === 'closed' || !v;
+        return (
+          <View key={d} style={s.row}>
+            <Text variant="caption" style={{ width: 36 }}>{l}</Text>
+            <Chip label={closed ? 'Closed' : 'Open'} on={!closed} onPress={() => setH({ ...h, [d]: closed ? '10:00-19:00' : 'closed' })} />
+            {!closed ? <View style={{ flex: 1 }}><Field value={v} placeholder="10:00-19:00" onChangeText={(t) => setH({ ...h, [d]: t })} /></View> : null}
+          </View>
+        );
+      })}
+      <Field value={(h.holidays ?? []).join(', ')} placeholder="Holidays (closed all day), e.g. 2026-12-25, 2027-01-26" onChangeText={(t) => setH({ ...h, holidays: t.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean) })} />
+      <Pressable onPress={save} disabled={busy} accessibilityRole="button" style={[s.save, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
+        <Text variant="caption" weight="700" style={{ color: '#fff' }}>{busy ? 'Saving…' : 'Save business hours'}</Text>
+      </Pressable>
+      <Note>Set once for this WhatsApp number. Every “Are we open?” and “Wait until we are open” step set to “My business hours” uses them, in all your bots. For a lunch break write two shifts: 10:00-14:00, 15:00-19:00.</Note>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  save: { alignSelf: 'flex-start', borderRadius: 9, paddingHorizontal: 14, paddingVertical: 8 },
   box: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, textAlignVertical: 'top' },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
