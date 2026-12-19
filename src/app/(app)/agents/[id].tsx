@@ -134,7 +134,7 @@ export default function AgentScreen() {
           </Row>
           <UnderlineTabs<Tab>
             value={tab}
-            onChange={setTab}
+            onChange={(t) => { setTab(t); if (t === 'history') void refresh(); }}
             options={[
               { value: 'setup', label: 'Setup' },
               { value: 'knowledge', label: 'Knowledge', count: draft.knowledge?.length ?? 0 },
