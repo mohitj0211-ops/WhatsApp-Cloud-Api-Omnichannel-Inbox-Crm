@@ -8,6 +8,18 @@ import { BudgetMeter } from './TrustPanels';
 
 import { Field, Lines, Pills } from './parts';
 
+/** An example "about your business" that matches the business type chosen in guided setup. */
+const EXAMPLES: Record<string, string> = {
+  'Clinic / Doctor': 'Smile Care Dental Clinic in Kothrud, Pune. Dr. Mehta treats tooth pain, cleaning, braces and implants. Open Mon–Sat 10 am–8 pm…',
+  'Coaching / Classes': 'Bright Minds Academy runs maths and science coaching for classes 8–12 in Nashik. Batches in the morning and evening; free demo class…',
+  'Salon / Spa': 'Glow Studio is a unisex salon in Baner, Pune. Haircuts, colour, facials and bridal makeup. Open every day 10 am–9 pm…',
+  'Shop / E-commerce': 'We sell handmade cotton sarees online and deliver across India. Cash on delivery and UPI. Returns within 7 days…',
+  'Real estate': 'Shree Homes sells 2 and 3 BHK flats in Baner, Pune. Ready to move. Site visits every day 10 am–6 pm…',
+  Restaurant: 'Annapurna Thali serves pure veg Maharashtrian thalis in Aurangabad. Dine-in and home delivery within 5 km…',
+  Services: 'CoolFix repairs and services ACs and fridges at home across Hyderabad. Same-day visits, charges after inspection…',
+};
+const exampleFor = (industry?: string) => EXAMPLES[industry ?? ''] ?? 'What you sell, who it’s for, where you are, your prices and timings, and how people buy from you…';
+
 export function SetupPanel({ agent, onChange }: { agent: Agent; onChange: (a: Partial<Agent>) => void }) {
   return (
     <View style={{ gap: 12 }}>
@@ -15,7 +27,7 @@ export function SetupPanel({ agent, onChange }: { agent: Agent; onChange: (a: Pa
         <Text variant="h3">Who it is</Text>
         <Field label="Name" hint="Customers see this when it introduces itself." value={agent.name} onChange={(name) => onChange({ name })} placeholder="Riya" />
         <Field label="Its job" value={agent.role} onChange={(role) => onChange({ role })} placeholder="Admissions helper for our baby-care courses" />
-        <Field label="About your business" hint="What you sell, who it’s for, where you are, how people join. Longer details go in Knowledge." value={agent.business} onChange={(business) => onChange({ business })} lines={6} placeholder="We run online courses for new parents…" />
+        <Field label="About your business" hint="What you sell, who it’s for, where you are, how people join. Longer details go in Knowledge." value={agent.business} onChange={(business) => onChange({ business })} lines={6} placeholder={exampleFor(agent.industry)} />
         <Text variant="bodyStrong">Tone</Text>
         <Pills options={[{ value: 'friendly', label: 'Friendly' }, { value: 'warm', label: 'Warm and caring' }, { value: 'formal', label: 'Formal' }]} value={[agent.tone]} onChange={([tone]) => onChange({ tone })} />
         <Text variant="bodyStrong">Language</Text>

@@ -84,6 +84,9 @@ export type Agent = {
   examCurrent?: boolean;
   usage?: AgentUsage;
   budget?: AiBudget;
+  /** The business type chosen in guided setup, and the business name it found. */
+  industry?: string;
+  businessName?: string;
 };
 /** AI replies this agent gave (India time). */
 export type AgentUsage = { today: number; month: number };

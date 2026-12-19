@@ -17,8 +17,12 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { AgentError, agentKeys, getAgent, removeAgent, saveAgent, setAgentMode, type Agent, type AgentMode, type FixTab } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { keys, useFields } from '@/hooks/queries';
+import { createField } from '@/services/crm/fields';
 import { useTheme } from '@/theme/ThemeProvider';
 
+/** Contact details that aren't custom fields. */
+const BUILT_IN = new Set(['name', 'phone', 'email', 'first_name', 'last_name']);
 type Tab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'try' | 'exam' | 'live' | 'history';
 const TABS: Tab[] = ['setup', 'knowledge', 'skills', 'rules', 'try', 'exam', 'live', 'history'];
 
@@ -45,6 +49,31 @@ export default function AgentScreen() {
     if (q.data && !loaded.current) { setDraft(q.data); loaded.current = true; }
   }, [q.data]);
 
+  // Details the agent saves must exist as contact fields: create missing ones here (in this panel), once per visit.
+  const fields = useFields();
+  const fieldsDone = useRef(false);
+  useEffect(() => {
+    const crm = draft?.skills?.crm;
+    if (fieldsDone.current || !draft || !fields.data || !crm?.on || !(crm.fields ?? []).length) return;
+    fieldsDone.current = true;
+    const have = new Map(fields.data.flatMap((f) => [[f.slug, f.slug], [(f.name || '').trim().toLowerCase(), f.slug]] as [string, string][]));
+    const find = (f: { key: string; label?: string }) => have.get(f.key) ?? have.get((f.label ?? '').trim().toLowerCase()) ?? have.get(f.key.replace(/_/g, ' '));
+    const missing = (crm.fields ?? []).filter((f) => !BUILT_IN.has(f.key) && !find(f));
+    void (async () => {
+      const made: string[] = [];
+      for (const f of missing) {
+        try {
+          const label = f.label?.trim() || f.key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+          const r = (await createField({ name: label, type: 'text', taken: have.values() })) as { slug?: string };
+          if (r.slug) { have.set(r.slug, r.slug); have.set(label.toLowerCase(), r.slug); made.push(label); }
+        } catch { /* left as is: it is created the first time a detail is saved */ }
+      }
+      const next = (crm.fields ?? []).map((f) => (BUILT_IN.has(f.key) ? f : { ...f, key: find(f) ?? f.key }));
+      if (made.length) { toast(`Added contact ${made.length === 1 ? 'field' : 'fields'}: ${made.join(', ')}`); void qc.invalidateQueries({ queryKey: keys.fields }); }
+      if (next.some((f, i) => f.key !== crm.fields![i].key)) setDraft((d) => (d ? { ...d, skills: { ...d.skills, crm: { ...crm, fields: next } } } : d));
+    })();
+  }, [draft, fields.data, qc]);
+
   const dirty = !!draft && !!q.data && JSON.stringify(editable(draft)) !== JSON.stringify(editable(q.data));
   const change = (p: Partial<Agent>) => setDraft((d) => (d ? { ...d, ...p } : d));
   const refresh = useCallback(async () => {
@@ -57,10 +86,17 @@ export default function AgentScreen() {
     void qc.invalidateQueries({ queryKey: agentKeys.list(channelId) });
     void qc.invalidateQueries({ queryKey: agentKeys.readiness(channelId, id) });
   }, [q, qc, channelId, id]);
+  const [autoExam, setAutoExam] = useState(false);
   const fix = (t: FixTab) => {
     if (t === 'connections') router.push('/(app)/bots/meta');
     else setTab(t);
   };
+  // The checklist's “Run the exam” opens the Exam tab and starts it.
+  const runExamNow = (t: FixTab) => {
+    if (t === 'exam') setAutoExam(true);
+    fix(t);
+  };
+  const autoStarted = useCallback(() => setAutoExam(false), []);
 
   const save = async () => {
     if (!draft || !channelId) return false;
@@ -187,13 +223,13 @@ export default function AgentScreen() {
               { value: 'history', label: 'Conversations' },
             ]}
           />
-          {tab === 'setup' && channelId ? <ReadinessCard channelId={channelId} agentId={id} dirty={dirty} onFix={fix} /> : null}
+          {tab === 'setup' && channelId ? <ReadinessCard channelId={channelId} agentId={id} dirty={dirty} onFix={runExamNow} /> : null}
           {tab === 'setup' ? <SetupPanel agent={draft} onChange={change} /> : null}
           {tab === 'knowledge' && channelId ? <KnowledgePanel channelId={channelId} agentId={id} items={draft.knowledge ?? []} onChanged={() => void refresh()} /> : null}
           {tab === 'skills' && channelId ? <SkillsPanel channelId={channelId} skills={draft.skills ?? {}} onChange={(skills) => change({ skills })} /> : null}
           {tab === 'rules' ? <RulesPanel g={draft.guardrails ?? {}} onChange={(guardrails) => change({ guardrails })} channelId={channelId ?? undefined} budget={q.data?.budget} usage={q.data?.usage} /> : null}
           {tab === 'try' && channelId ? <TryPanel channelId={channelId} agent={draft} aiReady={aiReady} /> : null}
-          {tab === 'exam' && channelId ? <ExamPanel channelId={channelId} agent={draft} dirty={dirty} aiReady={aiReady} onSave={save} onFix={fix} onFinished={() => void refresh()} /> : null}
+          {tab === 'exam' && channelId ? <ExamPanel channelId={channelId} agent={draft} dirty={dirty} aiReady={aiReady} onSave={save} onFix={fix} onFinished={() => void refresh()} autoStart={autoExam} onAutoStarted={autoStarted} /> : null}
           {tab === 'live' ? <GoLivePanel agent={draft} onChange={change} onMode={(m) => void mode(m)} saving={saving} aiReady={aiReady} examOk={!!draft.exam?.passed && !!draft.examCurrent && !dirty} onOpenExam={() => setTab('exam')} /> : null}
           {tab === 'history' && channelId ? <HistoryPanel channelId={channelId} agent={draft} /> : null}
         </View>

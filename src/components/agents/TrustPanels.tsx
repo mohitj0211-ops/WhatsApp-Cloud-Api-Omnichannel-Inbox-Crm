@@ -71,8 +71,10 @@ const CRITICAL: Record<string, string> = {
 };
 
 /** The exam: realistic and tricky customer messages, answered for real (nothing is sent), then checked. */
-export function ExamPanel({ channelId, agent, dirty, aiReady, onSave, onFix, onFinished }: {
+export function ExamPanel({ channelId, agent, dirty, aiReady, onSave, onFix, onFinished, autoStart, onAutoStarted }: {
   channelId: string; agent: Agent; dirty: boolean; aiReady: boolean; onSave: () => Promise<boolean>; onFix: (tab: FixTab) => void; onFinished: () => void;
+  /** Opened from “Run the exam” in the checklist: start it straight away. */
+  autoStart?: boolean; onAutoStarted?: () => void;
 }) {
   const { colors } = useTheme();
   const qc = useQueryClient();
@@ -108,6 +110,15 @@ export function ExamPanel({ channelId, agent, dirty, aiReady, onSave, onFix, onF
       setStarting(false);
     }
   };
+
+  // Opened from the checklist's “Run the exam”: start once the current status is known (not if it's already running).
+  const runRef = useRef(run);
+  useEffect(() => { runRef.current = run; });
+  useEffect(() => {
+    if (!autoStart || !s || !aiReady) return;
+    onAutoStarted?.();
+    if (!s.running) void runRef.current();
+  }, [autoStart, s, aiReady, onAutoStarted]);
 
   const ex = s?.exam ?? null;
   const pct = s?.running ? (s.stage === 'grading' ? 95 : s.stage === 'asking' && s.total ? 10 + Math.round((80 * s.done) / s.total) : 5) : 0;
