@@ -1,4 +1,5 @@
 import en from '@/i18n/locales/en.json';
+import gu from '@/i18n/locales/gu.json';
 import hi from '@/i18n/locales/hi.json';
 import mr from '@/i18n/locales/mr.json';
 import ta from '@/i18n/locales/ta.json';
@@ -14,7 +15,7 @@ const lookup = (obj: Record<string, unknown>, path: string): unknown => path.spl
 
 describe('locales', () => {
   const base = flatten(en).sort();
-  for (const [code, dict] of Object.entries({ hi, bn, mr, te, ta })) {
+  for (const [code, dict] of Object.entries({ hi, bn, mr, te, ta, gu })) {
     it(`${code} has every English key and the same interpolation placeholders`, () => {
       const keys = flatten(dict).sort();
       expect(keys).toEqual(base);

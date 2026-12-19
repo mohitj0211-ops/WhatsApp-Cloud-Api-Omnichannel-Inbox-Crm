@@ -4,7 +4,7 @@
  * - i18next + react-i18next, resources bundled (no network).
  * - Device language picked on first launch (expo-localization), then whatever
  *   the user chooses in Settings → Language, persisted in the settings store.
- * - Offered: English, Hindi, Bengali, Marathi, Telugu, Tamil. No right-to-left
+ * - Offered: English, Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati. No right-to-left
  *   language is offered now, but switching to/from one still flips
  *   `I18nManager` (native) / `document.dir` (web). Native needs a reload for
  *   layout direction to take effect, so `applyLanguage` reports whether one
@@ -16,14 +16,15 @@ import { initReactI18next } from 'react-i18next';
 import { I18nManager, Platform } from 'react-native';
 
 import en from './locales/en.json';
+import gu from './locales/gu.json';
 import hi from './locales/hi.json';
 import mr from './locales/mr.json';
 import ta from './locales/ta.json';
 import te from './locales/te.json';
 import bn from './locales/bn.json';
 
-/** English plus the five most-spoken languages in India. */
-export type LanguageCode = 'en' | 'hi' | 'bn' | 'mr' | 'te' | 'ta';
+/** English plus six of the most-spoken languages in India. */
+export type LanguageCode = 'en' | 'hi' | 'bn' | 'mr' | 'te' | 'ta' | 'gu';
 
 export const LANGUAGES: {
   code: LanguageCode;
@@ -37,9 +38,10 @@ export const LANGUAGES: {
   { code: 'mr', name: 'Marathi', native: 'मराठी' },
   { code: 'te', name: 'Telugu', native: 'తెలుగు' },
   { code: 'ta', name: 'Tamil', native: 'தமிழ்' },
+  { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી' },
 ];
 
-/** A language saved earlier that is no longer offered (e.g. Gujarati) falls back to English. */
+/** A language saved earlier that is no longer offered (e.g. Urdu) falls back to English. */
 export const supportedLanguage = (code: string): LanguageCode => (LANGUAGES.some((l) => l.code === code) ? (code as LanguageCode) : 'en');
 
 export const isRtlLanguage = (code: string) => LANGUAGES.find((l) => l.code === code)?.rtl === true;
@@ -73,6 +75,7 @@ export const initI18n = (saved: LanguageCode) => {
       hi: { translation: hi },
       mr: { translation: mr },
       ta: { translation: ta },
+      gu: { translation: gu },
       te: { translation: te },
       bn: { translation: bn },
     },
