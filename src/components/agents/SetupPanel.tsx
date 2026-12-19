@@ -22,7 +22,7 @@ export function SetupPanel({ agent, onChange }: { agent: Agent; onChange: (a: Pa
           value={[agent.language]}
           onChange={([language]) => onChange({ language })}
         />
-        <Field label="First message (optional)" hint="Sent when a conversation starts. Leave empty to let it reply to what the customer wrote." value={agent.greeting} onChange={(greeting) => onChange({ greeting })} lines={3} placeholder="Hi! I’m Riya from Nurturing Genius. How can I help you today?" />
+        <Field label="First message (optional)" hint="Sent when a conversation starts. Leave empty to let it reply to what the customer wrote." value={agent.greeting} onChange={(greeting) => onChange({ greeting })} lines={3} placeholder="Hi! I’m Riya from Sunrise Dental Clinic. How can I help you today?" />
       </Card>
 
       <Card style={{ gap: 12 }}>
