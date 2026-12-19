@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, CircleAlert, RotateCcw, XCircle } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
@@ -15,6 +15,7 @@ export function ReadinessCard({ channelId, agentId, dirty, onFix }: { channelId:
   const qc = useQueryClient();
   const q = useQuery({ queryKey: agentKeys.readiness(channelId, agentId), queryFn: () => getReadiness(channelId, agentId) });
   const [busy, setBusy] = useState('');
+  const [showDone, setShowDone] = useState(false);
   const tick = async (todoId: string) => {
     setBusy(todoId);
     try {
@@ -36,9 +37,12 @@ export function ReadinessCard({ channelId, agentId, dirty, onFix }: { channelId:
         <Text variant="caption" tone="muted">
           {done} of {items.length} done.{q.data.ready ? '' : ' Items marked “Needed” must be done before it can talk to all customers.'}
         </Text>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden', marginTop: 6 }} accessibilityLabel={`${done} of ${items.length} done`}>
+          <View style={{ height: 6, width: `${items.length ? Math.round((done / items.length) * 100) : 0}%`, backgroundColor: q.data.canGoLive ? colors.success : colors.primary, borderRadius: 3 }} />
+        </View>
         {dirty ? <Text variant="caption" tone="warning">Save your changes to update this list.</Text> : null}
       </View>
-      {items.map((i) => (
+      {items.filter((i) => showDone || !i.ok).map((i) => (
         <Row key={i.id} style={{ alignItems: 'flex-start' }}>
           {i.ok ? <CheckCircle2 size={18} color={colors.success} /> : i.level === 'must' ? <CircleAlert size={18} color={colors.danger} /> : <Circle size={18} color={colors.textFaint} />}
           <View style={{ flex: 1, gap: 2 }}>
@@ -47,12 +51,18 @@ export function ReadinessCard({ channelId, agentId, dirty, onFix }: { channelId:
           </View>
           {!i.ok ? (
             <Row gap={6}>
-              {i.id.startsWith('td_') ? <Button size="sm" variant="ghost" title="Done" loading={busy === i.id} onPress={() => void tick(i.id)} /> : null}
-              <Button size="sm" variant="secondary" title={i.label ?? (i.fix === 'exam' ? 'Run the exam' : i.fix === 'connections' ? 'Connect' : 'Fix')} onPress={() => onFix(i.fix)} />
+              {i.id.startsWith('td_') ? <Button size="sm" variant="ghost" title="Mark done" loading={busy === i.id} onPress={() => void tick(i.id)} /> : null}
+              <Button size="sm" variant="secondary" title={i.label ?? (i.fix === 'exam' ? 'Run the exam' : i.fix === 'connections' ? 'Connect' : 'Open')} onPress={() => onFix(i.fix)} />
             </Row>
           ) : null}
         </Row>
       ))}
+      {done ? (
+        <Pressable onPress={() => setShowDone((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showDone }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, alignSelf: 'flex-start' }}>
+          <CheckCircle2 size={16} color={colors.success} />
+          <Text variant="caption" weight="700" tone="primary">{showDone ? 'Hide what’s done' : `Show ${done} done`}</Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
