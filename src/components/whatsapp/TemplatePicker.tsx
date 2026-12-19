@@ -227,7 +227,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
       if (folder.kind === 'unfiled' && tf) return false;
       if (folder.kind === 'folder' && tf !== folder.name) return false;
       if (category !== 'all' && x.category !== category) return false;
-      return !s || x.name.toLowerCase().includes(s) || parseTemplate(x.components).body.toLowerCase().includes(s);
+      return !s || x.name.toLowerCase().replace(/_/g, ' ').includes(s.replace(/_/g, ' ')) || parseTemplate(x.components).body.toLowerCase().includes(s);
     });
     const by: Record<SortBy, (a: Template, b: Template) => number> = {
       newest: (a, b) => time(b.createdAt) - time(a.createdAt),

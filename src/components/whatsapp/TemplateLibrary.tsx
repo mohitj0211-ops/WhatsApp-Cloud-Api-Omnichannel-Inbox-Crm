@@ -207,7 +207,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       (x) =>
         (status === 'all' || x.status === status) &&
         (category === 'all' || x.category === category) &&
-        (!q || x.name.toLowerCase().includes(q) || parseTemplate(x.components).body.toLowerCase().includes(q)),
+        (!q || x.name.toLowerCase().replace(/_/g, ' ').includes(q.replace(/_/g, ' ')) || parseTemplate(x.components).body.toLowerCase().includes(q)),
     );
     const by: Record<SortBy, (a: Template, b: Template) => number> = {
       newest: (a, b) => time(b.createdAt) - time(a.createdAt),

@@ -112,7 +112,7 @@ export default function SendWhatsApp() {
 
   if (picked) return <Compose template={picked} lead={lead.data ?? null} channelId={channel} onBack={() => setPicked(null)} />;
 
-  const list = (templates.data ?? []).filter((x) => !search.trim() || x.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const list = (templates.data ?? []).filter((x) => !search.trim() || x.name.toLowerCase().replace(/_/g, ' ').includes(search.trim().toLowerCase().replace(/_/g, ' ')));
 
   const header = (
     <View style={{ gap: 10 }}>
