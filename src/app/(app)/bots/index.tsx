@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, History, Lock, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen, Skeleton, Text } from '@/components/ui';
 import { TRIGGER_DEF } from '@/components/bots/catalog';
@@ -89,7 +89,7 @@ export default function BotsScreen() {
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
       action={{ label: 'New bot', icon: <Plus size={16} color={desktop ? colors.onPrimary : colors.primaryText} />, onPress: () => setNewOpen(true) }}
-      actions={desktop ? pageLinks.map((l) => ({ label: l.label, icon: l.icon(colors.text), onPress: l.go })) : [{ label: 'More', icon: <MoreHorizontal size={18} color={colors.onHero} />, onPress: () => setMoreOpen(true) }]}>
+      actions={desktop ? [{ label: 'Run history', onPress: pageLinks[0].go }, { label: 'More tools', onPress: () => setMoreOpen(true) }] : [{ label: 'More tools', icon: <MoreHorizontal size={18} color={colors.onHero} />, onPress: () => setMoreOpen(true) }]}>
       <View style={{ gap: 14, marginTop: 8 }}>
         <ChannelSwitcher />
         {q.data?.off ? (
@@ -129,42 +129,58 @@ export default function BotsScreen() {
             ))}
           </View>
         ) : null}
-        {q.isError ? (
-          <Pressable onPress={() => void q.refetch()} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
-            <Text variant="caption" weight="600" tone="danger" style={{ flex: 1 }}>{`Your bots couldn't be loaded (${(q.error as Error)?.message || 'no connection'}). Tap to try again.`}</Text>
-          </Pressable>
-        ) : null}
         {all.length && !rows.length ? <Text tone="muted">No bot matches. Try another word or show All.</Text> : null}
+        {q.data && !all.length ? (
+          <View style={[styles.welcome, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.ic, { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primarySoft }]}><Sparkles size={24} color={colors.primaryText} /></View>
+            <Text variant="h2" center>Make your first bot</Text>
+            <Text tone="muted" center style={{ maxWidth: 440 }}>Write in your own words what the bot should do, for example “Greet people who say hi, ask their name and city, and book a call”. We build it for you, and it stays off until you test it.</Text>
+            <Button title="Build with AI" icon={<Sparkles size={16} color={colors.onPrimary} />} onPress={() => setNewOpen(true)} style={{ minWidth: 220, marginTop: 4 }} />
+          </View>
+        ) : null}
         <View style={styles.grid}>
-          <Pressable onPress={() => setNewOpen(true)} style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft }]}>
+          {all.length ? (
+          <Pressable onPress={() => setNewOpen(true)} accessibilityRole="button" accessibilityLabel="New bot" style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft }]}>
             <View style={[styles.ic, { backgroundColor: colors.primary }]}><Plus size={20} color={colors.onPrimary} /></View>
             <Text variant="h3" tone="primary">New bot</Text>
-            <Text variant="caption" tone="muted" center>Start from a template or a blank canvas</Text>
+            <Text variant="caption" tone="muted" center>Describe it in your words and we build it, or pick a template</Text>
           </Pressable>
+          ) : null}
           {rows.map((b) => {
-            const st = !b.enabled ? { l: 'Off', c: colors.textFaint } : b.mode === 'live' ? { l: 'Live', c: colors.success } : { l: 'Test', c: colors.warning };
+            const st = !b.enabled ? { l: 'Off', c: colors.textFaint, d: 'Not answering anyone' } : b.mode === 'live' ? { l: 'Live', c: colors.success, d: 'Answering your customers' } : { l: 'Test', c: colors.warning, d: 'Answering only your test numbers' };
             const words = b.triggers.keywords.flatMap((k) => k.words).filter(Boolean);
             return (
-              <Pressable key={b.id} onPress={() => router.push(`/(app)/bots/${b.id}`)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Pressable key={b.id} onPress={() => router.push(`/(app)/bots/${b.id}`)} accessibilityRole="button" accessibilityLabel={`${b.name}, ${st.l}: ${st.d}`} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, { backgroundColor: colors.surface, borderColor: hovered || pressed ? colors.borderStrong : colors.border }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={[styles.ic, { backgroundColor: colors.primarySoft }]}><BotIcon size={19} color={colors.primary} /></View>
                   <View style={{ flex: 1 }}>
                     <Text variant="h3" numberOfLines={1}>{b.name}</Text>
-                    <Text variant="micro" tone="muted">{b.steps} step{b.steps === 1 ? "" : "s"} · {b.publishedAt ? `v${b.version}${b.hasChanges ? ' + unpublished changes' : ''}` : 'never published'}</Text>
+                    <Text variant="micro" tone="muted" numberOfLines={1}>{st.d}</Text>
                   </View>
                   {b.locked ? <Lock size={14} color={colors.textMuted} accessibilityLabel="Locked" /> : null}
                   <View style={[styles.pill, { backgroundColor: st.c + '22' }]}>
                     <View style={[styles.dot, { backgroundColor: st.c }]} />
                     <Text variant="micro" weight="700" style={{ color: st.c }}>{st.l}</Text>
                   </View>
-                  <Pressable onPress={() => setMenu(b)} hitSlop={8}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
+                  <Pressable onPress={() => setMenu(b)} accessibilityRole="button" accessibilityLabel={`More for ${b.name}`} {...(Platform.OS === 'web' ? ({ title: 'Duplicate, lock, folder, delete…' } as object) : {})} style={styles.more}><MoreHorizontal size={20} color={colors.textMuted} /></Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <Text variant="micro" tone="muted">{b.steps} step{b.steps === 1 ? '' : 's'}</Text>
+                  {!b.publishedAt ? (
+                    <View style={[styles.word, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="700" tone="muted">Draft: not published yet</Text></View>
+                  ) : b.hasChanges ? (
+                    <View style={[styles.word, { backgroundColor: colors.warningSoft }]}><Text variant="micro" weight="700" tone="warning">Changes not live yet</Text></View>
+                  ) : (
+                    <Text variant="micro" tone="muted">· version {b.version}</Text>
+                  )}
                 </View>
                 {(b.labels ?? []).length ? (
                   <View style={styles.words}>
                     {(b.labels ?? []).map((l) => <View key={l} style={[styles.word, { backgroundColor: colors.primarySoft }]}><Text variant="micro" weight="700" tone="primary">{l}</Text></View>)}
                   </View>
                 ) : null}
-                <View style={styles.words}>
+                <View style={[styles.words, { alignItems: 'center' }]}>
+                  {words.length ? <Text variant="micro" tone="muted">Starts when someone sends</Text> : null}
                   {words.length ? words.slice(0, 6).map((w, i) => (
                     <View key={i} style={[styles.word, { backgroundColor: colors.surfaceAlt }]}><Text variant="micro" weight="600">{w}</Text></View>
                   )) : <Text variant="micro" tone="muted">{startsWith(b)}</Text>}
@@ -193,7 +209,7 @@ export default function BotsScreen() {
         ) : null}
         {q.error ? (
           <View style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
-            <Text variant="caption" tone="danger" style={{ flex: 1 }}>Could not load your bots. {(q.error as Error).message}</Text>
+            <Text variant="caption" weight="600" tone="danger" style={{ flex: 1 }}>{`Your bots couldn't be loaded (${(q.error as Error)?.message || 'no connection'}). Check your internet and try again.`}</Text>
             <Button size="sm" variant="secondary" title="Try again" onPress={() => void q.refetch()} />
           </View>
         ) : null}
@@ -222,6 +238,7 @@ export default function BotsScreen() {
       <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
         <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={() => setMoreOpen(false)}>
           <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+            <Text variant="h3" style={{ marginBottom: 4 }}>More tools</Text>
             {pageLinks.map((l) => <MenuRow key={l.label} icon={l.icon(colors.text)} label={l.label} onPress={() => { setMoreOpen(false); l.go(); }} />)}
           </View>
         </Pressable>
@@ -287,7 +304,7 @@ function Organise({ bot, folders, onClose, onSave }: { bot: BotSummary; folders:
 
 function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClose: () => void; channelId: string | null; onCreated: (id: string) => void }) {
   const { colors } = useTheme();
-  const [pick, setPick] = useState('blank');
+  const [pick, setPick] = useState('');
   const [group, setGroup] = useState<'All' | 'Start' | 'Sales' | 'Support' | 'Engage' | 'Mine'>('All');
   const mine = useQuery({ queryKey: tplKeys.all(channelId), queryFn: () => listTemplates(channelId!), enabled: open && !!channelId });
   const qcl = useQueryClient();
@@ -327,7 +344,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
         b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: fitToCrm(flow), triggers, testNumbers: TEST_DEFAULT });
       }
       setName('');
-      setPick('blank');
+      setPick('');
       onClose();
       onCreated(b.id);
     } catch (e) {
@@ -340,23 +357,35 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose}>
         <Pressable onPress={() => {}} style={[styles.newBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text variant="h2" style={{ flex: 1 }}>New bot</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+            <View style={[styles.ic, { backgroundColor: how === 'describe' ? colors.primary : colors.primarySoft }]}>
+              {how === 'describe' ? <Sparkles size={20} color={colors.onPrimary} /> : <BookmarkPlus size={20} color={colors.primaryText} />}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="h2">{how === 'describe' ? 'Build a bot with AI' : 'Start from a template'}</Text>
+              <Text variant="caption" tone="muted">{how === 'describe' ? 'Tell us in your own words what the bot should do. We build every step; you check it and test it before it answers customers.' : 'A ready-made bot you can change. Pick one, then edit the words and steps.'}</Text>
+            </View>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.more}><X size={20} color={colors.textMuted} /></Pressable>
           </View>
-          <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {([['describe', '✨ Describe your bot'], ['template', 'Start from a template']] as const).map(([v, l]) => (
-              <Pressable key={v} onPress={() => setHow(v)} accessibilityRole="button" accessibilityState={{ selected: how === v }} style={[styles.chip, { flex: 1, alignItems: 'center', borderColor: how === v ? colors.primary : colors.border, backgroundColor: how === v ? colors.primarySoft : colors.surface }]}>
-                <Text variant="caption" weight="700" style={{ color: how === v ? colors.primaryText : colors.textMuted }}>{l}</Text>
-              </Pressable>
-            ))}
+          <View style={{ gap: 4 }}>
+            <Text variant="caption" weight="700" tone="muted">Bot name (optional)</Text>
+            <TextInput value={name} onChangeText={setName} accessibilityLabel="Bot name (optional)" placeholder="e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
           </View>
           {how === 'describe' && channelId ? (
             <DescribeBot channelId={channelId} name={name} testNumbers={TEST_DEFAULT} onCreated={(id) => { setName(''); onClose(); onCreated(id); }} />
           ) : null}
+          {how === 'describe' ? (
+            <Pressable onPress={() => setHow('template')} accessibilityRole="button" style={[styles.altRow, { borderTopColor: colors.border }]}>
+              <Text variant="caption" tone="muted" style={{ flex: 1 }}>Prefer a ready-made bot, or an empty one to build yourself?</Text>
+              <Text variant="caption" weight="700" tone="primary">Use a template</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => setHow('describe')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, alignSelf: 'flex-start' }}>
+              <Sparkles size={14} color={colors.primaryText} />
+              <Text variant="caption" weight="700" tone="primary">Build with AI instead</Text>
+            </Pressable>
+          )}
           {how === 'template' ? (<>
-          <Text variant="caption" weight="700" tone="muted">Start from</Text>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             {(['All', 'Start', 'Sales', 'Support', 'Engage', ...((mine.data ?? []).length ? ['Mine' as const] : [])] as const).map((g) => (
               <Pressable key={g} onPress={() => setGroup(g)} accessibilityRole="button" accessibilityState={{ selected: group === g }} style={[styles.chip, { borderColor: group === g ? colors.primary : colors.border, backgroundColor: group === g ? colors.primarySoft : colors.surface }]}>
@@ -376,11 +405,11 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
                 </Pressable>
                 <Pressable hitSlop={8} accessibilityLabel={`Remove the template ${t.name}`} style={{ position: 'absolute', top: 12, right: 12 }} onPress={async () => {
                   if (!(await confirmAction({ title: `Remove the template “${t.name}”?`, message: 'Bots made from it stay as they are.', confirmText: 'Remove', cancelText: 'Keep', destructive: true }))) return;
-                  try { await removeTemplate(channelId!, t.id); if (pick === t.id) setPick('blank'); void qcl.invalidateQueries({ queryKey: ['bot-templates'] }); } catch (e) { showAlert('Failed', (e as Error).message); }
+                  try { await removeTemplate(channelId!, t.id); if (pick === t.id) setPick(''); void qcl.invalidateQueries({ queryKey: ['bot-templates'] }); } catch (e) { showAlert('Failed', (e as Error).message); }
                 }}><Trash2 size={14} color={colors.textMuted} /></Pressable>
               </View>
             ))}
-            {STARTERS.filter((s) => group !== 'Mine' && (s.key === 'blank' || group === 'All' || s.group === group)).map((s) => (
+            {[...STARTERS.filter((s) => s.key !== 'blank'), ...STARTERS.filter((s) => s.key === 'blank')].filter((s) => group !== 'Mine' && (s.key === 'blank' || group === 'All' || s.group === group)).map((s) => (
               <Pressable key={s.key} onPress={() => setPick(s.key)} accessibilityRole="radio" accessibilityState={{ selected: pick === s.key }} style={[styles.starter, { borderColor: pick === s.key ? colors.primary : colors.border, backgroundColor: pick === s.key ? colors.primarySoft : colors.surface }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {s.key === 'blank' ? <Plus size={18} color={colors.primaryText} /> : s.emoji ? <Text style={{ fontSize: 18 }}>{s.emoji}</Text> : <Sparkles size={18} color={colors.primaryText} />}
@@ -391,7 +420,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
             ))}
           </ScrollView>
           <Text variant="micro" tone="muted">{testHint}</Text>
-          <Button title={busy ? 'Creating…' : 'Create and open'} onPress={() => void create()} disabled={busy} />
+          <Button title={busy ? 'Creating…' : pick ? 'Create and open' : 'Pick a template above'} onPress={() => void create()} disabled={busy || !pick} />
           </>) : null}
         </Pressable>
       </Pressable>
@@ -427,8 +456,9 @@ function Progress({ started, finished }: { started: number; finished: number }) 
   );
 }
 function MenuRow({ icon, label, onPress, danger }: { icon: React.ReactNode; label: string; onPress: () => void; danger?: boolean }) {
+  const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10, backgroundColor: hovered || pressed ? colors.surfaceAlt : 'transparent' })}>
       {icon}
       <Text variant="bodyStrong" tone={danger ? 'danger' : 'default'}>{label}</Text>
     </Pressable>
@@ -452,7 +482,10 @@ const styles = StyleSheet.create({
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tools: { gap: 10 },
   findBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, maxWidth: 520 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, minHeight: 34, justifyContent: 'center' },
+  more: { width: 44, height: 44, marginVertical: -10, marginRight: -10, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  welcome: { alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 20, paddingVertical: 36, paddingHorizontal: 20 },
+  altRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, paddingTop: 12, minHeight: 44, flexWrap: 'wrap' },
   starter: { flexGrow: 1, flexBasis: 250, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 4 },
 });
 
