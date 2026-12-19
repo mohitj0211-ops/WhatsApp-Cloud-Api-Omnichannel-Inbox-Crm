@@ -681,6 +681,12 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
 
   const dateOf = (tpl: Template) => dayjs(sortBy === 'updated' ? tpl.updatedAt : tpl.createdAt).format('D MMM YYYY');
 
+  // An empty list's one obvious next step: make the first template (not for synced TagMango ones).
+  const newAction =
+    can.create && scope !== 'tm'
+      ? { label: t('whatsapp.newTemplate'), go: () => router.push({ pathname: '/(app)/whatsapp/template-new', params: { channelId } }) }
+      : undefined;
+
   const table = (
     <Card padded={false} style={{ overflow: 'hidden' }}>
       {desktop && list.length ? (
@@ -709,11 +715,13 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
           {describeCrmError(templates.error)}
         </Text>
       ) : null}
-      {!templates.isLoading && !list.length ? (
+      {!templates.isLoading && !templates.error && !list.length ? (
         <EmptyState
           icon={<MessageSquareText size={26} color={colors.onPrimary} />}
           title={emptyFolder ? t('templateFolders.emptyFolder') : t('whatsapp.noTemplates')}
           body={emptyFolder ? t('templateFolders.emptyFolderBody') : t('whatsapp.noTemplatesBody')}
+          action={emptyFolder ? undefined : newAction?.label}
+          onAction={emptyFolder ? undefined : newAction?.go}
         />
       ) : null}
       {list.map((tpl, i) => {
@@ -798,9 +806,14 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
   const cards = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       {templates.isLoading ? <ListSkeleton /> : null}
-      {!templates.isLoading && !list.length ? (
+      {templates.error ? (
         <Card style={{ flex: 1 }}>
-          <EmptyState icon={<MessageSquareText size={26} color={colors.onPrimary} />} title={t('whatsapp.noTemplates')} body={scope === 'tm' ? 'Your TagMango templates appear here once they are synced. Tap Resync.' : t('whatsapp.noTemplatesBody')} />
+          <Text tone="danger">{describeCrmError(templates.error)}</Text>
+        </Card>
+      ) : null}
+      {!templates.isLoading && !templates.error && !list.length ? (
+        <Card style={{ flex: 1 }}>
+          <EmptyState icon={<MessageSquareText size={26} color={colors.onPrimary} />} title={t('whatsapp.noTemplates')} body={scope === 'tm' ? 'Your TagMango templates appear here once they are synced. Tap Resync.' : t('whatsapp.noTemplatesBody')} action={newAction?.label} onAction={newAction?.go} />
         </Card>
       ) : null}
       {list.map((tpl) => {

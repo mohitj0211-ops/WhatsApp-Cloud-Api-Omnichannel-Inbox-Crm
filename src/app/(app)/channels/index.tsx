@@ -1,6 +1,7 @@
 /**
  * Channels: every number and inbox the workspace sends and receives on, of any
- * type. Channels are connected outside the app; here they are managed.
+ * type. Channels are connected by the WA Starbuz team; here they are managed.
+ * With none yet, one button asks the team to connect the number.
  */
 import { router } from 'expo-router';
 import { Check, ChevronRight, Radio } from 'lucide-react-native';
@@ -17,6 +18,8 @@ import { rtlFlip } from '@/lib/rtl';
 import { LOW_BALANCE, channelColor, channelIdentity, channelName, channelType, sortKinds, type Channel, type ChannelKind } from '@/services/crm/channels';
 import { useDesktop } from '@/hooks/useDesktop';
 import { describeCrmError } from '@/services/crm/client';
+import { emailSupport } from '@/lib/support';
+import { useAuthStore } from '@/stores/auth';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RequireCan } from '@/components/RequireCan';
@@ -31,6 +34,13 @@ function ChannelsScreen() {
   const [type, setType] = useState<ChannelKind | 'all'>('all');
   const kindLabel = useKindLabel();
   const desktop = useDesktop();
+  const workspace = useAuthStore((s) => s.context?.accountName ?? '');
+  const email = useAuthStore((s) => s.profile?.email ?? '');
+  const askConnect = () =>
+    emailSupport(
+      'Please connect my WhatsApp number to WA Starbuz',
+      `Workspace: ${workspace}\nMy login email: ${email}\nWhatsApp Business number to connect: \n\n`,
+    );
 
   const present = useMemo(() => sortKinds((channels.data ?? []).map(channelType)), [channels.data]);
   const shown = (channels.data ?? []).filter((c) => type === 'all' || channelType(c) === type);
@@ -70,6 +80,8 @@ function ChannelsScreen() {
             icon={<Radio size={28} color={colors.primary} />}
             title={t('channels.emptyTitle')}
             body={t('channels.emptyManaged')}
+            action={type === 'all' ? t('channels.askConnect') : undefined}
+            onAction={type === 'all' ? askConnect : undefined}
           />
         ) : desktop ? (
           // Desktop: a grid of channel cards.

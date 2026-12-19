@@ -70,7 +70,8 @@ export default function SignupScreen() {
   const fullPhone = digits ? `+${dialCountry.dial}${digits}` : '';
 
   const submit = async () => {
-    if (!firstName.trim() || !email.trim() || password.length < 8) return setError(t('auth.signupInvalid'));
+    // A typo'd email would only fail later (no verification email ever arrives), so catch it here.
+    if (!firstName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || password.length < 8) return setError(t('auth.signupInvalid'));
     if (!country || !currency) return setError(t('auth.countryRequired'));
     setBusy(true);
     setError(null);

@@ -81,7 +81,7 @@ import { LeadView } from '@/components/leads/LeadView';
 import type { Colors } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { P } from '@/lib/permissions';
-import { useCan, usePermissionsSettled } from '@/stores/auth';
+import { useCan, useIsOwner, usePermissionsSettled } from '@/stores/auth';
 
 type Filter = 'needs' | 'all' | 'unread' | 'mine' | 'unassigned' | 'open' | 'closed' | 'archived' | 'broadcasts' | 'tagmango';
 /** Views the live list can't answer (who a chat is assigned to, archived ones): asked of the server. */
@@ -241,6 +241,8 @@ function InboxBody() {
   // Desktop filter column: chats on these channels ("Filter by Channels").
   const [chans, setChans] = useState<string[]>([]);
   const waChannels = useWaChannels();
+  // Only the owner can get a number connected; members with no number in view see the plain empty inbox.
+  const owner = useIsOwner();
   const tm = useTagmangoNumbers();
   const isTm = (c: Chat) => !!tm.find(identifierOf(c));
   const allChannels = useChannels();
@@ -832,6 +834,15 @@ function InboxBody() {
                     body={t('inbox.caughtUpBody')}
                     action={t('inbox.seeAll')}
                     onAction={() => pickFilter('all')}
+                  />
+                ) : owner && !results && waChannels.data && !waChannels.data.length ? (
+                  // A new workspace: no number yet, so say what to do instead of "no chats".
+                  <EmptyState
+                    icon={<MessageCircle size={26} color={colors.primaryText} />}
+                    title={t('inbox.noNumberTitle')}
+                    body={t('inbox.noNumberBody')}
+                    action={t('getStarted.connectNumber')}
+                    onAction={() => router.push('/(app)/channels')}
                   />
                 ) : (
                   <EmptyState

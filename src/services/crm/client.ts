@@ -10,6 +10,7 @@
  * and the gateway refuses the call without one off-browser.
  */
 import { byStatus, NETWORK } from '@/lib/friendlyError';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { reportError } from '@/services/errorReport';
 import '@/polyfills';
 
@@ -96,20 +97,23 @@ export { CrmApiError, CrmConfigError };
 export const describeCrmError = (err: unknown): string => {
   if (err instanceof CrmApiError) {
     if (err.status === 402) {
-      if (err.code === 'subscription_required') return 'Your workspace has no active subscription.';
+      if (err.code === 'subscription_required') return `Your workspace doesn't have an active plan yet. Email ${SUPPORT_EMAIL} to start one.`;
       if (err.code === 'quota_exceeded') {
         const d = (err.details ?? {}) as {
           resource?: string;
           limit?: number;
           used?: number;
         };
-        return `Plan limit reached for ${d.resource ?? 'this resource'} (${d.used ?? '?'}/${d.limit ?? '?'}).`;
+        // "custom_field" → "custom field"; counts only when the server sent them.
+        const what = d.resource ? d.resource.replace(/_/g, ' ').replace(/([^s])$/, '$1s') : 'items';
+        const count = d.used != null && d.limit != null ? ` (${d.used} of ${d.limit})` : '';
+        return `You've used all the ${what} your plan allows${count}. Email ${SUPPORT_EMAIL} to upgrade.`;
       }
       if (err.code === 'not_included') {
         const r = (err.details as { resource?: string } | undefined)?.resource;
         return r === 'campaign'
           ? 'Campaigns are not switched on for this account yet. Ask your WA Starbuz admin to add a plan with campaigns.'
-          : `This feature${r ? ` (${r})` : ''} is not included in your plan.`;
+          : `This isn't included in your plan yet. Email ${SUPPORT_EMAIL} to add it.`;
       }
     }
     if (err.status === 401) return byStatus(401);

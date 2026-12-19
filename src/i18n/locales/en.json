@@ -850,7 +850,9 @@
     "loadingPeriod": "Loading chats from this period…",
     "startChatHint": "Opens the chat (the existing one if this number already has one). If the 24-hour window is closed, send a template to start talking.",
     "markDoneHint": "Leaves Needs reply and frees it from whoever had it. Stays open.",
-    "closeChatHint": "Ends the conversation and moves it to Closed chats."
+    "closeChatHint": "Ends the conversation and moves it to Closed chats.",
+    "noNumberTitle": "Connect your WhatsApp number first",
+    "noNumberBody": "Customer chats show up here once your WhatsApp Business number is connected."
   },
   "quick": {
     "title": "Quick replies",
@@ -1278,7 +1280,8 @@
     "lowBalanceSoon": "Balance is under {{amount}}. Top up before your next campaign.",
     "walletLow": "Low balance",
     "saved": "Saved",
-    "detailsHint": "How this number appears to your team in the inbox, filters and reports. Customers do not see it."
+    "detailsHint": "How this number appears to your team in the inbox, filters and reports. Customers do not see it.",
+    "askConnect": "Ask us to connect my number"
   },
   "searchPage": {
     "hintTitle": "Find a contact",
@@ -2157,12 +2160,28 @@
     },
     "bot": {
       "title": "Make your first bot",
-      "hint": "Answer common questions and collect details automatically."
+      "hint": "Answer common questions automatically. Start from a ready-made bot or build your own."
     },
     "campaign": {
       "title": "Send your first campaign",
       "hint": "Message many contacts at once with an approved template."
-    }
+    },
+    "reply": {
+      "title": "Add a template or quick reply",
+      "hint": "Save messages you send often. An approved template lets you message people who have not written to you in the last 24 hours."
+    },
+    "agent": {
+      "title": "Try an AI agent",
+      "hint": "Let AI answer customer questions from your business details. Test it before you switch it on."
+    },
+    "team": {
+      "title": "Invite your team",
+      "hint": "Let your staff reply to customers from the same inbox."
+    },
+    "teamHowTitle": "Adding your team",
+    "teamHowBody": "For now the WA Starbuz team adds members for you. Email us their names and email addresses and we will set them up.",
+    "emailUs": "Email us",
+    "connectNumber": "Connect your WhatsApp number"
   },
   "lowWallet": {
     "title": "Wallet balance is low: {{amount}}",

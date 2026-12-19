@@ -1,6 +1,7 @@
 /**
- * The first-run checklist: connect a number, bring in contacts, get a template approved,
- * make a bot, send a campaign. Each line ticks itself from the account's real data;
+ * The first-run checklist: connect a number, add a template or quick reply, make a bot,
+ * try an AI agent, bring in the team. Each line ticks itself from the account's real data
+ * (a check that fails counts as not done, so the card never silently disappears);
  * the card goes away once everything is done or the person closes it.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -10,10 +11,12 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Text } from '@/components/ui';
-import { useLeadsPage, useTemplates, useWaChannels } from '@/hooks/queries';
+import { useQuickReplies, useTeam, useTemplates, useWaChannels } from '@/hooks/queries';
+import { useDialogStore } from '@/lib/dialog';
+import { emailSupport } from '@/lib/support';
+import { agentKeys, agentsEnabled, listAgents } from '@/services/agents';
+import { useAuthStore, useIsOwner } from '@/stores/auth';
 import { botKeys, botsEnabled, listBots } from '@/services/bots';
-import { campaignKeys } from '@/components/campaigns/shared';
-import { listCampaigns } from '@/services/crm/campaigns';
 import { useAccountsStore } from '@/stores/accounts';
 import { useGetStartedStore } from '@/stores/getStarted';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -30,19 +33,41 @@ export function GetStarted() {
   const { channelId } = useWhatsAppConfig();
   const on = !hidden && !!account;
 
+  const isOwner = useIsOwner();
+  const workspace = useAuthStore((s) => s.context?.accountName ?? '');
   const channels = useWaChannels(on);
-  const contacts = useLeadsPage({}, 1, 1);
   const templates = useTemplates(on ? channelId : null);
+  const replies = useQuickReplies();
   const bots = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: on && !!channelId && botsEnabled(), staleTime: 5 * 60_000 });
-  const camps = useQuery({ queryKey: [...campaignKeys.list('all'), 'get-started'], queryFn: () => listCampaigns(), enabled: on, staleTime: 5 * 60_000 });
+  const agents = useQuery({ queryKey: agentKeys.list(channelId), queryFn: () => listAgents(channelId!), enabled: on && !!channelId && agentsEnabled(), staleTime: 5 * 60_000 });
+  const team = useTeam();
 
   if (!on) return null;
+  // Done from the data; a check that failed or can't run yet (no number) counts as "not done".
+  const state = <T,>(q: { data?: T; isError: boolean; fetchStatus: string }, ok: (d: T) => boolean): boolean | undefined =>
+    q.data !== undefined ? ok(q.data) : q.isError || q.fetchStatus === 'idle' ? false : undefined;
+  const hasReply = state(replies, (d) => d.length > 0);
+  const hasTemplate = state(templates, (d) => d.length > 0);
+  const teamHow = () =>
+    useDialogStore.getState().push({
+      title: t('getStarted.teamHowTitle'),
+      message: t('getStarted.teamHowBody'),
+      tone: 'info',
+      buttons: [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('getStarted.emailUs'), onPress: () => emailSupport('Please add my team to WA Starbuz', `Workspace: ${workspace}\n\nPlease add these people (name and email):\n\n`) },
+      ],
+    });
   const items: Item[] = [
-    { key: 'number', done: channels.data ? channels.data.length > 0 : undefined, go: () => router.push('/(app)/channels') },
-    { key: 'contacts', done: contacts.data ? contacts.data.total >= 10 : undefined, go: () => router.push('/(app)/(tabs)/contacts') },
-    { key: 'template', done: templates.data ? templates.data.some((x) => x.status === 'approved') : undefined, go: () => router.push('/(app)/templates') },
-    ...(botsEnabled() ? [{ key: 'bot', done: bots.data ? bots.data.rows.length > 0 : undefined, go: () => router.push('/(app)/bots') }] : []),
-    { key: 'campaign', done: camps.data ? (camps.data.data?.length ?? 0) > 0 : undefined, go: () => router.push('/(app)/campaigns/new') },
+    { key: 'number', done: state(channels, (d) => d.length > 0), go: () => router.push('/(app)/channels') },
+    {
+      key: 'reply',
+      done: hasReply || hasTemplate ? true : hasReply === undefined || hasTemplate === undefined ? undefined : false,
+      go: () => router.push(channelId ? '/(app)/templates' : '/(app)/settings/quick-replies'),
+    },
+    ...(botsEnabled() ? [{ key: 'bot', done: state(bots, (d) => d.rows.length > 0), go: () => router.push('/(app)/bots') }] : []),
+    ...(agentsEnabled() ? [{ key: 'agent', done: state(agents, (d) => d.agents.length > 0), go: () => router.push('/(app)/agents') }] : []),
+    ...(isOwner ? [{ key: 'team', done: state(team, (d) => d.length > 1), go: teamHow }] : []),
   ];
   const known = items.filter((i) => i.done !== undefined);
   const doneCount = items.filter((i) => i.done).length;

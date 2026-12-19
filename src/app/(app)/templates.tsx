@@ -1,4 +1,5 @@
 /** Templates for the default WhatsApp channel, one tap from the bottom bar; the switcher changes the channel. */
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -23,7 +24,7 @@ function TemplatesScreen() {
         <ChannelSwitcher />
       </View>
       {tm.connected ? <View style={{ marginTop: 8 }}><SourceSwitch value={src} onChange={(v) => setSrc(v === 'tm' ? 'tm' : 'wa')} waLabel="WA Starbuz templates" tmLabel="TagMango templates" /></View> : null}
-      {channelId ? <TemplateLibrary key={`${channelId}${scope ?? ''}`} channelId={channelId} scope={scope} /> : <EmptyState title={t('tplPage.noChannel')} body={t('tplPage.noChannelBody')} />}
+      {channelId ? <TemplateLibrary key={`${channelId}${scope ?? ''}`} channelId={channelId} scope={scope} /> : <EmptyState title={t('tplPage.noChannel')} body={t('tplPage.noChannelBody')} action={t('getStarted.connectNumber')} onAction={() => router.push('/(app)/channels')} />}
     </Screen>
   );
 }
