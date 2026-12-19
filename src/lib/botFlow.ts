@@ -237,7 +237,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
   const have = crmSlugs ? new Set(crmSlugs.map(slugOfField)) : null;
   const missing = (sid: string, nm: string, key?: string) => {
     if (have && key && key.trim() && !have.has(slugOfField(key)))
-      out.push({ step: sid, level: 'error', text: `“${nm}”: your CRM has no field called “${key.trim()}” yet. Tap “Create a new custom field” on that step, then publish again.` });
+      out.push({ step: sid, level: 'error', text: `“${nm}”: your CRM has no field called “${key.trim()}” yet. On that step, create the field or remove it (the answer then stays in the bot only), then publish again.` });
   };
   const trig = flow.triggers ?? [];
   if (trig.length) {

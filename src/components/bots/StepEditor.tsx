@@ -1029,7 +1029,7 @@ function CrmFieldPicker({ value, onChange }: { value: string; onChange: (slug: s
   return (
     <View style={{ gap: 6 }}>
       {value ? <Pill on label={`${cur ? fieldLabel(cur) : value} ✕`} onPress={() => onChange('')} /> : null}
-      {gone ? <Hint>Your CRM has no field called “{value}”. Pick another one below, or create it.</Hint> : null}
+      {gone ? <Hint>Your CRM has no field called “{value}”. Pick another one below, create it, or tap × to keep the answer in the bot only.</Hint> : null}
       <Box value={q} placeholder={fq.isLoading ? 'Loading your CRM fields…' : 'Search your CRM fields'} onChangeText={setQ} />
       <View style={styles.wrap}>{list.filter((f) => f.slug !== value).map((f) => <Pill key={f.slug} label={fieldLabel(f)} onPress={() => { onChange(f.slug); setQ(''); }} />)}</View>
       {!fq.isLoading && !list.length ? <Hint>No field matches. Create it with the button below.</Hint> : null}

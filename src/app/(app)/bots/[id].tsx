@@ -469,7 +469,7 @@ export default function BotStudio() {
         </Text>
         <View style={{ flex: 1 }} />
         {liveIssues.length ? (
-          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} things to check before publishing`} {...(Platform.OS === 'web' ? ({ title: 'See what to fix before publishing' } as object) : {})} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
+          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} ${liveIssues.length === 1 ? 'thing' : 'things'} to check before publishing`} {...(Platform.OS === 'web' ? ({ title: 'See what to fix before publishing' } as object) : {})} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
             <AlertTriangle size={13} color={liveErrors ? colors.danger : colors.warning} />
             <Text variant="micro" weight="700" style={{ color: liveErrors ? colors.danger : colors.warning }}>{liveErrors ? `${liveErrors} to fix` : `${liveIssues.length} to check`}</Text>
           </Pressable>
