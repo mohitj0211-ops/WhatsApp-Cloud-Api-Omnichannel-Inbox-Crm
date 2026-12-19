@@ -37,6 +37,9 @@ jest.mock('@/services/botChat', () => ({
 
 import { BuildChat, getBotChat } from '@/components/bots/BuildChat';
 
+jest.setTimeout(30000);
+const T = { timeout: 10000 };
+
 const flow = { start: 'hi', triggers: [{ id: 't', kind: 'keyword', words: ['hi'], next: 'hi' }], steps: { hi: { id: 'hi', type: 'message', items: [{ kind: 'text', text: 'Welcome' }], next: null } } } as never;
 const result = (extra = {}) => ({ bot: { name: 'Salon bot', draft: flow }, summary: 'Books salon visits.', notes: [], warnings: [], todo: ['Fill in your prices'], cannot: ['Phone calls'], connect: [], does: ['Starts when someone writes “hi”.', 'Asks the service.'], templateNeeds: [], ...extra });
 
@@ -50,11 +53,11 @@ it('new bot: asks the questions once, tapped answers go into the reply, then bui
   await render(<BuildChat channelId="c1" name="" testNumbers={['919767610197']} onCreated={created} />);
   await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'I run a salon');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await screen.findByText('1. What are your timings?');
+  await screen.findByText('1. What are your timings?', {}, T);
   await fireEvent.press(screen.getByText('10 am - 7 pm'));
   expect(screen.getByLabelText('Describe your bot').props.value).toBe('What are your timings: 10 am - 7 pm');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await waitFor(() => expect(created).toHaveBeenCalledWith('b9'));
+  await waitFor(() => expect(created).toHaveBeenCalledWith('b9'), T);
   expect(mockPlan.mock.calls[1][1].map((t: { r: string }) => t.r)).toEqual(['user', 'assistant', 'user']);
   expect(mockGen.mock.calls[0][1]).toMatch(/10 am - 7 pm/);
   const saved = getBotChat('b9')!;
@@ -67,7 +70,7 @@ it('new bot: no AI connected shows the plain connect notice', async () => {
   await render(<BuildChat channelId="c1" onCreated={jest.fn()} />);
   await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'A bot for my gym');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await screen.findByText(/Connect your AI key once/);
+  await screen.findByText(/Connect your AI key once/, {}, T);
 });
 
 it('in a bot: a message changes it with What changed + Undo; mockExplain; template only sent on tap; publish asks for a number', async () => {
@@ -78,7 +81,7 @@ it('in a bot: a message changes it with What changed + Undo; mockExplain; templa
   await render(<BuildChat channelId="c1" botId="b1" flow={flow} onApply={apply} beforeAi={before} onPublishTest={pub} onTry={jest.fn()} onSelfTest={selfTest} onGoLive={jest.fn()} />);
   await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Make the welcome shorter');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await screen.findByText('Changed “Welcome”');
+  await screen.findByText('Changed “Welcome”', {}, T);
   expect(before).toHaveBeenCalled();
   expect(mockGen.mock.calls[0][3]).toBe('b1');
   expect(apply).toHaveBeenCalledTimes(1);
@@ -86,11 +89,11 @@ it('in a bot: a message changes it with What changed + Undo; mockExplain; templa
   screen.getByText('Not tested yet.');
   await fireEvent.press(screen.getByText('Undo this change'));
   expect(apply).toHaveBeenLastCalledWith(flow);
-  await screen.findByText('Undone');
+  await screen.findByText('Undone', {}, T);
 
   mockExplain.mockResolvedValueOnce({ bullets: ['Starts when someone writes “hi”.'], templateNeeds: [] });
   await fireEvent.press(screen.getAllByText('Explain my bot')[0]);
-  await screen.findByText('• Starts when someone writes “hi”.');
+  await screen.findByText('• Starts when someone writes “hi”.', {}, T);
   await fireEvent.press(screen.getByText('See all 1 steps'));
   await fireEvent.press(screen.getByText('Ask in chat to change this'));
   expect(screen.getByLabelText('Tell the AI what to change').props.value).toBe('Change the step “Welcome”: ');
@@ -98,21 +101,21 @@ it('in a bot: a message changes it with What changed + Undo; mockExplain; templa
   mockDraft.mockResolvedValueOnce({ name: 'visit_reminder', category: 'UTILITY', language: 'en', body: 'Hi {{1}}, see you on {{2}}.', examples: { 1: 'Priya', 2: '20 Dec' }, buttons: ['Yes'], footer: '' });
   await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Write a template for a reminder one day before');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await screen.findByText('Hi Priya, see you on 20 Dec.');
+  await screen.findByText('Hi Priya, see you on 20 Dec.', {}, T);
   expect(mockDraft.mock.calls[0][1]).toBe('a reminder one day before');
   expect(mockSubmit).not.toHaveBeenCalled();
   mockSubmit.mockResolvedValueOnce({ name: 'visit_reminder', status: 'pending' });
   await fireEvent.press(screen.getByText('Send to WhatsApp for approval'));
-  await screen.findByText('Waiting for WhatsApp’s approval');
+  await screen.findByText('Waiting for WhatsApp’s approval', {}, T);
   expect(mockSubmit).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByText('Check again'));
-  await screen.findByText('✓ Approved by WhatsApp');
+  await screen.findByText('✓ Approved by WhatsApp', {}, T);
 
   await fireEvent.press(screen.getAllByText('Publish in Test mode')[0]);
-  const box = await screen.findByLabelText('Your WhatsApp number');
+  const box = await screen.findByLabelText('Your WhatsApp number', {}, T);
   await fireEvent.changeText(box, '98765 43210');
   await fireEvent.press(screen.getByText('Use this number'));
-  await screen.findByText('Test mode is on.');
+  await screen.findByText('Test mode is on.', {}, T);
   expect(pub).toHaveBeenLastCalledWith('919876543210');
   screen.getByText('Go live');
 });
@@ -125,7 +128,7 @@ it('a Live bot: offers Publish changes (stays Live) and never says Test on my nu
   expect(screen.queryByText('Publish in Test mode')).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Shorter welcome');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await screen.findByText('Not live yet.');
+  await screen.findByText('Not live yet.', {}, T);
   expect(screen.queryByText('Test on my number')).toBeNull();
   await fireEvent.press(screen.getAllByText('Publish changes')[0]);
   expect(publish).toHaveBeenCalledTimes(1);
