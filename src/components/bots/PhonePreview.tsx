@@ -67,7 +67,7 @@ export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: s
           <Text variant="bodyStrong" style={{ color: '#fff' }} numberOfLines={1}>{botName || 'Your bot'}</Text>
           <Text variant="micro" style={{ color: '#d1fae5' }}>preview · nothing is sent</Text>
         </View>
-        <Pressable onPress={restart} hitSlop={8}><RotateCcw size={18} color="#fff" /></Pressable>
+        <Pressable onPress={restart} hitSlop={8} accessibilityRole="button" accessibilityLabel="Start the preview again"><RotateCcw size={18} color="#fff" /></Pressable>
       </View>
       <ScrollView ref={scroll} style={{ flex: 1, backgroundColor: wall }} contentContainerStyle={{ padding: 10, gap: 6 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         {chat.map((b) =>

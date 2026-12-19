@@ -20,7 +20,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const STATUS_CHIPS: [string, string][] = [
   ['', 'All'],
-  ['failed,partial', 'Failed'],
+  ['failed', 'Failed'],
+  ['partial', 'Partly done'],
   ['success,handed_over', 'Success'],
   ['waiting,running,retrying', 'In progress'],
   ['no_reply', 'No reply'],
@@ -70,7 +71,7 @@ function BotRunsPage() {
       <View style={styles.tiles}>
         <Tile n={stats?.runs} label="Conversations" color={colors.primary} />
         <Tile n={stats?.success} label="Finished well" color={colors.success} />
-        <Tile n={stats?.failed} label="Failed or partial" color={colors.danger} />
+        <Tile n={stats?.failed} label="Had a problem" color={colors.danger} />
         <Tile n={stats?.waiting} label="In progress" color={colors.warning} />
         <Tile n={stats?.sent} label="Messages sent" color={colors.text} />
       </View>

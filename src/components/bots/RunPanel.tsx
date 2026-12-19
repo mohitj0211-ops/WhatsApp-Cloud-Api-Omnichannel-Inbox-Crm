@@ -114,7 +114,7 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
               </>
             ) : null}
           </View>
-          <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
+          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close"><X size={20} color={colors.textMuted} /></Pressable>
         </View>
         {r ? (
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -280,10 +280,14 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
   const [open, setOpen] = useState(step.status === 'failed');
   const [tab, setTab] = useState<'in' | 'out'>(step.status === 'failed' ? 'out' : 'in');
   const [raw, setRaw] = useState(false);
+  const [tech, setTech] = useState(false);
   const [find, setFind] = useState('');
   const Icon = step.type === 'tap' ? MousePointerClick : STEP_ICON[step.type] ?? Hand;
   const color = step.type === 'tap' ? colors.primary : STEP_META[step.type]?.color ?? colors.primary;
-  const status = {
+  const story = storyOf(step);
+  // A question that ended without a usable answer is not a success, even though the bot moved on.
+  const unhappy = step.status === 'ok' && /no valid answer|no reply|still missing/i.test(story);
+  const status = unhappy ? <AlertTriangle size={18} color={colors.warning} /> : {
     ok: <CheckCircle2 size={18} color={colors.success} />,
     failed: <XCircle size={18} color={colors.danger} />,
     waiting: <Clock size={18} color={colors.primary} />,
@@ -317,6 +321,7 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
         <View style={{ flex: 1 }}>
           <Text variant="caption" weight="700" numberOfLines={1}>{step.i}. {step.name}</Text>
           <Text variant="micro" tone="muted">{step.type === 'tap' ? 'Button tap' : STEP_META[step.type]?.label} · {new Date(step.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</Text>
+          {story ? <Text variant="micro" numberOfLines={open ? undefined : 2} style={{ color: step.status === 'failed' ? colors.danger : unhappy ? colors.warning : colors.text }}>{story}</Text> : null}
         </View>
         {tries.length ? (
           <View style={[styles.fails, { backgroundColor: colors.warningSoft }]}>
@@ -337,15 +342,22 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
       </Pressable>
       {open ? (
         <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}>
+          {step.err ? <ErrorBox err={step.err} /> : null}
+          <DeliveryList step={step} />
+          {checks.length ? <ActionChecklist checks={checks} withStatus /> : null}
+          <Pressable onPress={() => setTech((x) => !x)} accessibilityRole="button">
+            <Text variant="micro" tone="primary" weight="600">{tech ? 'Hide technical details' : 'Show technical details (for support)'}</Text>
+          </Pressable>
+          {tech ? (<>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
             {(['in', 'out'] as const).map((t) => (
               <Pressable key={t} onPress={() => setTab(t)} style={{ paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: tab === t ? colors.primary : 'transparent' }}>
-                <Text variant="caption" weight="700" tone={tab === t ? 'primary' : 'muted'}>{t === 'in' ? 'Data in' : 'Data out'}</Text>
+                <Text variant="caption" weight="700" tone={tab === t ? 'primary' : 'muted'}>{t === 'in' ? 'What went in' : 'What came out'}</Text>
               </Pressable>
             ))}
             <View style={{ flex: 1 }} />
             <Pressable onPress={() => setRaw((x) => !x)}>
-              <Text variant="micro" tone="primary" weight="600">{raw ? 'Simple view' : 'Raw data'}</Text>
+              <Text variant="micro" tone="primary" weight="600">{raw ? 'Table view' : 'Code view'}</Text>
             </Pressable>
           </View>
           {tries.length ? (
@@ -363,9 +375,6 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
                 </View>
               ))
             : null}
-          {tab === 'out' && step.err ? <ErrorBox err={step.err} /> : null}
-          {tab === 'out' ? <DeliveryList step={step} /> : null}
-          {checks.length && !raw ? <ActionChecklist checks={checks} withStatus={tab === 'out'} /> : null}
           {tab === 'in' ? (
             <Banner tone="success" icon={<CheckCircle2 size={14} color={colors.success} />} small>
               {step.type === 'message' || step.type === 'question' ? 'What the bot sent to WhatsApp' : step.type === 'condition' ? 'The rules it checked, with the contact’s actual values' : step.type === 'action' ? 'The actions it ran' : 'What this step started with'}
@@ -397,10 +406,38 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
               )}
             </>
           )}
+          </>) : null}
         </View>
       ) : null}
     </View>
   );
+}
+
+/** One plain sentence about what a step did, for the run's story. */
+function storyOf(step: RunStep): string {
+  const o = (step.out ?? {}) as Record<string, unknown>;
+  const i = (step.in ?? {}) as Record<string, unknown>;
+  const q = (x: unknown) => `“${String(x).slice(0, 80)}”`;
+  if (step.status === 'failed') return `Didn't work: ${step.err?.title ?? 'something went wrong'}`;
+  const resent = Array.isArray(o.resent) && o.resent.length ? ' WhatsApp had a hiccup, so it was sent again.' : '';
+  if (step.type === 'tap') return o.tapped ? `The customer tapped ${q(o.tapped)}.` : 'The customer tapped a button.';
+  if (o.tapped) return `The customer tapped ${q(o.tapped)}.`;
+  if (o.path === 'Wrong answer') return `No valid answer after ${Array.isArray(o.tries) ? o.tries.length : 'several'} tries, so the bot moved on.`;
+  if (o.path === 'Some details are still missing') return `Some details are still missing (${(o.missing as string[] | undefined)?.join(', ') ?? ''}), so the bot moved on.`;
+  if (o.result === 'No reply in time') return 'No reply in time.';
+  if (o.result) return `${String(o.result)}.`;
+  if (o.skipped) return 'The customer skipped this question.';
+  if (o.collected && typeof o.collected === 'object') return `Collected ${Object.entries(o.collected as Record<string, string>).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v || '—'}`).join(', ')}.`;
+  if (o.answer !== undefined) return `The customer answered ${q(o.answer)}${o.savedTo ? `, saved as ${String(o.savedTo).replace(/_/g, ' ')}` : ''}.`;
+  if (step.status === 'waiting') return step.type === 'delay' ? `Waiting until ${o.resumesAt ? new Date(String(o.resumesAt)).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'later'}.${resent}` : `Sent; waiting for the customer to answer.${resent}`;
+  if (step.type === 'condition' && o.path) return o.path === 'Otherwise' ? 'No rule matched, so it went the “Otherwise” way.' : `${String(o.path)} matched.`;
+  if (step.type === 'split' && o.path) return `Took path ${String(o.path)}.`;
+  if (step.type === 'goto') return o.note ? String(o.note) : `Jumped to ${q(i.jumpTo ?? 'a step')}.`;
+  if (step.type === 'foreach') return `Repeated for ${String(o.using ?? 0)} item${o.using === 1 ? '' : 's'}.${o.note ? ` ${String(o.note)}` : ''}`;
+  if (step.type === 'delay') return o.note ? `${String(o.note)}.` : 'Waited, then carried on.';
+  if (step.type === 'action') { const n = Array.isArray(o.results) ? o.results.length : 0; return n ? `Did ${n} thing${n === 1 ? '' : 's'} (see below).${resent}` : 'Done.'; }
+  if (step.type === 'message' || step.type === 'question') { const n = sentOf(step).length; return o.note ? `${String(o.note)}.` : `Sent ${n || 'the'} message${n === 1 ? '' : 's'}.${resent}`; }
+  return '';
 }
 
 function ErrorBox({ err }: { err: RunError }) {

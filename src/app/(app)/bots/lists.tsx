@@ -30,7 +30,7 @@ export default function ListsScreen() {
   const q = useQuery({ queryKey: listKeys.all(channelId), queryFn: () => listLists(channelId!), enabled: !!channelId });
   const [open, setOpen] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
-  const [newCols, setNewCols] = useState('');
+  const [newCols, setNewCols] = useState<string[]>(['']);
   const heroIcon = desktop ? colors.text : colors.onHero;
   const refresh = () => void qc.invalidateQueries({ queryKey: ['botlists', channelId] });
 
@@ -39,7 +39,7 @@ export default function ListsScreen() {
     if (!slug) return toast('Give the list a name');
     if (!cols.length) return toast('Add at least one column, e.g. code');
     if (q.data?.some((l) => l.name === slug)) { setOpen(slug); return; }
-    try { await saveList(channelId!, slug, cols, rows); refresh(); setOpen(slug); setNewName(''); setNewCols(''); }
+    try { await saveList(channelId!, slug, cols, rows); refresh(); setOpen(slug); setNewName(''); setNewCols(['']); }
     catch (e) { toast(e instanceof Error ? e.message : 'Could not create the list'); }
   };
 
@@ -53,7 +53,7 @@ export default function ListsScreen() {
           <View key={l.name} style={[styles.card, { borderColor: open === l.name ? colors.primary : colors.border, backgroundColor: colors.surface }]}>
             <Pressable onPress={() => setOpen(open === l.name ? null : l.name)} style={styles.head}>
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">{l.name}</Text>
+                <Text variant="bodyStrong">{l.name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}</Text>
                 <Text variant="caption" tone="muted">{`${l.cols.join(' · ')} — ${l.count} row${l.count === 1 ? '' : 's'}, ${l.unused} not given out yet`}</Text>
               </View>
               <Text variant="caption" tone="primary">{open === l.name ? 'Close' : 'Open'}</Text>
@@ -76,9 +76,18 @@ export default function ListsScreen() {
         ) : null}
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface, padding: 12, gap: 8 }]}>
           <Text variant="bodyStrong">New list</Text>
-          <TextInput value={newName} onChangeText={setNewName} placeholder="Name, e.g. diwali_coupons" placeholderTextColor={colors.textMuted} style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
-          <TextInput value={newCols} onChangeText={setNewCols} placeholder="Columns, comma separated, e.g. code, discount" placeholderTextColor={colors.textMuted} style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
-          <Button size="sm" title="Create list" onPress={() => void create(newName, newCols.split(',').map((c) => c.trim()).filter(Boolean))} />
+          <TextInput value={newName} onChangeText={setNewName} placeholder="List name, e.g. Diwali coupons" accessibilityLabel="List name" placeholderTextColor={colors.textMuted} style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
+          <Text variant="caption" tone="muted">Columns (what each row holds)</Text>
+          {newCols.map((c, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <TextInput value={c} onChangeText={(v) => setNewCols(newCols.map((x, k) => (k === i ? v : x)))} placeholder={i === 0 ? 'e.g. Code' : i === 1 ? 'e.g. Discount' : 'Column name'} accessibilityLabel={`Column ${i + 1}`} placeholderTextColor={colors.textMuted} style={[styles.input, { flex: 1, borderColor: colors.border, color: colors.text }]} />
+              {newCols.length > 1 ? <Pressable onPress={() => setNewCols(newCols.filter((_, k) => k !== i))} accessibilityRole="button" accessibilityLabel={`Remove column ${i + 1}`} hitSlop={8}><X size={16} color={colors.textMuted} /></Pressable> : null}
+            </View>
+          ))}
+          <View style={styles.wrap}>
+            <Button size="sm" variant="secondary" title="Add a column" icon={<Plus size={14} color={colors.text} />} onPress={() => setNewCols([...newCols, ''])} />
+            <Button size="sm" title="Create list" onPress={() => void create(newName, newCols.map((c) => c.trim()).filter(Boolean))} />
+          </View>
         </View>
       </View>
     </Screen>
@@ -129,7 +138,7 @@ function ListEditor({ channelId, name, onSaved, onRemoved }: { channelId: string
             {cols.map((c) => (
               <View key={c} style={[styles.td, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
                 <Text variant="caption" weight="700" style={{ flex: 1 }}>{c}</Text>
-                {cols.length > 1 ? <Pressable onPress={() => edit(() => setCols(cols.filter((x) => x !== c)))}><X size={12} color={colors.textMuted} /></Pressable> : null}
+                {cols.length > 1 ? <Pressable onPress={() => edit(() => setCols(cols.filter((x) => x !== c)))} accessibilityRole="button" accessibilityLabel={`Remove the column ${c}`} hitSlop={8}><X size={12} color={colors.textMuted} /></Pressable> : null}
               </View>
             ))}
             <View style={[styles.td, { width: 150 }]}><Text variant="caption" weight="700">Given to</Text></View>
@@ -142,9 +151,9 @@ function ListEditor({ channelId, name, onSaved, onRemoved }: { channelId: string
               ))}
               <View style={[styles.td, { width: 150, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
                 <Text variant="micro" tone={r._usedBy ? 'default' : 'muted'} style={{ flex: 1 }}>{r._usedBy ? `+${r._usedBy}` : 'Not yet'}</Text>
-                {r._usedBy ? <Pressable onPress={() => edit(() => setRows(rows.map((x, k) => (k === i ? (({ _usedBy: _u, _usedAt: _a, ...rest }) => rest as BotListRow)(x) : x))))}><RotateCcw size={13} color={colors.textMuted} /></Pressable> : null}
+                {r._usedBy ? <Pressable accessibilityRole="button" accessibilityLabel="Make this row free again" hitSlop={8} onPress={() => edit(() => setRows(rows.map((x, k) => (k === i ? (({ _usedBy: _u, _usedAt: _a, ...rest }) => rest as BotListRow)(x) : x))))}><RotateCcw size={13} color={colors.textMuted} /></Pressable> : null}
               </View>
-              <Pressable style={{ width: 32, alignItems: 'center' }} onPress={() => edit(() => setRows(rows.filter((_, k) => k !== i)))}><Trash2 size={14} color={colors.danger} /></Pressable>
+              <Pressable style={{ width: 32, alignItems: 'center' }} accessibilityRole="button" accessibilityLabel="Delete this row" hitSlop={6} onPress={() => edit(() => setRows(rows.filter((_, k) => k !== i)))}><Trash2 size={14} color={colors.danger} /></Pressable>
             </View>
           ))}
         </View>
@@ -154,7 +163,8 @@ function ListEditor({ channelId, name, onSaved, onRemoved }: { channelId: string
       <View style={styles.wrap}>
         <Button size="sm" variant="secondary" title="Add a row" icon={<Plus size={14} color={colors.text} />} onPress={() => edit(() => setRows([...rows, Object.fromEntries(cols.map((c) => [c, ''])) as BotListRow]))} />
         <Button size="sm" variant="secondary" title="Paste many rows" icon={<ClipboardPaste size={14} color={colors.text} />} onPress={() => setPaste('')} />
-        <TextInput value={newCol} onChangeText={setNewCol} placeholder="New column" placeholderTextColor={colors.textMuted} onSubmitEditing={() => { const c = newCol.trim(); if (c && !cols.includes(c)) edit(() => setCols([...cols, c])); setNewCol(''); }} style={[styles.input, { borderColor: colors.border, color: colors.text, width: 140, height: 36 }]} />
+        <TextInput value={newCol} onChangeText={setNewCol} placeholder="New column name" accessibilityLabel="New column name" placeholderTextColor={colors.textMuted} onSubmitEditing={() => { const c = newCol.trim(); if (c && !cols.includes(c)) edit(() => setCols([...cols, c])); setNewCol(''); }} style={[styles.input, { borderColor: colors.border, color: colors.text, width: 160, height: 36 }]} />
+        <Button size="sm" variant="secondary" title="Add column" icon={<Plus size={14} color={colors.text} />} disabled={!newCol.trim()} onPress={() => { const c = newCol.trim(); if (c && !cols.includes(c)) edit(() => setCols([...cols, c])); setNewCol(''); }} />
       </View>
       {paste !== null ? (
         <View style={{ gap: 6 }}>

@@ -46,7 +46,7 @@ export function StepPicker({
               <Text variant="h3">{title}</Text>
               {sub ? <Text variant="caption" tone="muted">{sub}</Text> : null}
             </View>
-            <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
+            <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close"><X size={20} color={colors.textMuted} /></Pressable>
           </View>
           <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: 14 }}>
             {actions?.length ? (

@@ -46,10 +46,11 @@ export default function BotUsageScreen() {
               {([['Conversations started', u.total.runs], ['Messages the bots sent', u.total.sent], ['Conversations finished', u.total.finished], ['Goals reached', u.total.goals]] as const).map(([l, v]) => (
                 <View key={l} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                   <Text variant="h2" style={{ fontVariant: ['tabular-nums'] }}>{fmt(v)}</Text>
-                  <Text variant="caption" tone="muted">{l}</Text>
+                  <Text variant="caption" tone="muted">{`${l} · last ${days} days`}</Text>
                 </View>
               ))}
             </View>
+            <Text variant="micro" tone="muted">{`These numbers cover the last ${days} days. The bot cards on the Bots page count every conversation since the bot was made (or since its numbers were reset), so they can be higher.`}</Text>
             {daily.length ? (
               <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                 <Text variant="caption" weight="700" tone="muted">Conversations per day</Text>

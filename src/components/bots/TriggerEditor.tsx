@@ -69,7 +69,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
           <Text variant="micro" weight="700" tone="primary">Starts when</Text>
           <Text variant="h3">{t.title ?? def?.label ?? t.kind}</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
+        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close"><X size={20} color={colors.textMuted} /></Pressable>
       </View>
       {EXPLAIN[t.kind] ? <Hint>{EXPLAIN[t.kind]}</Hint> : null}
 

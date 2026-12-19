@@ -440,9 +440,9 @@ function StepCard({
             <Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>{stat.reached}</Text>
           </Pressable>
         ) : null}
-        {selected && onDuplicate ? <Pressable onPress={onDuplicate} hitSlop={6} style={styles.more}><Copy size={15} color={colors.textMuted} /></Pressable> : null}
-        {selected && onDelete ? <Pressable onPress={onDelete} hitSlop={6} style={styles.more}><Trash2 size={15} color={colors.danger} /></Pressable> : null}
-        <Pressable onPress={onMenu} hitSlop={8} style={styles.more}>
+        {selected && onDuplicate ? <Pressable onPress={onDuplicate} hitSlop={6} style={styles.more} accessibilityRole="button" accessibilityLabel="Duplicate this step" {...tip('Duplicate this step')}><Copy size={15} color={colors.textMuted} /></Pressable> : null}
+        {selected && onDelete ? <Pressable onPress={onDelete} hitSlop={6} style={styles.more} accessibilityRole="button" accessibilityLabel="Delete this step" {...tip('Delete this step')}><Trash2 size={15} color={colors.danger} /></Pressable> : null}
+        <Pressable onPress={onMenu} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel="More options" {...tip('More options')}>
           <MoreHorizontal size={18} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -617,7 +617,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
         {count !== undefined ? (
           <View style={[styles.badge, { backgroundColor: G }]}><Text variant="micro" style={{ color: colors.onPrimary, fontWeight: '700' }}>{count}</Text></View>
         ) : null}
-        <Pressable onPress={onMenu} hitSlop={8} style={styles.more}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
+        <Pressable onPress={onMenu} hitSlop={8} style={styles.more} accessibilityRole="button" accessibilityLabel="More options" {...tip('More options')}><MoreHorizontal size={18} color={colors.textMuted} /></Pressable>
       </View>
       <View style={{ padding: 12, gap: 8 }} onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; emit(); }}>
         {t.kind === 'keyword' ? (
@@ -676,6 +676,9 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
 
 export const newChoice = (title = ''): Choice => ({ id: uid('c'), title, next: null });
 export { Copy, Trash2 };
+
+/** A hover hint on the web for icon-only buttons. */
+const tip = (t: string) => (Platform.OS === 'web' ? ({ title: t } as object) : {});
 
 const styles = StyleSheet.create({
   lineBtn: { width: 26, height: 26, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

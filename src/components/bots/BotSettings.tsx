@@ -50,18 +50,27 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
       </Card>
 
       <Card title="Test numbers">
+        <Hint>In Test mode only these numbers get the bot's replies, so you can try it from your own phone before customers see it.</Hint>
         <View style={styles.wrap}>
           {testNumbers.map((n) => (
             <View key={n} style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
               <Text variant="caption">+{n}</Text>
-              <Pressable onPress={() => onTestNumbers(testNumbers.filter((x) => x !== n))} hitSlop={6}><Trash2 size={13} color={colors.danger} /></Pressable>
+              <Pressable onPress={() => onTestNumbers(testNumbers.filter((x) => x !== n))} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Remove the test number +${n}`}><Trash2 size={13} color={colors.danger} /></Pressable>
             </View>
           ))}
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Box style={{ flex: 1 }} value={num} placeholder="e.g. 919876543210" keyboard="numeric" onChangeText={(v) => setNum(v.replace(/\D/g, ''))} />
+          <Box style={{ flex: 1 }} value={num} placeholder="Your WhatsApp number, e.g. 98765 43210" keyboard="numeric" onChangeText={(v) => setNum(v.replace(/\D/g, ''))} />
           <Pressable
-            onPress={() => { const d = num.length === 10 ? `91${num}` : num; if (d.length >= 11 && !testNumbers.includes(d)) onTestNumbers([...testNumbers, d].slice(0, 10)); setNum(''); }}
+            accessibilityRole="button"
+            accessibilityLabel="Add this test number"
+            onPress={() => {
+              const d = num.length === 10 ? `91${num}` : num.length === 11 && num.startsWith('0') ? `91${num.slice(1)}` : num;
+              if (d.length < 11 || d.length > 15) { toast('Type a 10-digit mobile number (or with the country code, like 91…)'); return; }
+              if (testNumbers.includes(d)) { toast('That number is already a test number'); setNum(''); return; }
+              if (testNumbers.length >= 10) { toast('Up to 10 test numbers'); return; }
+              onTestNumbers([...testNumbers, d]); setNum(''); toast(`+${d} added`);
+            }}
             style={[styles.add, { backgroundColor: colors.primary }]}
           >
             <Plus size={16} color={colors.onPrimary} />

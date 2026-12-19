@@ -326,14 +326,15 @@ export default function BotStudio() {
   };
   const setStatus = async (s: 'off' | 'test' | 'live') => {
     if (!bot) return;
+    if (s === 'test' && !testNumbers.length) return showAlert('Add your number first', 'In Test mode the bot answers only the test numbers. Type your own WhatsApp number under “Test numbers” and tap Add, then choose Test again.');
     if (s !== 'off' && !bot.published && !bot.publishedAt) {
       const found = checkFlow(flow, triggers, crmFieldSlugs);
-      if (found.length) { setIssues(found); toast('Fix these first, then switch it on.'); return; }
+      // Only real problems stop it; notes ("doesn't save the answer") can be checked later.
+      if (found.some((i) => i.level === 'error')) { setIssues(found); toast('Fix these first, then switch it on.'); return; }
       await doPublish();
     }
-    if (s === 'test' && !testNumbers.length) return showAlert('Add a test number', 'Add at least one test number first.');
     if (s === 'live') {
-      const ok = await confirmAction({ title: 'Go live for everyone?', message: 'The published version will answer every customer who sends one of its keywords on this WhatsApp number.', confirmText: 'Go live', cancelText: 'Cancel' });
+      const ok = await confirmAction({ title: 'Go live for everyone?', message: 'The published version will answer every customer who starts it on this WhatsApp number (not only your test numbers).', confirmText: 'Go live', cancelText: 'Cancel' });
       if (!ok) return;
     }
     try {

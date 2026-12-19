@@ -341,7 +341,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
         <Pressable onPress={() => {}} style={[styles.newBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text variant="h2" style={{ flex: 1 }}>New bot</Text>
-            <Pressable onPress={onClose}><X size={20} color={colors.textMuted} /></Pressable>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}><X size={20} color={colors.textMuted} /></Pressable>
           </View>
           <TextInput value={name} onChangeText={setName} placeholder="Bot name, e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -416,7 +416,7 @@ function Progress({ started, finished }: { started: number; finished: number }) 
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
         <Text variant="h3" style={{ fontVariant: ['tabular-nums'] }}>{started}</Text>
-        <Text variant="caption" tone="muted" style={{ flex: 1 }}>{started === 1 ? 'conversation' : 'conversations'}, {done} finished</Text>
+        <Text variant="caption" tone="muted" style={{ flex: 1 }}>{started === 1 ? 'conversation' : 'conversations'} so far (all time), {done} finished</Text>
         {started ? <Text variant="caption" weight="700" style={{ fontVariant: ['tabular-nums'] }}>{pct}%</Text> : null}
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
