@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Row, Screen, Skeleton, StatusDot, Text, UnderlineTabs } from '@/components/ui';
@@ -12,13 +12,15 @@ import { MODE_LABEL, modeColor, NoAiCard } from '@/components/agents/parts';
 import { RulesPanel, SetupPanel } from '@/components/agents/SetupPanel';
 import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
+import { ExamPanel, ReadinessCard } from '@/components/agents/TrustPanels';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { agentKeys, getAgent, removeAgent, saveAgent, setAgentMode, type Agent, type AgentMode } from '@/services/agents';
+import { AgentError, agentKeys, getAgent, removeAgent, saveAgent, setAgentMode, type Agent, type AgentMode, type FixTab } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Tab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'try' | 'live' | 'history';
+type Tab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'try' | 'exam' | 'live' | 'history';
+const TABS: Tab[] = ['setup', 'knowledge', 'skills', 'rules', 'try', 'exam', 'live', 'history'];
 
 /** Only the parts the user edits are sent back. */
 const editable = (a: Agent): Partial<Agent> => ({
@@ -28,11 +30,11 @@ const editable = (a: Agent): Partial<Agent> => ({
 
 export default function AgentScreen() {
   const { colors } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: tab0 } = useLocalSearchParams<{ id: string; tab?: string }>();
   const { channelId } = useWhatsAppConfig();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: agentKeys.one(channelId, id), queryFn: () => getAgent(channelId!, id), enabled: !!channelId && !!id });
-  const [tab, setTab] = useState<Tab>('setup');
+  const [tab, setTab] = useState<Tab>(TABS.includes(tab0 as Tab) ? (tab0 as Tab) : 'setup');
   const [draft, setDraft] = useState<Agent | null>(null);
   const [saving, setSaving] = useState(false);
   const loaded = useRef(false);
@@ -43,11 +45,19 @@ export default function AgentScreen() {
 
   const dirty = !!draft && !!q.data && JSON.stringify(editable(draft)) !== JSON.stringify(editable(q.data));
   const change = (p: Partial<Agent>) => setDraft((d) => (d ? { ...d, ...p } : d));
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     const fresh = await q.refetch();
-    // Knowledge and numbers come from the server; the user's unsaved edits stay.
-    if (fresh.data) setDraft((d) => (d ? { ...d, knowledge: fresh.data.knowledge, stats: fresh.data.stats, mode: fresh.data.mode } : fresh.data));
+    // Knowledge, numbers and the exam come from the server; the user's unsaved edits stay.
+    if (fresh.data) {
+      const f = fresh.data;
+      setDraft((d) => (d ? { ...d, knowledge: f.knowledge, stats: f.stats, mode: f.mode, exam: f.exam, examCurrent: f.examCurrent, todo: f.todo } : f));
+    }
     void qc.invalidateQueries({ queryKey: agentKeys.list(channelId) });
+    void qc.invalidateQueries({ queryKey: agentKeys.readiness(channelId, id) });
+  }, [q, qc, channelId, id]);
+  const fix = (t: FixTab) => {
+    if (t === 'connections') router.push('/(app)/bots/meta');
+    else setTab(t);
   };
 
   const save = async () => {
@@ -58,6 +68,7 @@ export default function AgentScreen() {
       qc.setQueryData(agentKeys.one(channelId, id), { ...q.data, ...a });
       setDraft((d) => (d ? { ...d, ...a } : a));
       void qc.invalidateQueries({ queryKey: agentKeys.list(channelId) });
+      void qc.invalidateQueries({ queryKey: agentKeys.readiness(channelId, id) });
       toast('Saved');
       return true;
     } catch (e) {
@@ -70,6 +81,22 @@ export default function AgentScreen() {
 
   const mode = async (m: AgentMode) => {
     if (!draft || !channelId || m === draft.mode) return;
+    if (m === 'live' && (dirty || !draft.exam?.passed || !draft.examCurrent)) {
+      const go = await confirmAction({
+        title: 'Run the exam first',
+        message: dirty
+          ? 'You have unsaved changes. Save them and run the exam on the new setup; when it passes, you can go live.'
+          : !draft.exam
+            ? 'Before it talks to all your customers, your agent must pass the exam. It takes a minute or two and nothing is sent on WhatsApp.'
+            : !draft.examCurrent
+              ? 'You changed the agent after its last exam. Run the exam again; when it passes, you can go live.'
+              : 'Your agent didn’t pass its last exam. Fix the problems it shows and run it again.',
+        confirmText: 'Open the exam',
+        cancelText: 'Not now',
+      });
+      if (go) setTab('exam');
+      return;
+    }
     if (m === 'live') {
       const ok = await confirmAction({
         title: `Put ${draft.name} live?`,
@@ -88,7 +115,9 @@ export default function AgentScreen() {
       void qc.invalidateQueries({ queryKey: agentKeys.list(channelId) });
       toast(m === 'off' ? 'Switched off' : m === 'test' ? 'Test mode: only your test numbers' : 'Live');
     } catch (e) {
-      showAlert('Could not change that', (e as Error).message);
+      if (e instanceof AgentError && e.code === 'exam_needed') {
+        if (await confirmAction({ title: 'Run the exam first', message: e.message, confirmText: 'Open the exam', cancelText: 'Not now' })) setTab('exam');
+      } else showAlert('Could not change that', (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -134,23 +163,26 @@ export default function AgentScreen() {
           </Row>
           <UnderlineTabs<Tab>
             value={tab}
-            onChange={(t) => { setTab(t); if (t === 'history') void refresh(); }}
+            onChange={(t) => { setTab(t); if (t === 'history' || t === 'setup') void refresh(); }}
             options={[
               { value: 'setup', label: 'Setup' },
               { value: 'knowledge', label: 'Knowledge', count: draft.knowledge?.length ?? 0 },
               { value: 'skills', label: 'Skills' },
               { value: 'rules', label: 'Rules' },
               { value: 'try', label: 'Try it' },
+              { value: 'exam', label: draft.exam?.passed && draft.examCurrent ? 'Exam ✓' : 'Exam' },
               { value: 'live', label: 'Go live' },
               { value: 'history', label: 'Conversations' },
             ]}
           />
+          {tab === 'setup' && channelId ? <ReadinessCard channelId={channelId} agentId={id} dirty={dirty} onFix={fix} /> : null}
           {tab === 'setup' ? <SetupPanel agent={draft} onChange={change} /> : null}
           {tab === 'knowledge' && channelId ? <KnowledgePanel channelId={channelId} agentId={id} items={draft.knowledge ?? []} onChanged={() => void refresh()} /> : null}
           {tab === 'skills' && channelId ? <SkillsPanel channelId={channelId} skills={draft.skills ?? {}} onChange={(skills) => change({ skills })} /> : null}
           {tab === 'rules' ? <RulesPanel g={draft.guardrails ?? {}} onChange={(guardrails) => change({ guardrails })} /> : null}
           {tab === 'try' && channelId ? <TryPanel channelId={channelId} agent={draft} aiReady={aiReady} /> : null}
-          {tab === 'live' ? <GoLivePanel agent={draft} onChange={change} onMode={(m) => void mode(m)} saving={saving} aiReady={aiReady} /> : null}
+          {tab === 'exam' && channelId ? <ExamPanel channelId={channelId} agent={draft} dirty={dirty} aiReady={aiReady} onSave={save} onFix={fix} onFinished={() => void refresh()} /> : null}
+          {tab === 'live' ? <GoLivePanel agent={draft} onChange={change} onMode={(m) => void mode(m)} saving={saving} aiReady={aiReady} examOk={!!draft.exam?.passed && !!draft.examCurrent && !dirty} onOpenExam={() => setTab('exam')} /> : null}
           {tab === 'history' && channelId ? <HistoryPanel channelId={channelId} agent={draft} /> : null}
         </View>
       )}

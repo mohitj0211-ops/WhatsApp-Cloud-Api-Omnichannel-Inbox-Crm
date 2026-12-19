@@ -1,6 +1,6 @@
 /** Putting the agent to work (Off / Test / Live and when it starts), its conversations and its numbers. */
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, Search } from 'lucide-react-native';
+import { CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -10,9 +10,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { Lines, Pills, ToggleCard } from './parts';
 
-export function GoLivePanel({ agent, onChange, onMode, saving, aiReady }: {
-  agent: Agent; onChange: (a: Partial<Agent>) => void; onMode: (m: AgentMode) => void; saving: boolean; aiReady: boolean;
+export function GoLivePanel({ agent, onChange, onMode, saving, aiReady, examOk, onOpenExam }: {
+  agent: Agent; onChange: (a: Partial<Agent>) => void; onMode: (m: AgentMode) => void; saving: boolean; aiReady: boolean; examOk: boolean; onOpenExam: () => void;
 }) {
+  const { colors } = useTheme();
   const t = agent.triggers;
   const setT = (p: Partial<Agent['triggers']>) => onChange({ triggers: { ...t, ...p } });
   return (
@@ -33,6 +34,17 @@ export function GoLivePanel({ agent, onChange, onMode, saving, aiReady }: {
         </Text>
         {!aiReady ? <Text variant="caption" tone="warning">Connect an AI provider in Bots → Connections before switching it on.</Text> : null}
         {saving ? <Text variant="caption" tone="muted">Saving…</Text> : null}
+      </Card>
+
+      <Card style={{ gap: 8, borderWidth: 1, borderColor: examOk ? colors.success : colors.warning }}>
+        <Row>
+          {examOk ? <CheckCircle2 size={18} color={colors.success} /> : <CircleAlert size={18} color={colors.warning} />}
+          <Text variant="bodyStrong" style={{ flex: 1 }}>{examOk ? 'Passed the exam: it can go live' : 'Live needs a passed exam'}</Text>
+        </Row>
+        <Text variant="caption" tone="muted">
+          To keep your customers safe, an agent can only go live after it passes the exam on its current setup. The exam checks it doesn’t make things up, doesn’t say something is booked or paid when it isn’t, can’t be tricked into discounts, and hands over to your team when it should. If you change the agent, run the exam again. Test mode works any time.
+        </Text>
+        {!examOk ? <Button size="sm" title="Open the exam" style={{ alignSelf: 'flex-start' }} onPress={onOpenExam} /> : null}
       </Card>
 
       <Card style={{ gap: 10 }}>
