@@ -26,6 +26,7 @@ import { getLead, type Lead } from '@/services/crm/leads';
 import { applySlash, QuickReplySuggest, slashQuery } from '@/components/QuickReplySuggest';
 import { useLead } from '@/hooks/queries';
 import { useNow } from '@/hooks/useNow';
+import { useScriptScale } from '@/i18n/readable';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { replyContents, replyText } from '@/services/crm/quickReplies';
 import type { ChatMessage } from '@/services/inbox/store';
@@ -83,6 +84,7 @@ export function Composer({
   const [scheduling, setScheduling] = useState<'text' | 'files' | null>(null);
   const lead = useLead(chat.id);
   const pickedAt = useRef(0);
+  const scriptScale = useScriptScale();
   // Values for {{first_name}} etc.: the lead (fetched now if still loading), else the chat's own name.
   const leadForFill = async (): Promise<Lead> =>
     lead.data ??
@@ -278,7 +280,7 @@ export function Composer({
                     },
                   } as object)
                 : {})}
-              style={[styles.input, { color: colors.text, fontFamily: fonts.regular, flex: 1 }]}
+              style={[styles.input, { color: colors.text, fontFamily: fonts.regular, flex: 1 }, scriptScale !== 1 ? { fontSize: 15 * scriptScale } : null]}
             />
           </View>
           {emojiOpen ? (

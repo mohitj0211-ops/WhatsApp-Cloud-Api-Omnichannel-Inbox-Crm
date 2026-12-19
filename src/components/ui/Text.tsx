@@ -2,6 +2,7 @@ import { Text as RNText, StyleSheet, type TextProps as RNTextProps, type TextSty
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { fontForWeight, type typography } from '@/theme/tokens';
+import { readable, useScriptScale } from '@/i18n/readable';
 
 type Variant = keyof typeof typography;
 type Tone = 'default' | 'muted' | 'faint' | 'primary' | 'success' | 'warning' | 'danger' | 'onPrimary' | 'accent';
@@ -15,6 +16,7 @@ export type TextProps = RNTextProps & {
 
 export function Text({ variant = 'body', tone = 'default', center, weight, style, ...rest }: TextProps) {
   const { colors, type } = useTheme();
+  const scale = useScriptScale();
   const color = {
     default: colors.text,
     muted: colors.textMuted,
@@ -36,5 +38,7 @@ export function Text({ variant = 'body', tone = 'default', center, weight, style
   // drop fontWeight so Android does not fake-bold an already bold face.
   const finalWeight = weight ?? flat?.fontWeight ?? base.fontWeight;
   const face = { fontFamily: flat?.fontFamily ?? fontForWeight(finalWeight), fontWeight: undefined };
-  return <RNText {...rest} style={[base, { color }, center && { textAlign: 'center' }, style, fix, face]} />;
+  // Hindi, Marathi, Bengali, Telugu, Tamil, Gujarati: a little larger and taller (see i18n/readable).
+  const big = readable(flat?.fontSize ?? (base.fontSize as number | undefined), (fix?.lineHeight ?? flat?.lineHeight ?? base.lineHeight) as number | undefined, scale);
+  return <RNText {...rest} style={[base, { color }, center && { textAlign: 'center' }, style, fix, face, big]} />;
 }

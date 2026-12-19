@@ -4,6 +4,7 @@ import { Platform, StyleSheet, TextInput, View, type TextInputProps } from 'reac
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Text } from './Text';
+import { useScriptScale } from '@/i18n/readable';
 
 export type InputProps = TextInputProps & {
   label?: string;
@@ -16,6 +17,7 @@ export type InputProps = TextInputProps & {
 /** Filled input with a focus ring. */
 export function Input({ label, hint, error, left, right, style, onFocus, onBlur, ...rest }: InputProps) {
   const { colors, radius } = useTheme();
+  const scriptScale = useScriptScale();
   const [focused, setFocused] = useState(false);
   const border = error ? colors.danger : focused ? colors.primary : colors.border;
   return (
@@ -40,7 +42,7 @@ export function Input({ label, hint, error, left, right, style, onFocus, onBlur,
         {left}
         <TextInput
           placeholderTextColor={colors.textFaint}
-          style={[styles.input, { color: colors.text, fontFamily: fonts.regular }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}
+          style={[styles.input, { color: colors.text, fontFamily: fonts.regular, fontSize: 15 * scriptScale }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}
           autoCapitalize="none"
           autoCorrect={false}
           onFocus={(e) => {

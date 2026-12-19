@@ -12,6 +12,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Avatar } from './Avatar';
 import { Text } from './Text';
 import { rtlFlip } from '@/lib/rtl';
+import { useScriptScale } from '@/i18n/readable';
 
 /* ------------------------------ option colours ----------------------------- */
 
@@ -250,6 +251,7 @@ export function SearchField({
   onSubmit?: () => void;
 }) {
   const { colors, radius, shadow } = useTheme();
+  const scriptScale = useScriptScale();
   return (
     <View
       style={[
@@ -272,7 +274,7 @@ export function SearchField({
         onSubmitEditing={onSubmit}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.searchInput, { color: colors.text }]}
+        style={[styles.searchInput, { color: colors.text, fontSize: 15 * scriptScale }]}
       />
       {value ? (
         <Pressable onPress={() => onChangeText('')} hitSlop={10} style={[styles.clear, { backgroundColor: colors.surfacePressed }]}>
