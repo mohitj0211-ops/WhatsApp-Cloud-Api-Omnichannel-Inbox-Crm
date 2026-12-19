@@ -924,6 +924,18 @@ export function TemplateItemEditor({ item, fields, onChange }: { item: Extract<M
         <TextWithFields key={`u${k}`} value={item.buttonParams?.[k] ?? ''} placeholder={`End of link for “${b.text}”`} fields={fields} onChange={(v) => onChange({ ...item, buttonParams: urlBtns.map((_, j) => (j === k ? v : item.buttonParams?.[j] ?? '')) })} />
       ) : null))}
       {item.buttons?.length ? <Hint>Each quick-reply button gets its own path on the card, like normal buttons.</Hint> : null}
+      {(() => {
+        const others = (tq.data ?? []).filter((t) => t.name === item.name && t.language !== item.language).map((t) => t.language);
+        if (!others.length) return null;
+        const on = item.otherLangs ?? [];
+        return (
+          <View style={{ gap: 6 }}>
+            <Text variant="caption" weight="600">Also approved in other languages</Text>
+            <View style={styles.wrap}>{others.map((l) => <Pill key={l} label={l} on={on.includes(l)} onPress={() => onChange({ ...item, otherLangs: on.includes(l) ? on.filter((x) => x !== l) : [...on, l] })} />)}</View>
+            <Hint>Tap a language to send that version to contacts who use it (from their saved language or what they type in). Everyone else gets {item.language}.</Hint>
+          </View>
+        );
+      })()}
       <Hint>Templates can be sent any time, even outside the 24-hour window. Normal template charges apply.</Hint>
     </View>
   );

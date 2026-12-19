@@ -34,6 +34,8 @@ export type MessageItem =
   | {
       id: string;
       kind: 'template';
+      /** The same template approved in other languages (codes like 'hi'): a contact whose language matches gets that one. */
+      otherLangs?: string[];
       name: string;
       language: string;
       /** Body blanks {{1}}, {{2}}… (can use {{fields}}). */
