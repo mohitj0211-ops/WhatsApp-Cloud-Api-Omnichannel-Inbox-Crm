@@ -35,13 +35,21 @@ export function TokenTextInput({
   const leadFields = useVariableFields();
   const fields = extraFields?.length ? [...extraFields, ...leadFields] : leadFields;
   const selection = useRef({ start: value.length, end: value.length });
+  const inputRef = useRef<{ focus: () => void; setSelection?: (a: number, b: number) => void } | null>(null);
   const labelOf = (k: string) => fields.find((f) => f.key === k)?.label ?? k;
 
   const insert = (key: string) => {
     const { start, end } = selection.current;
     const token = fieldToken(key);
     onChange(value.slice(0, start) + token + value.slice(end));
-    selection.current = { start: start + token.length, end: start + token.length };
+    const at = start + token.length;
+    selection.current = { start: at, end: at };
+    // Keep typing where you were: put the cursor back in the box, right after the field.
+    setTimeout(() => {
+      const el = inputRef.current;
+      el?.focus();
+      el?.setSelection?.(at, at);
+    }, 0);
   };
   const hasTokens = /\[\[\s*[a-zA-Z0-9_]+\s*\]\]/.test(value);
 
@@ -55,6 +63,7 @@ export function TokenTextInput({
       <View style={[styles.composer, { borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, minHeight }]}>
         <Type size={16} color={colors.textMuted} style={{ marginTop: 2 }} />
         <TextInput
+          ref={inputRef as never}
           value={value}
           onChangeText={onChange}
           onSelectionChange={(e: TextInputSelectionChangeEvent) => {

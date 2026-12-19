@@ -190,6 +190,8 @@ export function Composer({
           const who = await leadForFill();
           if (r.kind === 'QUICK') {
             setText((cur) => applySlash(cur, replyText(r, who, ctx)));
+            // Back in the box so the next Enter sends it.
+            setTimeout(() => inputRef.current?.focus(), 0);
             return;
           }
           // Canned: the stored messages go out as they are, in order.

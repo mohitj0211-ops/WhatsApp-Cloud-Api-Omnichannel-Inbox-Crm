@@ -160,7 +160,8 @@ export const leadValue = (lead: Lead | null, key: string, ctx: { myName: string;
     case 'name':
       return lead.name;
     case 'first_name':
-      return lead.firstName || lead.name.split(' ')[0] || '';
+      // Many contacts have the whole name ("Mohit Jain") in first name and no last name: use the first word.
+      return (lead.lastName ? lead.firstName : (lead.firstName || lead.name).trim().split(/\s+/)[0]) || '';
     case 'last_name':
       return lead.lastName;
     case 'phone':
