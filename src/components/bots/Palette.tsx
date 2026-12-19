@@ -12,8 +12,8 @@ export function Palette({ tab, onTab, triggerCount, onTrigger, onAction, hint }:
     <View style={{ flex: 1, gap: 8 }}>
       <View style={[styles.ptabs, { backgroundColor: colors.surfaceAlt }]}>
         {(['triggers', 'actions'] as const).map((k) => (
-          <Pressable key={k} onPress={() => onTab(k)} style={[styles.ptab, tab === k && { backgroundColor: colors.surface }]}>
-            <Text variant="caption" weight="700" tone={tab === k ? 'primary' : 'muted'}>{k === 'triggers' ? `Triggers${triggerCount ? ` (${triggerCount})` : ''}` : 'Steps'}</Text>
+          <Pressable key={k} onPress={() => onTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={[styles.ptab, tab === k && { backgroundColor: colors.surface }]}>
+            <Text variant="caption" weight="700" tone={tab === k ? 'primary' : 'muted'}>{k === 'triggers' ? `Starts when${triggerCount ? ` (${triggerCount})` : ''}` : 'Steps'}</Text>
           </Pressable>
         ))}
       </View>
@@ -24,5 +24,5 @@ export function Palette({ tab, onTab, triggerCount, onTrigger, onAction, hint }:
 
 const styles = StyleSheet.create({
   ptabs: { flexDirection: 'row', borderRadius: 10, padding: 3, gap: 3 },
-  ptab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
+  ptab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, minHeight: 36, borderRadius: 8 },
 });

@@ -172,7 +172,7 @@ export function BuilderTips({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
   const close = () => { try { window.localStorage.setItem(TIPS_KEY, '1'); } catch {} onClose(); };
   const tips: [string, string][] = [
-    ['1', 'Pick when the bot starts from the Triggers column (a keyword, an ad, a payment…).'],
+    ['1', 'Pick when the bot starts from the “Starts when” column (a keyword, an ad, a payment…).'],
     ['2', 'Add what it says and asks from the Steps column. Tap a “+” dot on a card to add the next step there.'],
     ['3', 'Try it in Phone preview on the right. Nothing is sent to anyone.'],
     ['4', 'Tap Publish, then Settings → Test to try it on your own WhatsApp before going Live.'],

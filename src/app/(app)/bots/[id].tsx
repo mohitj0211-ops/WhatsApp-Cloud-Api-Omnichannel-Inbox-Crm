@@ -497,7 +497,7 @@ export default function BotStudio() {
               onClose={() => setSelected(null)}
             />
           ) : (
-            <Text tone="muted">Tap a trigger or step on the canvas to edit it, or pick one from the Triggers or Actions column on the left.</Text>
+            <Text tone="muted">Tap a trigger or step on the canvas to edit it, or pick one from the “Starts when” or “Steps” column on the left.</Text>
           )
         ) : null}
         {tab === 'preview' ? (
@@ -670,7 +670,7 @@ export default function BotStudio() {
               onTrigger={addTrigger}
               onAction={addFromPalette}
               hint={pTab === 'triggers'
-                ? 'Triggers start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming soon.'
+                ? 'These start the bot. Add as many as you like; each can lead to its own first step. 🔒 = coming soon.'
                 : 'A step you add here follows the selected card, or the last step if nothing is selected. To put it somewhere else, tap a “+” dot on the canvas. 🔒 = coming soon.'}
             />
           </View>
@@ -702,7 +702,7 @@ export default function BotStudio() {
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
               <Text variant="h3">Start your bot</Text>
-              <Text tone="muted" center style={{ maxWidth: 340 }}>Choose when it starts from the Triggers list, then add what it says. Or begin with a first message.</Text>
+              <Text tone="muted" center style={{ maxWidth: 340 }}>Choose when it starts from the “Starts when” list, then add what it says. Or begin with a first message.</Text>
               <Pressable onPress={() => addAction(ACTION_GROUPS[0].items[0])} style={[styles.publish, { backgroundColor: colors.primary }]}>
                 <Plus size={15} color={colors.onPrimary} />
                 <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>Add the first message</Text>
