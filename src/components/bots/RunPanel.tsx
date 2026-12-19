@@ -429,13 +429,20 @@ function storyOf(step: RunStep): string {
   if (o.skipped) return 'The customer skipped this question.';
   if (o.collected && typeof o.collected === 'object') return `Collected ${Object.entries(o.collected as Record<string, string>).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v || '—'}`).join(', ')}.`;
   if (o.answer !== undefined) return `The customer answered ${q(o.answer)}${o.savedTo ? `, saved as ${String(o.savedTo).replace(/_/g, ' ')}` : ''}.`;
+  const results = Array.isArray(o.results) ? (o.results as Record<string, unknown>[]) : [];
+  if (step.status === 'waiting' && results.some((x) => x.action === 'calendly_link')) return 'Sent the Calendly link; waiting for them to book.';
   if (step.status === 'waiting') return step.type === 'delay' ? `Waiting until ${o.resumesAt ? new Date(String(o.resumesAt)).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'later'}.${resent}` : `Sent; waiting for the customer to answer.${resent}`;
   if (step.type === 'condition' && o.path) return o.path === 'Otherwise' ? 'No rule matched, so it went the “Otherwise” way.' : `${String(o.path)} matched.`;
   if (step.type === 'split' && o.path) return `Took path ${String(o.path)}.`;
   if (step.type === 'goto') return o.note ? String(o.note) : `Jumped to ${q(i.jumpTo ?? 'a step')}.`;
   if (step.type === 'foreach') return `Repeated for ${String(o.using ?? 0)} item${o.using === 1 ? '' : 's'}.${o.note ? ` ${String(o.note)}` : ''}`;
   if (step.type === 'delay') return o.note ? `${String(o.note)}.` : 'Waited, then carried on.';
-  if (step.type === 'action') { const n = Array.isArray(o.results) ? o.results.length : 0; return n ? `Did ${n} thing${n === 1 ? '' : 's'} (see below).${resent}` : 'Done.'; }
+  if (step.type === 'action') {
+    const n = results.length;
+    // "Send WhatsApp to another number": "Sent to +91 98765 43210 (template …)" or why it was skipped.
+    const said = results.filter((x) => x.action === 'wa_send' && typeof x.note === 'string').map((x) => String(x.note));
+    return n ? `Did ${n} thing${n === 1 ? '' : 's'} (see below).${said.length ? ` ${said.join(' ')}` : ''}${resent}` : 'Done.';
+  }
   if (step.type === 'message' || step.type === 'question') { const n = sentOf(step).length; return o.note ? `${String(o.note)}.` : `Sent ${n || 'the'} message${n === 1 ? '' : 's'}.${resent}`; }
   return '';
 }

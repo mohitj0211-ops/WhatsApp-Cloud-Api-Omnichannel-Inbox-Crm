@@ -3,7 +3,7 @@
  * are shown locked until the engine can run them.
  */
 import {
-  AlarmClock, AtSign, BellRing, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, Calculator, Mail, Ticket, Store, Gift, ListPlus, Search as SearchIcon, CornerDownRight, Repeat, FileSpreadsheet, FileText,
+  AlarmClock, AtSign, BellRing, CalendarCheck, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, Calculator, Mail, Ticket, Store, Gift, ListPlus, Search as SearchIcon, CornerDownRight, Repeat, FileSpreadsheet, FileText,
   GitBranch, GitFork, Hand, Hash, Headphones, Hourglass, Image as ImageIcon, Link2, List, ListChecks, LogOut, Megaphone, MessageCircle,
   MessageSquare, MessageSquarePlus, MessageSquareX, MousePointerClick, PhoneCall, PhoneIncoming, PhoneMissed, Save, Send, ShoppingBag,
   Sparkles, Sun, Tag, MapPin, Contact, Paperclip, MoreHorizontal, Type, Database, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Webhook, XCircle, Zap, type LucideIcon,
@@ -209,6 +209,8 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'ai_intent', label: 'AI: what do they want?', hint: 'Names their intent so you can route it', Icon: Brain, color: S, make: (f) => act(f, { kind: 'ai_intent', intents: [], saveTo: 'intent' }, 'AI intent') },
       { key: 'ai_language', label: 'AI: their language', hint: 'Detects Hindi, English, Marathi…', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_language', saveTo: 'language' }, 'AI language') },
       { key: 'ai_extract', label: 'AI: fill details', hint: 'Pulls name, city, budget out of what they wrote', Icon: Sparkles, color: S, make: (f) => act(f, { kind: 'ai_extract', fields: [] }, 'AI details') },
+      { key: 'wa_send', label: 'Send WhatsApp to another number', hint: 'Your manager, sales person, or a number the bot saved', Icon: Send, color: S, make: (f) => act(f, { kind: 'wa_send', toMode: 'number', to: '', template: null, maxPerHour: 20 }, 'Send WhatsApp to another number') },
+      { key: 'calendly_link', label: 'Send a Calendly booking link', hint: 'One-time link; Booked / Not booked paths', Icon: CalendarCheck, color: S, make: (f) => act(f, { kind: 'calendly_link', waitHours: 24, text: 'Please pick a time that suits you here: {{calendly_link}}', notBookedNext: null }, 'Calendly booking link') },
       { key: 'notify', label: 'Notify the team', hint: 'WhatsApp alert to team numbers', Icon: BellRing, color: S, make: (f) => act(f, { kind: 'notify', to: [], text: 'New lead: {{name}} (+{{number}})' }, 'Alert team') },
       { key: 'ai_agent', label: 'Hand over to an AI agent', hint: 'Your AI agent chats, then hands back to this bot', Icon: Bot, color: S, make: (f) => act(f, { kind: 'agent', agentId: '' }, 'AI agent') },
     ],

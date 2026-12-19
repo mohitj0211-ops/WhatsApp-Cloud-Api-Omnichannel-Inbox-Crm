@@ -123,7 +123,11 @@ export type ActionItem =
   | { id: string; kind: 'agent'; agentId: string; agentName?: string; task?: string; backWhen?: string }
   | { id: string; kind: 'email'; to: string; subject: string; body: string; html?: boolean; replyTo?: string }
   | { id: string; kind: 'ticket'; prefix?: string; pad?: number; start?: number; counter?: string; saveTo?: string }
-  | { id: string; kind: 'list_add'; list: string; values: Record<string, string>; cols?: string[] };
+  | { id: string; kind: 'list_add'; list: string; values: Record<string, string>; cols?: string[] }
+  /** Send a WhatsApp to ANOTHER number (manager, sales person…): an approved template filled from saved answers, or free text if they chatted in the last 24 hours. */
+  | { id: string; kind: 'wa_send'; toMode: 'number' | 'field' | 'team'; to?: string; field?: string; member?: string; memberName?: string; memberPhone?: string; template?: Extract<MessageItem, { kind: 'template' }> | null; useText?: boolean; text?: string; maxPerHour?: number }
+  /** Send a one-time Calendly booking link; `next` runs when they book, `notBookedNext` when they don't within waitHours. */
+  | { id: string; kind: 'calendly_link'; eventType?: string; eventName?: string; waitHours?: number; text?: string; notBookedNext?: string | null };
 
 type Base = { id: string; name?: string; note?: string; /** Counts as a goal (conversion) when a run reaches it. */ goal?: boolean; /** Own retry rule for this step when it fails: times (0–5), minutes to wait, also for errors that look permanent. */ failRetry?: { times?: number; wait?: number; all?: boolean } };
 export type Step =
@@ -458,6 +462,9 @@ export const listCarouselTemplates = (c: string) => call<{ templates: MetaCarous
 export const hookLast = (c: string, botId: string, secret: string) => call<{ last: { at: number; number: string; name: string; fields: Record<string, string> } | null }>(`${base(c)}/bots/${botId}/hook-last?secret=${encodeURIComponent(secret)}`);
 
 export type RazorpayState = { connected: boolean; keyId?: string; mode?: 'test' | 'live' };
+export type CalendlyState = { connected: boolean; name?: string; email?: string; eventTypes?: { uri: string; name: string; duration: number | null }[]; bookingUpdates?: boolean; note?: string; problem?: string };
+export const calendlyGet = (c: string) => call<CalendlyState>(`${base(c)}/calendly`);
+export const calendlySave = (c: string, body: { token?: string; disconnect?: boolean; refresh?: boolean }) => call<CalendlyState>(`${base(c)}/calendly`, body);
 export const razorpayGet = (c: string) => call<RazorpayState>(`${base(c)}/razorpay`);
 export const razorpaySave = (c: string, body: { keyId?: string; keySecret?: string; disconnect?: boolean }) => call<RazorpayState>(`${base(c)}/razorpay`, body);
 

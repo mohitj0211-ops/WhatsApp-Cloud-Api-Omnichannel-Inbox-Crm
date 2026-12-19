@@ -14,7 +14,7 @@ import { noteServiceResult } from '@/services/productFeedback';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type AgentMode = 'off' | 'test' | 'live';
-export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat' | 'pass_to_agent';
+export type ToolName = 'save_field' | 'tag' | 'handover' | 'send_template' | 'send_media' | 'payment_link' | 'add_to_sheet' | 'webhook' | 'start_bot' | 'back_to_bot' | 'end_chat' | 'pass_to_agent' | 'alert_team' | 'calendly_link';
 export type AgentSkills = {
   crm?: { on?: boolean; fields?: { key: string; label?: string; crm?: boolean }[] };
   tags?: { on?: boolean; allowed?: string[]; ids?: Record<string, string>; rules?: string };
@@ -28,6 +28,10 @@ export type AgentSkills = {
   endChat?: { on?: boolean };
   /** Pass the chat to another AI agent on this number. */
   passAgent?: { on?: boolean; agents?: { id: string; name: string; when?: string }[] };
+  /** "Alert my team on WhatsApp": an approved template to the team's number. */
+  alertTeam?: { on?: boolean; to?: string; memberName?: string; template?: { id?: string; kind?: 'template'; name: string; language: string; params: string[]; preview?: string } | null; when?: string };
+  /** "Book with Calendly": sends a one-time booking link for this event type. */
+  calendly?: { on?: boolean; eventType?: string; eventName?: string; when?: string; text?: string };
 };
 export type BizHours = { mon?: string; tue?: string; wed?: string; thu?: string; fri?: string; sat?: string; sun?: string; holidays?: string[] };
 export type Guardrails = {
@@ -235,6 +239,8 @@ export const TOOL_INFO: Record<ToolName, { title: string; body: string }> = {
   back_to_bot: { title: 'Hand back to the bot that sent the customer', body: 'Passes the chat back to the bot it came from when its job is done.' },
   end_chat: { title: 'Mark the chat done', body: 'Marks the conversation as done in the inbox when it’s clearly finished.' },
   pass_to_agent: { title: 'Pass to another AI agent', body: 'Hands the chat to another of your AI agents when the customer needs that one, for example from Sales to Support.' },
+  alert_team: { title: 'Alert my team on WhatsApp', body: 'Sends your team a WhatsApp (an approved template) with the customer’s details when there is a hot lead or something urgent.' },
+  calendly_link: { title: 'Book with Calendly', body: 'Sends the customer a one-time Calendly link to pick a time. It only says “booked” after Calendly confirms the booking.' },
 };
 
 // ---------- getting better over time, several agents, results ----------

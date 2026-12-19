@@ -74,8 +74,9 @@ export function outputsOf(s: Step): Out[] {
       return [...s.groups.map((g, i) => ({ key: `g:${g.id}`, label: describeGroup(g.conds, g.match) || `Rule ${i + 1}`, next: g.next })), { key: 'otherwise', label: 'Otherwise', next: s.otherwise, tone: 'muted' }];
     case 'action':
       return [
-        { key: 'next', label: s.items.some((a) => a.kind === 'agent') ? 'When the agent hands back' : 'Then', next: s.next, tone: 'main' },
-        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify', 'list_take', 'email'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
+        { key: 'next', label: s.items.some((a) => a.kind === 'agent') ? 'When the agent hands back' : s.items.some((a) => a.kind === 'calendly_link') ? 'Booked' : 'Then', next: s.next, tone: 'main' },
+        ...s.items.flatMap((a) => (a.kind === 'calendly_link' ? [{ key: `k:${a.id}`, label: `Not booked in ${fmtMinutes((a.waitHours ?? 24) * 60)}`, next: a.notBookedNext ?? null, tone: 'muted' as const }] : [])),
+        ...(s.items.some((a) => ['webhook', 'sheets', 'meta_event', 'ai_reply', 'notify', 'list_take', 'email', 'wa_send', 'calendly_link'].includes(a.kind)) ? [{ key: 'failed', label: 'If it failed', next: s.failed, tone: 'warn' as const }] : []),
         ...s.items.flatMap((a) => (a.kind === 'human' && a.timeoutMin ? [{ key: `h:${a.id}`, label: `Team didn't reply in ${fmtMinutes(a.timeoutMin)}`, next: a.timeoutNext ?? null, tone: 'warn' as const }] : [])),
       ];
     case 'delay':
@@ -109,6 +110,7 @@ export function setOut(s: Step, key: string, to: string | null): Step {
   else if (k === 'b' && c.type === 'split') c.branches = c.branches.map((b) => (b.id === id ? { ...b, next: to } : b));
   else if (k === 'target' && c.type === 'goto') c.target = to;
   else if (k === 'h' && c.type === 'action') c.items = c.items.map((a) => (a.id === id && a.kind === 'human' ? { ...a, timeoutNext: to } : a));
+  else if (k === 'k' && c.type === 'action') c.items = c.items.map((a) => (a.id === id && a.kind === 'calendly_link' ? { ...a, notBookedNext: to } : a));
   else (c as Record<string, unknown>)[k] = to;
   return c;
 }
@@ -345,6 +347,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (a.kind === 'math' && !a.key.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to change.` });
         if (a.kind === 'human' && a.timeoutMin && !a.timeoutNext) out.push({ step: s.id, level: 'warn', text: `“${nm}”: pick the step to run when the team doesn't reply in time.` });
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
+        if (a.kind === 'wa_send') for (const p of waSendProblems(a)) out.push({ step: s.id, level: 'error', text: `“${nm}”: ${p}` });
+        if (a.kind === 'calendly_link' && !a.eventType) out.push({ step: s.id, level: 'error', text: `“${nm}”: connect Calendly and pick the event they should book.` });
         if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
         if (a.kind === 'crm_field') missing(s.id, nm, a.key);
         if (a.kind === 'sheets' && a.mode === 'google' && !a.spreadsheetId) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the Google Sheet.` });
@@ -545,7 +549,7 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
   if (a.kind === 'ticket') { const k = a.saveTo || 'ticket'; st.vars[k] = `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 4, '0')}`; out.push({ id: uid('n'), from: 'note', text: `✎ ${k} = ${st.vars[k]}` }); }
   if (a.kind === 'agent') out.push({ id: uid('n'), from: 'note', text: `🤖 ${a.agentName || 'The AI agent'} takes the chat.${a.task ? ` Job: ${a.task}` : ''}${a.backWhen ? ` Hands back when: ${a.backWhen}.` : ''} Then the bot continues (not in preview)` });
   if (a.kind === 'start_bot') out.push({ id: uid('n'), from: 'note', text: `↪ ${a.botName || 'Another bot'} starts here (not in preview)` });
-  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout', 'sheets', 'meta_event', 'typing', 'email', 'list_take', 'list_find', 'list_add'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
+  if (['tag', 'crm_field', 'assign', 'close', 'notify', 'wa_send', 'calendly_link', 'optout', 'sheets', 'meta_event', 'typing', 'email', 'list_take', 'list_find', 'list_add'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
 }
 
 export function simAnswer(flow: Flow, st: SimState, text: string): { st: SimState; out: SimBubble[] } {
@@ -838,6 +842,8 @@ export function actionSummary(a: ActionItem): string {
     case 'math': return `${({ add: 'Add', subtract: 'Subtract', multiply: 'Multiply', divide: 'Divide', set: 'Set' } as Record<string, string>)[a.op]} ${plainVars(a.value)} ${a.op === 'set' ? 'as' : a.op === 'add' ? 'to' : a.op === 'subtract' ? 'from' : 'on'} ${plainField(a.key)}`;
     case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
     case 'optout': return 'Opt the contact out';
+    case 'wa_send': return `WhatsApp ${a.toMode === 'field' ? `the number in ${plainField(a.field || '') || 'a field'}` : a.toMode === 'team' ? a.memberName || 'a teammate' : a.to ? showWaNumber(a.to) : 'another number'}${a.useText ? '' : a.template?.name ? `: ${a.template.name.replace(/_/g, ' ')}` : ''}`;
+    case 'calendly_link': return `Send Calendly link${a.eventName ? `: ${a.eventName}` : ''}`;
     case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} ${a.sheetTitle || 'Google Sheet'}${a.sheet ? ` · ${a.sheet}` : ''}`;
     case 'format': return `Tidy up the text, save as ${plainField(a.saveTo)}`;
     case 'typing': return `Show “typing…” for ${a.seconds ?? 2}s`;
@@ -977,5 +983,27 @@ export function availableData(flow: Flow, stepId: string): DataItem[] {
     const name = s.name || STEP_META[s.type].label;
     for (const p of producedBy(s)) out.push({ ...p, group: 'step', source: name, stepId: id });
   }
+  return out;
+}
+
+
+// ---------- "Send WhatsApp to another number" ----------
+/** A WhatsApp number with country code ("98765 43210" → "919876543210"), or "". Same rules as the engine. */
+export function normWaNumber(raw: string): string {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10 && /^[6-9]/.test(d)) d = '91' + d;
+  if (d.startsWith('00')) d = d.slice(2);
+  return d.length >= 11 && d.length <= 15 ? d : '';
+}
+export const showWaNumber = (raw: string) => { const d = normWaNumber(raw) || String(raw || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? `+91 ${d.slice(2, 7)} ${d.slice(7)}` : d ? `+${d}` : ''; };
+/** What is still missing in a "Send WhatsApp to another number" action, in plain words. */
+export function waSendProblems(a: Extract<ActionItem, { kind: 'wa_send' }>): string[] {
+  const out: string[] = [];
+  if (a.toMode === 'field' && !a.field) out.push('pick the saved field that holds the number.');
+  if (a.toMode === 'number' && !normWaNumber(a.to ?? '')) out.push(a.to ? 'the number doesn’t look right. Write it with the country code, like +91 98765 43210.' : 'add the WhatsApp number to send to.');
+  if (a.toMode === 'team' && !normWaNumber(a.memberPhone ?? '')) out.push('add your teammate’s WhatsApp number.');
+  if (!a.useText && !a.template?.name) out.push('pick an approved template (needed because this person may not have messaged you in the last 24 hours).');
+  if (a.useText && !String(a.text ?? '').trim()) out.push('write the message.');
   return out;
 }

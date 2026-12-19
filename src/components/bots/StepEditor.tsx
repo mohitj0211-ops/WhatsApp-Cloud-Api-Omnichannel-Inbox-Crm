@@ -1,6 +1,7 @@
 /** Side panel: every setting of the selected step. Quick edits also work right on the card. */
 import { ConnectNotice } from './ConnectDrawer';
 import { PabblyAction } from './PabblySimple';
+import { CalendlyStepEditor, WaSendEditor } from './ActionsExtra';
 import { ArrowDown, ArrowUp, Braces, ChevronDown, ChevronRight, Copy, Flag, Plus, Trash2, X } from 'lucide-react-native';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -520,7 +521,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 // ---------- action ----------
 const ACTIONS: [ActionItem['kind'], string][] = [
   ['set_field', 'Remember for this chat'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to contact'],
-  ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['board', 'Move on the board'], ['notify', 'Alert the team'], ['optout', 'Opt the contact out'],
+  ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['board', 'Move on the board'], ['notify', 'Alert the team'], ['wa_send', 'Send WhatsApp to another number'], ['calendly_link', 'Send a Calendly booking link'], ['optout', 'Opt the contact out'],
   ['human', 'Talk to a human'], ['webhook', 'Send to another app'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
   ['ai_intent', 'AI: what do they want?'], ['ai_language', 'AI: their language'], ['ai_extract', 'AI: fill details from message'], ['stay', 'Stay in this bot'],
@@ -531,7 +532,8 @@ const ACTIONS: [ActionItem['kind'], string][] = [
 /** The "add an action" buttons, grouped by what they are about. */
 const ACTION_SETS: [string, ActionItem['kind'][]][] = [
   ['Contact and CRM', ['tag', 'crm_field', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
-  ['Team and other apps', ['notify', 'email', 'sheets', 'webhook', 'meta_event']],
+  ['Team and other apps', ['wa_send', 'notify', 'email', 'sheets', 'webhook', 'meta_event']],
+  ['Bookings', ['calendly_link']],
   ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'ticket', 'start_bot']],
   ['Your lists', ['list_take', 'list_find', 'list_add']],
   ['AI', ['agent', 'ai_reply', 'ai_intent', 'ai_language', 'ai_extract']],
@@ -549,6 +551,8 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'close': return { id, kind: k };
     case 'board': return { id, kind: k, field: '', column: '' };
     case 'notify': return { id, kind: k, to: [], text: 'New lead: {{name}} (+{{number}})' };
+    case 'wa_send': return { id, kind: k, toMode: 'number', to: '', template: null, maxPerHour: 20 };
+    case 'calendly_link': return { id, kind: k, waitHours: 24, text: 'Please pick a time that suits you here: {{calendly_link}}', notBookedNext: null };
     case 'optout': return { id, kind: k };
     case 'sheets': return { id, kind: k, url: '', op: 'append', columns: [{ col: 'Name', value: '{{name}}' }, { col: 'Phone', value: '{{number}}' }, { col: 'Time', value: '{{now}}' }] };
     case 'format': return { id, kind: k, input: '', op: 'title', saveTo: '' };
@@ -639,6 +643,8 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
               <Hint>{a.kind === 'rzp_refund' ? 'A refund moves real money back. Keep this behind a condition or an agent approval.' : 'Saves {{pay_status}}, {{pay_amount}}, {{pay_method}} and {{pay_email}}.'}</Hint>
             </>
           ) : null}
+          {a.kind === 'wa_send' ? <WaSendEditor a={a} fields={fields} own={own} onChange={(x) => set(a.id, x)} /> : null}
+          {a.kind === 'calendly_link' ? <CalendlyStepEditor a={a} flow={flow} stepId={step.id} fields={fields} onChange={(x) => set(a.id, x)} /> : null}
           <CrmActionEditor a={a} fields={fields} onChange={(x) => set(a.id, x)} />
           <DataActionEditor a={a} fields={fields} own={own} onChange={(x) => set(a.id, x)} />
           <FlowActionEditor a={a} flow={flow} botId={botId} stepId={step.id} fields={fields} own={own} onChange={(x) => set(a.id, x)} />
@@ -839,7 +845,7 @@ function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'D
   );
 }
 
-function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'template' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
+export function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'template' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
   const { colors } = useTheme();
   const { channelId } = useWhatsAppConfig();
   const tq = useTemplates(channelId, 'approved');

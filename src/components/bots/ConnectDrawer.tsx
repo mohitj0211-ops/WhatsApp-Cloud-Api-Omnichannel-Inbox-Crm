@@ -4,12 +4,13 @@
  * "Connect" notice inside any trigger or step that needs an app.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronLeft, FileSpreadsheet, Megaphone, Plug, Search, Sparkles } from 'lucide-react-native';
+import { CalendarCheck, Check, ChevronLeft, FileSpreadsheet, Megaphone, Plug, Search, Sparkles } from 'lucide-react-native';
 import { useState, type ComponentType } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Sheet, Text } from '@/components/ui';
-import { aiGet, googleStatus, metaStatus, razorpayGet } from '@/services/bots';
+import { aiGet, calendlyGet, googleStatus, metaStatus, razorpayGet } from '@/services/bots';
+import { CalendlyPanel, calendlyKey } from './ActionsExtra';
 import { RazorpayPanel, razorpayKey } from './RazorpayPanel';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -17,7 +18,7 @@ import { AiSettingsCard } from './AiSettingsCard';
 import { BrandLogo } from './BrandLogo';
 import { GooglePanel, MetaPanel, metaKeys } from './ConnectPanels';
 
-export type AppKey = 'meta' | 'google' | 'ai' | 'razorpay';
+export type AppKey = 'meta' | 'google' | 'ai' | 'razorpay' | 'calendly';
 type AppDef = { key: AppKey; brand?: string; name: string; sub: string; color: string; Icon: ComponentType<{ size?: number; color?: string }>; events: { label: string; where: string }[] };
 
 export const CONNECT_APPS: AppDef[] = [
@@ -33,6 +34,10 @@ export const CONNECT_APPS: AppDef[] = [
     { label: 'Create a payment link, order or refund', where: 'Razorpay actions (add the action to any step)' },
     { label: 'Payment received or failed', where: 'Razorpay triggers (these use the webhook link, not the keys)' },
   ] },
+  { key: 'calendly', name: 'Calendly', sub: 'Booking links that know when they book', color: '#006BFF', Icon: CalendarCheck, events: [
+    { label: 'Send a one-time booking link', where: 'Action “Send a Calendly booking link” (Booked / Not booked paths)' },
+    { label: 'Book with Calendly', where: 'AI agent skill (Skills tab)' },
+  ] },
   { key: 'ai', name: 'AI assistant', sub: 'Your own AI key: replies, intent, details, bots from a description', color: '#7C3AED', Icon: Sparkles, events: [
     { label: 'Answer from your business knowledge', where: 'Action “AI reply”' },
   ] },
@@ -46,10 +51,12 @@ export function useConnections() {
   const m = useQuery({ queryKey: metaKeys.status(channelId), queryFn: () => metaStatus(channelId!), enabled: on });
   const rz = useQuery({ queryKey: razorpayKey(channelId), queryFn: () => razorpayGet(channelId!), enabled: on });
   const a = useQuery({ queryKey: ['bots', 'ai', channelId], queryFn: () => aiGet(channelId!), enabled: on });
+  const cl = useQuery({ queryKey: calendlyKey(channelId), queryFn: () => calendlyGet(channelId!), enabled: on, staleTime: 30000 });
   const state: Record<AppKey, { connected: boolean; detail: string }> = {
     google: { connected: !!g.data?.connected, detail: g.data?.connected ? g.data.email || 'Google account' : 'Not connected' },
     meta: { connected: !!m.data?.connected, detail: m.data?.connected ? m.data.accountName || 'Ad account' : 'Not connected' },
     razorpay: { connected: !!rz.data?.connected, detail: rz.data?.connected ? `${rz.data.mode === 'live' ? 'Live' : 'Test'} keys saved` : 'Not connected' },
+    calendly: { connected: !!cl.data?.connected, detail: cl.data?.connected ? cl.data.name || 'Calendly account' : 'Not connected' },
     ai: { connected: !!(a.data?.provider && a.data.hasKey), detail: a.data?.provider && a.data.hasKey ? 'AI replies: On' : 'Not connected' },
   };
   return { state, count: Object.values(state).filter((x) => x.connected).length };
@@ -83,7 +90,7 @@ export function ConnectDrawer({ open, onClose, initial }: { open: boolean; onClo
             <View style={[styles.dot, { backgroundColor: state[app.key].connected ? colors.success : colors.textFaint }]} />
             <Text variant="caption" weight="700">{state[app.key].connected ? `Connected · ${state[app.key].detail}` : 'Not connected yet'}</Text>
           </View>
-          {app.key === 'google' ? <GooglePanel /> : app.key === 'meta' ? <MetaPanel /> : app.key === 'razorpay' ? <RazorpayPanel /> : <AiPanel />}
+          {app.key === 'google' ? <GooglePanel /> : app.key === 'meta' ? <MetaPanel /> : app.key === 'razorpay' ? <RazorpayPanel /> : app.key === 'calendly' ? <CalendlyPanel /> : <AiPanel />}
         </View>
       ) : (
         <View style={{ gap: 12 }}>
