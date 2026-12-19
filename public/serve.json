@@ -2,28 +2,40 @@
   "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/lead/:id",
-      "destination": "/lead/[id].html"
+      "source": "/lead/new",
+      "destination": "/lead/new.html"
     },
     {
-      "source": "/chat/:id",
-      "destination": "/chat/[id].html"
+      "source": "/campaigns/new",
+      "destination": "/campaigns/new.html"
     },
     {
-      "source": "/board/:slug",
-      "destination": "/board/[slug].html"
+      "source": "/agents/new",
+      "destination": "/agents/new.html"
     },
     {
-      "source": "/campaigns/:id",
-      "destination": "/campaigns/[id].html"
+      "source": "/bots/carousel-template",
+      "destination": "/bots/carousel-template.html"
     },
     {
-      "source": "/channels/:id",
-      "destination": "/channels/[id].html"
+      "source": "/bots/email",
+      "destination": "/bots/email.html"
     },
     {
-      "source": "/whatsapp/channel/:id",
-      "destination": "/whatsapp/channel/[id].html"
+      "source": "/bots/lists",
+      "destination": "/bots/lists.html"
+    },
+    {
+      "source": "/bots/meta",
+      "destination": "/bots/meta.html"
+    },
+    {
+      "source": "/bots/runs",
+      "destination": "/bots/runs.html"
+    },
+    {
+      "source": "/bots/usage",
+      "destination": "/bots/usage.html"
     },
     {
       "source": "/settings",
@@ -50,8 +62,52 @@
       "destination": "/campaigns/index.html"
     },
     {
+      "source": "/lead/:id([^./]+)",
+      "destination": "/lead/[id].html"
+    },
+    {
+      "source": "/chat/:id",
+      "destination": "/chat/[id].html"
+    },
+    {
+      "source": "/board/:slug",
+      "destination": "/board/[slug].html"
+    },
+    {
+      "source": "/campaigns/:id([^./]+)",
+      "destination": "/campaigns/[id].html"
+    },
+    {
+      "source": "/channels/:id",
+      "destination": "/channels/[id].html"
+    },
+    {
+      "source": "/whatsapp/channel/:id",
+      "destination": "/whatsapp/channel/[id].html"
+    },
+    {
       "source": "/campaigns/old/:cid",
       "destination": "/campaigns/old/[cid].html"
+    },
+    {
+      "source": "/agents/:id([^./]+)",
+      "destination": "/agents/[id].html"
+    },
+    {
+      "source": "/bots/:id([^./]+)",
+      "destination": "/bots/[id].html"
+    },
+    {
+      "source": "/broadcast/:id",
+      "destination": "/broadcast/[id].html"
+    },
+    {
+      "source": "/verify/:token",
+      "destination": "/verify/[token].html"
+    },
+    {
+      "source": "/reset-password/:token",
+      "destination": "/reset-password/[token].html"
     }
   ],
   "directoryListing": false,
