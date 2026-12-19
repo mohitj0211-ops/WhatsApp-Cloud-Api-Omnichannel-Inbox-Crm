@@ -294,6 +294,10 @@ const ERRORS: Record<string, string> = {
   window_closed: 'More than 24 hours have passed since this customer last wrote, so WhatsApp only allows a template now. It can be re-run after they message again.',
   step_gone: 'That step is no longer in the published bot.',
   edit_conflict: 'Someone else changed this bot after you opened it. Reload to see their changes.',
+  selftest_gone: "This bot doesn't exist any more.",
+  selftest_empty: 'Add a few steps to your bot first, then test it.',
+  selftest_no_start: 'Your bot has no first step yet. Connect a start (like a keyword) to a step, then test it.',
+  selftest_limit: "You've tested this bot many times today. Please try again tomorrow.",
 };
 
 const call = async <T>(path: string, body?: unknown): Promise<T> => {
