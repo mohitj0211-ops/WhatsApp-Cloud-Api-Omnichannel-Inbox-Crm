@@ -56,7 +56,7 @@ export default function BotUsageScreen() {
                 <Text variant="caption" weight="700" tone="muted">Conversations per day</Text>
                 <View style={styles.bars}>
                   {daily.map(([day, v]) => (
-                    <View key={day} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }} {...({ title: `${day}: ${v}` } as object)}>
+                    <View key={day} style={{ flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' }} {...({ title: `${day}: ${v}` } as object)}>
                       <View style={{ width: '70%', minHeight: 2, height: `${(v / peak) * 100}%`, borderRadius: 3, backgroundColor: colors.primary }} />
                     </View>
                   ))}

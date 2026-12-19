@@ -97,7 +97,7 @@ export default function ResultsScreen() {
               <Text variant="caption" weight="700" tone="muted">Per day</Text>
               <View style={styles.bars}>
                 {r.daily.map((d) => (
-                  <View key={d.day} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }} {...({ title: `${day(d.day)}: ${d[show]}` } as object)}>
+                  <View key={d.day} style={{ flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' }} {...({ title: `${day(d.day)}: ${d[show]}` } as object)}>
                     <View style={{ width: '70%', minHeight: 2, height: `${(d[show] / peak) * 100}%`, borderRadius: 3, backgroundColor: d[show] ? colors.primary : colors.border }} />
                   </View>
                 ))}
