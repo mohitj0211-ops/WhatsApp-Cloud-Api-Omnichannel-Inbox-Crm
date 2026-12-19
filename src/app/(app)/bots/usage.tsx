@@ -97,3 +97,6 @@ const styles = StyleSheet.create({
   name: { flex: 1, minWidth: 200 },
   num: { width: 86, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

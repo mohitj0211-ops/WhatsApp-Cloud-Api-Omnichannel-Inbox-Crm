@@ -455,3 +455,6 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   starter: { flexGrow: 1, flexBasis: 250, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 4 },
 });
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

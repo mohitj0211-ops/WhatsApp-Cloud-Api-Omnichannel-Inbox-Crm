@@ -168,3 +168,6 @@ const styles = StyleSheet.create({
   upload: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 10, paddingVertical: 12 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
 });
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

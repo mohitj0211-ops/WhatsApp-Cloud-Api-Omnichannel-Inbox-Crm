@@ -263,3 +263,6 @@ const st = StyleSheet.create({
   sheet: { borderRadius: 16, padding: 16, gap: 10, maxWidth: 420, width: '100%', alignSelf: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10 },
 });
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

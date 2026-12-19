@@ -1,4 +1,5 @@
-import { installGlobalErrorReporting, reportCrash, reportPage, setReportContext } from '@/services/errorReport';
+import { installGlobalErrorReporting, setReportContext } from '@/services/errorReport';
+import { installStaleBundleReload } from '@/services/staleBundle';
 import '@/polyfills';
 
 import { Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold, Figtree_900Black, useFonts } from '@expo-google-fonts/figtree';
@@ -9,7 +10,7 @@ import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Text as RNText, View, type AppStateStatus } from 'react-native';
+import { AppState, Platform, View, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
@@ -29,7 +30,6 @@ import { reconnectInboxes, resumeInboxes, syncInboxConnections } from '@/service
 import { configureNotifications, registerPushDevice } from '@/services/notifications';
 import { activeAccountId, onActiveAccountChange, useAccountsStore } from '@/stores/accounts';
 import { restoreQueries, startQueryCache } from '@/services/queryCache';
-import { reportScreenCrash } from '@/services/productFeedback';
 import { useContactPanel } from '@/stores/contactPanel';
 import { useAuthStore } from '@/stores/auth';
 import { useAccountCountry, useSettingsStore } from '@/stores/settings';
@@ -153,52 +153,12 @@ const openFromNotification = (r: Notifications.NotificationResponse) => {
   })();
 };
 
-/** Any render error below the root shows here instead of a blank or closed app (and is reported). */
-export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
-  const [details, setDetails] = useState(false);
-  // After a new version goes live, a page opened earlier can ask for a file the update replaced.
-  // Reload once to pick up the new version instead of showing an error.
-  const stale =
-    Platform.OS === 'web' &&
-    /AsyncRequireError|Loading module .* failed|ChunkLoadError|Loading chunk/i.test(`${error?.name} ${error?.message}`);
-  useEffect(() => {
-    if (stale) {
-      try {
-        const key = 'wa-stale-reload';
-        const last = Number(window.sessionStorage.getItem(key) || 0);
-        if (Date.now() - last > 30000) {
-          window.sessionStorage.setItem(key, String(Date.now()));
-          window.location.reload();
-          return;
-        }
-      } catch {}
-    }
-    reportCrash(error, 'screen');
-    // Bots and AI agents screens also go to Product feedback (channel only, no personal details).
-    reportScreenCrash(error, reportPage());
-  }, [error, stale]);
-  return (
-    <View style={{ flex: 1, padding: 24, paddingTop: 80, gap: 12, backgroundColor: '#FFFFFF' }}>
-      <RNText style={{ fontSize: 20, fontWeight: '700', color: '#0E0E11' }}>Something went wrong on this screen</RNText>
-      <RNText style={{ fontSize: 15, color: '#3F3F46', lineHeight: 21 }}>
-        We have been told about it automatically. Tap Try again; if it happens again, go back and open the screen once more.
-      </RNText>
-      <RNText onPress={() => void retry()} style={{ fontSize: 16, fontWeight: '600', color: '#4F46E5', marginTop: 12 }}>
-        Try again
-      </RNText>
-      <RNText onPress={() => setDetails((d) => !d)} style={{ fontSize: 13, color: '#71717A', marginTop: 8 }}>
-        {details ? 'Hide details' : 'Show details'}
-      </RNText>
-      {details ? (
-        <RNText selectable style={{ fontSize: 12, color: '#71717A' }}>
-          {`${error.name}: ${error.message}\n\n${(error.stack ?? '').split('\n').slice(0, 10).join('\n')}`}
-        </RNText>
-      ) : null}
-    </View>
-  );
-}
+/** Any render error below the root shows a friendly "Something went wrong / Try again" screen (and is reported). */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';
 
 installGlobalErrorReporting();
+// After a new version goes live, an old page reloads once instead of breaking on a missing code file.
+installStaleBundleReload();
 
 export default function RootLayout() {
   return (

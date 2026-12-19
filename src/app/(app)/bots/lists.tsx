@@ -193,3 +193,6 @@ const styles = StyleSheet.create({
   td: { width: 160, paddingHorizontal: 6, paddingVertical: 6 },
   cell: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 6, marginHorizontal: 3, marginVertical: 3, width: 154 },
 });
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

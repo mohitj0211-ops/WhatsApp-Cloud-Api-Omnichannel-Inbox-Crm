@@ -754,3 +754,6 @@ const styles = StyleSheet.create({
   unlock: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 6 },
   statsBar: { position: 'absolute', top: 12, left: 14, flexDirection: 'row', gap: 14, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
 });
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';

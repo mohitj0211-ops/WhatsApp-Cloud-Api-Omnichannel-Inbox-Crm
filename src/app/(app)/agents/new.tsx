@@ -120,3 +120,6 @@ export default function NewAgentScreen() {
     </Screen>
   );
 }
+
+/** Any error on this screen shows "Something went wrong / Try again" here, and the rest of the app keeps working. */
+export { ScreenErrorBoundary as ErrorBoundary } from '@/components/ScreenErrorBoundary';
