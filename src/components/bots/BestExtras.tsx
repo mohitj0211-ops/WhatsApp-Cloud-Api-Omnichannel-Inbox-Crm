@@ -224,7 +224,7 @@ export function SharedHours() {
       <Pressable onPress={save} disabled={busy} accessibilityRole="button" style={[s.save, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
         <Text variant="caption" weight="700" style={{ color: '#fff' }}>{busy ? 'Saving…' : 'Save business hours'}</Text>
       </Pressable>
-      <Note>Set once for this WhatsApp number. Every “Are we open?” and “Wait until we are open” step set to “My business hours” uses them, in all your bots. For a lunch break write two shifts: 10:00-14:00, 15:00-19:00.</Note>
+      <Note>Set once for this WhatsApp number. Every “Are we open?” and “Wait until we are open” step set to “My business hours” uses them, in all your bots, and your AI agents use them to answer “are you open?”. For a lunch break write two shifts: 10:00-14:00, 15:00-19:00.</Note>
     </View>
   );
 }
