@@ -10,6 +10,7 @@ import { env } from '@/config/env';
 import { connectorError } from '@/lib/friendlyError';
 import { activeClientId } from '@/services/crm/client';
 import { originHeaders } from '@/services/sso/client';
+import { noteServiceResult } from '@/services/productFeedback';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type AgentMode = 'off' | 'test' | 'live';
@@ -104,8 +105,13 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((e: unknown) => {
+    noteServiceResult(path, { error: e });
+    throw e;
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+  let json = true;
+  const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string; code?: string };
+  noteServiceResult(path, { status: res.status, json });
   if (!res.ok) throw new AgentError(data.code === 'no_ai' && data.error ? data.error : connectorError(res.status, data.error, ERRORS, 'bots'), data.code);
   return data as T;
 };

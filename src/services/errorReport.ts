@@ -27,6 +27,8 @@ let context: { user?: string; page?: string } = {};
 export const setReportContext = (c: Partial<typeof context>) => {
   context = { ...context, ...c };
 };
+/** The screen that is open (for reports that need only the page). */
+export const reportPage = () => context.page ?? '';
 
 const source = Platform.OS === 'web' ? 'web' : Platform.OS === 'ios' ? 'ios' : 'android';
 const version = Platform.OS === 'web' ? 'web' : `${Application.nativeApplicationVersion ?? '?'} (${Application.nativeBuildVersion ?? '?'})`;

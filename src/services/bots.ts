@@ -9,6 +9,7 @@ import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 import { originHeaders } from '@/services/sso/client';
+import { noteServiceResult } from '@/services/productFeedback';
 
 export type StepType = 'message' | 'question' | 'condition' | 'action' | 'delay' | 'split' | 'goto' | 'foreach';
 
@@ -289,8 +290,13 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((e: unknown) => {
+    noteServiceResult(path, { error: e });
+    throw e;
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  let json = true;
+  const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string };
+  noteServiceResult(path, { status: res.status, json });
   if (!res.ok) throw new Error(connectorError(res.status, data.error, ERRORS, 'bots'));
   return data as T;
 };

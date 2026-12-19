@@ -4,7 +4,7 @@
 import { GetStarted } from '@/components/GetStarted';
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, Lightbulb, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -226,6 +226,15 @@ export default function MoreScreen() {
                 title="Errors"
                 subtitle={errorsOpen ? `${errorsOpen} open · website, app and server` : 'All clear · website, app and server'}
                 onPress={() => router.push('/(app)/errors' as Href)}
+              />
+            ) : null}
+            {errorLog.data ? (
+              <GroupRow
+                icon={<Lightbulb size={18} color={colors.primary} />}
+                tint={colors.primary}
+                title="Product feedback"
+                subtitle="What users asked bots and AI agents for that we can't do yet"
+                onPress={() => router.push('/(app)/admin/feedback' as Href)}
               />
             ) : null}
             <GroupRow

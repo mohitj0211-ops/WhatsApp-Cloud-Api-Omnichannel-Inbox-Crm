@@ -9,7 +9,7 @@
  */
 import { LowWalletBanner } from '@/components/channels/LowWalletBanner';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { AlertTriangle, Bot, Boxes, Columns3, Ellipsis, Layers, LayoutTemplate, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Bot, Boxes, Columns3, Ellipsis, Layers, LayoutTemplate, Lightbulb, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -223,6 +223,11 @@ export default function AppLayoutWeb() {
             {errorLog.data ? (
               <RailButton label="Errors" hint={errorsOpen ? `${errorsOpen} open` : 'All clear'} active={pathname === '/errors'} badge={errorsOpen} onPress={() => router.navigate('/(app)/errors' as Href)}>
                 <AlertTriangle size={20} color={errorsOpen ? '#FCA5A5' : 'rgba(255,255,255,0.72)'} />
+              </RailButton>
+            ) : null}
+            {errorLog.data ? (
+              <RailButton label="Product feedback" hint="What users asked for that we can't do yet" active={pathname === '/admin/feedback'} onPress={() => router.navigate('/(app)/admin/feedback' as Href)}>
+                <Lightbulb size={20} color="rgba(255,255,255,0.72)" />
               </RailButton>
             ) : null}
             {railItem(settings)}

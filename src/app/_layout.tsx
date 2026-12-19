@@ -1,4 +1,4 @@
-import { installGlobalErrorReporting, reportCrash, setReportContext } from '@/services/errorReport';
+import { installGlobalErrorReporting, reportCrash, reportPage, setReportContext } from '@/services/errorReport';
 import '@/polyfills';
 
 import { Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold, Figtree_900Black, useFonts } from '@expo-google-fonts/figtree';
@@ -29,6 +29,7 @@ import { reconnectInboxes, resumeInboxes, syncInboxConnections } from '@/service
 import { configureNotifications, registerPushDevice } from '@/services/notifications';
 import { activeAccountId, onActiveAccountChange, useAccountsStore } from '@/stores/accounts';
 import { restoreQueries, startQueryCache } from '@/services/queryCache';
+import { reportScreenCrash } from '@/services/productFeedback';
 import { useContactPanel } from '@/stores/contactPanel';
 import { useAuthStore } from '@/stores/auth';
 import { useAccountCountry, useSettingsStore } from '@/stores/settings';
@@ -173,6 +174,8 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
       } catch {}
     }
     reportCrash(error, 'screen');
+    // Bots and AI agents screens also go to Product feedback (channel only, no personal details).
+    reportScreenCrash(error, reportPage());
   }, [error, stale]);
   return (
     <View style={{ flex: 1, padding: 24, paddingTop: 80, gap: 12, backgroundColor: '#FFFFFF' }}>
