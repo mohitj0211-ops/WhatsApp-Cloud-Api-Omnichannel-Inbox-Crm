@@ -41,7 +41,7 @@ describe('publish checks for the new options', () => {
       a: { id: 'a', type: 'message', name: 'Hello', items: [{ id: 'i', kind: 'text', text: 'Hi', langs: { hi: { text: '' } } }], next: 'b' },
       b: { id: 'b', type: 'action', name: 'Assign', items: [{ id: 'x', kind: 'assign', member: '', rotate: true, members: [{ member: 'u', memberEmail: 'a@x' }] }], next: null },
     } } as never;
-    const issues = checkFlow(flow).map((x: { text: string }) => x.text).join(' | ');
+    const issues = checkFlow(flow, { keywords: [], fallback: false } as never).map((x: { text: string }) => x.text).join(' | ');
     expect(issues).toMatch(/two or more teammates/);
     expect(issues).toMatch(/Hindi message/);
   });
