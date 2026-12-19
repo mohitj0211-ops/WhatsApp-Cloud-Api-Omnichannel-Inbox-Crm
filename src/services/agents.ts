@@ -105,7 +105,7 @@ export type AiProblem = { reason: string; at: number; text: string };
 /** AI replies this agent gave (India time). */
 export type AgentUsage = { today: number; month: number };
 /** The number's monthly AI replies, shared by all agents and bot AI steps. limit 0 = no limit. */
-export type AiBudget = { limit: number; used: number; month: string; left: number | null; pct: number; warn: boolean; out: boolean };
+export type AiBudget = { limit: number; used: number; month: string; left: number | null; pct: number; warn: boolean; out: boolean; custom?: boolean; covers?: 'agents' | 'all'; agents?: number; bots?: number };
 /** Where a problem is fixed: a tab of the agent page, the exam, or Connections. */
 export type FixTab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'live' | 'exam' | 'connections';
 export type TodoItem = { id: string; text: string; tab: FixTab; done: boolean };

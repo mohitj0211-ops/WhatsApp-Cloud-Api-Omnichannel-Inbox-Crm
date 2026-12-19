@@ -251,7 +251,7 @@ export function BudgetMeter({ channelId, budget, editable }: { channelId: string
   return (
     <Card style={{ gap: 8, ...(budget.warn ? { borderWidth: 1, borderColor: tone } : {}) }}>
       <Text variant="bodyStrong">
-        {budget.limit ? `${fmt(budget.used)} of ${fmt(budget.limit)} AI replies used this month` : `${fmt(budget.used)} AI replies used this month (no limit)`}
+        {budget.limit ? `${fmt(budget.used)} of ${fmt(budget.limit)} AI replies used this month` : 'Monthly AI replies: No limit (set one to control costs)'}
       </Text>
       {budget.limit ? (
         <View style={[st.track, { backgroundColor: colors.surfaceAlt }]}>
@@ -263,7 +263,11 @@ export function BudgetMeter({ channelId, budget, editable }: { channelId: string
           ? 'The limit is reached: your agents and bot AI steps now pass chats to your team instead of using AI. Raise the limit to switch AI back on.'
           : budget.warn
             ? 'Almost at your limit. When it’s reached, chats go to your team instead of the AI.'
-            : 'Shared by all AI agents and bot AI steps on this number. It starts again on the 1st of each month.'}
+            : budget.custom
+              ? 'Shared by all AI agents and bot AI steps on this number. It starts again on the 1st of each month.'
+              : budget.limit
+                ? 'Counts your AI agents’ replies. Bot AI steps aren’t limited until you set your own limit. It starts again on the 1st of each month.'
+                : `${fmt(budget.used)} AI agent ${budget.used === 1 ? 'reply' : 'replies'} so far this month. Set a limit to cap what AI agents and bot AI steps can use.`}
       </Text>
       {editable ? (
         edit ? (
@@ -273,10 +277,10 @@ export function BudgetMeter({ channelId, budget, editable }: { channelId: string
             <Button size="sm" variant="ghost" title="Cancel" onPress={() => setEdit(false)} />
           </Row>
         ) : (
-          <Button size="sm" variant="secondary" title="Change the monthly limit" style={{ alignSelf: 'flex-start' }} onPress={() => { setVal(String(budget.limit)); setEdit(true); }} />
+          <Button size="sm" variant="secondary" title={budget.limit ? 'Change the monthly limit' : 'Set a monthly limit'} style={{ alignSelf: 'flex-start' }} onPress={() => { setVal(String(budget.limit || 3000)); setEdit(true); }} />
         )
       ) : null}
-      {editable && edit ? <Text variant="micro" tone="muted">AI replies per month for this number. 0 means no limit.</Text> : null}
+      {editable && edit ? <Text variant="micro" tone="muted">AI replies per month for this number, for AI agents and bot AI steps together. 0 means no limit.</Text> : null}
     </Card>
   );
 }
