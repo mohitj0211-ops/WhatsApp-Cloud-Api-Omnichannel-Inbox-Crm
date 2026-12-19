@@ -328,7 +328,7 @@ export default function BotStudio() {
   const publish = () => {
     if (bot?.locked) { toast('This bot is locked. Tap Unlock at the top to publish changes.'); return; }
     const found = checkFlow(flow, triggers, crmFieldSlugs);
-    if (found.length) { setIssues(found); toast(found.some((i) => i.level === 'error') ? 'Fix the problems listed first, then tap Publish again.' : 'Check the notes listed, then publish.'); }
+    if (found.length) setIssues(found); // the list says what to fix; no second message on top of it
     // Tested this exact draft and every customer got an answer: publish straight away. Otherwise recommend the test (never required).
     else if (selfTest.current(flow) && selfTest.result && !selfTest.result.stuck) void doPublish();
     else setTestOpen('publish');

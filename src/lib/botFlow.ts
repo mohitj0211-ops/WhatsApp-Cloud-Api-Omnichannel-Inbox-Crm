@@ -297,7 +297,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
   const reach = reachable(flow);
   let wait = 0;
   for (const s of Object.values(flow.steps)) {
-    const nm = s.name || STEP_META[s.type].label;
+    const nm = stepDisplayName(s);
     if (!reach.has(s.id) && s.id !== flow.errorStep) out.push({ step: s.id, level: 'warn', text: `“${nm}” is not connected to the flow.` });
     if (s.type === 'message') {
       if (!s.items.length) out.push({ step: s.id, level: 'error', text: `“${nm}” has nothing to send.` });
@@ -866,7 +866,7 @@ export function actionSummary(a: ActionItem): string {
     case 'math': return `${({ add: 'Add', subtract: 'Subtract', multiply: 'Multiply', divide: 'Divide', set: 'Set' } as Record<string, string>)[a.op]} ${plainVars(a.value)} ${a.op === 'set' ? 'as' : a.op === 'add' ? 'to' : a.op === 'subtract' ? 'from' : 'on'} ${plainField(a.key)}`;
     case 'notify': return `Alert ${a.to.length || 'no'} team number${a.to.length === 1 ? '' : 's'}`;
     case 'optout': return 'Opt the contact out';
-    case 'wa_send': return `WhatsApp ${a.toMode === 'field' ? `the number in ${plainField(a.field || '') || 'a field'}` : a.toMode === 'team' ? a.memberName || 'a teammate' : a.to ? showWaNumber(a.to) : 'another number'}${a.useText ? '' : a.template?.name ? `: ${a.template.name.replace(/_/g, ' ')}` : ''}`;
+    case 'wa_send': return `Send WhatsApp to ${a.toMode === 'field' ? `the number in ${plainField(a.field || '') || 'a field'}` : a.toMode === 'team' ? a.memberName || 'a teammate' : a.to ? showWaNumber(a.to) : 'another number'}${a.useText ? '' : a.template?.name ? `: ${a.template.name.replace(/_/g, ' ')}` : ''}`;
     case 'calendly_link': return `Send Calendly link${a.eventName ? `: ${a.eventName}` : ''}`;
     case 'sheets': return `${a.op === 'lookup' ? 'Find a row in' : a.op === 'update' ? 'Update a row in' : 'Add a row to'} ${a.sheetTitle || 'Google Sheet'}${a.sheet ? ` · ${a.sheet}` : ''}`;
     case 'format': return `Tidy up the text, save as ${plainField(a.saveTo)}`;
@@ -1030,4 +1030,17 @@ export function waSendProblems(a: Extract<ActionItem, { kind: 'wa_send' }>): str
   if (!a.useText && !a.template?.name) out.push('pick an approved template (needed because this person may not have messaged you in the last 24 hours).');
   if (a.useText && !String(a.text ?? '').trim()) out.push('write the message.');
   return out;
+}
+
+/** The name shown for a step: an action step still called just "Action" says what it does ("Send WhatsApp to +91…"). */
+export function stepDisplayName(s: Step): string {
+  if (s.type === 'action' && s.items.length && isAutoActionName(s.name) && (s.items.length > 1 || !s.name || /^actions?$/i.test(s.name.trim()))) return actionStepTitle(s.items);
+  return s.name || STEP_META[s.type].label;
+}
+/** A label for picking a step from a list: its name plus its first words, so two "Send message" steps can be told apart. */
+export function stepPickLabel(s: Step): string {
+  const nm = stepDisplayName(s);
+  const raw = s.type === 'message' ? (s.items.find((i) => 'text' in i && typeof (i as { text?: unknown }).text === 'string') as { text?: string } | undefined)?.text ?? '' : s.type === 'question' ? s.text : '';
+  const words = String(raw).replace(/\{\{[^}]*\}\}/g, '…').replace(/\s+/g, ' ').trim().split(' ').slice(0, 5).join(' ');
+  return words && !nm.toLowerCase().includes(words.toLowerCase()) ? `${nm}: “${words}${String(raw).trim().split(/\s+/).length > 5 ? '…' : ''}”` : nm;
 }

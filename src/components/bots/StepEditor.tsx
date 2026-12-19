@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { DATE_OPS, DEFAULT_HOURS, FIELD_LABEL, OPS, describeGroup, outputsOf, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, uid, type DataItem } from '@/lib/botFlow';
+import { DATE_OPS, DEFAULT_HOURS, FIELD_LABEL, OPS, describeGroup, outputsOf, STEP_META, actionStepTitle, actionSummary, availableData, fieldsIn, isAutoActionName, opLabel, stepDisplayName, stepPickLabel, uid, type DataItem } from '@/lib/botFlow';
 import type { ActionItem, BizHours, CarouselCard, Choice, Cond, Flow, MessageItem, MsgHeader, QuestionKind, Step } from '@/services/bots';
 import * as Clipboard from 'expo-clipboard';
 
@@ -48,7 +48,7 @@ export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate,
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={[styles.icon, { backgroundColor: meta.color + '1A' }]}><Icon size={18} color={meta.color} /></View>
         <View style={{ flex: 1 }}>
-          <Text variant="h3">{step.type === 'action' && step.items.length > 1 && isAutoActionName(step.name) ? actionStepTitle(step.items) : step.name || meta.label}</Text>
+          <Text variant="h3">{step.type === 'action' && isAutoActionName(step.name) && step.items.length ? stepDisplayName(step) : step.name || meta.label}</Text>
           <Text variant="caption" tone="muted">{meta.hint}</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close"><X size={20} color={colors.textMuted} /></Pressable>
@@ -601,7 +601,7 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
   const set = (id: string, a: ActionItem) => onChange({ ...step, items: step.items.map((x) => (x.id === id ? a : x)) });
   const own = fields.filter((f) => !['first_name', 'name', 'number'].includes(f));
   // With several actions, only one is open at a time so the panel stays short; a new one opens by itself.
-  const [open, setOpen] = useState<string | null>(() => step.items.at(-1)?.id ?? null);
+  const [open, setOpen] = useState<string | null>(() => step.items.find((a) => (a.kind === 'wa_send' && !a.useText && !a.template?.name) || (a.kind === 'calendly_link' && !a.eventType))?.id ?? step.items.at(-1)?.id ?? null);
   const add = (k: ActionItem['kind']) => { const it = newActionItem(k); onChange({ ...step, items: [...step.items, it] }); setOpen(it.id); };
   const many = step.items.length > 1;
   return (
@@ -633,7 +633,7 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
                 <>
                   <Text variant="caption" tone="muted">…the bot continues at</Text>
                   <View style={styles.wrap}>
-                    {Object.values(flow.steps).filter((x) => x.id !== step.id).map((x) => <Pill key={x.id} on={a.timeoutNext === x.id} label={x.name || STEP_META[x.type].label} onPress={() => set(a.id, { ...a, timeoutNext: x.id })} />)}
+                    {Object.values(flow.steps).filter((x) => x.id !== step.id).map((x) => <Pill key={x.id} on={a.timeoutNext === x.id} label={stepPickLabel(x)} onPress={() => set(a.id, { ...a, timeoutNext: x.id })} />)}
                   </View>
                   <Hint>{a.timeoutNext ? 'For example a “Sorry for the wait” message and an alert to your team.' : 'Pick the step to run (add it first, e.g. a “Sorry for the wait” message), or nothing happens.'} Your team counts as having replied when they send this person any message.</Hint>
                 </>

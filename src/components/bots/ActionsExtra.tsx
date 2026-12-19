@@ -6,12 +6,12 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck } from 'lucide-react-native';
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
 import { useTeam } from '@/hooks/queries';
-import { STEP_META, normWaNumber, showWaNumber, waSendProblems } from '@/lib/botFlow';
+import { normWaNumber, showWaNumber, stepPickLabel, waSendProblems } from '@/lib/botFlow';
 import { showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { calendlyGet, calendlySave, type ActionItem, type Flow, type MessageItem } from '@/services/bots';
@@ -37,6 +37,15 @@ export function WaSendEditor({ a, fields, own, onChange }: { a: WaSend; fields: 
   const numberOk = mode === 'number' ? !!normWaNumber(a.to ?? '') : mode === 'team' ? !!normWaNumber(a.memberPhone ?? '') : true;
   const typed = mode === 'number' ? a.to ?? '' : mode === 'team' ? a.memberPhone ?? '' : '';
   const problems = waSendProblems(a);
+  // Opened from "Pick a template": bring the template picker into view.
+  const tplRef = useRef<unknown>(null);
+  const needTpl = !a.useText && !a.template?.name;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !needTpl) return;
+    const t = setTimeout(() => { (tplRef.current as unknown as { scrollIntoView?: (o: object) => void } | null)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <>
       <Text variant="caption" weight="700">Who gets it</Text>
@@ -80,6 +89,7 @@ export function WaSendEditor({ a, fields, own, onChange }: { a: WaSend; fields: 
         </>
       ) : (
         <>
+          <View ref={tplRef as never} />
           <TemplateItemEditor item={a.template ?? emptyTpl(a.id)} fields={fields} onChange={(t) => onChange({ ...a, template: t.kind === 'template' ? { ...t, buttons: [] } : a.template })} />
           <Hint>Fill each blank with the bot’s saved answers, e.g. {'{{name}}'}, {'{{phone}}'}, {'{{city}}'}. No fitting template? Create one in Templates (or ask Build with AI) and wait for WhatsApp to approve it.</Hint>
         </>
@@ -126,7 +136,7 @@ export function CalendlyStepEditor({ a, flow, stepId, fields, onChange }: { a: C
       <Chips value={String(a.waitHours ?? 24)} options={[['2', '2 hours'], ['6', '6 hours'], ['24', '1 day'], ['48', '2 days'], ['72', '3 days']]} onChange={(v) => onChange({ ...a, waitHours: Number(v) })} />
       <Text variant="caption" tone="muted">If they don’t book in time, continue at</Text>
       <View style={styles.wrap}>
-        {Object.values(flow.steps).filter((x) => x.id !== stepId).map((x) => <Pill key={x.id} on={a.notBookedNext === x.id} label={x.name || STEP_META[x.type].label} onPress={() => onChange({ ...a, notBookedNext: a.notBookedNext === x.id ? null : x.id })} />)}
+        {Object.values(flow.steps).filter((x) => x.id !== stepId).map((x) => <Pill key={x.id} on={a.notBookedNext === x.id} label={stepPickLabel(x)} onPress={() => onChange({ ...a, notBookedNext: a.notBookedNext === x.id ? null : x.id })} />)}
       </View>
       <Hint>{'Each customer gets their own one-time link with their name filled in. When they book, the bot saves {{booking_time}}, tags them “Booked” and continues on the “Booked” path. You can also connect the paths on the card.'}</Hint>
       {c?.connected && !c.bookingUpdates ? <Text variant="micro" style={{ color: colors.warning }}>{c.note || 'Your Calendly plan doesn’t allow booking updates. The link still works, but the bot can’t tell when they book.'}</Text> : null}

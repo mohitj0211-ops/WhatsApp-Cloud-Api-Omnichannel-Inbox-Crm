@@ -13,7 +13,7 @@ describe('Send WhatsApp to another number', () => {
     expect(waSendProblems(a).join(' ')).toMatch(/country code.*approved template/);
     expect(waSendProblems({ ...a, to: '9876543210', template: { id: 't', kind: 'template', name: 'lead_alert', language: 'en', params: [] } })).toEqual([]);
     expect(waSendProblems({ ...a, toMode: 'field', field: '', useText: true, text: 'hi' })).toEqual(['pick the saved field that holds the number.']);
-    expect(actionSummary({ ...a, to: '9876543210', template: { id: 't', kind: 'template', name: 'lead_alert', language: 'en', params: [] } })).toBe('WhatsApp +91 98765 43210: lead alert');
+    expect(actionSummary({ ...a, to: '9876543210', template: { id: 't', kind: 'template', name: 'lead_alert', language: 'en', params: [] } })).toBe('Send WhatsApp to +91 98765 43210: lead alert');
   });
 });
 
