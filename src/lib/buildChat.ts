@@ -67,3 +67,15 @@ export function stepsInOrder(flow: { start?: string | null; triggers?: { next?: 
     return { id, label, kind: KIND_WORDS[st.type ?? ''] ?? 'Step', ai: (st.items ?? []).some((i) => AI_KINDS.has(i.kind ?? '')) };
   });
 }
+
+/** A step label for a chip: {{booking_date}} → [booking date], cut at a word, never inside a placeholder. */
+export function friendlyLabel(t: string, n = 44): string {
+  let s = String(t ?? '').replace(/\s+/g, ' ').trim().replace(/\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g, (_m, v: string) => `[${v.replace(/^(contact|item)\./, '').replace(/[_.]/g, ' ')}]`);
+  s = s.replace(/\{\{[^}]*$/, '').trim();
+  if (s.length <= n && !s.endsWith('…')) return s;
+  s = s.replace(/…$/, '').slice(0, n);
+  const sp = s.lastIndexOf(' ');
+  if (sp > n * 0.5) s = s.slice(0, sp);
+  s = s.replace(/\[[^\]]*$/, '').replace(/[\s,.;:–-]+$/, '');
+  return `${s}…`;
+}

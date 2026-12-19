@@ -13,14 +13,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Text } from '@/components/ui';
 import { useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
-import { fillExamples, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
+import { fillExamples, friendlyLabel, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
 import { createBot, GenError, generateBot, saveBot, type Flow, type GenChanges, type GenConnect, type GenResult } from '@/services/bots';
+import { getBooking, saveBookingSettings } from '@/services/booking';
 import { draftTemplate, ensureCrmSetup, explainFlow, planBot, submitTemplate, type ChatTurn, type TemplateDraftAi, type TemplateNeed } from '@/services/botChat';
 import { useTheme } from '@/theme/ThemeProvider';
 import { CannotList, ConnectButtons, NoAi, useGenContext, Working } from './PromptBot';
 
 type Setup = { fields: string[]; tags: string[]; failed: string[] };
-type Built = { summary: string; does: string[]; todo: string[]; connect: GenConnect[]; cannot: string[]; needs: TemplateNeed[]; setup?: Setup };
+type Want = { h24: boolean; h2: boolean };
+type Built = { summary: string; does: string[]; todo: string[]; connect: GenConnect[]; cannot: string[]; needs: TemplateNeed[]; setup?: Setup; reminders?: Want; remindersOn?: 'busy' | 'done' | 'failed' };
 type TplState = { draft: TemplateDraftAi; need?: TemplateNeed; status: 'draft' | 'sending' | 'pending' | 'approved' | 'rejected' | 'failed'; error?: string };
 export type ChatMsg =
   | { id: string; from: 'me'; text: string }
@@ -42,7 +44,7 @@ const openOnArrival = new Set<string>();
 export const takeOpenChat = (botId: string) => { const y = openOnArrival.has(botId); if (y) setTimeout(() => openOnArrival.delete(botId), 3000); return y; };
 
 const builtFrom = (r: GenResult): Built => {
-  const x = r as GenResult & { does?: string[]; templateNeeds?: TemplateNeed[] };
+  const x = r as GenResult & { does?: string[]; templateNeeds?: TemplateNeed[]; bookingReminders?: Want };
   const btn = new Set((r.connect ?? []).map((c) => c.text));
   return {
     summary: r.summary || '',
@@ -51,6 +53,7 @@ const builtFrom = (r: GenResult): Built => {
     connect: r.connect ?? [],
     cannot: r.cannot ?? [],
     needs: x.templateNeeds ?? [],
+    ...(x.bookingReminders ? { reminders: x.bookingReminders } : {}),
   };
 };
 const errText = (e: unknown) => (e instanceof GenError ? e : new GenError('failed', (e as Error)?.message || 'Something went wrong. Try again.'));
@@ -162,6 +165,17 @@ export function BuildChat(p: Props) {
     setMsgs((x) => { const i = x.findIndex((y) => y.id === m.id); return x.map((y, j) => (j >= i && y.from === 'ai' && y.kind === 'changed' ? { ...y, undone: true } : y)); });
   };
 
+  /** One tap: switch on the booking reminders the owner asked for (keeps the rest of the booking settings). */
+  const turnOnReminders = async (id: string, want: Want) => {
+    patch(id, (x) => ({ ...x, remindersOn: 'busy' }) as ChatMsg);
+    try {
+      const cur = (await getBooking(p.channelId)).settings.reminders;
+      await saveBookingSettings(p.channelId, { reminders: { ...cur, h24: cur.h24 || want.h24, h2: cur.h2 || want.h2 } });
+      patch(id, (x) => ({ ...x, remindersOn: 'done', todo: (x as Built).todo.filter((t) => !/Turn on booking reminders/.test(t)) }) as ChatMsg);
+    } catch {
+      patch(id, (x) => ({ ...x, remindersOn: 'failed' }) as ChatMsg);
+    }
+  };
   // ---------- explain, templates, publish ----------
   const explain = async () => {
     if (!p.flow) return;
@@ -249,7 +263,7 @@ export function BuildChat(p: Props) {
       ))}
     </View>
   ) : null);
-  const builtBody = (m: Built) => (
+  const builtBody = (m: Built, id: string) => (
     <>
       {m.does.length ? (
         <View style={{ gap: 2 }}>
@@ -264,10 +278,26 @@ export function BuildChat(p: Props) {
       {m.todo.length || m.connect.length ? (
         <View style={{ gap: 2 }}>
           <Text variant="caption" weight="700">What you still need to do:</Text>
-          {m.todo.map((d, i) => <Text key={i} variant="caption">{`• ${d}`}</Text>)}
+          {m.todo.filter((d) => !(m.reminders && editing && /Turn on booking reminders/.test(d))).map((d, i) => <Text key={i} variant="caption">{`• ${d}`}</Text>)}
         </View>
       ) : <Text variant="caption" tone="success">Nothing to fill in. Try it, then publish in Test mode.</Text>}
       {m.connect.length && p.onOpenStep ? <ConnectButtons items={m.connect} flow={p.flow} onOpen={p.onOpenStep} /> : null}
+      {m.reminders && editing ? (
+        <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Text variant="caption" weight="700">Reminders before the visit</Text>
+          {m.remindersOn === 'done' ? (
+            <>
+              <Text variant="caption" tone="success" weight="700">{`✓ Reminders on: ${[m.reminders.h24 ? '1 day before' : '', m.reminders.h2 ? '2 hours before' : ''].filter(Boolean).join(' and ')}`}</Text>
+              <Text variant="micro" tone="muted">Customers who haven't written in the last 24 hours need an approved template. Pick one in Bookings → Reminders.</Text>
+            </>
+          ) : (
+            <>
+              {m.remindersOn === 'failed' ? <Text variant="caption" tone="danger">Could not turn them on. Try again, or use Bookings → Reminders.</Text> : null}
+              {pill(m.remindersOn === 'busy' ? 'Turning on…' : `Turn on reminders: ${[m.reminders.h24 ? '1 day' : '', m.reminders.h2 ? '2 hours' : ''].filter(Boolean).join(' and ')} before`, () => { if (m.remindersOn !== 'busy') void turnOnReminders(id, m.reminders!); }, true)}
+            </>
+          )}
+        </View>
+      ) : null}
       {needsBlock(m.needs)}
       {m.cannot.length ? <CannotList items={m.cannot} /> : null}
       {editing && p.onPublishTest ? (
@@ -325,7 +355,7 @@ export function BuildChat(p: Props) {
           return <>
             <Text variant="bodyStrong">{`Your bot “${m.name}” is ready.`}</Text>
             {m.summary ? <Text variant="caption">{m.summary}</Text> : null}
-            {builtBody(m)}
+            {builtBody(m, m.id)}
             <Text variant="micro" tone="muted">It stays off until you publish it. Tell me anything to change, in your own words.</Text>
           </>;
         case 'changed': {
@@ -338,9 +368,9 @@ export function BuildChat(p: Props) {
                 <Text variant="caption" weight="700">What changed:</Text>
                 <View style={styles.wrap}>
                   {[
-                    ...ch.added.map((x) => ({ t: `Added “${x.label || 'a step'}”`, c: colors.success })),
-                    ...ch.changed.map((x) => ({ t: `Changed “${x.label || 'a step'}”`, c: colors.primary })),
-                    ...ch.removed.map((x) => ({ t: `Removed “${x.label || 'a step'}”`, c: colors.danger })),
+                    ...ch.added.map((x) => ({ t: `Added “${friendlyLabel(x.label) || 'a step'}”`, c: colors.success })),
+                    ...ch.changed.map((x) => ({ t: `Changed “${friendlyLabel(x.label) || 'a step'}”`, c: colors.primary })),
+                    ...ch.removed.map((x) => ({ t: `Removed “${friendlyLabel(x.label) || 'a step'}”`, c: colors.danger })),
                     ...(m.setup?.fields ?? []).map((f) => ({ t: `Added contact field “${f}”`, c: colors.success })),
                     ...(m.setup?.tags ?? []).map((f) => ({ t: `Added tag “${f}”`, c: colors.success })),
                   ].slice(0, 12).map((x, i) => (
@@ -350,7 +380,7 @@ export function BuildChat(p: Props) {
                 {!ch.added.length && !ch.changed.length && !ch.removed.length ? <Text variant="caption" tone="muted">Only how it starts changed.</Text> : null}
               </View>
             ) : null}
-            {!m.undone ? builtBody({ ...m, does: [] }) : null}
+            {!m.undone ? builtBody({ ...m, does: [] }, m.id) : null}
             {!m.undone ? (
               <Pressable onPress={() => undoChange(m)} accessibilityRole="button" style={[styles.chip, styles.row, { borderColor: colors.border, backgroundColor: colors.surface, alignSelf: 'flex-start' }]}>
                 <Undo2 size={13} color={colors.text} /><Text variant="caption" weight="600">Undo this change</Text>

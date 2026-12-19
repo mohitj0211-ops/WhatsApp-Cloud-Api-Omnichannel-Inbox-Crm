@@ -1,4 +1,4 @@
-import { fillExamples, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
+import { fillExamples, friendlyLabel, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
 
 describe('Build with AI chat helpers', () => {
   it('reads what a message asks for; anything else is a change', () => {
@@ -47,4 +47,10 @@ describe('Build with AI chat helpers', () => {
     const b = stepsInOrder({ triggers: [{ next: 'bk' }], steps: { bk: { type: 'booking', text: 'Pick a day', next: null, noSlots: 'full' }, full: { type: 'message', items: [{ kind: 'text', text: 'Fully booked' }] } } });
     expect(b.map((r) => r.kind)).toEqual(['Books a slot', 'Sends a message']);
   });
+});
+
+it('chip labels never cut mid-word or show raw placeholders', () => {
+  expect(friendlyLabel('Your visit is confirmed for {{booking_date}} at {{booking_time}}, see you')).toBe('Your visit is confirmed for [booking date]…');
+  expect(friendlyLabel('…confirmed for {{book')).not.toMatch(/\{\{/);
+  expect(friendlyLabel('Welcome')).toBe('Welcome');
 });

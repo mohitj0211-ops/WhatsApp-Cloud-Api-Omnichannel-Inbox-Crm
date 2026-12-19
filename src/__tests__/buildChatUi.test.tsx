@@ -8,6 +8,7 @@ jest.mock('@/hooks/queries', () => ({
 }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('@/services/booking', () => ({ getBooking: (...a: unknown[]) => mockGetBooking(...a), saveBookingSettings: (...a: unknown[]) => mockSaveBooking(...a) }));
 jest.mock('@/hooks/useDesktop', () => ({ useDesktop: () => true }));
 jest.mock('@/stores/whatsapp', () => ({ useWhatsAppConfig: () => ({ channelId: 'c1' }) }));
 jest.mock('@/components/ui', () => {
@@ -29,6 +30,7 @@ jest.mock('@/services/bots', () => {
     googleStatus: jest.fn(async () => ({ connected: true })),
   };
 });
+const mockGetBooking = jest.fn(), mockSaveBooking = jest.fn();
 const mockPlan = jest.fn(), mockExplain = jest.fn(), mockDraft = jest.fn(), mockSubmit = jest.fn(), mockSetup = jest.fn();
 jest.mock('@/services/botChat', () => ({
   planBot: (...a: unknown[]) => mockPlan(...a), explainFlow: (...a: unknown[]) => mockExplain(...a), draftTemplate: (...a: unknown[]) => mockDraft(...a),
@@ -133,4 +135,18 @@ it('a Live bot: offers Publish changes (stays Live) and never says Test on my nu
   await fireEvent.press(screen.getAllByText('Publish changes')[0]);
   expect(publish).toHaveBeenCalledTimes(1);
   expect(pub).not.toHaveBeenCalled();
+});
+
+it('asked-for booking reminders: one tap turns them on and keeps the rest of the reminder settings', async () => {
+  mockGen.mockResolvedValueOnce(result({ changes: { summary: 'x', added: [{ id: 'bk', label: 'Your visit is confirmed for {{booking_date}} at {{booking_time}} ok' }], removed: [], changed: [] }, bookingReminders: { h24: true, h2: true }, todo: ['Turn on booking reminders (1 day before and 2 hours before) in Bookings → Reminders, and pick an approved template.'] }));
+  mockGetBooking.mockResolvedValueOnce({ settings: { reminders: { h24: true, h2: false, text: 'Reminder', template: { name: 't1', lang: 'en', params: [] } } } });
+  mockSaveBooking.mockResolvedValueOnce({});
+  await render(<BuildChat channelId="c1" botId="b3" flow={flow} onApply={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('Tell the AI what to change'), 'Add booking with reminders a day and 2 hours before');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Added “Your visit is confirmed for [booking date]…”', {}, T);
+  await fireEvent.press(screen.getByText('Turn on reminders: 1 day and 2 hours before'));
+  await screen.findByText('✓ Reminders on: 1 day before and 2 hours before', {}, T);
+  expect(mockSaveBooking).toHaveBeenCalledWith('c1', { reminders: { h24: true, h2: true, text: 'Reminder', template: { name: 't1', lang: 'en', params: [] } } });
+  expect(screen.queryByText(/• Turn on booking reminders/)).toBeNull();
 });
