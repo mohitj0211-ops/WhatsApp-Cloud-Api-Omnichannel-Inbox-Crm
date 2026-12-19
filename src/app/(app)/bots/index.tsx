@@ -12,7 +12,8 @@ import { BuildChat } from '@/components/bots/BuildChat';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, exportBot, importBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
-import { useFields, useWaChannels } from '@/hooks/queries';
+import { keys, useFields, useWaChannels } from '@/hooks/queries';
+import { ensureCrmSetup } from '@/services/botChat';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -373,7 +374,10 @@ function NewBot({ open, mode, onClose, channelId, onCreated }: { open: boolean; 
       } else {
         const st = STARTERS.find((s) => s.key === pick)!;
         const { flow, triggers } = st.build();
-        b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: fitToCrm(flow), triggers, testNumbers: TEST_DEFAULT });
+        // Make the contact fields and tags the template uses (e.g. "Appointment", "Lead status"), so it can be published straight away.
+        const setup = pick === 'blank' ? undefined : await ensureCrmSetup(flow).catch(() => undefined);
+        if (setup?.fields.length) await qcl.invalidateQueries({ queryKey: keys.fields });
+        b = await createBot(channelId, { name: name.trim() || (pick === 'blank' ? 'New bot' : st.name), draft: setup && !setup.failed.length ? flow : fitToCrm(flow), triggers, testNumbers: TEST_DEFAULT });
       }
       setName('');
       setPick('');
