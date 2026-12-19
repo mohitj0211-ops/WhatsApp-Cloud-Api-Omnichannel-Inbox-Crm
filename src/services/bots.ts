@@ -349,6 +349,9 @@ export const importBot = (c: string, file: unknown) => call<{ bot: BotSummary }>
 /** The number's own business hours and holidays (India time), shared by every bot step set to use them. */
 export const getBotHours = (c: string) => call<{ hours: BizHours; saved: boolean; openNow: boolean }>(`${base(c)}/bothours`);
 export const saveBotHours = (c: string, hours: BizHours) => call<{ hours: BizHours; openNow: boolean }>(`${base(c)}/bothours`, { hours });
+/** At most N messages a day per person from schedules, dates and sheet rows (0 = no limit). */
+export const getBotLimits = (c: string) => call<{ autoPerDay: number }>(`${base(c)}/botlimits`);
+export const saveBotLimits = (c: string, autoPerDay: number) => call<{ autoPerDay: number }>(`${base(c)}/botlimits`, { autoPerDay });
 export const resetBotStats = (c: string, id: string) => call(`${base(c)}/bots/${id}/resetstats`, {});
 export const setAllBotsOff = (c: string, off: boolean) => call(`${base(c)}/bots`, { off });
 // "Test my bot": pretend customers play the draft on the server (nothing is sent). UI: components/bots/SelfTest.tsx.

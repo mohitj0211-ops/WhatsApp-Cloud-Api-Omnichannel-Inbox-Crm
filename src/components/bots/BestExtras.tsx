@@ -11,7 +11,7 @@ import { Plus, X } from 'lucide-react-native';
 
 import { Text } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { getBotHours, saveBotHours, type BizHours, type Choice, type Langs } from '@/services/bots';
+import { getBotHours, getBotLimits, saveBotHours, saveBotLimits, type BizHours, type Choice, type Langs } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { toast } from '@/lib/toast';
 
@@ -158,6 +158,24 @@ export function DateChips({ onInsert }: { onInsert: (snippet: string) => void })
       <Text variant="micro" weight="700" tone="muted">Dates and times (India time)</Text>
       <View style={s.wrap}>{DATE_SNIPPETS.map(([l, v]) => <Chip key={l} label={l} onPress={() => onInsert(v)} />)}</View>
       <Note>{'Change the number to any days. For a saved date, add or take away days the same way: the day before an appointment is {{appointment_date-1|DD MMM}}. {{name|there}} shows “there” when the name is not known.'}</Note>
+    </View>
+  );
+}
+
+/** How many automatic messages (schedules, dates, sheet rows) one person may get a day from this number. */
+export function AutoLimit({ channelId }: { channelId: string }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['bot-limits', channelId], queryFn: () => getBotLimits(channelId) });
+  const cur = q.data?.autoPerDay ?? 0;
+  const set = async (n: number) => {
+    try { await saveBotLimits(channelId, n); void qc.invalidateQueries({ queryKey: ['bot-limits', channelId] }); toast(n ? `Saved: at most ${n} automatic message${n > 1 ? 's' : ''} a day to one person.` : 'Saved: no daily limit.'); }
+    catch (e) { toast((e as Error).message); }
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Text variant="caption" weight="700">Automatic messages per person, per day</Text>
+      <View style={s.wrap}>{[0, 1, 2, 3, 5].map((n) => <Chip key={n} label={n ? String(n) : 'No limit'} on={cur === n} onPress={() => void set(n)} />)}</View>
+      <Note>Counts messages your bots start by themselves (schedules, dates, new sheet rows). Replies to customers are never limited. Bots also never interrupt a conversation that is going on, or a chat your team is handling.</Note>
     </View>
   );
 }

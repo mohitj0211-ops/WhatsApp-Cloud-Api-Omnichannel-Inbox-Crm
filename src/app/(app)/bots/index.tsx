@@ -19,6 +19,7 @@ import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useAuthStore } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 import { canUseFiles, downloadJson, pickJson } from '@/lib/botFile';
+import { AutoLimit } from '@/components/bots/BestExtras';
 
 
 export default function BotsScreen() {
@@ -242,6 +243,7 @@ export default function BotsScreen() {
           <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
             <Text variant="h3" style={{ marginBottom: 4 }}>More tools</Text>
             {pageLinks.map((l) => <MenuRow key={l.label} icon={l.icon(colors.text)} label={l.label} onPress={() => { setMoreOpen(false); l.go(); }} />)}
+            {channelId ? <View style={{ paddingVertical: 8 }}><AutoLimit channelId={channelId} /></View> : null}
             {canUseFiles && channelId ? (
               <MenuRow icon={<Upload size={18} color={colors.text} />} label="Upload a bot file" onPress={async () => {
                 setMoreOpen(false);
