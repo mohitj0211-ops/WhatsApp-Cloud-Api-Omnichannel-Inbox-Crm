@@ -297,18 +297,16 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       {t.kind === 'order' || t.kind === 'missed_call' ? <HookCapture channelId={channelId} botId={botId} t={t} onChange={onChange} /> : null}
       {t.kind === 'webhook' && t.provider !== 'pabbly' ? <HookCapture channelId={channelId} botId={botId} t={t} onChange={onChange} /> : null}
       {t.kind === 'webhook' && t.provider !== 'pabbly' ? (
-        <Section title="Webhook link">
+        <Section title="Link for your other app">
           <View style={[styles.code, { backgroundColor: colors.surfaceAlt }]}>
             <Text variant="micro" selectable style={{ fontFamily: 'monospace', color: colors.text }}>{link}</Text>
           </View>
-          <Pressable onPress={() => { void Clipboard.setStringAsync(link); toast('Webhook link copied'); }} style={[styles.copy, { backgroundColor: colors.primarySoft }]}>
+          <Pressable onPress={() => { void Clipboard.setStringAsync(link); toast('Link copied'); }} style={[styles.copy, { backgroundColor: colors.primarySoft }]}>
             <Copy size={13} color={colors.primaryText} />
             <Text variant="micro" weight="700" tone="primary">Copy link</Text>
           </Pressable>
-          <Hint>Send a POST with JSON from Pabbly, a website form or your server:</Hint>
-          <View style={[styles.code, { backgroundColor: colors.surfaceAlt }]}>
-            <Text variant="micro" selectable style={{ fontFamily: 'monospace', color: colors.text }}>{'{\n  "number": "919876543210",\n  "name": "Priya",\n  "fields": { "course": "Parenting 101" }\n}'}</Text>
-          </View>
+          <Hint>Paste this link into your website form, shop or automation app (Pabbly, Zapier, Make). It must send the customer’s WhatsApp number; their name and other details are optional.</Hint>
+          <DevDetails />
           {t.preset ? <Hint>{`For a payment, send these fields: amount, status and ref (the payment or order id). They become {{amount}}, {{status}} and {{ref}} in the steps after this. In Razorpay or Pabbly, point the ${t.preset === 'payment_received' ? 'payment captured' : 'payment failed'} event at this link.`}</Hint> : null}
           <Hint>The fields are saved on the contact and can be used as {'{{course}}'} in messages. It works once the bot is published{published ? '' : ' (publish to activate this link)'}, and only for test numbers while the bot is in Test. WhatsApp allows free messages only within 24 hours of the customer’s last message.</Hint>
         </Section>
@@ -374,3 +372,24 @@ const styles = StyleSheet.create({
   code: { borderRadius: 8, padding: 10 },
   copy: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
 });
+
+/** The exact format, folded away: only the person wiring up a form or server needs it. */
+function DevDetails() {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' }}>
+        <Text variant="caption" weight="700" tone="primary">{open ? 'Hide the details for your developer' : 'Show the details for your developer'}</Text>
+      </Pressable>
+      {open ? (
+        <>
+          <Hint>Send a POST request with a JSON body like this:</Hint>
+          <View style={[styles.code, { backgroundColor: colors.surfaceAlt }]}>
+            <Text variant="micro" selectable style={{ fontFamily: 'monospace', color: colors.text }}>{'{\n  "number": "919876543210",\n  "name": "Priya",\n  "fields": { "course": "Parenting 101" }\n}'}</Text>
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
