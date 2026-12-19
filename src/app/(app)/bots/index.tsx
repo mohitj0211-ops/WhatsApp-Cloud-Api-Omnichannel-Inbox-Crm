@@ -16,9 +16,9 @@ import { useFields, useWaChannels } from '@/hooks/queries';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useDesktop } from '@/hooks/useDesktop';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { useAuthStore } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const TEST_DEFAULT = ['919767610197', '917499410659'];
 
 export default function BotsScreen() {
   const { colors } = useTheme();
@@ -272,6 +272,10 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
   const [busy, setBusy] = useState(false);
   const [how, setHow] = useState<'describe' | 'template'>('describe');
   const crmFields = useFields();
+  // New bots are tested from the signed-in person's own WhatsApp number (added on the bot's Settings if the profile has none).
+  const myPhone = useAuthStore((s) => s.profile?.phone ?? '').replace(/\D/g, '');
+  const TEST_DEFAULT = myPhone.length === 10 ? [`91${myPhone}`] : myPhone.length >= 11 ? [myPhone] : [];
+  const testHint = TEST_DEFAULT.length ? `New bots start switched off, with your number +${TEST_DEFAULT[0]} as the test number.` : 'New bots start switched off. Add your own number as a test number on the bot’s Settings to try it.';
   // A template's question may also save to a CRM field this account doesn't have: keep the answer in the bot only,
   // so a new bot can be published straight away (the field can be linked later on the step).
   const fitToCrm = (flow: Flow): Flow => {
@@ -337,7 +341,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
               </Pressable>
             ))}
           </View>
-          <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={styles.starters}>
+          <ScrollView style={{ maxHeight: 380, flexShrink: 1 }} contentContainerStyle={styles.starters}>
             {(group === 'All' || group === 'Mine' ? mine.data ?? [] : []).map((t) => (
               <View key={t.id} style={{ flexGrow: 1, flexBasis: 250 }}>
                 <Pressable onPress={() => setPick(t.id)} accessibilityRole="radio" accessibilityState={{ selected: pick === t.id }} style={[styles.starter, { borderColor: pick === t.id ? colors.primary : colors.border, backgroundColor: pick === t.id ? colors.primarySoft : colors.surface }]}>
@@ -363,7 +367,7 @@ function NewBot({ open, onClose, channelId, onCreated }: { open: boolean; onClos
               </Pressable>
             ))}
           </ScrollView>
-          <Text variant="micro" tone="muted">New bots start switched off, with test numbers +91 97676 10197 and +91 74994 10659.</Text>
+          <Text variant="micro" tone="muted">{testHint}</Text>
           <Button title={busy ? 'Creating…' : 'Create and open'} onPress={() => void create()} disabled={busy} />
           </>) : null}
         </Pressable>
@@ -420,7 +424,7 @@ const styles = StyleSheet.create({
   word: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   sheet: { width: '100%', maxWidth: 360, borderRadius: 16, padding: 16, gap: 4 },
-  newBox: { width: '100%', maxWidth: 620, borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
+  newBox: { width: '100%', maxWidth: 620, maxHeight: '100%', borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tools: { gap: 10 },
