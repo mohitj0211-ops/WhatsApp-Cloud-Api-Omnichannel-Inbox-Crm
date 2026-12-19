@@ -75,7 +75,7 @@ function BoardsScreen() {
       <View style={[styles.body, desktop && styles.grid]}>
         {isLoading ? <ListSkeleton rows={3} label="Loading boards" /> : null}
         {!isLoading && !boards.length ? (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 12, width: '100%', maxWidth: 480, marginHorizontal: 'auto', marginTop: desktop ? 48 : 0 }}>
             <EmptyState
               icon={<Columns3 size={28} color={colors.primaryText} />}
               title={t('board.noneTitle')}

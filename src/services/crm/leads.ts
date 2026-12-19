@@ -167,7 +167,14 @@ const columnConditions = (slug: string, col: BoardColumn): ContactFilterEntry[] 
 /** Contacts in one board column, newest first. One call per column. */
 export const listLeadsByField = async (slug: string, col: BoardColumn, rows = 50): Promise<{ leads: Lead[]; total: number }> => {
   const res = await crm().contacts.list({ rows, filter: { type: FILTER_TAG, conditions: columnConditions(slug, col) } });
-  return { leads: res.data.map(toLead), total: res.pagination.total };
+  const leads = res.data.map(toLead);
+  if (col.kind !== 'other') return { leads, total: res.pagination.total };
+  // The CRM can count a field nobody has filled yet as "not empty": keep only real values that are no longer options.
+  const kept = leads.filter((l) => {
+    const v = fieldText(l, slug).trim();
+    return !!v && !col.options.includes(v);
+  });
+  return { leads: kept, total: kept.length < leads.length ? kept.length : res.pagination.total };
 };
 
 /** A contact's value for a field, as text ('' when unset). */
