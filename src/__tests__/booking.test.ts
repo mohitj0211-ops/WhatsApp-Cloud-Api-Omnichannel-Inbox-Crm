@@ -22,3 +22,22 @@ describe('Book a slot step', () => {
     expect(hoursWords('closed')).toBe('Closed');
   });
 });
+
+import { friendlyTemplateName, hashLike, langWord, templateFits } from '@/services/booking';
+describe('templates for reminders', () => {
+  const t = (o: object) => ({ name: 'appt_reminder', language: 'en_US', status: 'approved', category: 'UTILITY', parameterFormat: 'POSITIONAL', components: [{ type: 'BODY', text: 'Hi {{1}}, see you {{2}}' }], ...o });
+  it('keeps simple approved ones and drops the rest', () => {
+    expect(templateFits(t({}))).toBe(true);
+    expect(templateFits(t({ category: 'AUTHENTICATION' }))).toBe(false);
+    expect(templateFits(t({ parameterFormat: 'NAMED' }))).toBe(false);
+    expect(templateFits(t({ components: [{ type: 'HEADER', format: 'IMAGE' }, { type: 'BODY', text: 'Hi' }] }))).toBe(false);
+    expect(templateFits(t({ components: [{ type: 'BODY', text: '{{1}}{{2}}{{3}}{{4}}{{5}}' }] }))).toBe(false);
+    expect(templateFits(t({ name: 'a8f3c9d2e1b04f7a9c3d' }))).toBe(false);
+  });
+  it('friendly names and languages', () => {
+    expect(friendlyTemplateName('appt_reminder_v2')).toBe('Appt reminder v2');
+    expect(langWord('en_US')).toBe('English (US)');
+    expect(langWord('hi')).toBe('Hindi');
+    expect(hashLike('welcome_message')).toBe(false);
+  });
+});

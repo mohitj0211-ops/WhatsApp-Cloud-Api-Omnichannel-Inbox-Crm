@@ -17,7 +17,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { confirmAction } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import {
-  DAY_KEYS, DAY_LABEL, addBooking, bookingKeys, cancelBooking, dismissBookingTodo, doneBooking, freeDays, freeTimes, getBooking, hoursWords, moveBooking, payHookUrl, saveBookingSettings, savePayHook,
+  DAY_KEYS, DAY_LABEL, addBooking, friendlyTemplateName, langWord, templateBlanks, templateBody, templateFits, bookingKeys, cancelBooking, dismissBookingTodo, doneBooking, freeDays, freeTimes, getBooking, hoursWords, moveBooking, payHookUrl, saveBookingSettings, savePayHook,
   type Booking, type BookingSettings, type DayKey, type PickedTemplate,
 } from '@/services/booking';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -252,23 +252,32 @@ function HoursSettings({ channelId, settings, ready }: { channelId: string; sett
 const BLANK_OPTS = [{ value: '{{name}}', label: 'Name' }, { value: '{{booking_service}}', label: 'Service' }, { value: '{{booking_date}}', label: 'Date' }, { value: '{{booking_time}}', label: 'Time' }];
 /** Picks an approved template and fills its blanks with plain choices (Name, Date, Time…). */
 function TemplatePick({ channelId, value, onChange, defaults }: { channelId: string; value: PickedTemplate; onChange: (t: PickedTemplate) => void; defaults: string[] }) {
+  const { colors } = useTheme();
   const tpl = useTemplates(channelId, 'approved');
-  const list = tpl.data ?? [];
-  const cur = value ? list.find((t) => t.name === value.name && t.language === value.lang) : undefined;
-  const body = String((cur?.components ?? []).find((c) => String((c as { type?: string }).type).toUpperCase() === 'BODY')?.text ?? '');
-  const blanks = (body.match(/\{\{\s*\d+\s*\}\}/g) ?? []).length;
+  const [find, setFind] = useState('');
+  const all = tpl.data ?? [];
+  const fits = all.filter((t) => templateFits(t, 4));
+  const cur = value ? all.find((t) => t.name === value.name && t.language === value.lang) : undefined;
+  const body = cur ? templateBody(cur) : '';
+  const blanks = cur ? templateBlanks(cur) : 0;
+  const fq = find.trim().toLowerCase();
+  const shown = fits.filter((t) => !fq || `${friendlyTemplateName(t.name)} ${langWord(t.language)} ${templateBody(t)}`.toLowerCase().includes(fq)).slice(0, 12);
+  const key = (t: { name: string; language: string }) => `${t.name}|${t.language}`;
+  const label = (t: { name: string; language: string }) => `${friendlyTemplateName(t.name)} · ${langWord(t.language)}`;
+  const options = [{ value: '', label: 'None' }, ...(cur && !shown.includes(cur) ? [cur] : []), ...shown].map((t) => (typeof t === 'object' && 'name' in t ? { value: key(t), label: label(t) } : t));
   return (
     <View style={{ gap: 8 }}>
-      <Pills options={[{ value: '', label: 'None' }, ...list.map((t) => ({ value: `${t.name}|${t.language}`, label: `${t.name.replace(/_/g, ' ')} (${t.language})` }))]} value={[value ? `${value.name}|${value.lang}` : '']}
+      {fits.length > 6 ? <TextInput value={find} onChangeText={setFind} placeholder="Search your templates" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} /> : null}
+      <Pills options={options} value={[value ? `${value.name}|${value.lang}` : '']}
         onChange={([v]) => {
           if (!v) return onChange(null);
-          const [name, lang] = v.split('|');
-          const t = list.find((x) => x.name === name && x.language === lang);
-          const b = String((t?.components ?? []).find((c) => String((c as { type?: string }).type).toUpperCase() === 'BODY')?.text ?? '');
-          const n = (b.match(/\{\{\s*\d+\s*\}\}/g) ?? []).length;
-          onChange({ name, lang, params: Array.from({ length: n }, (_, i) => defaults[i] ?? '{{name}}') });
+          const t = all.find((x) => key(x) === v);
+          if (!t) return;
+          onChange({ name: t.name, lang: t.language, params: Array.from({ length: templateBlanks(t) }, (_, i) => defaults[i] ?? '{{name}}') });
         }} />
-      {!list.length ? <Text variant="caption" tone="muted">No approved templates yet. Create one under Templates and wait for WhatsApp to approve it.</Text> : null}
+      {fits.length > shown.length && !fq ? <Text variant="caption" tone="muted">{`Showing ${shown.length} of ${fits.length}. Search to find others.`}</Text> : null}
+      {fq && !shown.length ? <Text variant="caption" tone="muted">No template matches that.</Text> : null}
+      {!fits.length ? <Text variant="caption" tone="muted">No approved template fits yet. It needs simple text with up to 4 blanks (no picture or link blanks). Create one under Templates and wait for WhatsApp to approve it.</Text> : null}
       {value && body ? <Text variant="caption" tone="muted">{body}</Text> : null}
       {value && blanks ? Array.from({ length: blanks }, (_, i) => (
         <Row key={i} style={{ gap: 8, flexWrap: 'wrap' }}>
