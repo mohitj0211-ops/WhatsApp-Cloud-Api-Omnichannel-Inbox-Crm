@@ -7,14 +7,14 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { confirmAction } from '@/lib/dialog';
 import { Card, Row, Screen, SectionHeader, Text } from '@/components/ui';
 import { toast } from '@/lib/toast';
-import { applyLanguage, LANGUAGES, type LanguageCode } from '@/i18n';
+import { applyLanguage, LANGUAGES, supportedLanguage, type LanguageCode } from '@/i18n';
 import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function LanguageScreen() {
   const { t, i18n } = useTranslation();
   const { colors, radius } = useTheme();
-  const language = useSettingsStore((s) => s.language);
+  const language = supportedLanguage(useSettingsStore((s) => s.language));
   const setLanguage = useSettingsStore((s) => s.setLanguage);
   const [busy, setBusy] = useState<LanguageCode | null>(null);
 
