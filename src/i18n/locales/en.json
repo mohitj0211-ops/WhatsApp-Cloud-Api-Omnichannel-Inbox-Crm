@@ -1569,6 +1569,7 @@
     "valuePlaceholder": "Value",
     "noTags": "No tags yet",
     "matches": "{{formatted}} contacts match",
+    "matches_one": "{{formatted}} contact matches",
     "counting": "Counting matching contacts…",
     "save": "Save segment",
     "saveChanges": "Save changes",
