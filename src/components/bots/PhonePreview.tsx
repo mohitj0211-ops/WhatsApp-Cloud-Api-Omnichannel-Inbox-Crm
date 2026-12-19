@@ -77,7 +77,7 @@ export function PhonePreview({ flow, botName, onStep }: { flow: Flow; botName: s
             </View>
           ) : (
             <View key={b.id} style={{ alignSelf: b.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '86%', gap: 3 }}>
-              <Pressable onPress={() => b.step && onStep?.(b.step)} style={[styles.bub, { backgroundColor: b.from === 'me' ? outBub : inBub }]}>
+              <Pressable onPress={() => b.step && onStep?.(b.step)} style={[styles.bub, { backgroundColor: b.from === 'me' ? outBub : inBub }, b.from === 'me' ? { borderTopRightRadius: 2 } : { borderTopLeftRadius: 2 }]}>
                 {b.media ? (
                   b.media.kind === 'image' && b.media.url ? (
                     <Image source={{ uri: b.media.url }} style={styles.img} resizeMode="cover" />

@@ -104,6 +104,8 @@ export function Pills<T extends string>({ options, value, onChange, multi }: { o
           <Pressable
             key={o.value}
             onPress={() => onChange(multi ? (on ? value.filter((v) => v !== o.value) : [...value, o.value]) : [o.value])}
+            accessibilityRole={multi ? 'checkbox' : 'radio'}
+            accessibilityState={multi ? { checked: on } : { selected: on }}
             style={[s.pill, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }]}
           >
             <Text variant="caption" style={{ color: on ? colors.primaryText : colors.text, fontWeight: on ? '600' : '400' }}>{o.label}</Text>
@@ -157,7 +159,7 @@ const s = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   line: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 38, justifyContent: 'center' },
 });
 
 const noSubscribe = () => () => {};
