@@ -5,6 +5,7 @@
  * its test numbers, "Live" answers everyone.
  */
 import { connectorError } from '@/lib/friendlyError';
+import { fetchGetWithRetry } from '@/services/fetchRetry';
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
@@ -297,7 +298,7 @@ const ERRORS: Record<string, string> = {
 
 const call = async <T>(path: string, body?: unknown): Promise<T> => {
   if (!env.legacyUrl) throw new Error('Bots are not available here.');
-  const res = await fetch(`${env.legacyUrl}${path}`, {
+  const init: RequestInit = {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
       authorization: `Bearer ${tokenFor(activeAccountId())}`,
@@ -306,7 +307,9 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch((e: unknown) => {
+  };
+  // Reads retry quickly while the server restarts for an update (no 15-second spinner).
+  const res = await (body === undefined ? fetchGetWithRetry(`${env.legacyUrl}${path}`, init) : fetch(`${env.legacyUrl}${path}`, init)).catch((e: unknown) => {
     noteServiceResult(path, { error: e });
     throw e;
   });

@@ -4,6 +4,7 @@
  * AI provider connected in Bots → Connections.
  */
 import { Platform } from 'react-native';
+import { fetchGetWithRetry } from '@/services/fetchRetry';
 import { File as FsFile } from 'expo-file-system';
 
 import { env } from '@/config/env';
@@ -135,7 +136,7 @@ const call = async <T>(path: string, body?: unknown, timeoutMs = 45_000): Promis
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res: Response;
   try {
-    res = await fetch(`${env.legacyUrl}${path}`, {
+    const init: RequestInit = {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         authorization: `Bearer ${tokenFor(activeAccountId())}`,
@@ -145,7 +146,9 @@ const call = async <T>(path: string, body?: unknown, timeoutMs = 45_000): Promis
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctl.signal,
-    });
+    };
+    // Reads retry quickly while the server restarts for an update (no 15-second spinner).
+    res = await (body === undefined ? fetchGetWithRetry(`${env.legacyUrl}${path}`, init, { totalMs: Math.min(timeoutMs, 30_000) }) : fetch(`${env.legacyUrl}${path}`, init));
   } catch (e) {
     noteServiceResult(path, { error: e });
     // "Failed to fetch", a dropped connection or our own time limit: say it plainly.
