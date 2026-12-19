@@ -1464,8 +1464,8 @@ function Section({ title, subtitle, right, collapsed, onToggle, children }: { ti
     <>
       {onToggle ? (collapsed ? <ChevronRight size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />) : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="caption" weight="700" style={{ color: onToggle ? colors.text : colors.textMuted }}>{title}</Text>
-        {subtitle ? <Text variant="micro" tone="muted" numberOfLines={1}>{subtitle}</Text> : null}
+        <Text variant="bodyStrong" accessibilityRole="header" style={{ color: colors.text, fontSize: 14 }}>{title}</Text>
+        {subtitle ? <Text variant="caption" tone="muted" numberOfLines={1} style={{ fontSize: 12 }}>{subtitle}</Text> : null}
       </View>
     </>
   );
@@ -1473,7 +1473,7 @@ function Section({ title, subtitle, right, collapsed, onToggle, children }: { ti
     <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {onToggle ? (
-          <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: !collapsed }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
+          <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: !collapsed }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 }}>
             {head}
           </Pressable>
         ) : head}
@@ -1485,7 +1485,8 @@ function Section({ title, subtitle, right, collapsed, onToggle, children }: { ti
 }
 const Row = ({ children, style }: { children: ReactNode; style?: object }) => <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }, style]}>{children}</View>;
 export function Hint({ children }: { children: ReactNode }) {
-  return <Text variant="micro" tone="muted" style={{ lineHeight: 16 }}>{children}</Text>;
+  // Helper text is read by owners on phones, often in Hindi or Marathi: a readable size, not the tiny label size.
+  return <Text variant="caption" tone="muted" style={{ fontSize: 12.5, lineHeight: 18, fontWeight: '400' }}>{children}</Text>;
 }
 export function Box({ value, onChangeText, placeholder, multiline, keyboard, maxLength, style }: { value: string; onChangeText: (v: string) => void; placeholder?: string; multiline?: boolean; keyboard?: 'numeric'; maxLength?: number; style?: object }) {
   const { colors } = useTheme();
@@ -1498,7 +1499,8 @@ export function Box({ value, onChangeText, placeholder, multiline, keyboard, max
       multiline={multiline}
       keyboardType={keyboard === 'numeric' ? 'number-pad' : 'default'}
       maxLength={maxLength}
-      style={[styles.box, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surfaceAlt, minHeight: multiline ? 72 : 40 }, style]}
+      accessibilityLabel={placeholder}
+      style={[styles.box, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surfaceAlt, minHeight: multiline ? 76 : 44 }, style]}
     />
   );
 }
@@ -1568,15 +1570,15 @@ export function Chips({ value, options, onChange }: { value: string; options: [s
 export function Pill({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.pill, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}>
-      <Text variant="micro" weight="600" style={{ color: on ? '#fff' : colors.text }}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pill, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}>
+      <Text variant="caption" weight="600" style={{ color: on ? colors.onPrimary : colors.text }}>{label}</Text>
     </Pressable>
   );
 }
 function SmallBtn({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.small, { backgroundColor: colors.primarySoft }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.small, { backgroundColor: colors.primarySoft }]}>
       <Text variant="micro" weight="700" tone="primary">{label}</Text>
     </Pressable>
   );
@@ -1606,10 +1608,10 @@ const styles = StyleSheet.create({
   dataRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7 },
   icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   section: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10 },
-  box: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, textAlignVertical: 'top' },
+  box: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, textAlignVertical: 'top' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  small: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, minHeight: 34, justifyContent: 'center' },
+  small: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: 34, justifyContent: 'center' },
   pick: { borderWidth: 1, borderRadius: 10, padding: 10 },
   cond: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 8 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 2 },

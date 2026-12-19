@@ -39,10 +39,13 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
             <Pressable
               key={s}
               onPress={() => onStatus(s)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: status === s }}
+              accessibilityLabel={s === 'off' ? 'Off: not answering anyone' : s === 'test' ? 'Test: only your test numbers' : 'Live: all your customers'}
               style={[styles.seg, { borderColor: status === s ? (s === 'live' ? colors.success : s === 'test' ? colors.warning : colors.textMuted) : colors.border, backgroundColor: status === s ? (s === 'live' ? colors.successSoft : s === 'test' ? colors.warningSoft : colors.surfaceAlt) : colors.surface }]}
             >
               <Text variant="caption" weight="700">{s === 'off' ? 'Off' : s === 'test' ? 'Test' : 'Live'}</Text>
-              <Text variant="micro" tone="muted" center>{s === 'off' ? 'Not answering' : s === 'test' ? 'Test numbers only' : 'Everyone'}</Text>
+              <Text variant="micro" tone="muted" center>{s === 'off' ? 'Not answering anyone' : s === 'test' ? 'Only your test numbers' : 'All your customers'}</Text>
             </Pressable>
           ))}
         </View>

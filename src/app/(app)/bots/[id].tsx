@@ -464,7 +464,7 @@ export default function BotStudio() {
     <View style={{ flex: 1 }}>
       <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
         {(['edit', 'preview', 'settings'] as Tab[]).map((t) => (
-          <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && { borderBottomColor: colors.primary }]}>
+          <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[styles.tab, tab === t && { borderBottomColor: colors.primary }]}>
             <Text variant="caption" weight="700" tone={tab === t ? 'primary' : 'muted'}>{t === 'edit' ? 'Edit step' : t === 'preview' ? 'Phone preview' : 'Settings'}</Text>
           </Pressable>
         ))}
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   palIcon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   right: { width: 390, borderLeftWidth: StyleSheet.hairlineWidth },
   tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   zoom: { position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 3 },
   zBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   lockBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
