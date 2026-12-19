@@ -486,7 +486,8 @@ export const getBotUsage = (c: string, days = 30) => call<BotUsage>(`${base(c)}/
 // ---------- make or change a bot from a plain-language description ----------
 export type GenChanges = { summary: string; added: { id: string; label: string }[]; removed: { id: string; label: string }[]; changed: { id: string; label: string }[] };
 /** todo: what the owner still has to fill in or connect; cannot: what the description asked for that bots can't do yet. */
-export type GenResult = { bot: { name: string; draft: Flow }; summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[]; ready?: boolean; repaired?: boolean; changes?: GenChanges };
+export type GenConnect = { kind: 'google' | 'sheet' | 'pabbly' | 'zapier' | 'make' | 'webhook' | 'email'; step: string; text: string };
+export type GenResult = { bot: { name: string; draft: Flow }; summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[]; /** One-tap jobs for other apps: which step needs Google, a sheet or a link. */ connect?: GenConnect[]; ready?: boolean; repaired?: boolean; changes?: GenChanges };
 /** Thrown by generateBot: `code` is no_ai (no AI key), too_many, ai_failed, ai_bad_answer… with a plain `message`. */
 export class GenError extends Error { cannot: string[] = []; constructor(public code: string, message: string) { super(message); } }
 export type GenContext = { templates?: { name: string; language?: string; preview?: string }[]; fields?: string[]; tags?: string[]; team?: { userId: string; name: string; email?: string }[] };

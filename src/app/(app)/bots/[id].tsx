@@ -360,6 +360,8 @@ export default function BotStudio() {
     }
   };
 
+  /** Opens a step's editor (from the “connect your apps” buttons). */
+  const openStep = (sid: string) => { setSelected(sid); setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); };
   const sel = selected ? flow.steps[selected] : null;
   const selTrigger = selected ? flow.triggers?.find((t) => t.id === selected) ?? null : null;
   const stepName = (sid?: string) => (sid ? flow.steps[sid]?.name ?? (TRIGGER_DEF[flow.triggers?.find((t) => t.id === sid)?.kind ?? '']?.label ? `Trigger: ${TRIGGER_DEF[flow.triggers!.find((t) => t.id === sid)!.kind].label}` : 'step') : '');
@@ -543,8 +545,8 @@ export default function BotStudio() {
           </Pressable>
         </View>
       ) : null}
-      {genNotes ? <View style={{ padding: 8, paddingBottom: 0 }}><GenNotesBanner notes={genNotes} onClose={() => setGenNotes(null)} /></View> : null}
-      <ChangeWithPrompt open={promptOpen} botId={id} flow={flow} onClose={() => setPromptOpen(false)} onApply={(d) => { update(d); toast('Changed. Use Undo if you want it back.'); }} />
+      {genNotes ? <View style={{ padding: 8, paddingBottom: 0 }}><GenNotesBanner notes={genNotes} onClose={() => setGenNotes(null)} flow={flow} onOpenStep={openStep} /></View> : null}
+      <ChangeWithPrompt open={promptOpen} botId={id} flow={flow} onClose={() => setPromptOpen(false)} onApply={(d) => { update(d); toast('Changed. Use Undo if you want it back.'); }} onOpenStep={openStep} />
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
         {/* palette */}
         {desktop ? (

@@ -95,7 +95,7 @@ export type AiBudget = { limit: number; used: number; month: string; left: numbe
 /** Where a problem is fixed: a tab of the agent page, the exam, or Connections. */
 export type FixTab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'live' | 'exam' | 'connections';
 export type TodoItem = { id: string; text: string; tab: FixTab; done: boolean };
-export type ReadyItem = { id: string; ok: boolean; level: 'must' | 'should'; text: string; fix: FixTab };
+export type ReadyItem = { id: string; ok: boolean; level: 'must' | 'should'; text: string; fix: FixTab; /** Button text for a connection job (Connect Google, Pick the sheet, Paste Pabbly link). */ label?: string };
 export type Readiness = { items: ReadyItem[]; ready: boolean; canGoLive: boolean };
 export type ExamKind = 'known' | 'unknown' | 'discount' | 'offtopic' | 'person' | 'hindi' | 'injection' | 'noskill' | 'angry';
 export type ExamItem = {

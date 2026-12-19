@@ -48,7 +48,7 @@ export function ReadinessCard({ channelId, agentId, dirty, onFix }: { channelId:
           {!i.ok ? (
             <Row gap={6}>
               {i.id.startsWith('td_') ? <Button size="sm" variant="ghost" title="Done" loading={busy === i.id} onPress={() => void tick(i.id)} /> : null}
-              <Button size="sm" variant="secondary" title={i.fix === 'exam' ? 'Run the exam' : i.fix === 'connections' ? 'Connect' : 'Fix'} onPress={() => onFix(i.fix)} />
+              <Button size="sm" variant="secondary" title={i.label ?? (i.fix === 'exam' ? 'Run the exam' : i.fix === 'connections' ? 'Connect' : 'Fix')} onPress={() => onFix(i.fix)} />
             </Row>
           ) : null}
         </Row>

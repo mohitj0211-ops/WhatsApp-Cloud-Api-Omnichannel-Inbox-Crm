@@ -2,13 +2,14 @@
  * Make a bot (or change one) by describing it in plain words. The server turns the description
  * into a draft; nothing is published or switched on here.
  */
-import { AlertTriangle, Sparkles, Wand2, X } from 'lucide-react-native';
+import { AlertTriangle, Check, Sparkles, Wand2, X } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
 import { useFields, useTags, useTeam, useTemplates } from '@/hooks/queries';
-import { createBot, GenError, generateBot, saveBot, type Flow, type GenChanges, type GenContext, type GenResult } from '@/services/bots';
+import { createBot, GenError, generateBot, googleStatus, saveBot, type Flow, type GenChanges, type GenConnect, type GenContext, type GenResult } from '@/services/bots';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ConnectNotice } from './ConnectDrawer';
@@ -40,7 +41,7 @@ export function useGenContext(): GenContext {
 }
 
 /** Notes from the description that the builder shows once, when the new bot opens. */
-type Pending = { summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[] };
+type Pending = { summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[]; connect?: GenConnect[] };
 const pendingNotes = new Map<string, Pending>();
 export const takeGenNotes = (botId: string) => { const p = pendingNotes.get(botId); pendingNotes.delete(botId); return p ?? null; };
 
@@ -78,7 +79,7 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
       const r = await generateBot(channelId, text.trim(), ctx);
       const b = await createBot(channelId, { name: name.trim() || r.bot.name || 'New bot', draft: { start: null, steps: {} }, triggers: { keywords: [], fallback: false, fallbackEvery: 0, anyMessage: false }, testNumbers });
       await saveBot(channelId, b.id, { draft: r.bot.draft });
-      pendingNotes.set(b.id, { summary: r.summary, notes: r.notes ?? [], warnings: r.warnings ?? [], todo: r.todo, cannot: r.cannot });
+      pendingNotes.set(b.id, { summary: r.summary, notes: r.notes ?? [], warnings: r.warnings ?? [], todo: r.todo, cannot: r.cannot, connect: r.connect });
       setText('');
       onCreated(b.id);
     } catch (e) {
@@ -105,11 +106,50 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
   );
 }
 
+const LINK_APP: Record<string, string> = { pabbly: 'Pabbly', zapier: 'Zapier', make: 'Make' };
+/** Is this connection job done in the current draft? */
+function connectDone(c: GenConnect, flow: Flow | undefined): boolean {
+  const st = flow?.steps?.[c.step] as { items?: { kind: string; spreadsheetId?: string; url?: string; to?: string }[] } | undefined;
+  const items = st?.items ?? [];
+  if (c.kind === 'google' || c.kind === 'sheet') return items.some((a) => a.kind === 'sheets' && !!a.spreadsheetId);
+  if (c.kind === 'email') return false;
+  return items.some((a) => a.kind === 'webhook' && /^https:\/\/\S+/.test(a.url ?? ''));
+}
+/** One-tap buttons for “connect another app” jobs: each opens the step that needs it, and shows ✓ once done. */
+export function ConnectButtons({ items, flow, onOpen }: { items: GenConnect[]; flow?: Flow; onOpen: (stepId: string) => void }) {
+  const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
+  const needGoogle = items.some((c) => c.kind === 'google' || c.kind === 'sheet');
+  const g = useQuery({ queryKey: ['bots', 'google', channelId], queryFn: () => googleStatus(channelId!), enabled: !!channelId && needGoogle });
+  const shown = items.filter((c, i) => items.findIndex((x) => x.step === c.step && x.kind === c.kind) === i).slice(0, 8);
+  if (!shown.length) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <Text variant="caption" weight="700">Connect your apps:</Text>
+      {shown.map((c) => {
+        const done = connectDone(c, flow);
+        const title = c.kind === 'google' || c.kind === 'sheet' ? (g.data && !g.data.connected ? 'Connect Google' : 'Pick or create the sheet') : LINK_APP[c.kind] ? `Paste ${LINK_APP[c.kind]} link` : c.kind === 'email' ? 'Set up email' : 'Paste the app link';
+        return (
+          <Pressable key={c.kind + c.step} onPress={() => onOpen(c.step)} accessibilityRole="button" style={[styles.connect, { borderColor: done ? colors.success + '66' : colors.primary, backgroundColor: done ? colors.successSoft : colors.primarySoft }]}>
+            {done ? <Check size={15} color={colors.success} /> : null}
+            <View style={{ flex: 1 }}>
+              <Text variant="caption" weight="700" tone={done ? undefined : 'primary'}>{done ? `${title} · done` : title}</Text>
+              <Text variant="micro" tone="muted" numberOfLines={2}>{c.text}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Banner in the builder after a bot was made from a description. */
-export function GenNotesBanner({ notes, onClose }: { notes: Pending; onClose: () => void }) {
+export function GenNotesBanner({ notes, onClose, flow, onOpenStep }: { notes: Pending; onClose: () => void; flow?: Flow; onOpenStep?: (stepId: string) => void }) {
   const { colors } = useTheme();
   // Owner jobs first (fill in, pick, connect); the model's own tips after. Technical clean-up notes stay hidden.
-  const items = notes.todo ? [...notes.todo, ...notes.notes] : [...notes.notes, ...notes.warnings];
+  // Jobs that have a button below aren't repeated as text.
+  const asButtons = onOpenStep ? new Set((notes.connect ?? []).map((c) => c.text)) : new Set<string>();
+  const items = (notes.todo ? [...notes.todo, ...notes.notes] : [...notes.notes, ...notes.warnings]).filter((x) => !asButtons.has(x));
   return (
     <View style={[styles.banner, { backgroundColor: colors.warning + '14', borderColor: colors.warning + '55' }]}>
       <View style={{ flex: 1, gap: 4 }}>
@@ -120,7 +160,8 @@ export function GenNotesBanner({ notes, onClose }: { notes: Pending; onClose: ()
             <Text variant="caption" weight="700">Check these before publishing:</Text>
             {items.slice(0, 10).map((n, i) => <Text key={i} variant="caption">{`• ${n}`}</Text>)}
           </>
-        ) : <Text variant="caption">Nothing to fill in: try it in the preview, then publish.</Text>}
+        ) : !asButtons.size ? <Text variant="caption">Nothing to fill in: try it in the preview, then publish.</Text> : null}
+        {onOpenStep && notes.connect?.length ? <ConnectButtons items={notes.connect} flow={flow} onOpen={onOpenStep} /> : null}
         {notes.cannot?.length ? <CannotList items={notes.cannot} /> : null}
         <Text variant="micro" tone="muted">Fill in anything marked “fill in”, try it in the preview, then publish. It stays off until you switch it on.</Text>
       </View>
@@ -130,7 +171,7 @@ export function GenNotesBanner({ notes, onClose }: { notes: Pending; onClose: ()
 }
 
 /** "Change with a prompt": asks for a change, shows what will change, applies it as one undoable edit. */
-export function ChangeWithPrompt({ open, botId, flow, onApply, onClose }: { open: boolean; botId: string; flow: Flow; onApply: (draft: Flow) => void; onClose: () => void }) {
+export function ChangeWithPrompt({ open, botId, flow, onApply, onClose, onOpenStep }: { open: boolean; botId: string; flow: Flow; onApply: (draft: Flow) => void; onClose: () => void; /** Opens a step's editor (used by the “connect your apps” buttons, after applying). */ onOpenStep?: (stepId: string) => void }) {
   const { colors } = useTheme();
   const { channelId } = useWhatsAppConfig();
   const ctx = useGenContext();
@@ -191,7 +232,7 @@ export function ChangeWithPrompt({ open, botId, flow, onApply, onClose }: { open
                     {!ch.added.length && !ch.changed.length && !ch.removed.length ? <Text variant="caption" tone="muted">No steps change (only the start or triggers).</Text> : null}
                   </View>
                 ) : null}
-                {(() => { const list = res.todo ? [...res.todo, ...(res.notes ?? [])] : [...(res.notes ?? []), ...(res.warnings ?? [])]; return list.length ? (
+                {(() => { const btn = onOpenStep ? new Set((res.connect ?? []).map((c) => c.text)) : new Set<string>(); const list = (res.todo ? [...res.todo, ...(res.notes ?? [])] : [...(res.notes ?? []), ...(res.warnings ?? [])]).filter((x) => !btn.has(x)); return list.length ? (
                   <View style={[styles.banner, { backgroundColor: colors.warning + '14', borderColor: colors.warning + '55' }]}>
                     <AlertTriangle size={15} color={colors.warning} />
                     <View style={{ flex: 1, gap: 2 }}>
@@ -200,6 +241,8 @@ export function ChangeWithPrompt({ open, botId, flow, onApply, onClose }: { open
                     </View>
                   </View>
                 ) : null; })()}
+                {onOpenStep && res.connect?.length ? <ConnectButtons items={res.connect} flow={res.bot.draft} onOpen={(sid) => { apply(); onOpenStep(sid); }} /> : null}
+                {onOpenStep && res.connect?.length ? <Text variant="micro" tone="muted">Tapping one applies the change and opens that step.</Text> : null}
                 {res.cannot?.length ? <CannotList items={res.cannot} /> : null}
                 <Text variant="micro" tone="muted">Apply changes the draft only. You can undo it with Undo, and nothing goes live until you publish.</Text>
                 <View style={[styles.wrap, { justifyContent: 'flex-end' }]}>
@@ -223,7 +266,7 @@ function CannotList({ items }: { items: string[] }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="caption" weight="700">{"This bot can't do these yet:"}</Text>
         {items.slice(0, 8).map((n, i) => <Text key={i} variant="caption" tone="muted">{`• ${n}`}</Text>)}
-        <Text variant="micro" tone="faint">We've noted them so we can add them in a future update.</Text>
+        <Text variant="micro" tone="faint">We’ve noted them so we can add them in a future update.</Text>
       </View>
     </View>
   );
@@ -236,5 +279,6 @@ const styles = StyleSheet.create({
   working: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, padding: 12 },
   banner: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: 'flex-start' },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  connect: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, padding: 10 },
   box: { width: '100%', maxWidth: 560, borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
 });

@@ -1830,7 +1830,7 @@ function BoardMove({ a, onChange }: { a: Extract<ActionItem, { kind: 'board' }>;
           <View style={styles.wrap}>{board.options.map((c) => <Pill key={c} on={a.column === c} label={c} onPress={() => onChange({ ...a, column: c })} />)}</View>
         </>
       ) : null}
-      <Hint>The contact's card moves to this column on the board, the same as dragging it there yourself.</Hint>
+      <Hint>The contact’s card moves to this column on the board, the same as dragging it there yourself.</Hint>
     </>
   );
 }
