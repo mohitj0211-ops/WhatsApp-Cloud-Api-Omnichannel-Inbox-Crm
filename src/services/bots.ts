@@ -117,7 +117,7 @@ export type ActionItem =
   | { id: string; kind: 'list_take'; list: string; col?: string; value?: string; saveTo?: string; oncePerContact?: boolean; cols?: string[] }
   | { id: string; kind: 'list_find'; list: string; col: string; value: string; saveTo?: string; cols?: string[] }
   /** Hand the chat to an AI agent; when it hands back to this bot, the bot continues at the step's `next`. */
-  | { id: string; kind: 'agent'; agentId: string; agentName?: string }
+  | { id: string; kind: 'agent'; agentId: string; agentName?: string; task?: string; backWhen?: string }
   | { id: string; kind: 'email'; to: string; subject: string; body: string; html?: boolean; replyTo?: string }
   | { id: string; kind: 'ticket'; prefix?: string; pad?: number; start?: number; counter?: string; saveTo?: string }
   | { id: string; kind: 'list_add'; list: string; values: Record<string, string>; cols?: string[] };

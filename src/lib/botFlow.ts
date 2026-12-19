@@ -518,7 +518,7 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
     out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} = ${st.vars[a.key]}` });
   }
   if (a.kind === 'ticket') { const k = a.saveTo || 'ticket'; st.vars[k] = `${a.prefix ?? ''}${String(a.start ?? 1).padStart(a.pad ?? 4, '0')}`; out.push({ id: uid('n'), from: 'note', text: `✎ ${k} = ${st.vars[k]}` }); }
-  if (a.kind === 'agent') out.push({ id: uid('n'), from: 'note', text: `🤖 ${a.agentName || 'The AI agent'} takes the chat; when it hands back, the bot continues (not in preview)` });
+  if (a.kind === 'agent') out.push({ id: uid('n'), from: 'note', text: `🤖 ${a.agentName || 'The AI agent'} takes the chat.${a.task ? ` Job: ${a.task}` : ''}${a.backWhen ? ` Hands back when: ${a.backWhen}.` : ''} Then the bot continues (not in preview)` });
   if (a.kind === 'start_bot') out.push({ id: uid('n'), from: 'note', text: `↪ ${a.botName || 'Another bot'} starts here (not in preview)` });
   if (['tag', 'crm_field', 'assign', 'close', 'notify', 'optout', 'sheets', 'meta_event', 'typing', 'email', 'list_take', 'list_find', 'list_add'].includes(a.kind)) out.push({ id: uid('n'), from: 'note', text: `⚙ ${actionSummary(a)} (not in preview)` });
 }

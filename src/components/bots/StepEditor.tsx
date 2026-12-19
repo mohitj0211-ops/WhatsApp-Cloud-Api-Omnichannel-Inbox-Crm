@@ -730,7 +730,11 @@ function AgentPicker({ a, onChange }: { a: Extract<ActionItem, { kind: 'agent' }
       {!q.isLoading && !agents.length ? <Hint>{`You have no AI agent on this number yet. An agent chats on its own using your business knowledge, then hands back.${AGENTS_PAGE ? '' : ' The page to make agents is coming soon.'}`}</Hint> : null}
       {q.data && !q.data.aiReady ? <ConnectNotice app="ai" text="AI agents need your AI key. Connect it once." /> : null}
       {picked && picked.mode === 'off' ? <Hint>That agent is Off, so it won’t answer until you switch it on.</Hint> : null}
-      <Hint>The agent takes over the chat here. When the agent is done and hands back to this bot, the bot continues from the next step. If nothing comes next, the bot ends. Keep this as the last action of the step.</Hint>
+      <Text variant="caption" tone="muted">What should the agent do here? (optional)</Text>
+      <Box value={a.task ?? ''} multiline placeholder="e.g. Answer their questions about our courses and help them pick one" onChangeText={(task) => onChange({ ...a, task: task || undefined })} />
+      <Text variant="caption" tone="muted">Hand back to this bot when… (optional)</Text>
+      <Box value={a.backWhen ?? ''} placeholder="e.g. they have picked a course, or ask for the menu" onChangeText={(backWhen) => onChange({ ...a, backWhen: backWhen || undefined })} />
+      <Hint>The agent takes over the chat here. When its job is done it hands the chat back on its own, and the bot carries on from the next step. If nothing comes next, the bot ends. If the customer asks for a person, the agent hands over to your team instead. Keep this as the last action of the step.</Hint>
     </>
   );
 }
