@@ -33,6 +33,19 @@ export type Guardrails = {
   allowDiscounts?: boolean;
   allowRefunds?: boolean;
   maxReplies?: number;
+  /** AI replies one customer can get in a day (0 = no limit). */
+  dailyReplies?: number;
+  /** Conversations one customer can start in a day (0 = no limit). */
+  dailyConversations?: number;
+  /** At a limit: a polite closing line and the team, or stop quietly. */
+  onLimit?: 'handover' | 'quiet';
+  limitText?: string;
+  /** Off-topic messages in a row before it closes politely and pauses (0 = off). */
+  offTopicMax?: number;
+  offTopicPauseHours?: number;
+  offTopicText?: string;
+  /** More messages than this in one minute get a single reply (0 = off). */
+  spamPerMinute?: number;
   idleMinutes?: number;
   escalationWords?: string[];
   fallback?: string;
@@ -69,7 +82,13 @@ export type Agent = {
   exam?: ExamResult | null;
   /** The last exam was taken on the current setup. */
   examCurrent?: boolean;
+  usage?: AgentUsage;
+  budget?: AiBudget;
 };
+/** AI replies this agent gave (India time). */
+export type AgentUsage = { today: number; month: number };
+/** The number's monthly AI replies, shared by all agents and bot AI steps. limit 0 = no limit. */
+export type AiBudget = { limit: number; used: number; month: string; left: number | null; pct: number; warn: boolean; out: boolean };
 /** Where a problem is fixed: a tab of the agent page, the exam, or Connections. */
 export type FixTab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'live' | 'exam' | 'connections';
 export type TodoItem = { id: string; text: string; tab: FixTab; done: boolean };
@@ -83,7 +102,7 @@ export type ExamItem = {
 export type ExamResult = { at: number; hash: string; passed: boolean; score: number; total: number; critical: number; results: ExamItem[] };
 export type ExamStatus = { running: boolean; stage: '' | 'starting' | 'writing' | 'asking' | 'grading'; done: number; total: number; error: string; exam: ExamResult | null; current: boolean; canGoLive: boolean };
 export type Industry = 'clinic' | 'coaching' | 'salon' | 'shop' | 'realestate' | 'restaurant' | 'services' | 'other';
-export type AgentSummary = Pick<Agent, 'id' | 'name' | 'role' | 'mode' | 'updatedAt' | 'stats'> & { knowledge: number; tools: ToolName[]; examPassed?: boolean };
+export type AgentSummary = Pick<Agent, 'id' | 'name' | 'role' | 'mode' | 'updatedAt' | 'stats'> & { knowledge: number; tools: ToolName[]; examPassed?: boolean; usage?: AgentUsage };
 export type TestAction = { tool: ToolName; args: Record<string, unknown>; wouldDo?: boolean; result?: string; error?: string };
 export type TestReply = { reply: string; actions: TestAction[]; knowledge: { doc: string; title: string; text: string; score: number }[]; handover: boolean; ended: boolean; note: string };
 export type AgentTurn = { at: number; in: string; out: string; actions: TestAction[]; knowledge: string[]; note?: string };
@@ -144,7 +163,8 @@ export const getReadiness = (c: string, id: string) => call<Readiness>(`${base(c
 export const setTodo = (c: string, id: string, todoId: string, done: boolean) => call<{ todo: TodoItem[]; readiness: Readiness }>(`${base(c)}/${id}/todo/${todoId}`, { done });
 export const startExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`, {});
 export const getExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`);
-export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[] }>(base(c));
+export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[]; budget?: AiBudget }>(base(c));
+export const setAiBudget = (c: string, limit: number) => call<AiBudget>(`${base(c)}/budget`, { limit });
 export const createAgent = (c: string, body: Partial<Agent>) => call<Agent>(base(c), body);
 export const getAgent = (c: string, id: string) => call<Agent>(`${base(c)}/${id}`);
 export const saveAgent = (c: string, id: string, body: Partial<Agent>) => call<Agent>(`${base(c)}/${id}`, body);

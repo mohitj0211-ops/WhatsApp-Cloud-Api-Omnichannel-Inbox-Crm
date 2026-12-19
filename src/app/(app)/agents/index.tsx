@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { Card, EmptyState, Row, Screen, Skeleton, StatusDot, Text } from '@/components/ui';
 import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agents/parts';
+import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -31,6 +32,7 @@ export default function AgentsScreen() {
       <View style={{ gap: 12 }}>
         {!channelId ? <EmptyState icon={<Sparkles />} title="Connect your WhatsApp number first" body="AI agents answer customers on your WhatsApp number. Connect it first, then set up your agent here." action="Connect my number" onAction={() => router.push('/(app)/channels')} /> : null}
         {q.data && !q.data.aiReady ? <NoAiCard /> : null}
+        {q.data?.budget && channelId && agents.length ? <BudgetMeter channelId={channelId} budget={q.data.budget} editable /> : null}
         {q.isLoading ? <Skeleton h={80} r={14} /> : null}
         {q.isError ? <Text tone="danger">{(q.error as Error).message}</Text> : null}
         {q.data && !agents.length ? (
@@ -58,7 +60,7 @@ export default function AgentsScreen() {
                   </Row>
                 ) : null}
                 <Text variant="micro" tone="muted">
-                  {a.stats?.conversations ?? 0} {a.stats?.conversations === 1 ? 'conversation' : 'conversations'} · {a.stats?.handovers ?? 0} handed to your team
+                  {a.usage ? `${a.usage.month} AI ${a.usage.month === 1 ? 'reply' : 'replies'} this month · ` : ''}{a.stats?.conversations ?? 0} {a.stats?.conversations === 1 ? 'conversation' : 'conversations'} · {a.stats?.handovers ?? 0} handed to your team
                 </Text>
               </View>
               <Row gap={6}>

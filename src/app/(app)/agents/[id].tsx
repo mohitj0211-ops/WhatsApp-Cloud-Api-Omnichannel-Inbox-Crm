@@ -12,7 +12,7 @@ import { MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/components/agent
 import { RulesPanel, SetupPanel } from '@/components/agents/SetupPanel';
 import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
-import { ExamPanel, ReadinessCard } from '@/components/agents/TrustPanels';
+import { BudgetMeter, ExamPanel, ReadinessCard } from '@/components/agents/TrustPanels';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { AgentError, agentKeys, getAgent, removeAgent, saveAgent, setAgentMode, type Agent, type AgentMode, type FixTab } from '@/services/agents';
@@ -165,9 +165,11 @@ export default function AgentScreen() {
       ) : (
         <View style={{ gap: 14 }}>
           {!aiReady ? <NoAiCard /> : null}
+          {q.data?.budget?.warn && channelId ? <BudgetMeter channelId={channelId} budget={q.data.budget} /> : null}
           <Row gap={6}>
             <StatusDot color={modeColor(draft.mode, colors)} />
             <Text variant="caption" tone="muted">
+              {q.data?.usage ? `AI replies: ${q.data.usage.today} today · ${q.data.usage.month} this month · ` : ''}
               {draft.mode === 'live' ? 'Live: answering customers' : draft.mode === 'test' ? `Test: answering ${draft.testNumbers.length} test number${draft.testNumbers.length === 1 ? '' : 's'} only` : 'Off: answering nobody'}
             </Text>
           </Row>
@@ -189,7 +191,7 @@ export default function AgentScreen() {
           {tab === 'setup' ? <SetupPanel agent={draft} onChange={change} /> : null}
           {tab === 'knowledge' && channelId ? <KnowledgePanel channelId={channelId} agentId={id} items={draft.knowledge ?? []} onChanged={() => void refresh()} /> : null}
           {tab === 'skills' && channelId ? <SkillsPanel channelId={channelId} skills={draft.skills ?? {}} onChange={(skills) => change({ skills })} /> : null}
-          {tab === 'rules' ? <RulesPanel g={draft.guardrails ?? {}} onChange={(guardrails) => change({ guardrails })} /> : null}
+          {tab === 'rules' ? <RulesPanel g={draft.guardrails ?? {}} onChange={(guardrails) => change({ guardrails })} channelId={channelId ?? undefined} budget={q.data?.budget} usage={q.data?.usage} /> : null}
           {tab === 'try' && channelId ? <TryPanel channelId={channelId} agent={draft} aiReady={aiReady} /> : null}
           {tab === 'exam' && channelId ? <ExamPanel channelId={channelId} agent={draft} dirty={dirty} aiReady={aiReady} onSave={save} onFix={fix} onFinished={() => void refresh()} /> : null}
           {tab === 'live' ? <GoLivePanel agent={draft} onChange={change} onMode={(m) => void mode(m)} saving={saving} aiReady={aiReady} examOk={!!draft.exam?.passed && !!draft.examCurrent && !dirty} onOpenExam={() => setTab('exam')} /> : null}

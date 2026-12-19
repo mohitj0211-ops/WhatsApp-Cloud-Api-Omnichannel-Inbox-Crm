@@ -2,7 +2,9 @@
 import { View } from 'react-native';
 
 import { Card, Row, Switch, Text } from '@/components/ui';
-import type { Agent, BizHours, Guardrails } from '@/services/agents';
+import type { Agent, AgentUsage, AiBudget, BizHours, Guardrails } from '@/services/agents';
+
+import { BudgetMeter } from './TrustPanels';
 
 import { Field, Lines, Pills } from './parts';
 
@@ -40,7 +42,9 @@ const DAYS: { k: keyof Omit<BizHours, 'holidays'>; label: string }[] = [
   { k: 'fri', label: 'Friday' }, { k: 'sat', label: 'Saturday' }, { k: 'sun', label: 'Sunday' },
 ];
 
-export function RulesPanel({ g, onChange }: { g: Guardrails; onChange: (g: Guardrails) => void }) {
+const num = (v: number | undefined, d: number) => String(v ?? d);
+
+export function RulesPanel({ g, onChange, channelId, budget, usage }: { g: Guardrails; onChange: (g: Guardrails) => void; channelId?: string; budget?: AiBudget; usage?: AgentUsage }) {
   const set = (p: Partial<Guardrails>) => onChange({ ...g, ...p });
   const hours = g.hours ?? null;
   const sw = (label: string, body: string, v: boolean, f: (v: boolean) => void) => (
@@ -54,13 +58,42 @@ export function RulesPanel({ g, onChange }: { g: Guardrails; onChange: (g: Guard
   );
   return (
     <View style={{ gap: 12 }}>
+      <Card style={{ gap: 12 }}>
+        <View style={{ gap: 2 }}>
+          <Text variant="h3">Usage limits</Text>
+          <Text variant="caption" tone="muted">Every AI reply costs money. These limits stop time-pass chats and misuse from using it up.{usage ? ` This agent: ${usage.today} AI ${usage.today === 1 ? 'reply' : 'replies'} today, ${usage.month} this month.` : ''}</Text>
+        </View>
+        <Text variant="bodyStrong">AI replies in one conversation</Text>
+        <Pills options={[{ value: '10', label: '10' }, { value: '20', label: '20' }, { value: '50', label: '50' }, { value: '0', label: 'No limit' }]} value={[num(g.maxReplies, 20)]} onChange={([v]) => set({ maxReplies: Number(v) })} />
+        <Text variant="bodyStrong">AI replies one customer can get in a day</Text>
+        <Pills options={[{ value: '10', label: '10' }, { value: '30', label: '30' }, { value: '60', label: '60' }, { value: '0', label: 'No limit' }]} value={[num(g.dailyReplies, 30)]} onChange={([v]) => set({ dailyReplies: Number(v) })} />
+        <Text variant="bodyStrong">Conversations one customer can start in a day</Text>
+        <Pills options={[{ value: '1', label: '1' }, { value: '3', label: '3' }, { value: '5', label: '5' }, { value: '0', label: 'No limit' }]} value={[num(g.dailyConversations, 3)]} onChange={([v]) => set({ dailyConversations: Number(v) })} />
+        <Text variant="bodyStrong">When a limit is reached</Text>
+        <Pills options={[{ value: 'handover', label: 'Send a polite closing line and pass to my team' }, { value: 'quiet', label: 'Stop replying quietly' }]} value={[g.onLimit ?? 'handover']} onChange={([onLimit]) => set({ onLimit })} />
+        {(g.onLimit ?? 'handover') === 'handover' ? (
+          <Field label="Closing line" value={g.limitText ?? ''} onChange={(limitText) => set({ limitText })} lines={2} placeholder="Thanks for chatting with us! Our team will take it from here and reply here soon." />
+        ) : null}
+        <Text variant="bodyStrong">Time-pass chats</Text>
+        <Text variant="caption" tone="muted">If someone keeps chatting about things unrelated to your business, it closes politely and stops replying to them for a while.</Text>
+        <Pills options={[{ value: '2', label: 'After 2 messages' }, { value: '3', label: 'After 3' }, { value: '5', label: 'After 5' }, { value: '0', label: 'Off' }]} value={[num(g.offTopicMax, 3)]} onChange={([v]) => set({ offTopicMax: Number(v) })} />
+        {g.offTopicMax !== 0 ? (
+          <>
+            <Pills options={[{ value: '2', label: 'Pause 2 hours' }, { value: '12', label: 'Pause 12 hours' }, { value: '24', label: 'Pause 1 day' }]} value={[num(g.offTopicPauseHours, 12)]} onChange={([v]) => set({ offTopicPauseHours: Number(v) })} />
+            <Field label="Closing line for time-pass chats" value={g.offTopicText ?? ''} onChange={(offTopicText) => set({ offTopicText })} lines={2} placeholder="I can only help with questions about our business here. Message us any time you need something from us!" />
+          </>
+        ) : null}
+        <Text variant="bodyStrong">Many messages at once</Text>
+        <Text variant="caption" tone="muted">If someone sends lots of messages within a minute, it replies once instead of to each one.</Text>
+        <Pills options={[{ value: '3', label: 'More than 3 a minute' }, { value: '6', label: 'More than 6' }, { value: '10', label: 'More than 10' }, { value: '0', label: 'Off' }]} value={[num(g.spamPerMinute, 6)]} onChange={([v]) => set({ spamPerMinute: Number(v) })} />
+      </Card>
+      {budget && channelId ? <BudgetMeter channelId={channelId} budget={budget} editable /> : null}
+
       <Card style={{ gap: 14 }}>
-        <Text variant="h3">Limits</Text>
+        <Text variant="h3">What it may say</Text>
         {sw('Stay on topic', 'Politely steers back to your business when asked about anything else.', g.onTopic !== false, (onTopic) => set({ onTopic }))}
         {sw('May offer discounts', 'Off: it never promises a discount or special price.', !!g.allowDiscounts, (allowDiscounts) => set({ allowDiscounts }))}
         {sw('May promise refunds', 'Off: refund questions go to your team.', !!g.allowRefunds, (allowRefunds) => set({ allowRefunds }))}
-        <Text variant="bodyStrong">Replies before handing over</Text>
-        <Pills options={[{ value: '10', label: '10' }, { value: '25', label: '25' }, { value: '50', label: '50' }, { value: '0', label: 'No limit' }]} value={[String(g.maxReplies ?? 25)]} onChange={([v]) => set({ maxReplies: Number(v) })} />
         <Text variant="bodyStrong">A conversation ends after no messages for</Text>
         <Pills options={[{ value: '30', label: '30 minutes' }, { value: '60', label: '1 hour' }, { value: '240', label: '4 hours' }, { value: '1440', label: '1 day' }]} value={[String(g.idleMinutes ?? 60)]} onChange={([v]) => set({ idleMinutes: Number(v) })} />
         <Lines label="Words that bring in a person" hint="If a customer writes any of these, it hands over at once." items={g.escalationWords ?? []} onChange={(escalationWords) => set({ escalationWords })} placeholder="complaint" max={30} />

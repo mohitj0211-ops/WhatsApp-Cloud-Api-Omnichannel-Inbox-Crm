@@ -2,11 +2,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, CircleAlert, RotateCcw, XCircle } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
-import { agentKeys, getExam, getReadiness, setTodo, startExam, TOOL_INFO, type Agent, type ExamItem, type ExamStatus, type FixTab } from '@/services/agents';
+import { agentKeys, getExam, getReadiness, setAiBudget, setTodo, startExam, TOOL_INFO, type Agent, type AiBudget, type ExamItem, type ExamStatus, type FixTab } from '@/services/agents';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** The checklist at the top of Setup: what's done, what's left, and a button to fix each. */
@@ -199,4 +199,61 @@ function ExamRow({ r, name, open, onToggle, onFix }: { r: ExamItem; name: string
 const st = StyleSheet.create({
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   bar: { height: 8, borderRadius: 4 },
+  input: { width: 120, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15 },
 });
+
+/** "1,240 of 3,000 AI replies used this month", with a warning near the limit and a way to change it. */
+export function BudgetMeter({ channelId, budget, editable }: { channelId: string; budget: AiBudget; editable?: boolean }) {
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState(String(budget.limit));
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const n = Number(val.replace(/[^0-9]/g, ''));
+    if (!Number.isFinite(n)) return;
+    setBusy(true);
+    try {
+      await setAiBudget(channelId, n);
+      void qc.invalidateQueries({ queryKey: ['agents', channelId] });
+      setEdit(false);
+    } catch (e) {
+      showAlert('Could not change the limit', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const tone = budget.out ? colors.danger : budget.warn ? colors.warning : colors.primary;
+  const fmt = (n: number) => n.toLocaleString('en-IN');
+  return (
+    <Card style={{ gap: 8, ...(budget.warn ? { borderWidth: 1, borderColor: tone } : {}) }}>
+      <Text variant="bodyStrong">
+        {budget.limit ? `${fmt(budget.used)} of ${fmt(budget.limit)} AI replies used this month` : `${fmt(budget.used)} AI replies used this month (no limit)`}
+      </Text>
+      {budget.limit ? (
+        <View style={[st.track, { backgroundColor: colors.surfaceAlt }]}>
+          <View style={[st.bar, { width: `${Math.max(2, budget.pct)}%`, backgroundColor: tone }]} />
+        </View>
+      ) : null}
+      <Text variant="caption" tone={budget.out ? 'danger' : budget.warn ? 'warning' : 'muted'}>
+        {budget.out
+          ? 'The limit is reached: your agents and bot AI steps now pass chats to your team instead of using AI. Raise the limit to switch AI back on.'
+          : budget.warn
+            ? 'Almost at your limit. When it’s reached, chats go to your team instead of the AI.'
+            : 'Shared by all AI agents and bot AI steps on this number. It starts again on the 1st of each month.'}
+      </Text>
+      {editable ? (
+        edit ? (
+          <Row>
+            <TextInput value={val} onChangeText={setVal} keyboardType="numeric" accessibilityLabel="AI replies per month" style={[st.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+            <Button size="sm" title="Save" loading={busy} onPress={() => void save()} />
+            <Button size="sm" variant="ghost" title="Cancel" onPress={() => setEdit(false)} />
+          </Row>
+        ) : (
+          <Button size="sm" variant="secondary" title="Change the monthly limit" style={{ alignSelf: 'flex-start' }} onPress={() => { setVal(String(budget.limit)); setEdit(true); }} />
+        )
+      ) : null}
+      {editable && edit ? <Text variant="micro" tone="muted">AI replies per month for this number. 0 means no limit.</Text> : null}
+    </Card>
+  );
+}

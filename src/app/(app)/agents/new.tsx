@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { Button, Card, EmptyState, Row, Screen, Text } from '@/components/ui';
 import { Field, NoAiCard, Pills, useIsClient } from '@/components/agents/parts';
 import { showAlert } from '@/lib/dialog';
-import { agentKeys, agentsEnabled, createAgent, generateAgent, listAgents, type Industry } from '@/services/agents';
+import { agentKeys, agentsEnabled, createAgent, generateAgent, getAgent, listAgents, type Industry } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -41,8 +41,13 @@ export default function NewAgentScreen() {
   };
   const make = useMutation({
     mutationFn: () => { setStep(0); return generateAgent(channelId!, { description: desc.trim(), website: site.trim() || undefined, industry: ind?.label }); },
-    onSuccess: (a) => open(a.id, 'setup'),
-    onError: (e: Error) => showAlert('Could not create your agent', e.message),
+    // The server may restart in the middle: only open the agent once it's really there.
+    onSuccess: async (a) => {
+      const there = await getAgent(channelId!, a.id).then(() => true, () => false);
+      if (there) open(a.id, 'setup');
+      else showAlert('Couldn’t finish creating your agent', 'Please try again. Nothing was lost from what you wrote.');
+    },
+    onError: (e: Error) => showAlert('Couldn’t finish creating your agent', `${e.message} Please try again; what you wrote is still here.`),
   });
   const blank = useMutation({
     mutationFn: () => createAgent(channelId!, { name: 'New agent' }),
