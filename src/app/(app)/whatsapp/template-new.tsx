@@ -22,6 +22,7 @@ import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { describeCrmError } from '@/services/crm/client';
 import {
   createTemplate,
+  insertVariable,
   templateName,
   uploadHeaderSample,
   variablesIn,
@@ -61,7 +62,8 @@ export default function TemplateNew() {
   // On by default: who taps each link button is recorded (see services/links).
   const [track, setTrack] = useState(true);
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
-  const selection = useRef({ start: 0, end: 0 });
+  const selection = useRef<{ start: number; end: number } | null>(null);
+  const bodyRef = useRef<{ focus: () => void; setSelection?: (a: number, b: number) => void } | null>(null);
 
   const vars = variablesIn(body);
   const slug = templateName(label);
@@ -71,14 +73,21 @@ export default function TemplateNew() {
   );
 
   const wrapSelection = (left: string, right = left) => {
-    const { start, end } = selection.current;
+    const { start, end } = selection.current ?? { start: body.length, end: body.length };
     setBody(body.slice(0, start) + left + body.slice(start, end) + right + body.slice(end));
   };
   const addVariable = () => {
-    const named = vars.some((v) => !/^\d+$/.test(v));
-    const next = named ? `var_${vars.length + 1}` : String(vars.filter((v) => /^\d+$/.test(v)).length + 1);
-    const { start } = selection.current;
-    setBody(body.slice(0, start) + `{{${next}}}` + body.slice(start));
+    // At the cursor, or at the end when the message box was never clicked.
+    const next = insertVariable(body, samples, selection.current?.start ?? null);
+    setBody(next.body);
+    setSamples(next.samples);
+    selection.current = { start: next.cursor, end: next.cursor };
+    // Keep typing where you were: the cursor goes back in the box, right after the new blank.
+    setTimeout(() => {
+      const el = bodyRef.current;
+      el?.focus();
+      el?.setSelection?.(next.cursor, next.cursor);
+    }, 0);
   };
 
   const pickMedia = async () => {
@@ -265,6 +274,7 @@ export default function TemplateNew() {
             </Pressable>
           </Row>
           <TextInput
+            ref={bodyRef as never}
             value={body}
             onChangeText={setBody}
             onSelectionChange={(e: TextInputSelectionChangeEvent) => {

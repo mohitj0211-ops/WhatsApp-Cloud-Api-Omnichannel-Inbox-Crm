@@ -110,6 +110,53 @@ export const variablesIn = (text: string): string[] => {
   return seen.every((n) => /^\d+$/.test(n)) ? seen.sort((a, b) => Number(a) - Number(b)) : seen;
 };
 
+/**
+ * "Add variable" in the template builder. Puts a new blank at the cursor (at
+ * the end when the box was never touched), with a space so it does not stick
+ * to the word or blank next to it. Numbered blanks are then renumbered in
+ * reading order ({{1}}, {{2}}, …), which is what WhatsApp expects, and each
+ * sample value moves with its blank. Named blanks are left as they are.
+ * Returns the new text, the samples and where the cursor should sit.
+ */
+export const insertVariable = (
+  body: string,
+  samples: Record<string, string>,
+  cursor?: number | null,
+): { body: string; samples: Record<string, string>; cursor: number; name: string } => {
+  const at = cursor == null || !Number.isFinite(cursor) ? body.length : Math.max(0, Math.min(body.length, Math.floor(cursor)));
+  const before = body.slice(0, at);
+  const after = body.slice(at);
+  const lead = before && !/\s$/.test(before) ? ' ' : '';
+  const trail = after && /^[\p{L}\p{N}{]/u.test(after) ? ' ' : '';
+  const token = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
+  const names = [...body.matchAll(token)].map((m) => m[1]);
+
+  if (names.some((n) => !/^\d+$/.test(n))) {
+    let n = new Set(names).size + 1;
+    while (names.includes(`var_${n}`)) n += 1;
+    const name = `var_${n}`;
+    const head = `${before}${lead}{{${name}}}${trail}`;
+    return { body: head + after, samples, cursor: head.length, name };
+  }
+
+  // Numbered: number every blank by where it first appears, the new one included.
+  const order = new Map<string, string>();
+  const number = (text: string) =>
+    text.replace(token, (_m, old: string) => {
+      if (!order.has(old)) order.set(old, String(order.size + 1));
+      return `{{${order.get(old)}}}`;
+    });
+  const head = number(before);
+  const NEW = '\u0000new';
+  order.set(NEW, String(order.size + 1));
+  const name = order.get(NEW) as string;
+  const tail = number(after);
+  const moved: Record<string, string> = {};
+  for (const [old, now] of order) if (old !== NEW && samples[old] !== undefined) moved[now] = samples[old];
+  const start = `${head}${lead}{{${name}}}${trail}`;
+  return { body: start + tail, samples: moved, cursor: start.length, name };
+};
+
 /** One fillable place in a template. `key` is stable: `header:1`, `body:name`, `button:0:1`. */
 export type Slot = {
   key: string;

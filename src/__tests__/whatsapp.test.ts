@@ -2,7 +2,7 @@ import type { Template } from '@ab-ecosystem/cpaas';
 
 import { parseAccessId } from '@/services/accessId';
 import { fieldSlug } from '@/services/crm/fields';
-import { buildComponents, buildSendComponents, parseTemplate, slotsOf, templateName, variablesIn } from '@/services/crm/whatsapp';
+import { buildComponents, buildSendComponents, insertVariable, parseTemplate, slotsOf, templateName, variablesIn } from '@/services/crm/whatsapp';
 
 const tpl = (components: Record<string, unknown>[], parameterFormat: 'POSITIONAL' | 'NAMED' = 'POSITIONAL') =>
   ({ id: 't1', name: 'demo', language: 'en', parameterFormat, components }) as unknown as Template;
@@ -138,5 +138,38 @@ describe('session messages', () => {
       type: 'image',
       image: { link: 'https://x/a.jpg' },
     });
+  });
+});
+
+describe('Add variable in the template builder', () => {
+  it('adds blanks at the end, in order, with a space', () => {
+    const one = insertVariable('Hello', {}, null);
+    expect(one.body).toBe('Hello {{1}}');
+    expect(one.cursor).toBe(one.body.length);
+    // The second press, even if the cursor is still where it was before the first.
+    expect(insertVariable(one.body, {}, one.cursor).body).toBe('Hello {{1}} {{2}}');
+    expect(insertVariable(one.body, {}, 5).body).toBe('Hello {{1}} {{2}}');
+    expect(insertVariable('', {}, null).body).toBe('{{1}}');
+    expect(insertVariable('Hi ', {}, 3).body).toBe('Hi {{1}}');
+  });
+
+  it('renumbers when a blank is added in the middle, and samples follow their blank', () => {
+    const r = insertVariable('Hi {{1}}, order {{2}} is ready', { '1': 'Asha', '2': 'A-42' }, 2);
+    expect(r.body).toBe('Hi {{1}} {{2}}, order {{3}} is ready');
+    expect(r.samples).toEqual({ '2': 'Asha', '3': 'A-42' });
+    expect(r.name).toBe('1');
+    expect(r.cursor).toBe('Hi {{1}}'.length);
+  });
+
+  it('puts out-of-order blanks back in reading order and keeps repeats together', () => {
+    const r = insertVariable('{{2}} and {{1}} and {{2}}', { '1': 'one', '2': 'two' }, null);
+    expect(r.body).toBe('{{1}} and {{2}} and {{1}} {{3}}');
+    expect(r.samples).toEqual({ '1': 'two', '2': 'one' });
+  });
+
+  it('leaves named blanks alone and picks a free name', () => {
+    const r = insertVariable('Hi {{name}} {{var_2}}', { name: 'Asha' }, null);
+    expect(r.body).toBe('Hi {{name}} {{var_2}} {{var_3}}');
+    expect(r.samples).toEqual({ name: 'Asha' });
   });
 });
