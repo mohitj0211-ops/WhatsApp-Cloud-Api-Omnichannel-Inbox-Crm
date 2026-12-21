@@ -31,6 +31,7 @@ import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { parseTemplate, uploadSendMedia } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { STEP_ICON } from './Canvas';
+import { onActionFocus, wantedAction } from './actionFocus';
 import { DateChips, HoursChoice, LanguageVersions, RotateAssign, SharedHours, Variants } from './BestExtras';
 
 type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
@@ -601,7 +602,8 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
   const set = (id: string, a: ActionItem) => onChange({ ...step, items: step.items.map((x) => (x.id === id ? a : x)) });
   const own = fields.filter((f) => !['first_name', 'name', 'number'].includes(f));
   // With several actions, only one is open at a time so the panel stays short; a new one opens by itself.
-  const [open, setOpen] = useState<string | null>(() => step.items.find((a) => (a.kind === 'wa_send' && !a.useText && !a.template?.name) || (a.kind === 'calendly_link' && !a.eventType))?.id ?? step.items.at(-1)?.id ?? null);
+  const [open, setOpen] = useState<string | null>(() => step.items.find((a) => a.id === wantedAction())?.id ?? step.items.find((a) => (a.kind === 'wa_send' && !a.useText && !a.template?.name) || (a.kind === 'calendly_link' && !a.eventType))?.id ?? step.items.at(-1)?.id ?? null);
+  useEffect(() => onActionFocus((aid) => { if (step.items.some((a) => a.id === aid)) setOpen(aid); }), [step.items]);
   const add = (k: ActionItem['kind']) => { const it = newActionItem(k); onChange({ ...step, items: [...step.items, it] }); setOpen(it.id); };
   const many = step.items.length > 1;
   return (

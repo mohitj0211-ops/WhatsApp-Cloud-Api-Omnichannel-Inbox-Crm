@@ -59,6 +59,7 @@ export default function BotStudio() {
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [pw, setPw] = useState<'normal' | 'wide' | 'hidden'>('normal');
+  const [leftHidden, setLeftHidden] = useState(false);
   const [tab, setTab] = useState<Tab>('preview');
   const [zoom, setZoom] = useState(1);
   const [fitSignal, setFitSignal] = useState(0);
@@ -606,10 +607,16 @@ export default function BotStudio() {
         </Pressable>
         <TextInput value={name} editable={!bot.locked} accessibilityLabel="Bot name" onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }, !desktop && { width: undefined, flex: 1, minWidth: 60, fontSize: 16 }]} />
         <Pressable
-          onPress={() => { setTab('settings'); setPw((p) => (p === 'hidden' ? 'normal' : p)); }}
+          onPress={async () => {
+            // One tap switches the bot off, or back on the way it was (Live asks first).
+            if (bot.enabled) {
+              const ok = await confirmAction({ title: 'Switch this bot off?', message: bot.mode === 'live' ? 'Customers get no reply from this bot until you switch it on again.' : 'Your test numbers get no reply from this bot until you switch it on again.', confirmText: 'Switch off', cancelText: 'Cancel' });
+              if (ok) void setStatus('off');
+            } else void setStatus(bot.mode === 'test' && testNumbers.length ? 'test' : 'live');
+          }}
           accessibilityRole="button"
-          accessibilityLabel={`${statusLabel}: ${statusHint}. Change in Settings`}
-          {...(Platform.OS === 'web' ? ({ title: `${statusHint}. Tap to switch Off, Test or Live` } as object) : {})}
+          accessibilityLabel={`${statusLabel}: ${statusHint}. Tap to switch ${bot.enabled ? 'off' : 'on'}`}
+          {...(Platform.OS === 'web' ? ({ title: `${statusHint}. Tap to switch it ${bot.enabled ? 'off' : 'on'} (Test mode is in Settings)` } as object) : {})}
           style={[styles.status, styles.statusBtn, { backgroundColor: statusColor + '22' }]}
         >
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
@@ -668,7 +675,7 @@ export default function BotStudio() {
       ) : null}
       <View style={{ flex: 1, flexDirection: desktop ? 'row' : 'column' }}>
         {/* palette */}
-        {desktop ? (
+        {desktop && !leftHidden ? (
           <View style={[styles.palette, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
             <Palette
               tab={pTab}
@@ -738,6 +745,16 @@ export default function BotStudio() {
         </View>
 
         {/* right panel */}
+        {desktop ? (
+          <Pressable onPress={() => setLeftHidden((v) => !v)} accessibilityRole="button" accessibilityLabel={leftHidden ? 'Show the steps list' : 'Hide the steps list'} {...(Platform.OS === 'web' ? ({ title: leftHidden ? 'Show the steps list' : 'Hide the steps list' } as object) : {})} style={[styles.fold, { left: leftHidden ? 0 : 250, borderColor: colors.border, backgroundColor: colors.surface, borderTopRightRadius: 8, borderBottomRightRadius: 8, borderLeftWidth: 0 }]}>
+            <ChevronLeft size={14} color={colors.textMuted} style={leftHidden ? { transform: [{ rotate: '180deg' }] } : undefined} />
+          </Pressable>
+        ) : null}
+        {desktop ? (
+          <Pressable onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} accessibilityRole="button" accessibilityLabel={pw === 'hidden' ? 'Show the side panel' : 'Hide the side panel'} {...(Platform.OS === 'web' ? ({ title: pw === 'hidden' ? 'Show the side panel' : 'Hide the side panel' } as object) : {})} style={[styles.fold, { right: pw === 'hidden' ? 0 : pw === 'wide' ? 560 : 390, borderColor: colors.border, backgroundColor: colors.surface, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, borderRightWidth: 0 }]}>
+            <ChevronLeft size={14} color={colors.textMuted} style={pw === 'hidden' ? undefined : { transform: [{ rotate: '180deg' }] }} />
+          </Pressable>
+        ) : null}
         {!desktop || pw !== 'hidden' ? <View style={desktop ? [styles.right, { width: pw === 'wide' ? 560 : 390, borderLeftColor: colors.border, backgroundColor: colors.background }] : { minHeight: 600 }}>{panel}</View> : null}
       </View>
 
@@ -844,6 +861,7 @@ const styles = StyleSheet.create({
   iconBtn: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '700', minWidth: 120, flexShrink: 1, width: 360, paddingVertical: 4, outlineStyle: 'none' } as never,
   statusBtn: { minHeight: 28, paddingHorizontal: 10 },
+  fold: { position: 'absolute', top: '45%', width: 18, height: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center', zIndex: 30 },
   sep: { width: 1, height: 22, marginHorizontal: 2 },
   toolsPhone: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth },
   toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, height: 50 },

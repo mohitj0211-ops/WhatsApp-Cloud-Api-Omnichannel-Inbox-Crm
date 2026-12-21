@@ -5,13 +5,13 @@ import { CalendarDays, FolderInput, BarChart3, Mail, BookmarkPlus, List as ListI
 import { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Screen, Skeleton, Text } from '@/components/ui';
+import { Button, Screen, Skeleton, Switch, Text } from '@/components/ui';
 import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
 import { BuildChat } from '@/components/bots/BuildChat';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, duplicateBot, exportBot, importBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
+import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, enableBot, duplicateBot, exportBot, importBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
 import { keys, useFields, useWaChannels } from '@/hooks/queries';
 import { ensureCrmSetup } from '@/services/botChat';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
@@ -50,6 +50,16 @@ export default function BotsScreen() {
   ];
   const [organise, setOrganise] = useState<BotSummary | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
+  /** The on/off switch on each bot's row. A bot that was never published is opened instead, so it can be checked first. */
+  const toggleBot = async (b: { id: string; name: string; enabled?: boolean; mode?: 'test' | 'live'; publishedAt?: unknown }, on: boolean) => {
+    if (on && !b.publishedAt) { toast('Publish this bot first, then switch it on.'); router.push(`/(app)/bots/${b.id}`); return; }
+    if (on && b.mode !== 'test') {
+      const ok = await confirmAction({ title: `Switch “${b.name}” on?`, message: 'It will answer every customer who starts it on this WhatsApp number.', confirmText: 'Switch on', cancelText: 'Cancel' });
+      if (!ok) return;
+    }
+    try { await enableBot(channelId!, b.id, on, on ? (b.mode === 'test' ? 'test' : 'live') : undefined); refresh(); toast(on ? `“${b.name}” is on` : `“${b.name}” is off`); }
+    catch (e) { showAlert('Could not change it', (e as Error).message); }
+  };
 
   const allOff = async () => {
     const off = !q.data?.off;
@@ -180,6 +190,9 @@ export default function BotsScreen() {
                     <View style={[styles.dot, { backgroundColor: st.c }]} />
                     <Text variant="micro" weight="700" style={{ color: st.c }}>{st.l}</Text>
                   </View>
+                  <Pressable onPress={(e) => { e.stopPropagation?.(); }} accessibilityLabel={b.enabled ? `Switch ${b.name} off` : `Switch ${b.name} on`} {...(Platform.OS === 'web' ? ({ title: b.enabled ? 'On. Tap to switch this bot off' : 'Off. Tap to switch this bot on' } as object) : {})}>
+                    <Switch value={!!b.enabled} onChange={(v) => void toggleBot(b, v)} />
+                  </Pressable>
                   <Pressable onPress={() => setMenu(b)} accessibilityRole="button" accessibilityLabel={`More for ${b.name}`} {...(Platform.OS === 'web' ? ({ title: 'Duplicate, lock, folder, delete…' } as object) : {})} style={styles.more}><MoreHorizontal size={20} color={colors.textMuted} /></Pressable>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>

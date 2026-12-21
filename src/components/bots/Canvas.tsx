@@ -6,6 +6,7 @@
  */
 import { CalendarDays, GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, Repeat, HelpCircle, Trash2, Zap } from 'lucide-react-native';
 import { ActionIcon } from './ActionIcon';
+import { focusAction } from './actionFocus';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -533,12 +534,12 @@ function StepCard({
         {step.type === 'condition' ? <Text variant="caption" tone="muted">Checks rules in order; the first that matches wins.</Text> : null}
         {step.type === 'action'
           ? step.items.map((a) => (
-              <View key={a.id} style={[styles.media, { backgroundColor: colors.surfaceAlt }]}>
+              <Pressable key={a.id} onPress={() => { focusAction(a.id); onSelect(); }} accessibilityRole="button" accessibilityLabel={`Open: ${actionSummary(a)}`} style={[styles.media, { backgroundColor: colors.surfaceAlt }]}>
                 <ActionIcon action={a as never} size={16} />
                 <Text variant="caption" numberOfLines={2} style={{ flex: 1 }}>
                   {actionSummary(a)}
                 </Text>
-              </View>
+              </Pressable>
             ))
           : null}
         {step.type === 'delay' ? <Text variant="bodyStrong">{step.untilOpen ? 'Wait until we are open' : step.until ? (step.until.field ? `Wait until the date in ${step.until.field || 'a field'}` : `Wait until ${step.until.date || 'a date'}`) : `Wait ${fmtMinutes(step.minutes)}`}</Text> : null}

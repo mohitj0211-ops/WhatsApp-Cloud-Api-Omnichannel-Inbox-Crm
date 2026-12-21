@@ -212,7 +212,7 @@ export default function AppLayoutWeb() {
               </RailButton>
             ) : null}
           </View>
-          <ScrollView style={{ flex: 1, overflow: 'visible' as never }} contentContainerStyle={{ paddingVertical: 10, gap: 6, alignItems: railOpen ? 'stretch' : 'center', paddingHorizontal: railOpen ? 10 : 0 }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingVertical: 10, gap: 6, alignItems: railOpen ? 'stretch' : 'center', paddingHorizontal: railOpen ? 10 : 0 }} showsVerticalScrollIndicator={false}>
             {railGroup(chat, true)}
             {railGroup(audience)}
             {railGroup(marketing)}
