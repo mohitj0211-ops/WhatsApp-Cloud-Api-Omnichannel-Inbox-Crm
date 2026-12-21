@@ -30,7 +30,7 @@ export default function AccountsSettings() {
   return (
     <Screen title={t('accounts.manage')} subtitle={t('accounts.manageSub')} back scroll maxWidth={640}>
       <View style={{ gap: 12, marginTop: 8 }}>
-        <SectionHeader title={t('accounts.signedIn', { defaultValue: 'Signed in on this device' })} />
+        <SectionHeader title={t('accounts.signedIn', { count: sessions.length })} />
         {sessions.map((s) => (
           <AccountCard key={s.id} session={s} active={s.id === activeId} />
         ))}
