@@ -4,7 +4,7 @@
  * A bot answers only once it is published and switched on; "Test" answers just
  * its test numbers, "Live" answers everyone.
  */
-import { connectorError } from '@/lib/friendlyError';
+import { connectorError, humanish } from '@/lib/friendlyError';
 import { fetchGetWithRetry } from '@/services/fetchRetry';
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
@@ -318,9 +318,13 @@ const call = async <T>(path: string, body?: unknown): Promise<T> => {
     throw e;
   });
   let json = true;
-  const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string };
+  const data = (await res.json().catch(() => ((json = false), {}))) as { error?: string; message?: string };
   noteServiceResult(path, { status: res.status, json });
-  if (!res.ok) throw Object.assign(new Error(connectorError(res.status, data.error, ERRORS, 'bots')), { code: data.error ?? '' });
+  if (!res.ok) {
+    // The server's own plain sentence (for example "Your Google connection has expired…") beats a general one.
+    const said = [data.message, data.error].find((x) => typeof x === 'string' && humanish(x) && !ERRORS[x]);
+    throw Object.assign(new Error(said && res.status < 500 && res.status !== 401 ? said : connectorError(res.status, data.error, ERRORS, 'bots')), { code: data.error ?? '' });
+  }
   return data as T;
 };
 

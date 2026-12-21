@@ -5,6 +5,7 @@
  * Lines are drawn from each dot to the step it points at.
  */
 import { CalendarDays, GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, Repeat, HelpCircle, Trash2, Zap } from 'lucide-react-native';
+import { ActionIcon } from './ActionIcon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -425,9 +426,13 @@ function StepCard({
         </View>
       ) : null}
       <View style={[styles.head, { borderBottomColor: colors.border }]}>
-        <View style={[styles.icon, { backgroundColor: meta.color + '1A' }]}>
-          <Icon size={15} color={meta.color} />
-        </View>
+        {step.type === 'action' && step.items[0] ? (
+          <ActionIcon action={step.items[0] as never} size={22} />
+        ) : (
+          <View style={[styles.icon, { backgroundColor: meta.color + '1A' }]}>
+            <Icon size={15} color={meta.color} />
+          </View>
+        )}
         <TextInput
           value={step.type === 'action' && isAutoActionName(step.name) && step.items.length ? stepDisplayName(step) : step.name ?? ''}
           placeholder={meta.label}
@@ -529,7 +534,7 @@ function StepCard({
         {step.type === 'action'
           ? step.items.map((a) => (
               <View key={a.id} style={[styles.media, { backgroundColor: colors.surfaceAlt }]}>
-                <Zap size={13} color={meta.color} />
+                <ActionIcon action={a as never} size={16} />
                 <Text variant="caption" numberOfLines={2} style={{ flex: 1 }}>
                   {actionSummary(a)}
                 </Text>

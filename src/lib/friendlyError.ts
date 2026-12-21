@@ -50,7 +50,7 @@ export const connectorError = (status: number, code: string | undefined, own: Re
 };
 
 /** Looks like a sentence meant for people (not a code or a stack trace). */
-const humanish = (s: string) => /\s/.test(s) && /[a-z]/.test(s) && s.length <= 200 && !/^\s*[{<]/.test(s) && !/Error:|at \w+ \(/.test(s);
+export const humanish = (s: string) => /\s/.test(s) && /[a-z]/.test(s) && s.length <= 200 && !/^\s*[{<]/.test(s) && !/Error:|at \w+ \(/.test(s);
 
 /**
  * Sign-in and account (SSO) errors. `path` tells sign-in apart from other calls,
