@@ -44,7 +44,7 @@ import { BroadcastList, BroadcastThread } from '@/components/inbox/BroadcastThre
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ListViewToken } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ListViewToken } from 'react-native';
 
 import { PushPrompt } from '@/components/inbox/PushPrompt';
 import { AccountPill } from '@/components/accounts/AccountSwitcher';
@@ -1642,6 +1642,10 @@ function DesktopInbox({ filterRail, listPane, openId, pane }: { filterRail: Reac
   const { colors } = useTheme();
   const contactId = useContactPanel((s) => s.id);
   const closeContact = useContactPanel((s) => s.close);
+  // With the filter column and the contact both open on a smaller screen (1280 px), the chat list
+  // gives up some width so the open chat keeps room for the contact's name and the message box.
+  const { width: winW } = useWindowDimensions();
+  const squeezed = !!filterRail && !!contactId && !!openId && winW < 1440;
   useEffect(() => {
     useContactPanel.setState({ docked: true });
     return () => useContactPanel.setState({ docked: false });
@@ -1649,7 +1653,7 @@ function DesktopInbox({ filterRail, listPane, openId, pane }: { filterRail: Reac
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
       {filterRail}
-      <View style={[styles.listPane, { borderEndColor: colors.border }]}>{listPane}</View>
+      <View style={[styles.listPane, squeezed && { width: 300 }, { borderEndColor: colors.border }]}>{listPane}</View>
       <View style={{ flex: 1 }}>{pane}</View>
       {contactId ? (
         <View style={[styles.contactPane, { borderStartColor: colors.border, backgroundColor: colors.background }]}>

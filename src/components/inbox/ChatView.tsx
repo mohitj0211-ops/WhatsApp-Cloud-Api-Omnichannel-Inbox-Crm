@@ -288,6 +288,14 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
   // On a narrow phone the name needs the room: status and assign stay in the ⋮ menu instead of the header.
   const { width: winW } = useWindowDimensions();
   const narrow = !embedded && winW < 400;
+  // Desktop: the chat column can get squeezed (filter column and contact both open on a 1280 px screen).
+  // The name always stays; the shortcuts that are also in the ⋮ menu (status, assign) leave the header first,
+  // and Call too while the contact (which has its own Call) is open beside the chat.
+  const [paneW, setPaneW] = useState(0);
+  const tight = embedded && paneW > 0 && paneW < 460;
+  const fewer = narrow || tight;
+  // The "reply window has closed" note puts its button under the text when there is no room beside it.
+  const stackNote = paneW > 0 && paneW < 520;
   const canSend = useCan(P.chats.send);
 
   const loadOlder = async () => {
@@ -385,6 +393,10 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
     <KeyboardAvoidingView
       behavior={Platform.OS === 'web' ? undefined : 'padding'}
       style={{ flex: 1, backgroundColor: colors.background }}
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        if (w !== paneW) setPaneW(w);
+      }}
     >
       {selecting ? (
         <View
@@ -478,14 +490,14 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
           ) : null}
         </View>
       ) : (
-        <View style={[styles.header, narrow && { gap: 6, paddingHorizontal: 6 }, { paddingTop: embedded ? 12 : insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={[styles.header, fewer && { gap: 6, paddingHorizontal: 6 }, { paddingTop: embedded ? 12 : insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
           {embedded ? null : (
             <Pressable onPress={() => goBack('/(app)/(tabs)/inbox')} hitSlop={10} style={styles.hbtn} {...iconButton(t('common.back'))}>
               <ArrowLeft size={22} color={colors.text} style={rtlFlip()} />
             </Pressable>
           )}
           <Avatar name={name} uri={chat?.profile?.whatsapp?.profile_pic} size={narrow ? 34 : 38} />
-          <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => openContact(id)} accessibilityRole="button" accessibilityLabel={`${name}, ${t('leads.details')}`}>
+          <Pressable style={{ flex: 1, minWidth: tight ? 96 : 0 }} onPress={() => openContact(id)} accessibilityRole="button" accessibilityLabel={`${name}, ${t('leads.details')}`}>
             <Text variant="bodyStrong" numberOfLines={1}>
               {name}
             </Text>
@@ -504,7 +516,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
             {chat ? <ContactChips hash={chat.custom_field_hash as Record<string, unknown> | undefined} tags={chat.tags} scroll /> : null}
           </Pressable>
           {/* Tapping the name opens the contact; these are quick actions on the chat itself. */}
-          {phone ? (
+          {phone && !(tight && contactOpen) ? (
             <Pressable
               onPress={() => void callPhone(phone)}
               hitSlop={8}
@@ -517,7 +529,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               {labelled ? <Text variant="caption" tone="muted" style={styles.hlabel}>{t('common.call')}</Text> : null}
             </Pressable>
           ) : null}
-          {chat && canUpdate && !narrow ? (
+          {chat && canUpdate && !fewer ? (
             <Pressable
               onPress={() => setChatMenu('status')}
               hitSlop={8}
@@ -534,7 +546,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
               ) : null}
             </Pressable>
           ) : null}
-          {chat && canTransfer && !narrow ? (
+          {chat && canTransfer && !fewer ? (
             <Pressable
               onPress={() => setChatMenu('assign')}
               hitSlop={8}
@@ -693,11 +705,13 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
         </View>
       ) : null}
       {expired ? (
-        <View style={[styles.expired, { backgroundColor: colors.warningSoft }]}>
-          <Clock size={16} color={colors.warning} />
-          <Text variant="caption" style={{ flex: 1, color: colors.text }}>
-            {t('inbox.sessionExpired')}
-          </Text>
+        <View style={[styles.expired, stackNote && { flexDirection: 'column', alignItems: 'stretch' }, { backgroundColor: colors.warningSoft }]}>
+          <View style={{ flexDirection: 'row', alignItems: stackNote ? 'flex-start' : 'center', gap: 8, flex: stackNote ? undefined : 1 }}>
+            <Clock size={16} color={colors.warning} style={stackNote ? { marginTop: 1 } : undefined} />
+            <Text variant="caption" style={{ flex: 1, color: colors.text }}>
+              {t('inbox.sessionExpired')}
+            </Text>
+          </View>
           {canSend ? (
             <Button
               title={t('inbox.sendTemplate')}
