@@ -48,6 +48,7 @@ import {
   type Channel,
 } from '@/services/crm/channels';
 import { describeCrmError } from '@/services/crm/client';
+import { NumberExtras, ProfileExtras } from '@/components/channels/ChannelExtra';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCan } from '@/stores/auth';
 import { useWhatsAppConfig, useWhatsAppStore } from '@/stores/whatsapp';
@@ -220,6 +221,7 @@ export function OverviewTab({ channel }: { channel: Channel }) {
         {setup}
         {delivery}
         {healthCard}
+        {wa && canRead ? <NumberExtras channel={channel} health={health.data} /> : null}
         {test}
       </Stack>
       {side}
@@ -404,6 +406,7 @@ export function ProfileTab({ channel }: { channel: Channel }) {
   };
 
   return (
+    <Stack>
     <Columns widths={[280, undefined]}>
       <Card style={{ alignItems: 'center', gap: 10 }}>
         <Avatar name={channelName(channel)} uri={p?.profile_picture_url} size={desktop ? 120 : 84} />
@@ -489,6 +492,8 @@ export function ProfileTab({ channel }: { channel: Channel }) {
         ) : null}
       </Card>
     </Columns>
+    {canEdit ? <ProfileExtras channel={channel} /> : null}
+    </Stack>
   );
 }
 

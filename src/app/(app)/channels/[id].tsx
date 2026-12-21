@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { ChannelIcon, ChannelStateBadge, useKindLabel } from '@/components/channels/ChannelBits';
+import { BillingTab, QrTab } from '@/components/channels/ChannelExtra';
 import { ActivityTab, OverviewTab, ProfileTab, SettingsTab, WalletTab } from '@/components/channels/ChannelTabs';
 import { TemplateLibrary } from '@/components/whatsapp/TemplateLibrary';
 import { Button, Card, EmptyState, Row, Screen, Text, UnderlineTabs } from '@/components/ui';
@@ -25,7 +26,7 @@ import { channelColor, channelIdentity, channelName, channelType, rechargeUrl, w
 import { describeCrmError } from '@/services/crm/client';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Tab = 'overview' | 'profile' | 'templates' | 'wallet' | 'activity' | 'settings';
+type Tab = 'overview' | 'profile' | 'templates' | 'wallet' | 'billing' | 'qr' | 'activity' | 'settings';
 
 const openLink = (get: () => Promise<string>, missing: string) => () =>
   void get()
@@ -66,6 +67,7 @@ export default function ChannelScreen() {
     ...(wa ? [{ value: 'profile' as Tab, label: t('channels.tab.profile') }] : []),
     ...(wa && c.meta?.support_template !== false ? [{ value: 'templates' as Tab, label: t('whatsapp.templates') }] : []),
     ...(wallet.balance != null ? [{ value: 'wallet' as Tab, label: t('channels.tab.wallet') }] : []),
+    ...(wa ? [{ value: 'billing' as Tab, label: 'Billing' }, { value: 'qr' as Tab, label: 'QR codes' }] : []),
     { value: 'activity', label: t('channels.tab.activity') },
     { value: 'settings', label: t('channels.tab.settings') },
   ];
@@ -79,6 +81,8 @@ export default function ChannelScreen() {
         {tab === 'profile' ? <ProfileTab key={c.id} channel={c} /> : null}
         {tab === 'templates' ? <TemplateLibrary channelId={c.id} /> : null}
         {tab === 'wallet' ? <WalletTab channel={c} /> : null}
+        {tab === 'billing' ? <BillingTab channel={c} /> : null}
+        {tab === 'qr' ? <QrTab channel={c} /> : null}
         {tab === 'activity' ? <ActivityTab channel={c} /> : null}
         {tab === 'settings' ? <SettingsTab key={c.id} channel={c} /> : null}
       </View>

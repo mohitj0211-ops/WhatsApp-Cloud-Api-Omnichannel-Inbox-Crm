@@ -256,3 +256,74 @@ export const activityLog = async (id: string, page = 1): Promise<{ rows: Activit
 
 /** Below this (in the wallet's currency) the dashboard warns that the next campaign may not go out. */
 export const LOW_BALANCE = 500;
+
+/* ---- billing rows, QR codes, compliance, catalog switches, message analytics ---- */
+const listOf = <T,>(v: unknown): T[] => {
+  const inner = (v as { data?: unknown })?.data;
+  if (Array.isArray(inner)) return inner as T[];
+  if (Array.isArray(v)) return v as T[];
+  return v && typeof v === 'object' && Object.keys(v as object).length ? [v as T] : [];
+};
+
+export type BillingRow = { id: string; to: string; category: string; country: string; template: string; billable: boolean; amount: number; currency: string; at: string };
+/** One page of billed conversations (newest first). `days` limits the period; 0 = all time. */
+export const billingRows = async (id: string, page = 1, opts: { search?: string; days?: number } = {}): Promise<{ rows: BillingRow[]; pages: number; total: number }> => {
+  const range = opts.days ? { start: Math.floor(Date.now() / 1000) - opts.days * 86400, end: 0 } : undefined;
+  const res = await crm().billing.list(id, { page, rows: 25, ...(opts.search ? { search: opts.search } : {}), ...(range ? { range } : {}) } as never);
+  const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+  return {
+    rows: res.data.map((r) => {
+      const m = (r.meta ?? {}) as Record<string, unknown>;
+      return {
+        id: r.id,
+        to: r.identifier,
+        category: str(m.category ?? m.pricing_category ?? m.conversation_category).replace(/_/g, ' ').toLowerCase(),
+        country: str(m.country ?? m.country_name ?? m.recipient_country),
+        template: str(m.template ?? m.template_name),
+        billable: r.deduction?.billable !== false,
+        amount: fromLedger(Number(r.deduction?.amount) || 0),
+        currency: r.deduction?.currency || 'INR',
+        at: r.createdAt,
+      };
+    }),
+    pages: res.pagination?.pages ?? 1,
+    total: (res.pagination as { total?: number } | undefined)?.total ?? res.data.length,
+  };
+};
+
+export type QrCode = { code: string; prefilled_message: string; deep_link_url: string; qr_image_url?: string };
+export const listQrCodes = async (id: string): Promise<QrCode[]> => listOf<QrCode>((await crm().channels.getProp(id, 'qr_code')).data).filter((q) => q && q.code);
+/** New QR code (no `code`), or change the message of an existing one. */
+export const saveQrCode = (id: string, message: string, code?: string) =>
+  crm().channels.setProp(id, 'qr_code', { body: { update: code ? { edit: true, code, prefilled_message: message } : { prefilled_message: message, generate_qr_image: 'PNG' } } });
+
+type Contact = { email?: string; landline_number?: string; mobile_number?: string; name?: string };
+export type Compliance = { entity_name?: string; entity_type?: string; entity_type_custom?: string; is_registered?: boolean; customer_care_details?: Contact; grievance_officer_details?: Contact };
+export const ENTITY_TYPES = ['LIMITED_LIABILITY_PARTNERSHIP', 'SOLE_PROPRIETORSHIP', 'PARTNERSHIP', 'PUBLIC_COMPANY', 'PRIVATE_COMPANY', 'OTHER'];
+export const getCompliance = async (id: string): Promise<Compliance> => unwrap<Compliance>((await crm().channels.getProp(id, 'business_compliance')).data);
+export const saveCompliance = (id: string, update: Compliance) => crm().channels.setProp(id, 'business_compliance', { body: { update } });
+
+export type Commerce = { is_cart_enabled?: boolean; is_catalog_visible?: boolean };
+export const getCommerce = async (id: string): Promise<Commerce> => unwrap<Commerce>((await crm().channels.getProp(id, 'business_commerce')).data);
+export const saveCommerce = (id: string, update: Commerce) => crm().channels.setProp(id, 'business_commerce', { body: { update } });
+export const metaLink = async (id: string, target: 'meta_catalog_manager' | 'link_whatsApp_catalog'): Promise<string> => {
+  const u = (await crm().channels.getProp<string>(id, 'redirect_url', { target })).data;
+  return typeof u === 'string' ? u : '';
+};
+
+/** Messages sent and delivered over the last `days` days, from Meta. */
+export const messageTotals = async (id: string, days = 30): Promise<{ sent: number; delivered: number }> => {
+  const end = Math.floor(Date.now() / 1000);
+  const data = (await crm().channels.getProp(id, 'message_analytics', { start: end - days * 86400, end, breakdown: 'DAY' })).data as unknown;
+  let sent = 0, delivered = 0;
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    if (typeof o.sent === 'number') sent += o.sent;
+    if (typeof o.delivered === 'number') delivered += o.delivered;
+    Object.values(o).forEach((x) => { if (x && typeof x === 'object') walk(x); });
+  };
+  walk(data);
+  return { sent, delivered };
+};
