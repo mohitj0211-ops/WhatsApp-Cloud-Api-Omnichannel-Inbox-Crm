@@ -276,7 +276,7 @@ export const billingRows = async (id: string, page = 1, opts: { search?: string;
       const m = (r.meta ?? {}) as Record<string, unknown>;
       return {
         id: r.id,
-        to: r.identifier,
+        to: str(m.recipient ?? m.recipient_id ?? m.to) || (/^wamid/i.test(r.identifier) ? '' : r.identifier),
         category: str(m.category ?? m.pricing_category ?? m.conversation_category).replace(/_/g, ' ').toLowerCase(),
         country: str(m.country ?? m.country_name ?? m.recipient_country),
         template: str(m.template ?? m.template_name),

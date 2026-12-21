@@ -81,7 +81,7 @@ export function BillingTab({ channel }: { channel: Channel }) {
             <View key={r.id}>
               <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong">+{r.to.replace(/^\+/, '')}</Text>
+                  <Text variant="bodyStrong">{/^\+?\d{7,}$/.test(r.to) ? `+${r.to.replace(/^\+/, '')}` : r.to || 'Conversation'}</Text>
                   <Text variant="micro" tone="faint">{[formatWhen(r.at), r.category ? nice(r.category) : '', r.country, r.template].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <Text variant="bodyStrong" style={{ color: r.billable ? colors.text : colors.textFaint }}>{r.billable ? formatMoney(r.amount, r.currency) : 'Free'}</Text>
