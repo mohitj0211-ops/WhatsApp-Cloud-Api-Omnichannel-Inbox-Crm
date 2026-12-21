@@ -265,11 +265,30 @@ const listOf = <T,>(v: unknown): T[] => {
   return v && typeof v === 'object' && Object.keys(v as object).length ? [v as T] : [];
 };
 
+/** Message categories as the billing list stores them. The page shows them with spaces ("Marketing lite"). */
+const BILLING_CATEGORIES = ['marketing', 'marketing_lite', 'utility', 'authentication', 'authentication_international', 'service', 'referral_conversion'];
+
+/**
+ * What the owner typed in the billing search, as the server stores it:
+ * a number typed the way the page shows it ("+91 97676 10197") becomes its digits, and a category
+ * typed the way the page shows it ("marketing lite") becomes its stored name ("marketing_lite").
+ * Anything else (a country, a template name) is sent as typed.
+ */
+export const billingSearchTerm = (typed: string): string => {
+  const text = typed.trim().replace(/\s+/g, ' ');
+  if (!text) return '';
+  if (/^\+?[\d\s().-]+$/.test(text) && /\d/.test(text)) return text.replace(/\D/g, '');
+  const words = text.toLowerCase();
+  if (words.includes(' ') && BILLING_CATEGORIES.some((c) => c.replace(/_/g, ' ').startsWith(words))) return words.replace(/ /g, '_');
+  return text;
+};
+
 export type BillingRow = { id: string; to: string; category: string; country: string; template: string; billable: boolean; amount: number; currency: string; at: string };
 /** One page of billed conversations (newest first). `days` limits the period; 0 = all time. */
 export const billingRows = async (id: string, page = 1, opts: { search?: string; days?: number } = {}): Promise<{ rows: BillingRow[]; pages: number; total: number }> => {
   const range = opts.days ? { start: Math.floor(Date.now() / 1000) - opts.days * 86400, end: 0 } : undefined;
-  const res = await crm().billing.list(id, { page, rows: 25, ...(opts.search ? { search: opts.search } : {}), ...(range ? { range } : {}) } as never);
+  const search = billingSearchTerm(opts.search ?? '');
+  const res = await crm().billing.list(id, { page, rows: 25, ...(search ? { search } : {}), ...(range ? { range } : {}) } as never);
   const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
   return {
     rows: res.data.map((r) => {
@@ -303,6 +322,47 @@ export const ENTITY_TYPES = ['LIMITED_LIABILITY_PARTNERSHIP', 'SOLE_PROPRIETORSH
 export const getCompliance = async (id: string): Promise<Compliance> => unwrap<Compliance>((await crm().channels.getProp(id, 'business_compliance')).data);
 export const saveCompliance = (id: string, update: Compliance) => crm().channels.setProp(id, 'business_compliance', { body: { update } });
 
+/** Loose on purpose: catches a missing "@" or domain, not every invalid address. */
+export const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+const filled = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const mergeContact = (saved: Contact = {}, form: Contact = {}): Contact => {
+  const out: Contact = {};
+  for (const k of ['name', 'email', 'mobile_number', 'landline_number'] as const) {
+    const v = filled(form[k]) || filled(saved[k]);
+    if (v) out[k] = v;
+  }
+  return out;
+};
+
+/**
+ * What "Save details" sends: what the owner typed, on top of what was already saved.
+ * A box left empty never wipes a saved value (it keeps it), and nothing empty is sent at all.
+ * `changed` is false when the form holds nothing new, so there is nothing to save.
+ */
+export const complianceUpdate = (saved: Compliance, form: Compliance): { update: Compliance; changed: boolean } => {
+  const update: Compliance = {};
+  const name = filled(form.entity_name) || filled(saved.entity_name);
+  if (name) update.entity_name = name;
+  const type = filled(form.entity_type) || filled(saved.entity_type);
+  if (type) update.entity_type = type;
+  if (type === 'OTHER') {
+    const custom = filled(form.entity_type_custom) || filled(saved.entity_type_custom);
+    if (custom) update.entity_type_custom = custom;
+  }
+  const care = mergeContact(saved.customer_care_details, form.customer_care_details);
+  if (Object.keys(care).length) update.customer_care_details = care;
+  const officer = mergeContact(saved.grievance_officer_details, form.grievance_officer_details);
+  if (Object.keys(officer).length) update.grievance_officer_details = officer;
+  // The same shape built from the saved copy alone: any difference is something the owner typed.
+  const before = JSON.stringify({
+    n: filled(saved.entity_name), t: filled(saved.entity_type), c: filled(saved.entity_type) === 'OTHER' ? filled(saved.entity_type_custom) : '',
+    care: mergeContact(saved.customer_care_details), officer: mergeContact(saved.grievance_officer_details),
+  });
+  const after = JSON.stringify({ n: name, t: type, c: type === 'OTHER' ? filled(update.entity_type_custom) : '', care, officer });
+  return { update, changed: before !== after };
+};
+
 export type Commerce = { is_cart_enabled?: boolean; is_catalog_visible?: boolean };
 export const getCommerce = async (id: string): Promise<Commerce> => unwrap<Commerce>((await crm().channels.getProp(id, 'business_commerce')).data);
 export const saveCommerce = (id: string, update: Commerce) => crm().channels.setProp(id, 'business_commerce', { body: { update } });
@@ -328,6 +388,22 @@ export const messageTotals = async (id: string, days = 30): Promise<{ sent: numb
   return { sent, delivered };
 };
 
+/** How many broadcasts the billing page adds up one by one; older ones are counted under "everything else". */
+export const BROADCAST_COST_LIMIT = 40;
+
+/** The newest broadcasts first, then the limit: a long history must never push out the latest ones. */
+export const newestCasts = <T extends { when: number; ids: string[] }>(casts: T[], limit = BROADCAST_COST_LIMIT): T[] =>
+  casts.filter((c) => c.ids.length).sort((a, b) => b.when - a.when).slice(0, limit);
+
+/**
+ * What the period's total holds beyond the listed broadcasts (other messages, older broadcasts),
+ * so the list adds up to the total. Never negative.
+ */
+export const restOfCharges = (total: { amount: number; conversations: number }, listed: { amount: number; conversations: number }[]) => ({
+  amount: Math.max(0, Math.round((total.amount - listed.reduce((n, r) => n + r.amount, 0)) * 10_000) / 10_000),
+  conversations: Math.max(0, total.conversations - listed.reduce((n, r) => n + r.conversations, 0)),
+});
+
 /**
  * What each recent broadcast cost on this channel (broadcasts that cost nothing here are left out).
  * `casts` are the broadcasts to add up, each with the campaign ids that carried it.
@@ -336,7 +412,7 @@ export type CastCost = { id: string; name: string; when: number; amount: number;
 export const costByBroadcast = async (channelId: string, casts: { id: string; name: string; when: number; ids: string[] }[], days = 0): Promise<CastCost[]> => {
   const range = days ? { range: { start: Math.floor(Date.now() / 1000) - days * 86400, end: 0 } } : {};
   const out: CastCost[] = [];
-  const list = casts.filter((c) => c.ids.length).slice(0, 40);
+  const list = newestCasts(casts);
   for (let i = 0; i < list.length; i += 5) {
     const part = await Promise.all(
       list.slice(i, i + 5).map(async (c) => {

@@ -12,14 +12,14 @@ import { Copy, ExternalLink, Pencil, Plus, QrCode as QrIcon } from 'lucide-react
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
-import { Button, Card, Chip, Divider, EmptyState, Input, Row, Stack, Text } from '@/components/ui';
+import { Button, Card, Chip, Divider, EmptyState, Input, Row, Skeleton, Stack, Text } from '@/components/ui';
 import { Switch } from '@/components/ui/kit';
 import { channelKeys } from '@/hooks/channels';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
-import { formatWhen } from '@/lib/time';
+import { dayjs } from '@/lib/time';
 import {
-  billingRows, costByBroadcast, ENTITY_TYPES, fromLedger, getCommerce, getCompliance, listQrCodes, messageTotals, metaLink, saveCommerce, saveCompliance, saveQrCode, spendByCategory,
+  billingRows, BROADCAST_COST_LIMIT, complianceUpdate, costByBroadcast, ENTITY_TYPES, fromLedger, getCommerce, getCompliance, listQrCodes, looksLikeEmail, messageTotals, metaLink, saveCommerce, saveCompliance, restOfCharges, saveQrCode, spendByCategory,
   type Channel, type Compliance, type NumberHealth, type QrCode,
 } from '@/services/crm/channels';
 import { listBroadcasts } from '@/services/broadcasts';
@@ -32,6 +32,20 @@ const nice = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^./, (c)
 const copy = async (text: string, what: string) => { await Clipboard.setStringAsync(text); toast(`${what} copied`); };
 
 /* --------------------------------- billing --------------------------------- */
+
+/** One date style for every row on the Billing tab: "19 Dec 2026 · 8:11 AM". */
+const billDate = (d: string | number | null | undefined) => (d && dayjs(d).isValid() ? dayjs(d).format('D MMM YYYY · h:mm A') : '');
+/** "1 charged message", "741 charged messages". */
+const chargedMessages = (n: number) => `${n.toLocaleString()} charged ${n === 1 ? 'message' : 'messages'}`;
+/** The price of one message, with enough decimals to multiply back to the amount ("₹0.1265"). */
+const priceEach = (amount: number, count: number, currency: string) => {
+  const each = amount / count;
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(each);
+  } catch {
+    return `${each.toFixed(4)} ${currency}`;
+  }
+};
 
 const PERIODS = [{ d: 7, l: '7 days' }, { d: 30, l: '30 days' }, { d: 90, l: '90 days' }, { d: 0, l: 'All time' }];
 
@@ -63,6 +77,10 @@ export function BillingTab({ channel }: { channel: Channel }) {
   const cats = spend.data ?? [];
   const total = cats.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0);
   const count = cats.reduce((n, r) => n + (r.totalRecords || 0), 0);
+  const listed = casts.data ?? [];
+  // What the total holds beyond the listed broadcasts, so the card adds up to "What WhatsApp charged".
+  const rest = spend.data && casts.data ? restOfCharges({ amount: fromLedger(total), conversations: count }, listed) : null;
+  const showRest = !!rest && (rest.amount >= 0.005 || rest.conversations > 0);
   return (
     <Stack>
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
@@ -87,23 +105,36 @@ export function BillingTab({ channel }: { channel: Channel }) {
       <Card padded={false}>
         <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 2 }}>
           <Text variant="h3">Cost of each broadcast</Text>
-          <Text variant="caption" tone="muted">Your recent broadcasts, and what WhatsApp charged for each in this period.</Text>
+          <Text variant="caption" tone="muted">The broadcasts and campaigns you sent from WA Starbuz, newest first (up to {BROADCAST_COST_LIMIT}), with what WhatsApp charged for each in this period. All other charges are added up in the last row, so this list matches the total above.</Text>
         </View>
         {casts.isLoading ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">Adding up each broadcast…</Text></View>
           : casts.isError ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">Could not load the broadcasts: {describeCrmError(casts.error)}</Text></View>
-          : !(casts.data ?? []).length ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">No broadcast was charged in this period.</Text></View>
-          : (casts.data ?? []).map((b, i, all) => (
-            <View key={b.id}>
-              <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong" numberOfLines={1}>{b.name}</Text>
-                  <Text variant="micro" tone="faint">{[b.when ? formatWhen(new Date(b.when).toISOString()) : '', `${b.conversations.toLocaleString()} charged messages`, b.conversations ? `${formatMoney(b.amount / b.conversations, currency)} each` : ''].filter(Boolean).join(' · ')}</Text>
+          : (
+            <>
+              {!listed.length ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">No broadcast was charged in this period.</Text></View> : null}
+              {listed.map((b, i) => (
+                <View key={b.id}>
+                  <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text variant="bodyStrong" numberOfLines={1}>{b.name}</Text>
+                      <Text variant="micro" tone="faint">{[billDate(b.when), chargedMessages(b.conversations), b.conversations ? `${priceEach(b.amount, b.conversations, currency)} each` : ''].filter(Boolean).join(' · ')}</Text>
+                    </View>
+                    <Text variant="bodyStrong">{formatMoney(b.amount, currency)}</Text>
+                  </Row>
+                  {i < listed.length - 1 || showRest ? <Divider /> : null}
                 </View>
-                <Text variant="bodyStrong">{formatMoney(b.amount, currency)}</Text>
-              </Row>
-              {i < all.length - 1 ? <Divider /> : null}
-            </View>
-          ))}
+              ))}
+              {showRest && rest ? (
+                <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="bodyStrong">Everything else</Text>
+                    <Text variant="micro" tone="faint">{['Other messages and older broadcasts', rest.conversations ? chargedMessages(rest.conversations) : ''].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  <Text variant="bodyStrong">{formatMoney(rest.amount, currency)}</Text>
+                </Row>
+              ) : null}
+            </>
+          )}
       </Card>
       <Text variant="h3">Every charged conversation</Text>
       <Input value={typed} onChangeText={setTyped} placeholder="Search by number, country or category" />
@@ -116,7 +147,7 @@ export function BillingTab({ channel }: { channel: Channel }) {
               <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="bodyStrong">{/^\+?\d{7,}$/.test(r.to) ? `+${r.to.replace(/^\+/, '')}` : r.to || 'Conversation'}</Text>
-                  <Text variant="micro" tone="faint">{[formatWhen(r.at), r.category ? nice(r.category) : '', r.country, r.template].filter(Boolean).join(' · ')}</Text>
+                  <Text variant="micro" tone="faint">{[billDate(r.at), r.category ? nice(r.category) : '', r.country, r.template].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <Text variant="bodyStrong" style={{ color: r.billable ? colors.text : colors.textFaint }}>{r.billable ? formatMoney(r.amount, r.currency) : 'Free'}</Text>
               </Row>
@@ -202,39 +233,80 @@ export function QrTab({ channel }: { channel: Channel }) {
 
 /* ---------------------- legal details and catalog switches ---------------------- */
 
+/** A short note with a "Try again" button, for a card whose details could not be loaded. */
+function LoadFailed({ what, error, onRetry, busy }: { what: string; error: unknown; onRetry: () => void; busy: boolean }) {
+  return (
+    <Row gap={12} style={{ flexWrap: 'wrap' }}>
+      <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+        <Text variant="bodyStrong" tone="danger">Could not load {what}</Text>
+        <Text variant="caption" tone="muted">{describeCrmError(error)} Nothing can be changed here until it loads.</Text>
+      </View>
+      <Button title="Try again" variant="secondary" size="sm" onPress={onRetry} loading={busy} />
+    </Row>
+  );
+}
+
 export function ProfileExtras({ channel }: { channel: Channel }) {
   const qc = useQueryClient();
   const cKey = channelKeys.prop(channel.id, 'business_compliance');
   const mKey = channelKeys.prop(channel.id, 'business_commerce');
-  const comp = useQuery({ queryKey: cKey, queryFn: () => getCompliance(channel.id), retry: false });
+  // Not refreshed behind the owner's back: a refresh while typing would throw away what was typed.
+  const comp = useQuery({ queryKey: cKey, queryFn: () => getCompliance(channel.id), retry: false, refetchOnWindowFocus: false });
   const shop = useQuery({ queryKey: mKey, queryFn: () => getCommerce(channel.id), retry: false });
   const [f, setF] = useState<Compliance>({});
   const [busy, setBusy] = useState(false);
+  const [flipping, setFlipping] = useState(false);
   useEffect(() => { if (comp.data) setF(comp.data); }, [comp.data]);
   const care = f.customer_care_details ?? {};
   const officer = f.grievance_officer_details ?? {};
+  // Saving and the switches work only on details that really loaded: an empty form after a failed load must never be saved.
+  const compReady = comp.isSuccess && !!comp.data;
+  const shopReady = shop.isSuccess && !!shop.data;
+  const { update, changed } = complianceUpdate(comp.data ?? {}, f);
+  const badEmail = (v?: string) => (v?.trim() && !looksLikeEmail(v) ? 'This does not look like an email address.' : undefined);
+  const careEmailError = badEmail(care.email);
+  const officerEmailError = badEmail(officer.email);
+  // A saved value whose box was emptied: it is kept, and the owner is told so.
+  const saved = comp.data ?? {};
+  const emptied = compReady && [
+    [saved.entity_name, f.entity_name],
+    ...(['email', 'mobile_number', 'landline_number'] as const).map((k) => [saved.customer_care_details?.[k], care[k]]),
+    ...(['name', 'email', 'mobile_number', 'landline_number'] as const).map((k) => [saved.grievance_officer_details?.[k], officer[k]]),
+  ].some(([was, now]) => !!was?.trim() && !now?.trim());
+  const canSave = compReady && changed && !careEmailError && !officerEmailError && !busy;
   const save = async () => {
+    if (!canSave) return;
     setBusy(true);
-    try { await saveCompliance(channel.id, { entity_name: f.entity_name, entity_type: f.entity_type, ...(f.entity_type === 'OTHER' ? { entity_type_custom: f.entity_type_custom } : {}), customer_care_details: care, grievance_officer_details: officer }); await qc.invalidateQueries({ queryKey: cKey }); toast('Saved'); }
+    try { await saveCompliance(channel.id, update); await qc.invalidateQueries({ queryKey: cKey }); toast('Saved'); }
     catch (e) { fail('Could not save')(e); } finally { setBusy(false); }
   };
   const flip = async (k: 'is_cart_enabled' | 'is_catalog_visible', v: boolean) => {
-    try { await saveCommerce(channel.id, { [k]: v }); await qc.invalidateQueries({ queryKey: mKey }); toast('Saved'); } catch (e) { fail('Could not change it')(e); }
+    if (!shopReady || flipping) return;
+    setFlipping(true);
+    try { await saveCommerce(channel.id, { [k]: v }); await qc.invalidateQueries({ queryKey: mKey }); toast('Saved'); } catch (e) { fail('Could not change it')(e); } finally { setFlipping(false); }
   };
   const openMeta = async (target: 'meta_catalog_manager' | 'link_whatsApp_catalog') => {
     try { const u = await metaLink(channel.id, target); if (u) await WebBrowser.openBrowserAsync(u); else showAlert('No link', 'Meta did not give a link for this number.'); } catch (e) { fail('Could not open it')(e); }
   };
+  // Until the real values are known the switches show a placeholder, never a misleading "Off".
+  const toggle = (k: 'is_cart_enabled' | 'is_catalog_visible') =>
+    shop.isLoading ? <Skeleton h={28} w={48} r={14} /> : (
+      <View style={{ opacity: shopReady && !flipping ? 1 : 0.4, pointerEvents: shopReady && !flipping ? 'auto' : 'none' }} accessibilityState={{ disabled: !shopReady || flipping }}>
+        <Switch value={!!shop.data?.[k]} onChange={(v) => void flip(k, v)} />
+      </View>
+    );
   return (
     <Stack>
       <Card style={{ gap: 12 }}>
         <Text variant="h3">Catalog and cart</Text>
+        {shop.isError ? <LoadFailed what="the catalog settings" error={shop.error} onRetry={() => void shop.refetch()} busy={shop.isFetching} /> : null}
         <Row gap={12} style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}><Text variant="bodyStrong">Show my catalog</Text><Text variant="caption" tone="muted">Customers see a shop button in the chat.</Text></View>
-          <Switch value={!!shop.data?.is_catalog_visible} onChange={(v) => void flip('is_catalog_visible', v)} />
+          {toggle('is_catalog_visible')}
         </Row>
         <Row gap={12} style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}><Text variant="bodyStrong">Allow a cart</Text><Text variant="caption" tone="muted">Customers can add products and send you the cart.</Text></View>
-          <Switch value={!!shop.data?.is_cart_enabled} onChange={(v) => void flip('is_cart_enabled', v)} />
+          {toggle('is_cart_enabled')}
         </Row>
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           <Button title="Link a catalog" variant="secondary" onPress={() => void openMeta('link_whatsApp_catalog')} />
@@ -244,24 +316,37 @@ export function ProfileExtras({ channel }: { channel: Channel }) {
       <Card style={{ gap: 12 }}>
         <Text variant="h3">Legal and customer-care details</Text>
         <Text variant="caption" tone="muted">Shown to customers in India on your WhatsApp business page.</Text>
-        <Input label="Legal name of the business" value={f.entity_name ?? ''} onChangeText={(v) => setF({ ...f, entity_name: v })} />
-        <View style={{ gap: 6 }}>
-          <Text variant="caption" tone="muted">Type of business</Text>
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {ENTITY_TYPES.map((e) => <Chip key={e} label={nice(e)} selected={f.entity_type === e} onPress={() => setF({ ...f, entity_type: e })} small />)}
-          </Row>
-        </View>
-        {f.entity_type === 'OTHER' ? <Input label="Which type?" value={f.entity_type_custom ?? ''} onChangeText={(v) => setF({ ...f, entity_type_custom: v })} /> : null}
-        <Text variant="bodyStrong">Customer care</Text>
-        <Input label="Email" value={care.email ?? ''} onChangeText={(v) => setF({ ...f, customer_care_details: { ...care, email: v } })} keyboardType="email-address" autoCapitalize="none" />
-        <Input label="Mobile number" value={care.mobile_number ?? ''} onChangeText={(v) => setF({ ...f, customer_care_details: { ...care, mobile_number: v } })} keyboardType="phone-pad" />
-        <Input label="Landline number" value={care.landline_number ?? ''} onChangeText={(v) => setF({ ...f, customer_care_details: { ...care, landline_number: v } })} keyboardType="phone-pad" />
-        <Text variant="bodyStrong">Grievance officer</Text>
-        <Input label="Name" value={officer.name ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, name: v } })} />
-        <Input label="Email" value={officer.email ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, email: v } })} keyboardType="email-address" autoCapitalize="none" />
-        <Input label="Mobile number" value={officer.mobile_number ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, mobile_number: v } })} keyboardType="phone-pad" />
-        <Input label="Landline number" value={officer.landline_number ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, landline_number: v } })} keyboardType="phone-pad" />
-        <Row><Button title="Save details" onPress={() => void save()} loading={busy} /></Row>
+        {comp.isLoading ? (
+          <View style={{ gap: 10 }} accessibilityLabel="Loading the details">
+            <Skeleton h={46} r={10} />
+            <Skeleton h={46} r={10} />
+            <Skeleton h={46} r={10} />
+          </View>
+        ) : !compReady ? (
+          <LoadFailed what="these details" error={comp.error} onRetry={() => void comp.refetch()} busy={comp.isFetching} />
+        ) : (
+          <>
+            <Input label="Legal name of the business" value={f.entity_name ?? ''} onChangeText={(v) => setF({ ...f, entity_name: v })} />
+            <View style={{ gap: 6 }}>
+              <Text variant="caption" tone="muted">Type of business</Text>
+              <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                {ENTITY_TYPES.map((e) => <Chip key={e} label={nice(e)} selected={f.entity_type === e} onPress={() => setF({ ...f, entity_type: e })} small />)}
+              </Row>
+            </View>
+            {f.entity_type === 'OTHER' ? <Input label="Which type?" value={f.entity_type_custom ?? ''} onChangeText={(v) => setF({ ...f, entity_type_custom: v })} /> : null}
+            <Text variant="bodyStrong">Customer care</Text>
+            <Input label="Email" value={care.email ?? ''} onChangeText={(v) => setF({ ...f, customer_care_details: { ...care, email: v } })} keyboardType="email-address" autoCapitalize="none" error={careEmailError} />
+            <Input label="Mobile number" value={care.mobile_number ?? ''} onChangeText={(v) => setF({ ...f, customer_care_details: { ...care, mobile_number: v } })} keyboardType="phone-pad" />
+            <Input label="Landline number" value={care.landline_number ?? ''} onChangeText={(v) => setF({ ...f, customer_care_details: { ...care, landline_number: v } })} keyboardType="phone-pad" />
+            <Text variant="bodyStrong">Grievance officer</Text>
+            <Input label="Name" value={officer.name ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, name: v } })} />
+            <Input label="Email" value={officer.email ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, email: v } })} keyboardType="email-address" autoCapitalize="none" error={officerEmailError} />
+            <Input label="Mobile number" value={officer.mobile_number ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, mobile_number: v } })} keyboardType="phone-pad" />
+            <Input label="Landline number" value={officer.landline_number ?? ''} onChangeText={(v) => setF({ ...f, grievance_officer_details: { ...officer, landline_number: v } })} keyboardType="phone-pad" />
+            {emptied ? <Text variant="caption" tone="muted">A box you emptied keeps the value that was saved before. To change it, type the new value.</Text> : null}
+            <Row><Button title="Save details" onPress={() => void save()} loading={busy} disabled={!canSave} /></Row>
+          </>
+        )}
       </Card>
     </Stack>
   );
