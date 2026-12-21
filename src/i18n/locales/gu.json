@@ -489,7 +489,17 @@
       "dropdown": "ડ્રૉપડાઉન",
       "decimal": "દશાંશ",
       "timestamp": "તારીખ અને સમય",
-      "checkbox": "ચેકબૉક્સ"
+      "checkbox": "ચેકબૉક્સ",
+      "multi_select": "એકથી વધુ વિકલ્પ",
+      "address": "સરનામું",
+      "location": "લોકેશન",
+      "country": "દેશ",
+      "language": "ભાષા",
+      "attachment": "ફાઇલ",
+      "periodic_time": "ફરી આવતો સમય",
+      "percent": "ટકા",
+      "timezone": "ટાઇમ ઝોન",
+      "dial_code": "દેશનો કોડ"
     },
     "options": "વિકલ્પો",
     "needName": "ફીલ્ડને નામ આપો.",

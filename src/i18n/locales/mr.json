@@ -489,7 +489,17 @@
       "dropdown": "ड्रॉपडाउन",
       "decimal": "दशांश",
       "timestamp": "तारीख आणि वेळ",
-      "checkbox": "चेकबॉक्स"
+      "checkbox": "चेकबॉक्स",
+      "multi_select": "एकापेक्षा जास्त पर्याय",
+      "address": "पत्ता",
+      "location": "लोकेशन",
+      "country": "देश",
+      "language": "भाषा",
+      "attachment": "फाइल",
+      "periodic_time": "पुन्हा येणारी वेळ",
+      "percent": "टक्के",
+      "timezone": "टाइम झोन",
+      "dial_code": "देशाचा कोड"
     },
     "options": "पर्याय",
     "needName": "फील्डला नाव द्या.",

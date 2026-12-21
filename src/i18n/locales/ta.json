@@ -489,7 +489,17 @@
       "dropdown": "டிராப்டவுன்",
       "decimal": "தசம எண்",
       "timestamp": "தேதி & நேரம்",
-      "checkbox": "செக்பாக்ஸ்"
+      "checkbox": "செக்பாக்ஸ்",
+      "multi_select": "பல தேர்வுகள்",
+      "address": "முகவரி",
+      "location": "இருப்பிடம்",
+      "country": "நாடு",
+      "language": "மொழி",
+      "attachment": "கோப்பு",
+      "periodic_time": "மீண்டும் வரும் நேரம்",
+      "percent": "சதவீதம்",
+      "timezone": "நேர மண்டலம்",
+      "dial_code": "நாட்டுக் குறியீடு"
     },
     "options": "விருப்பங்கள்",
     "needName": "புலத்திற்கு ஒரு பெயர் கொடுங்கள்.",

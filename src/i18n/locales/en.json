@@ -489,7 +489,17 @@
       "dropdown": "Dropdown",
       "decimal": "Decimal",
       "timestamp": "Date & time",
-      "checkbox": "Checkbox"
+      "checkbox": "Checkbox",
+      "multi_select": "Multiple choice",
+      "address": "Address",
+      "location": "Location",
+      "country": "Country",
+      "language": "Language",
+      "attachment": "File",
+      "periodic_time": "Repeating time",
+      "percent": "Percent",
+      "timezone": "Time zone",
+      "dial_code": "Country code"
     },
     "options": "options",
     "needName": "Give the field a name.",

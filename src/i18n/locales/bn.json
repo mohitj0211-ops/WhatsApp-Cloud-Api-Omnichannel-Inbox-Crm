@@ -489,7 +489,17 @@
       "dropdown": "ড্রপডাউন",
       "decimal": "দশমিক",
       "timestamp": "তারিখ ও সময়",
-      "checkbox": "চেকবক্স"
+      "checkbox": "চেকবক্স",
+      "multi_select": "একাধিক বিকল্প",
+      "address": "ঠিকানা",
+      "location": "লোকেশন",
+      "country": "দেশ",
+      "language": "ভাষা",
+      "attachment": "ফাইল",
+      "periodic_time": "বারবার আসা সময়",
+      "percent": "শতাংশ",
+      "timezone": "টাইম জোন",
+      "dial_code": "দেশের কোড"
     },
     "options": "অপশন",
     "needName": "ফিল্ডের একটি নাম দিন।",

@@ -489,7 +489,17 @@
       "dropdown": "డ్రాప్‌డౌన్",
       "decimal": "దశాంశం",
       "timestamp": "తేదీ & సమయం",
-      "checkbox": "చెక్‌బాక్స్"
+      "checkbox": "చెక్‌బాక్స్",
+      "multi_select": "ఒకటికి మించి ఎంపికలు",
+      "address": "చిరునామా",
+      "location": "లొకేషన్",
+      "country": "దేశం",
+      "language": "భాష",
+      "attachment": "ఫైల్",
+      "periodic_time": "మళ్లీ మళ్లీ వచ్చే సమయం",
+      "percent": "శాతం",
+      "timezone": "టైమ్ జోన్",
+      "dial_code": "దేశ కోడ్"
     },
     "options": "ఆప్షన్లు",
     "needName": "ఫీల్డ్‌కు ఒక పేరు ఇవ్వండి.",
