@@ -21,6 +21,8 @@ type Props = PropsWithChildren<{
   title?: string;
   subtitle?: string;
   back?: boolean;
+  /** Runs instead of the plain "go back" (e.g. to ask about unsaved changes, or to go to the section's list after a refresh). */
+  onBack?: () => void;
   right?: ReactNode;
   scroll?: boolean;
   padded?: boolean;
@@ -57,6 +59,7 @@ export function Screen({
   title,
   subtitle,
   back,
+  onBack,
   right,
   scroll,
   padded = true,
@@ -120,7 +123,7 @@ export function Screen({
         <View style={[styles.header, desktop && styles.headerDesktop, cap]}>
           {showBack ? (
             <Pressable
-              onPress={() => goBack()}
+              onPress={() => (onBack ? onBack() : goBack())}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={t('common.back')}

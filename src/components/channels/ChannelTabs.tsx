@@ -34,6 +34,7 @@ import {
   channelType,
   fromLedger,
   getBusinessProfile,
+  humanizeKind,
   numberHealth,
   rechargeUrl,
   repairDelivery,
@@ -499,7 +500,10 @@ export function ProfileTab({ channel }: { channel: Channel }) {
 
 /* --------------------------------- wallet --------------------------------- */
 
-export function WalletTab({ channel }: { channel: Channel }) {
+/** A stored word such as "recharge" or "marketing_lite", the way a person would write it. */
+const plainWord = (raw: string, topUp: string) => (/^(recharge|top[_ -]?up|credit)$/i.test(raw.trim()) ? topUp : humanizeKind(raw.trim().toLowerCase()));
+
+export function WalletTab({ channel, onOpenBilling }: { channel: Channel; onOpenBilling?: () => void }) {
   const wb = useWalletBalance(channel);
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -531,7 +535,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
               {t('channels.last30')}
             </Text>
             {spend.data.map((g) => (
-              <Field key={g.group} label={g.group || t('common.unknown')} value={t('channels.conversations', { count: g.totalRecords })} />
+              <Field key={g.group} label={g.group ? plainWord(g.group, t('channels.credit')) : t('common.unknown')} value={t('channels.conversations', { count: g.totalRecords })} />
             ))}
           </Card>
         ) : null}
@@ -543,12 +547,27 @@ export function WalletTab({ channel }: { channel: Channel }) {
         ) : log.isError ? (
           <EmptyState title={t('common.errorTitle')} body={describeCrmError(log.error)} action={t('common.retry')} onAction={() => void log.refetch()} />
         ) : !rows.length ? (
-          <EmptyState title={t('channels.noTransactions')} />
+          <EmptyState
+            title={t('channels.noTopUps', { defaultValue: 'No top-ups yet' })}
+            body={onOpenBilling ? t('channels.spendingOnBilling', { defaultValue: 'Only money added to the wallet is listed here. What your messages cost is on the Billing tab.' }) : undefined}
+            action={onOpenBilling ? t('channels.seeSpending', { defaultValue: 'See spending' }) : undefined}
+            onAction={onOpenBilling}
+          />
         ) : (
           <Card padded={false}>
             <Text variant="bodyStrong" style={styles.cardTitle}>
-              {t('channels.transactions')}
+              {t('channels.topUps', { defaultValue: 'Top-ups' })}
             </Text>
+            {/* The list holds money added only, so say where the spending is. */}
+            <Row gap={12} style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 12, flexWrap: 'wrap' }}>
+              <Text variant="caption" tone="muted" style={{ flex: 1, minWidth: 200 }}>
+                {onOpenBilling
+                  ? t('channels.spendingOnBilling', { defaultValue: 'Only money added to the wallet is listed here. What your messages cost is on the Billing tab.' })
+                  : t('channels.topUpsOnly', { defaultValue: 'Only money added to the wallet is listed here. The balance goes down as messages are charged.' })}
+              </Text>
+              {onOpenBilling ? <Button title={t('channels.seeSpending', { defaultValue: 'See spending' })} variant="secondary" size="sm" onPress={onOpenBilling} /> : null}
+            </Row>
+            <Divider />
             {rows.map((r, i) => {
               const credit = r.type === 'credit';
               return (
@@ -559,7 +578,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text variant="bodyStrong" numberOfLines={2}>
-                        {r.note || r.category || (credit ? t('channels.credit') : t('channels.debit'))}
+                        {r.note?.trim() || (r.category ? plainWord(r.category, t('channels.credit')) : credit ? t('channels.credit') : t('channels.debit'))}
                       </Text>
                       <Text variant="micro" tone="faint">
                         {formatWhen(r.createdAt)}
@@ -570,7 +589,7 @@ export function WalletTab({ channel }: { channel: Channel }) {
                         {`${credit ? '+' : '−'}${formatMoney(fromLedger(r.amount), r.currency)}`}
                       </Text>
                       <Text variant="micro" tone="faint" style={{ fontVariant: ['tabular-nums'] }}>
-                        {formatMoney(fromLedger(r.endBalance), r.currency)}
+                        {t('channels.balanceAfter', { defaultValue: 'Balance after: {{amount}}', amount: formatMoney(fromLedger(r.endBalance), r.currency) })}
                       </Text>
                     </View>
                   </Row>

@@ -7,12 +7,11 @@
  * laid out in columns; phones: a summary card and stacked tabs.
  */
 import { ListSkeleton } from '@/components/ListSkeleton';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ExternalLink, Wallet } from 'lucide-react-native';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { ChannelIcon, ChannelStateBadge, useKindLabel } from '@/components/channels/ChannelBits';
 import { BillingTab, QrTab } from '@/components/channels/ChannelExtra';
@@ -28,6 +27,12 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'overview' | 'profile' | 'templates' | 'wallet' | 'billing' | 'qr' | 'activity' | 'settings';
 
+/**
+ * The arrow always leads to the Channels list: back to it when it is the page you came from, and
+ * opened in place of this page after a refresh or a pasted link (when there is nothing to go back to).
+ */
+const backToChannels = () => router.dismissTo('/(app)/channels');
+
 const openLink = (get: () => Promise<string>, missing: string) => () =>
   void get()
     .then(async (url) => {
@@ -38,24 +43,24 @@ const openLink = (get: () => Promise<string>, missing: string) => () =>
 
 export default function ChannelScreen() {
   const { t } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // The open tab is part of the address (?tab=billing): a refresh keeps it, it can be bookmarked, and the browser's Back returns to the tab before.
+  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string | string[] }>();
   const channel = useChannel(id);
   const wallet = useWalletBalance(channel.data);
   const refresh = useRefreshChannels();
   const desktop = useDesktop();
   const kindLabel = useKindLabel();
-  const [tab, setTab] = useState<Tab>('overview');
 
   if (channel.isLoading)
     return (
-      <Screen back title={t('channels.title')}>
+      <Screen back onBack={backToChannels} title={t('channels.title')}>
         <ListSkeleton rows={3} />
       </Screen>
     );
   const c = channel.data;
   if (!c)
     return (
-      <Screen back title={t('channels.title')}>
+      <Screen back onBack={backToChannels} title={t('channels.title')}>
         <EmptyState title={t('channels.notFound')} body={channel.isError ? describeCrmError(channel.error) : undefined} />
       </Screen>
     );
@@ -71,16 +76,25 @@ export default function ChannelScreen() {
     { value: 'activity', label: t('channels.tab.activity') },
     { value: 'settings', label: t('channels.tab.settings') },
   ];
+  // A tab this channel doesn't have, or a made-up one, opens Overview.
+  const asked = Array.isArray(tabParam) ? tabParam[0] : tabParam;
+  const tab: Tab = tabs.find((x) => x.value === asked)?.value ?? 'overview';
+  const setTab = (next: Tab) => {
+    if (next === tab) return;
+    // On the web each tab is a step in the browser's history; in the phone app the tab just changes in place.
+    if (Platform.OS === 'web') router.push({ pathname: '/(app)/channels/[id]', params: next === 'overview' ? { id: c.id } : { id: c.id, tab: next } });
+    else router.setParams({ tab: next === 'overview' ? undefined : next });
+  };
 
   return (
-    <Screen title={desktop ? undefined : kindLabel(type)} back scroll onRefresh={refresh} maxWidth={1200}>
+    <Screen title={desktop ? undefined : kindLabel(type)} back onBack={backToChannels} scroll onRefresh={refresh} maxWidth={1200}>
       <View style={{ gap: desktop ? 20 : 14, marginTop: 8 }}>
         {desktop ? <DesktopHeader channel={c} /> : <MobileHeader channel={c} />}
         <UnderlineTabs value={tab} onChange={setTab} options={tabs} />
         {tab === 'overview' ? <OverviewTab channel={c} /> : null}
         {tab === 'profile' ? <ProfileTab key={c.id} channel={c} /> : null}
         {tab === 'templates' ? <TemplateLibrary channelId={c.id} /> : null}
-        {tab === 'wallet' ? <WalletTab channel={c} /> : null}
+        {tab === 'wallet' ? <WalletTab channel={c} onOpenBilling={wa ? () => setTab('billing') : undefined} /> : null}
         {tab === 'billing' ? <BillingTab channel={c} /> : null}
         {tab === 'qr' ? <QrTab channel={c} /> : null}
         {tab === 'activity' ? <ActivityTab channel={c} /> : null}
