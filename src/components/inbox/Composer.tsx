@@ -22,6 +22,7 @@ import { describeCrmError } from '@/services/crm/client';
 import { senderContext } from '@/services/crm/whatsapp';
 import { identifierOf, scheduleSession, sendContents, sendFiles, sendSticker, sendText, sendVoice } from '@/services/inbox/send';
 import { StickerSheet } from '@/components/inbox/StickerSheet';
+import { getDraft, setDraft } from '@/components/inbox/drafts';
 import { getLead, type Lead } from '@/services/crm/leads';
 import { applySlash, QuickReplySuggest, slashQuery } from '@/components/QuickReplySuggest';
 import { useLead } from '@/hooks/queries';
@@ -57,7 +58,11 @@ export function Composer({
   const { colors, radius } = useTheme();
   // The emoji pad never runs past the screen edge on a narrow phone.
   const { width: winW } = useWindowDimensions();
-  const [text, setText] = useState('');
+  // What was typed here and not sent comes back (after a refresh, or a look at another chat).
+  const [text, setText] = useState(() => getDraft(acct, chat.id));
+  useEffect(() => {
+    setDraft(acct, chat.id, text);
+  }, [acct, chat.id, text]);
   const [menu, setMenu] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [focused, setFocused] = useState(false);
