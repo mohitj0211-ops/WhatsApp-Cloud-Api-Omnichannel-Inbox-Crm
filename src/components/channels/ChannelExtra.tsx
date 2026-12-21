@@ -22,6 +22,8 @@ import {
   billingRows, costByBroadcast, ENTITY_TYPES, fromLedger, getCommerce, getCompliance, listQrCodes, messageTotals, metaLink, saveCommerce, saveCompliance, saveQrCode, spendByCategory,
   type Channel, type Compliance, type NumberHealth, type QrCode,
 } from '@/services/crm/channels';
+import { listBroadcasts } from '@/services/broadcasts';
+import { listCampaigns } from '@/services/crm/campaigns';
 import { describeCrmError } from '@/services/crm/client';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -47,7 +49,16 @@ export function BillingTab({ channel }: { channel: Channel }) {
     initialPageParam: 1,
     getNextPageParam: (last, all) => (all.length < last.pages ? all.length + 1 : undefined),
   });
-  const casts = useQuery({ queryKey: [...channelKeys.prop(channel.id, 'broadcast-cost'), days], queryFn: () => costByBroadcast(channel.id, days), staleTime: 5 * 60_000, retry: false });
+  const casts = useQuery({ queryKey: [...channelKeys.prop(channel.id, 'broadcast-cost'), days], queryFn: async () => {
+      // Broadcasts sent from this panel (carried by one or more campaigns), plus campaigns made directly.
+      const [bc, cm] = await Promise.all([listBroadcasts(channel.id).catch(() => []), listCampaigns().then((r) => r.data ?? []).catch(() => [])]);
+      const seen = new Set<string>();
+      const casts = [
+        ...bc.map((b) => ({ id: b.id, name: b.name, when: b.triggeredAt ?? b.scheduledAt ?? b.createdAt ?? 0, ids: [...(b.oldIds ?? []), b.id] })),
+        ...cm.map((c) => ({ id: c.id, name: c.name, when: Date.parse(String(c.processedAt ?? c.scheduledAt ?? c.completedAt ?? '')) || 0, ids: [c.id] })),
+      ].filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
+      return costByBroadcast(channel.id, casts, days);
+    }, staleTime: 5 * 60_000, retry: false });
   const rows = log.data?.pages.flatMap((p) => p.rows) ?? [];
   const cats = spend.data ?? [];
   const total = cats.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0);
@@ -76,7 +87,7 @@ export function BillingTab({ channel }: { channel: Channel }) {
       <Card padded={false}>
         <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 2 }}>
           <Text variant="h3">Cost of each broadcast</Text>
-          <Text variant="caption" tone="muted">Your latest 30 broadcasts, and what WhatsApp charged for each in this period.</Text>
+          <Text variant="caption" tone="muted">Your recent broadcasts, and what WhatsApp charged for each in this period.</Text>
         </View>
         {casts.isLoading ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">Adding up each broadcast…</Text></View>
           : casts.isError ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">Could not load the broadcasts: {describeCrmError(casts.error)}</Text></View>
@@ -86,7 +97,7 @@ export function BillingTab({ channel }: { channel: Channel }) {
               <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>{b.name}</Text>
-                  <Text variant="micro" tone="faint">{[b.when ? formatWhen(b.when) : '', `${b.conversations.toLocaleString()} charged messages`, b.conversations ? `${formatMoney(b.amount / b.conversations, currency)} each` : ''].filter(Boolean).join(' · ')}</Text>
+                  <Text variant="micro" tone="faint">{[b.when ? formatWhen(new Date(b.when).toISOString()) : '', `${b.conversations.toLocaleString()} charged messages`, b.conversations ? `${formatMoney(b.amount / b.conversations, currency)} each` : ''].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <Text variant="bodyStrong">{formatMoney(b.amount, currency)}</Text>
               </Row>

@@ -328,20 +328,24 @@ export const messageTotals = async (id: string, days = 30): Promise<{ sent: numb
   return { sent, delivered };
 };
 
-/** What each recent broadcast cost on this channel (newest first; broadcasts that cost nothing here are left out). */
-export const costByBroadcast = async (channelId: string, days = 0): Promise<{ id: string; name: string; when: string; amount: number; conversations: number }[]> => {
-  const list = (await crm().campaigns.list({ limit: 30, hidden: false } as never)).data ?? [];
+/**
+ * What each recent broadcast cost on this channel (broadcasts that cost nothing here are left out).
+ * `casts` are the broadcasts to add up, each with the campaign ids that carried it.
+ */
+export type CastCost = { id: string; name: string; when: number; amount: number; conversations: number };
+export const costByBroadcast = async (channelId: string, casts: { id: string; name: string; when: number; ids: string[] }[], days = 0): Promise<CastCost[]> => {
   const range = days ? { range: { start: Math.floor(Date.now() / 1000) - days * 86400, end: 0 } } : {};
-  const out: { id: string; name: string; when: string; amount: number; conversations: number }[] = [];
+  const out: CastCost[] = [];
+  const list = casts.filter((c) => c.ids.length).slice(0, 40);
   for (let i = 0; i < list.length; i += 5) {
     const part = await Promise.all(
       list.slice(i, i + 5).map(async (c) => {
-        const res = await crm().billing.stats(channelId, 'summary', { campaign: [c.id], ...range } as never).catch(() => ({ data: [] as { totalDeductionAmount?: number; totalRecords?: number }[] }));
+        const res = await crm().billing.stats(channelId, 'summary', { campaign: c.ids, ...range } as never).catch(() => ({ data: [] as { totalDeductionAmount?: number; totalRecords?: number }[] }));
         const rows = res.data ?? [];
-        return { id: c.id, name: c.name, when: String(c.processedAt ?? c.scheduledAt ?? c.completedAt ?? ''), amount: fromLedger(rows.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0)), conversations: rows.reduce((n, r) => n + (r.totalRecords || 0), 0) };
+        return { id: c.id, name: c.name, when: c.when, amount: fromLedger(rows.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0)), conversations: rows.reduce((n, r) => n + (r.totalRecords || 0), 0) };
       }),
     );
     out.push(...part);
   }
-  return out.filter((r) => r.conversations > 0);
+  return out.filter((r) => r.conversations > 0).sort((a, b) => b.when - a.when);
 };
