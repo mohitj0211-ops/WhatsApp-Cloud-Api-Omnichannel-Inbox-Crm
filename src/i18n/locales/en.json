@@ -1749,7 +1749,14 @@
     "detailsHint": "Name it and choose when it goes.",
     "namePhOptional": "e.g. 1 hour before 12th Dec (optional)",
     "totalReceivers": "Total receivers",
-    "nextShort": "Next"
+    "nextShort": "Next",
+    "note": {
+      "save": "Nothing is sent when you press “{{button}}”. The campaign is kept in the Campaigns list as “{{ready}}”. To send it, press “{{send}}” on its row there.",
+      "saveLater": "Nothing is sent or scheduled when you press “{{button}}”. The campaign is kept in the Campaigns list as “{{ready}}”, planned for {{when}}. To confirm that time, press “{{send}}” on its row there.",
+      "schedule": "When you press “{{button}}” and confirm, it is set to go out by itself: {{when}}.",
+      "sendNow": "When you press “{{button}}” and confirm, sending starts right away to everyone in the audience.",
+      "draft": "Nothing is sent. “{{button}}” keeps it as a draft that you can open later."
+    }
   },
   "aud": {
     "startFrom": "Start from",
@@ -1804,14 +1811,14 @@
     "selected": "Selected: {{name}} (click it again to use it)"
   },
   "optout": {
-    "include": "Also send to people who opted out",
-    "skipHint_one": "{{count}} contact replied STOP or is marked Opt out. They will be skipped.",
-    "skipHint_other": "{{count}} contacts replied STOP or are marked Opt out. They will be skipped.",
-    "skipHintNone": "Anyone who replies STOP or is marked Opt out is skipped automatically.",
-    "includeOn": "On: people who replied STOP will get this message too. Use only for messages they still need.",
+    "include": "Message people who opted out too",
+    "skipHint_one": "Off: {{count}} contact who replied STOP or is marked Opt out will not get this campaign.",
+    "skipHint_other": "Off: {{count}} contacts who replied STOP or are marked Opt out will not get this campaign.",
+    "skipHintNone": "Off: anyone who replied STOP or is marked Opt out will not get this campaign.",
+    "includeOn": "Warning: people who replied STOP will get this message too. Messaging people who asked you to stop can get your number reported or blocked. Switch on only for messages they must receive.",
     "skipped_one": "{{count}} opted-out contact skipped.",
     "skipped_other": "{{count}} opted-out contacts skipped.",
-    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Also send to people who opted out” only if they must get this message.",
+    "allOptedOut": "Everyone in this audience has opted out (replied STOP). Turn on “Message people who opted out too” only if they must get this message.",
     "badge": "OPTED OUT",
     "badgeLong": "Opted out of broadcasts"
   },
@@ -1952,7 +1959,7 @@
     "readyAlertBody": "Nothing has been sent yet. Press Send when you're ready.",
     "readyCardSub": "Not sent yet · open to press Send",
     "duplicate": "Duplicate",
-    "nowHint": "Goes out the moment you press Send on the next screen.",
+    "nowHint": "Saved first. It goes out when you press Send on its row in the Campaigns list.",
     "cancelledSub": "Cancelled · set up {{when}}",
     "savedToList": "{{count}} recipients. It is in the list as Ready to send: press Send on its row when you are ready."
   },

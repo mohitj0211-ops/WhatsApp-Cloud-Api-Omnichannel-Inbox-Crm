@@ -68,7 +68,7 @@ const DENSITY_KEY = 'ctable.density';
 /** Column widths per density; the name column takes what is left. */
 const colsFor = (d: Density) =>
   [
-    { key: 'actions', w: d === 'compact' ? 120 : 140 },
+    { key: 'actions', w: d === 'compact' ? 156 : 176 },
     { key: 'name', flex: 1, min: 200 },
     { key: 'type', w: d === 'compact' ? 96 : 110 },
     { key: 'status', w: d === 'compact' ? 118 : 130 },
@@ -266,7 +266,7 @@ function Cards({ rows, onOpen }: { rows: TableRow[]; onOpen: (r: TableRow) => vo
   );
 }
 
-/** The quick actions, as icons (with a tooltip on the web) or icons with words on phones. */
+/** The quick actions, as icons (with a tooltip on the web) or icons with words on phones. Send always shows its word. */
 function Actions({ r, onOpen, labels, size = 16, phone }: { r: TableRow; onOpen: (r: TableRow) => void; labels?: boolean; size?: number; phone?: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -330,10 +330,10 @@ function Actions({ r, onOpen, labels, size = 16, phone }: { r: TableRow; onOpen:
           accessibilityLabel={a.label}
           hitSlop={4}
           {...(Platform.OS === 'web' ? ({ title: a.label } as object) : {})}
-          style={(st) => [labels ? styles.actLabelled : [styles.act, { width: size + 12, height: size + 12 }], { backgroundColor: isHovered(st) ? `${a.color}1F` : 'transparent' }]}
+          style={(st) => [labels ? styles.actLabelled : a.key === 'send' ? styles.actSend : [styles.act, { width: size + 12, height: size + 12 }], { backgroundColor: isHovered(st) ? `${a.color}33` : a.key === 'send' && !labels ? `${a.color}1F` : 'transparent' }]}
         >
           {a.icon}
-          {labels ? (
+          {labels || a.key === 'send' ? (
             <Text variant="caption" style={{ color: a.color, fontWeight: '700' }}>
               {a.label}
             </Text>
@@ -420,6 +420,8 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   densityBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1 },
   act: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  // Send is the one action that messages people: it always shows its word, never a bare icon.
+  actSend: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 8, borderRadius: 8, marginRight: 2 },
   actLabelled: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },
   count: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },

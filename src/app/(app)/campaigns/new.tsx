@@ -796,6 +796,21 @@ function NewCampaign() {
       ? [{ i: 1, label: t('wiz.tile.skipped'), value: optedOut.data.toLocaleString(), sub: t('wiz.tile.skippedSub'), icon: <UserX size={20} color={colors.warning} /> }]
       : []),
   ];
+  // What the last button really does, so its words, icon and the note on the last step all agree:
+  // save a draft, save as Ready to send (sent later from its row), schedule, or send now.
+  const finish: 'draft' | 'save' | 'schedule' | 'send' = when === 'draft' ? 'draft' : broadcastsEnabled() && repeat === 'off' ? 'save' : when === 'later' ? 'schedule' : 'send';
+  const finishTitle = finish === 'draft' ? t('camp.saveDraft') : finish === 'save' ? t('bc.setUp') : finish === 'schedule' ? t('camp.schedule') : t('camp.sendNow');
+  const finishIcon =
+    finish === 'send' ? <Send size={18} color={colors.onPrimary} /> : finish === 'schedule' ? <CalendarClock size={18} color={colors.onPrimary} /> : finish === 'draft' ? <FileText size={18} color={colors.onPrimary} /> : <Check size={18} color={colors.onPrimary} strokeWidth={3} />;
+  const finishNote =
+    finish === 'draft'
+      ? t('wiz.note.draft', { button: finishTitle })
+      : finish === 'save'
+        ? t(when === 'later' ? 'wiz.note.saveLater' : 'wiz.note.save', { button: finishTitle, ready: t('bc.readyTitle'), send: t('ctable.a.send'), when: whenLabel })
+        : finish === 'schedule'
+          ? t('wiz.note.schedule', { button: finishTitle, when: whenLabel })
+          : t('wiz.note.sendNow', { button: finishTitle });
+
   const overview = (
     <View style={[styles.tiles, !desktop && { gap: 8 }]}>
       {tiles.map((x) => (
@@ -883,7 +898,7 @@ function NewCampaign() {
                     </Text>
                     {on ? <Check size={16} color={colors.primaryText} strokeWidth={3} /> : null}
                   </Row>
-                  <Text variant="caption" tone="muted" numberOfLines={2}>
+                  <Text variant="caption" tone="muted" numberOfLines={3}>
                     {t(w === 'now' ? (broadcastsEnabled() ? 'bc.nowHint' : 'camp.nowHint') : w === 'later' ? 'wiz.laterHint' : 'camp.draftHint')}
                   </Text>
                 </Pressable>
@@ -1086,10 +1101,12 @@ function NewCampaign() {
           ) : null}
 
           {picked ? (
-            <View style={[styles.optOut, { borderColor: includeOptedOut ? colors.warning : colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
+            <View style={[styles.optOut, { borderColor: includeOptedOut ? colors.warning : colors.border, backgroundColor: includeOptedOut ? colors.warningSoft : colors.surfaceAlt, borderRadius: radius.md }]}>
+              {includeOptedOut ? <AlertTriangle size={18} color={colors.warning} /> : null}
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="bodyStrong">{t('optout.include')}</Text>
-                <Text variant="caption" tone="muted">
+                {/* Off (the default) leaves them out; on really messages people who replied STOP, so it warns. */}
+                <Text variant="caption" tone={includeOptedOut ? undefined : 'muted'}>
                   {includeOptedOut
                     ? t('optout.includeOn')
                     : optedOut.data
@@ -1267,6 +1284,13 @@ function NewCampaign() {
             <Text variant="caption" tone="muted">{t('wiz.plainSummaryHint')}</Text>
           </View>
           {overview}
+          {/* Says plainly what the last button does: most of the time it saves, and nothing goes out yet. */}
+          <Row gap={8} style={[styles.warn, { backgroundColor: finish === 'send' ? colors.warningSoft : colors.surfaceAlt, borderRadius: radius.md, alignItems: 'flex-start' }]}>
+            {finish === 'send' ? <Send size={16} color={colors.warning} /> : finish === 'schedule' ? <CalendarClock size={16} color={colors.textMuted} /> : <Save size={16} color={colors.textMuted} />}
+            <Text variant="caption" style={{ flex: 1 }}>
+              {finishNote}
+            </Text>
+          </Row>
           {blocker ? (
             <Row gap={8} style={[styles.warn, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
               <AlertTriangle size={16} color={colors.warning} />
@@ -1333,8 +1357,8 @@ function NewCampaign() {
         ) : null}
         {last ? (
           <Button
-            title={busy ?? (when === 'draft' ? t('camp.saveDraft') : broadcastsEnabled() && repeat === 'off' ? t('bc.setUp') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'))}
-            icon={<Send size={18} color={colors.onPrimary} />}
+            title={busy ?? finishTitle}
+            icon={finishIcon}
             loading={!!busy}
             disabled={!!busy || !!blocker}
             onPress={() => void submit()}
