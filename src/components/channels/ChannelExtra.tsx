@@ -19,7 +19,7 @@ import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
 import { formatWhen } from '@/lib/time';
 import {
-  billingRows, ENTITY_TYPES, fromLedger, getCommerce, getCompliance, listQrCodes, messageTotals, metaLink, saveCommerce, saveCompliance, saveQrCode, spendByCategory,
+  billingRows, costByBroadcast, ENTITY_TYPES, fromLedger, getCommerce, getCompliance, listQrCodes, messageTotals, metaLink, saveCommerce, saveCompliance, saveQrCode, spendByCategory,
   type Channel, type Compliance, type NumberHealth, type QrCode,
 } from '@/services/crm/channels';
 import { describeCrmError } from '@/services/crm/client';
@@ -47,6 +47,7 @@ export function BillingTab({ channel }: { channel: Channel }) {
     initialPageParam: 1,
     getNextPageParam: (last, all) => (all.length < last.pages ? all.length + 1 : undefined),
   });
+  const casts = useQuery({ queryKey: [...channelKeys.prop(channel.id, 'broadcast-cost'), days], queryFn: () => costByBroadcast(channel.id, days), staleTime: 5 * 60_000, retry: false });
   const rows = log.data?.pages.flatMap((p) => p.rows) ?? [];
   const cats = spend.data ?? [];
   const total = cats.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0);
@@ -72,6 +73,28 @@ export function BillingTab({ channel }: { channel: Channel }) {
         </Row>
         <Text variant="micro" tone="faint">Meta's final monthly report can differ by up to about 15%. Any difference is adjusted in the channel balance within the next two months.</Text>
       </Card>
+      <Card padded={false}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 2 }}>
+          <Text variant="h3">Cost of each broadcast</Text>
+          <Text variant="caption" tone="muted">Your latest 30 broadcasts, and what WhatsApp charged for each in this period.</Text>
+        </View>
+        {casts.isLoading ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">Adding up each broadcast…</Text></View>
+          : casts.isError ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">Could not load the broadcasts: {describeCrmError(casts.error)}</Text></View>
+          : !(casts.data ?? []).length ? <View style={{ padding: 16 }}><Text variant="caption" tone="muted">No broadcast was charged in this period.</Text></View>
+          : (casts.data ?? []).map((b, i, all) => (
+            <View key={b.id}>
+              <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="bodyStrong" numberOfLines={1}>{b.name}</Text>
+                  <Text variant="micro" tone="faint">{[b.when ? formatWhen(b.when) : '', `${b.conversations.toLocaleString()} charged messages`, b.conversations ? `${formatMoney(b.amount / b.conversations, currency)} each` : ''].filter(Boolean).join(' · ')}</Text>
+                </View>
+                <Text variant="bodyStrong">{formatMoney(b.amount, currency)}</Text>
+              </Row>
+              {i < all.length - 1 ? <Divider /> : null}
+            </View>
+          ))}
+      </Card>
+      <Text variant="h3">Every charged conversation</Text>
       <Input value={typed} onChangeText={setTyped} placeholder="Search by number, country or category" />
       {log.isLoading ? <ListSkeleton rows={6} /> : log.isError ? (
         <EmptyState title="Could not load the billing list" body={describeCrmError(log.error)} action="Try again" onAction={() => void log.refetch()} />

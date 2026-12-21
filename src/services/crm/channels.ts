@@ -295,7 +295,7 @@ export type QrCode = { code: string; prefilled_message: string; deep_link_url: s
 export const listQrCodes = async (id: string): Promise<QrCode[]> => listOf<QrCode>((await crm().channels.getProp(id, 'qr_code')).data).filter((q) => q && q.code);
 /** New QR code (no `code`), or change the message of an existing one. */
 export const saveQrCode = (id: string, message: string, code?: string) =>
-  crm().channels.setProp(id, 'qr_code', { body: { update: code ? { edit: true, code, prefilled_message: message } : { prefilled_message: message, generate_qr_image: 'PNG' } } });
+  crm().channels.setProp(id, 'qr_code', { body: { update: code ? { edit: true, code, message, format: 'PNG', data: { message, format: 'PNG' } } : { message, format: 'PNG' } } });
 
 type Contact = { email?: string; landline_number?: string; mobile_number?: string; name?: string };
 export type Compliance = { entity_name?: string; entity_type?: string; entity_type_custom?: string; is_registered?: boolean; customer_care_details?: Contact; grievance_officer_details?: Contact };
@@ -326,4 +326,22 @@ export const messageTotals = async (id: string, days = 30): Promise<{ sent: numb
   };
   walk(data);
   return { sent, delivered };
+};
+
+/** What each recent broadcast cost on this channel (newest first; broadcasts that cost nothing here are left out). */
+export const costByBroadcast = async (channelId: string, days = 0): Promise<{ id: string; name: string; when: string; amount: number; conversations: number }[]> => {
+  const list = (await crm().campaigns.list({ limit: 30, hidden: false } as never)).data ?? [];
+  const range = days ? { range: { start: Math.floor(Date.now() / 1000) - days * 86400, end: 0 } } : {};
+  const out: { id: string; name: string; when: string; amount: number; conversations: number }[] = [];
+  for (let i = 0; i < list.length; i += 5) {
+    const part = await Promise.all(
+      list.slice(i, i + 5).map(async (c) => {
+        const res = await crm().billing.stats(channelId, 'summary', { campaign: [c.id], ...range } as never).catch(() => ({ data: [] as { totalDeductionAmount?: number; totalRecords?: number }[] }));
+        const rows = res.data ?? [];
+        return { id: c.id, name: c.name, when: String(c.processedAt ?? c.scheduledAt ?? c.completedAt ?? ''), amount: fromLedger(rows.reduce((n, r) => n + (Number(r.totalDeductionAmount) || 0), 0)), conversations: rows.reduce((n, r) => n + (r.totalRecords || 0), 0) };
+      }),
+    );
+    out.push(...part);
+  }
+  return out.filter((r) => r.conversations > 0);
 };
