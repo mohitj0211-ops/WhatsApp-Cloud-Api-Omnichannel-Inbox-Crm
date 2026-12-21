@@ -11,6 +11,8 @@ import { useContactPanel } from '@/stores/contactPanel';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const WIDTH = 460;
+/** Things that sit above the panel: dialogs and menus (drawn as modals), the composer's emoji pad, the inbox's drop-down menus. */
+const ON_TOP = '[aria-modal="true"], [role="dialog"], [role="alertdialog"], #composer-emoji-pad, #inbox-list-menu';
 
 export function ContactPanel() {
   const { colors, shadow } = useTheme();
@@ -34,9 +36,16 @@ export function ContactPanel() {
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !id) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Escape closes only the top-most thing: with a dialog, a drop-down menu or the emoji picker
+    // open over the panel, that one closes (by its own handler) and the panel stays.
+    // Heard first (capture), so what is on top is still on the page when this looks for it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector(ON_TOP)) return;
+      close();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [id, close]);
 
   if (!id || docked) return null;
