@@ -64,7 +64,7 @@ const ERRORS: Record<string, string> = {
   nothing_to_send: 'There is no one left to send this to.',
   too_large: 'This draft is too big to save. Try fewer pasted numbers.',
   store_failed: "Couldn't save it. Try again.",
-  delete_refused: 'The old panel refused to delete it.',
+  delete_refused: "This campaign couldn't be deleted. It may already be sending or finished.",
   not_found: 'This campaign no longer exists.',
   slow_down: 'Too many requests. Wait a minute and try again.',
 };

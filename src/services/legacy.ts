@@ -33,12 +33,12 @@ export const legacyEnabled = () => !!env.legacyUrl;
 const ERRORS: Record<string, string> = {
   sign_in_required: 'Please sign in again.',
   no_access_to_channel: "This login can't open that channel.",
-  channel_not_found: "This channel isn't in the old panel.",
-  no_crm_key: "The old panel has no CRM key for this channel's owner.",
-  old_panel_unreachable: "The old panel didn't answer. Try again in a moment.",
+  channel_not_found: "Earlier campaigns aren't available for this WhatsApp number. Contact WA Starbuz support.",
+  no_crm_key: "Earlier campaigns aren't set up for this WhatsApp number yet. Contact WA Starbuz support.",
+  old_panel_unreachable: "Couldn't load your earlier campaigns just now. Try again in a moment.",
   gateway_unreachable: "Couldn't check your login just now. Try again in a moment.",
   slow_down: 'Too many requests. Wait a minute and try again.',
-  recipients_unavailable: "The old panel didn't give the list of recipients just now. Try again in a moment.",
+  recipients_unavailable: "Couldn't load the list of recipients just now. Try again in a moment.",
 };
 
 async function get<T>(path: string): Promise<T> {
@@ -46,7 +46,7 @@ async function get<T>(path: string): Promise<T> {
     headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
   });
   const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(connectorError(res.status, body.error, ERRORS, 'old panel'));
+  if (!res.ok) throw new Error(connectorError(res.status, body.error, ERRORS, 'earlier campaigns'));
   return body as T;
 }
 
