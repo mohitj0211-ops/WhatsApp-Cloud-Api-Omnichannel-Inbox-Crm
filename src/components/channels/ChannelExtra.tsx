@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/kit';
 import { channelKeys } from '@/hooks/channels';
 import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
-import { dayjs } from '@/lib/time';
+import { formatWhen, showPhone } from '@/lib/display';
 import {
   billingRows, BROADCAST_COST_LIMIT, complianceUpdate, costByBroadcast, ENTITY_TYPES, fromLedger, getCommerce, getCompliance, listQrCodes, looksLikeEmail, messageTotals, metaLink, saveCommerce, saveCompliance, restOfCharges, saveQrCode, spendByCategory,
   type Channel, type Compliance, type NumberHealth, type QrCode,
@@ -33,8 +33,8 @@ const copy = async (text: string, what: string) => { await Clipboard.setStringAs
 
 /* --------------------------------- billing --------------------------------- */
 
-/** One date style for every row on the Billing tab: "19 Dec 2026 · 8:11 AM". */
-const billDate = (d: string | number | null | undefined) => (d && dayjs(d).isValid() ? dayjs(d).format('D MMM YYYY · h:mm A') : '');
+/** The house date style for every row on the Billing tab. */
+const billDate = (d: string | number | null | undefined) => formatWhen(d);
 /** "1 charged message", "741 charged messages". */
 const chargedMessages = (n: number) => `${n.toLocaleString()} charged ${n === 1 ? 'message' : 'messages'}`;
 /** The price of one message, with enough decimals to multiply back to the amount ("₹0.1265"). */
@@ -89,14 +89,14 @@ export function BillingTab({ channel }: { channel: Channel }) {
       <Card style={{ gap: 12 }}>
         <Row gap={8} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <Text variant="h3">What WhatsApp charged</Text>
-          <Text variant="h3">{formatMoney(fromLedger(total), currency)} <Text variant="caption" tone="muted">· {count.toLocaleString()} conversations</Text></Text>
+          <Text variant="h3">{formatMoney(fromLedger(total), currency)} <Text variant="caption" tone="muted">· {chargedMessages(count)}</Text></Text>
         </Row>
         <Row gap={10} style={{ flexWrap: 'wrap' }}>
           {cats.length ? cats.map((r) => (
             <View key={r.group} style={{ minWidth: 150, flexGrow: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, gap: 2 }}>
               <Text variant="micro" tone="muted">{nice(r.group)}</Text>
               <Text variant="bodyStrong">{formatMoney(fromLedger(Number(r.totalDeductionAmount) || 0), currency)}</Text>
-              <Text variant="micro" tone="faint">{(r.totalRecords || 0).toLocaleString()} conversations</Text>
+              <Text variant="micro" tone="faint">{chargedMessages(r.totalRecords || 0)}</Text>
             </View>
           )) : <Text variant="caption" tone="muted">{spend.isLoading ? 'Loading…' : 'Nothing was charged in this period.'}</Text>}
         </Row>
@@ -136,17 +136,17 @@ export function BillingTab({ channel }: { channel: Channel }) {
             </>
           )}
       </Card>
-      <Text variant="h3">Every charged conversation</Text>
+      <Text variant="h3">Every charged message</Text>
       <Input value={typed} onChangeText={setTyped} placeholder="Search by number, country or category" />
       {log.isLoading ? <ListSkeleton rows={6} /> : log.isError ? (
         <EmptyState title="Could not load the billing list" body={describeCrmError(log.error)} action="Try again" onAction={() => void log.refetch()} />
-      ) : !rows.length ? <EmptyState title="No billed conversations here" body="Try a longer period or clear the search." /> : (
+      ) : !rows.length ? <EmptyState title="No charged messages here" body="Try a longer period or clear the search." /> : (
         <Card padded={false}>
           {rows.map((r, i) => (
             <View key={r.id}>
               <Row gap={12} style={{ paddingHorizontal: 16, paddingVertical: 11 }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong">{/^\+?\d{7,}$/.test(r.to) ? `+${r.to.replace(/^\+/, '')}` : r.to || 'Conversation'}</Text>
+                  <Text variant="bodyStrong">{showPhone(r.to) || 'Message'}</Text>
                   <Text variant="micro" tone="faint">{[billDate(r.at), r.category ? nice(r.category) : '', r.country, r.template].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <Text variant="bodyStrong" style={{ color: r.billable ? colors.text : colors.textFaint }}>{r.billable ? formatMoney(r.amount, r.currency) : 'Free'}</Text>
@@ -359,8 +359,7 @@ export function NumberExtras({ channel, health }: { channel: Channel; health?: N
   const h = (health ?? {}) as Record<string, unknown>;
   const yes = (v: unknown) => (v === true ? 'Yes' : v === false ? 'No' : typeof v === 'string' && v ? nice(v) : '');
   const facts: [string, string][] = ([
-    ['Display name', typeof h.verified_name === 'string' ? h.verified_name : ''],
-    ['Display name status', yes(h.name_status)],
+    // Display name and its review are on the Number health card above.
     ['Two-step PIN set', yes(h.is_pin_enabled)],
     ['Number verification', yes(h.code_verification_status)],
     ['Official business account (blue tick)', yes(h.is_official_business_account)],

@@ -8,17 +8,17 @@
  * The same list, with each number's wallet balance and a Top up button, is
  * also used on its own as the wallets sheet (`WalletsSheet`).
  */
-import * as WebBrowser from 'expo-web-browser';
 import { Check, ChevronDown, Layers, MessageCircle, Wallet } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { SearchField, Sheet, Text } from '@/components/ui';
 import { useChannel, useWalletBalance } from '@/hooks/channels';
 import { useWaChannels } from '@/hooks/queries';
-import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
-import { LOW_BALANCE, rechargeUrl } from '@/services/crm/channels';
+import { openTopUp } from '@/components/channels/topUp';
+import { LOW_BALANCE } from '@/services/crm/channels';
 import type { WaChannel } from '@/services/crm/whatsapp';
 import { useAccountsStore } from '@/stores/accounts';
 import { useWhatsAppConfig, useWhatsAppStore } from '@/stores/whatsapp';
@@ -174,6 +174,7 @@ function ChannelsSheet({
 }
 
 function ChannelRow({ c, on, wallets, onPick }: { c: WaChannel; on: boolean; wallets?: boolean; onPick: () => void }) {
+  const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const full = useChannel(c.id);
   const { balance, currency, loading } = useWalletBalance(full.data);
@@ -182,11 +183,7 @@ function ChannelRow({ c, on, wallets, onPick }: { c: WaChannel; on: boolean; wal
   const topUp = async () => {
     setOpening(true);
     try {
-      const url = await rechargeUrl(c.id);
-      if (url) await WebBrowser.openBrowserAsync(url);
-      else showAlert('Top up is not available for this number.');
-    } catch (e) {
-      showAlert('Top up is not available for this number.', (e as Error).message);
+      await openTopUp(c.id, t);
     } finally {
       setOpening(false);
     }

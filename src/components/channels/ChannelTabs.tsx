@@ -35,8 +35,8 @@ import {
   fromLedger,
   getBusinessProfile,
   humanizeKind,
+  kindColor,
   numberHealth,
-  rechargeUrl,
   repairDelivery,
   saveBusinessProfile,
   sendTestMessage,
@@ -50,6 +50,7 @@ import {
 } from '@/services/crm/channels';
 import { describeCrmError } from '@/services/crm/client';
 import { NumberExtras, ProfileExtras } from '@/components/channels/ChannelExtra';
+import { openTopUp } from '@/components/channels/topUp';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCan } from '@/stores/auth';
 import { useWhatsAppConfig, useWhatsAppStore } from '@/stores/whatsapp';
@@ -257,13 +258,8 @@ function WalletSummary({ channel }: { channel: Channel }) {
   const { colors } = useTheme();
   const wallet = useWalletBalance(channel);
   const balance = wallet.balance ?? 0;
-  const topUp = () =>
-    void rechargeUrl(channel.id)
-      .then(async (url) => {
-        if (url) await WebBrowser.openBrowserAsync(url);
-        else showAlert(t('channels.noTopUp'));
-      })
-      .catch(fail(t('channels.noTopUp')));
+  const desktop = useDesktop();
+  const topUp = () => void openTopUp(channel.id, t);
   return (
     <Card style={{ gap: 10 }}>
       <Row gap={12}>
@@ -278,7 +274,16 @@ function WalletSummary({ channel }: { channel: Channel }) {
             {formatMoney(balance, wallet.currency)}
           </Text>
         </View>
-        <Button title={t('channels.topUp')} size="sm" onPress={topUp} />
+        {/* Desktop has the one filled "Top up" in the page header; here it is a link. */}
+        {desktop ? (
+          <Pressable onPress={topUp} hitSlop={8} accessibilityRole="link">
+            <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
+              {t('channels.topUp')}
+            </Text>
+          </Pressable>
+        ) : (
+          <Button title={t('channels.topUp')} size="sm" onPress={topUp} />
+        )}
       </Row>
       {balance < LOW_BALANCE ? (
         <Text variant="caption" weight="600" style={{ color: balance <= 0 ? colors.danger : colors.signal }}>
@@ -302,7 +307,8 @@ function TestMessageCard({ channel }: { channel: Channel }) {
     setBusy(true);
     try {
       await sendTestMessage(channel.id, to, t('channels.testText', { name: channelName(channel) }));
-      showAlert(t('channels.testSent'), undefined, 'success');
+      // WhatsApp has accepted it; whether it reaches the phone depends on the 24-hour rule.
+      showAlert(t('channels.testAccepted'), t('channels.testWindowNote'), 'success');
     } catch (err) {
       fail(t('channels.testFailed'))(err);
     } finally {
@@ -314,6 +320,9 @@ function TestMessageCard({ channel }: { channel: Channel }) {
       <Text variant="h3">{t('channels.testTitle')}</Text>
       <Text variant="caption" tone="muted">
         {t('channels.testBody')}
+      </Text>
+      <Text variant="caption" tone="muted">
+        {t('channels.testWindowNote')}
       </Text>
       <View style={desktop ? styles.inlineRow : { gap: 10 }}>
         <View style={desktop ? { flex: 1 } : undefined}>
@@ -419,6 +428,7 @@ export function ProfileTab({ channel }: { channel: Channel }) {
             icon={<Camera size={14} color={colors.primaryText} />}
             onPress={() => void changePhoto()}
             loading={busy === 'photo'}
+            style={{ alignSelf: 'center' }}
           />
         ) : null}
         <Text variant="micro" tone="faint" center>
@@ -588,9 +598,6 @@ export function WalletTab({ channel, onOpenBilling }: { channel: Channel; onOpen
                       <Text variant="bodyStrong" tone={credit ? 'success' : 'default'} style={{ fontVariant: ['tabular-nums'] }}>
                         {`${credit ? '+' : '−'}${formatMoney(fromLedger(r.amount), r.currency)}`}
                       </Text>
-                      <Text variant="micro" tone="faint" style={{ fontVariant: ['tabular-nums'] }}>
-                        {t('channels.balanceAfter', { defaultValue: 'Balance after: {{amount}}', amount: formatMoney(fromLedger(r.endBalance), r.currency) })}
-                      </Text>
                     </View>
                   </Row>
                   {i < rows.length - 1 ? <Divider inset={58} /> : null}
@@ -663,11 +670,14 @@ export function SettingsTab({ channel }: { channel: Channel }) {
   const config = useWhatsAppConfig();
   const setConfig = useWhatsAppStore((s) => s.set);
   const [name, setName] = useState(channelName(channel));
-  const [color, setColor] = useState(channel.basic_details?.color_code || CHANNEL_COLORS[0]);
+  // The colour in use is always one of the dots (and marked), also when it was set elsewhere or is the kind's own colour.
+  const saved = (channel.basic_details?.color_code || kindColor(type)).toUpperCase();
+  const swatches = CHANNEL_COLORS.includes(saved) ? CHANNEL_COLORS : [saved, ...CHANNEL_COLORS];
+  const [color, setColor] = useState(saved);
   const [busy, setBusy] = useState<'details' | null>(null);
 
   const isDefault = type === 'whatsapp' && config.channelId === channel.id;
-  const dirty = name.trim() !== channelName(channel) || color !== (channel.basic_details?.color_code || CHANNEL_COLORS[0]);
+  const dirty = name.trim() !== channelName(channel) || color !== saved;
 
   const run = async (what: 'details', input: Parameters<typeof updateChannel>[1]) => {
     setBusy(what);
@@ -690,7 +700,7 @@ export function SettingsTab({ channel }: { channel: Channel }) {
           {canUpdate ? (
             <Card style={{ gap: 12 }}>
               <View style={{ gap: 2 }}>
-                <Text variant="h3">{t('channels.detailsTitle', { defaultValue: 'Name and colour' })}</Text>
+                <Text variant="h3">{t('channels.nameAndColour')}</Text>
                 <Text variant="caption" tone="muted">
                   {t('channels.detailsHint', { defaultValue: 'How this number appears to your team in the inbox, filters and reports. Customers do not see it.' })}
                 </Text>
@@ -701,7 +711,7 @@ export function SettingsTab({ channel }: { channel: Channel }) {
                   {t('channels.color')}
                 </Text>
                 <Row gap={10} style={{ flexWrap: 'wrap' }}>
-                  {CHANNEL_COLORS.map((c) => (
+                  {swatches.map((c) => (
                     <Pressable
                       key={c}
                       onPress={() => setColor(c)}
@@ -709,7 +719,9 @@ export function SettingsTab({ channel }: { channel: Channel }) {
                       accessibilityLabel={c}
                       accessibilityState={{ checked: color === c }}
                       style={[styles.swatch, { backgroundColor: c, borderColor: color === c ? colors.text : 'transparent' }]}
-                    />
+                    >
+                      {color === c ? <Check size={16} color="#fff" /> : null}
+                    </Pressable>
                   ))}
                 </Row>
               </View>
@@ -766,7 +778,7 @@ const styles = StyleSheet.create({
   cardTitle: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 2 },
   walletIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   txIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3 },
+  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   warn: { gap: 10, borderWidth: 1.5 },
   inlineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
 });

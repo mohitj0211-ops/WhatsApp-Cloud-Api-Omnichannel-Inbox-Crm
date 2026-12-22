@@ -1294,7 +1294,15 @@
     "walletLow": "Low balance",
     "saved": "Saved",
     "detailsHint": "How this number appears to your team in the inbox, filters and reports. Customers do not see it.",
-    "askConnect": "Ask us to connect my number"
+    "askConnect": "Ask us to connect my number",
+    "topUpAskTitle": "Open the payment page?",
+    "topUpAskBody": "You will leave WA Starbuz for the secure payment page, where you add money to this number's wallet. Nothing is charged until you pay there.",
+    "topUpAskYes": "Open payment page",
+    "notFoundBody": "This channel may have been removed, or the link may be wrong.",
+    "backToChannels": "Back to Channels",
+    "testAccepted": "Sent to WhatsApp",
+    "testWindowNote": "WhatsApp delivers this plain message only if that number has written to you in the last 24 hours. If it does not arrive, send a message from that phone to this number first, then try again.",
+    "nameAndColour": "Name and colour"
   },
   "searchPage": {
     "hintTitle": "Find a contact",

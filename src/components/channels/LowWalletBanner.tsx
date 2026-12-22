@@ -3,7 +3,6 @@
  * messages stop sending when it reaches zero. "Top up" opens the recharge page;
  * the strip can be hidden until the app is opened again.
  */
-import * as WebBrowser from 'expo-web-browser';
 import { Wallet, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,10 +10,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
 import { useChannel, useWalletBalance } from '@/hooks/channels';
-import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
-import { describeCrmError } from '@/services/crm/client';
-import { LOW_BALANCE, rechargeUrl } from '@/services/crm/channels';
+import { openTopUp } from '@/components/channels/topUp';
+import { LOW_BALANCE } from '@/services/crm/channels';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -35,11 +33,7 @@ export function LowWalletBanner({ floating }: { floating?: boolean } = {}) {
   const topUp = async () => {
     setOpening(true);
     try {
-      const url = await rechargeUrl(channelId);
-      if (url) await WebBrowser.openBrowserAsync(url);
-      else showAlert(t('channels.noTopUp'));
-    } catch (err) {
-      showAlert(t('channels.noTopUp'), describeCrmError(err));
+      await openTopUp(channelId, t);
     } finally {
       setOpening(false);
     }

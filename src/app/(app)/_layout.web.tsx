@@ -33,6 +33,7 @@ import { useOptOutSync } from '@/hooks/useOptOutSync';
 import { unreadCount, useAccountInbox } from '@/services/inbox/store';
 import { useAccountsStore } from '@/stores/accounts';
 import { useAuthStore, useCan, useCanAny, useMyName } from '@/stores/auth';
+import { usePageTitleStore } from '@/lib/pageTitle';
 import { P } from '@/lib/permissions';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -141,7 +142,9 @@ export default function AppLayoutWeb() {
 
   // The browser tab names the section you are in.
   const section = [...work, ...whatsapp].find((i) => i.show && isActive(pathname, i.match)) ?? (isActive(pathname, settings.match) ? settings : null);
-  const sectionLabel = section?.label;
+  // A page that shows one thing (a channel) names it in the browser tab.
+  const pageTitle = usePageTitleStore((s) => s.title);
+  const sectionLabel = pageTitle ?? section?.label;
   useEffect(() => {
     if (typeof document !== 'undefined') document.title = sectionLabel ? `${sectionLabel} · WA Starbuz` : 'WA Starbuz';
   }, [sectionLabel]);

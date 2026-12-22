@@ -21,7 +21,9 @@ import { Button, Card, EmptyState, Row, Screen, Text, UnderlineTabs } from '@/co
 import { useChannel, useRefreshChannels, useWalletBalance } from '@/hooks/channels';
 import { useDesktop } from '@/hooks/useDesktop';
 import { showAlert } from '@/lib/dialog';
-import { channelColor, channelIdentity, channelName, channelType, rechargeUrl, whatsAppManagerUrl, type Channel } from '@/services/crm/channels';
+import { openTopUp } from '@/components/channels/topUp';
+import { usePageTitle } from '@/lib/pageTitle';
+import { channelColor, channelIdentity, channelName, channelType, whatsAppManagerUrl, type Channel } from '@/services/crm/channels';
 import { describeCrmError } from '@/services/crm/client';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -49,7 +51,8 @@ export default function ChannelScreen() {
   const wallet = useWalletBalance(channel.data);
   const refresh = useRefreshChannels();
   const desktop = useDesktop();
-  const kindLabel = useKindLabel();
+  // The browser tab names the channel, not just the section.
+  usePageTitle(channel.data ? channelName(channel.data) : undefined);
 
   if (channel.isLoading)
     return (
@@ -61,7 +64,8 @@ export default function ChannelScreen() {
   if (!c)
     return (
       <Screen back onBack={backToChannels} title={t('channels.title')}>
-        <EmptyState title={t('channels.notFound')} body={channel.isError ? describeCrmError(channel.error) : undefined} />
+        {/* No technical reason on screen: say what may have happened and give the way back. */}
+        <EmptyState title={t('channels.notFound')} body={t('channels.notFoundBody')} action={t('channels.backToChannels')} onAction={backToChannels} />
       </Screen>
     );
 
@@ -87,7 +91,7 @@ export default function ChannelScreen() {
   };
 
   return (
-    <Screen title={desktop ? undefined : kindLabel(type)} back onBack={backToChannels} scroll onRefresh={refresh} maxWidth={1200}>
+    <Screen title={desktop ? undefined : channelName(c)} back onBack={backToChannels} scroll onRefresh={refresh} maxWidth={1200}>
       <View style={{ gap: desktop ? 20 : 14, marginTop: 8 }}>
         {desktop ? <DesktopHeader channel={c} /> : <MobileHeader channel={c} />}
         <UnderlineTabs value={tab} onChange={setTab} options={tabs} />
@@ -110,11 +114,9 @@ function MobileHeader({ channel: c }: { channel: Channel }) {
     <Card>
       <Row gap={12}>
         <ChannelIcon type={channelType(c)} color={channelColor(c)} size={48} />
+        {/* The channel's name is the page title above. */}
         <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="h3" numberOfLines={1}>
-            {channelName(c)}
-          </Text>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
+          <Text variant="bodyStrong" numberOfLines={1}>
             {[kindLabel(channelType(c)), channelIdentity(c)].filter(Boolean).join(' · ')}
           </Text>
           <ChannelStateBadge channel={c} />
@@ -154,7 +156,7 @@ function DesktopHeader({ channel: c }: { channel: Channel }) {
         <Button
           title={t('channels.topUp')}
           icon={<Wallet size={16} color={colors.onPrimary} />}
-          onPress={openLink(() => rechargeUrl(c.id), t('channels.noTopUp'))}
+          onPress={() => void openTopUp(c.id, t)}
         />
       ) : null}
     </Row>

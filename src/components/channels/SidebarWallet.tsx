@@ -3,7 +3,6 @@
  * Settings, with a Top up button that opens the channel's recharge page.
  */
 import { useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { ChevronRight, Wallet } from 'lucide-react-native';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,10 +13,9 @@ import { RailButton, RailExpanded } from '@/components/navigation/RailTip';
 import { WalletsSheet } from '@/components/channels/ChannelSwitcher';
 import { useChannel, useChannels, useWalletBalance } from '@/hooks/channels';
 import { useWaChannels } from '@/hooks/queries';
-import { showAlert } from '@/lib/dialog';
 import { formatMoney } from '@/lib/money';
-import { describeCrmError } from '@/services/crm/client';
-import { LOW_BALANCE, rechargeUrl, walletBalance } from '@/services/crm/channels';
+import { openTopUp } from '@/components/channels/topUp';
+import { LOW_BALANCE, walletBalance } from '@/services/crm/channels';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -34,11 +32,7 @@ export function SidebarWallet() {
   const topUp = async () => {
     setOpening(true);
     try {
-      const url = await rechargeUrl(channelId);
-      if (url) await WebBrowser.openBrowserAsync(url);
-      else showAlert(t('channels.noTopUp'));
-    } catch (err) {
-      showAlert(t('channels.noTopUp'), describeCrmError(err));
+      await openTopUp(channelId, t);
     } finally {
       setOpening(false);
     }
@@ -49,7 +43,7 @@ export function SidebarWallet() {
   return (
     <View style={styles.wrap}>
       <Pressable
-        onPress={() => router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } })}
+        onPress={() => router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId, tab: 'wallet' } })}
         style={(st) => [styles.info, hov(st) && { backgroundColor: 'rgba(255,255,255,0.07)' }]}
         accessibilityLabel={t('channels.walletBalance')}
       >
@@ -112,15 +106,11 @@ export function RailWallet() {
   const low = balance != null && balance < LOW_BALANCE;
   const lowCount = (low ? 1 : 0) + lowOthers;
   const amount = loading ? '…' : balance != null ? formatMoney(balance, currency) : '–';
-  const open = () => (multi ? setSheet(true) : router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId } }));
+  const open = () => (multi ? setSheet(true) : router.navigate({ pathname: '/(app)/channels/[id]', params: { id: channelId, tab: 'wallet' } }));
   const topUp = async () => {
     setOpening(true);
     try {
-      const url = await rechargeUrl(channelId);
-      if (url) await WebBrowser.openBrowserAsync(url);
-      else showAlert(t('channels.noTopUp'));
-    } catch (err) {
-      showAlert(t('channels.noTopUp'), describeCrmError(err));
+      await openTopUp(channelId, t);
     } finally {
       setOpening(false);
     }
@@ -187,7 +177,8 @@ export function RailWallet() {
               void topUp();
             }}
             disabled={opening}
-            style={[card.topUp, { backgroundColor: colors.primary, opacity: opening ? 0.6 : 1 }]}
+            accessibilityRole="link"
+            style={[card.topUp, { opacity: opening ? 0.6 : 1 }]}
           >
             <Text style={card.topUpText}>{t('channels.topUp')}</Text>
           </Pressable>
@@ -208,6 +199,6 @@ const card = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amount: { color: '#fff', fontSize: 16, fontWeight: '800' },
   name: { color: 'rgba(255,255,255,0.5)', fontSize: 11.5, marginTop: 1 },
-  topUp: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  topUpText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  topUp: { paddingHorizontal: 4, paddingVertical: 6 },
+  topUpText: { color: '#fff', fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
 });
