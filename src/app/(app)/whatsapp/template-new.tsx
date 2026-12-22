@@ -8,7 +8,7 @@ import type { TemplateCategory } from '@ab-ecosystem/cpaas';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/nav';
-import { Bold, Braces, ExternalLink, Italic, MousePointerClick, Paperclip, Phone, Plus, Reply, Trash2 } from 'lucide-react-native';
+import { AlertTriangle, Bold, Braces, ExternalLink, Italic, MousePointerClick, Paperclip, Phone, Plus, Reply, Sparkles, Trash2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
@@ -17,6 +17,7 @@ import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { Button, Card, Chip, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { env } from '@/config/env';
 import { saveTemplateLinks } from '@/services/links';
+import { aiTemplate, type AiTemplateDraft } from '@/services/botChat';
 import { languageName } from '@/lib/display';
 import { showAlert } from '@/lib/dialog';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
@@ -63,6 +64,48 @@ export default function TemplateNew() {
   // On by default: who taps each link button is recorded (see services/links).
   const [track, setTrack] = useState(true);
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
+  // ---- AI assist ----
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiCat, setAiCat] = useState<'AUTO' | TemplateCategory>('AUTO');
+  const [aiHeader, setAiHeader] = useState<'AUTO' | HeaderFormat>('AUTO');
+  const [aiBusy, setAiBusy] = useState<'draft' | 'refine' | null>(null);
+  const [aiNote, setAiNote] = useState<string>('');
+  const [aiWarnings, setAiWarnings] = useState<string[]>([]);
+  const [refine, setRefine] = useState('');
+  const hasDraft = !!body.trim();
+
+  const applyDraft = (d: AiTemplateDraft) => {
+    setLabel(d.name.replace(/_/g, ' '));
+    setCategory(d.category);
+    if (d.language) setLanguage(d.language);
+    setHeaderFormat(d.header.format);
+    setHeaderText(d.header.format === 'TEXT' ? d.header.text : '');
+    if (d.header.format !== 'TEXT') { setFile(null); setHandle(null); }
+    setBody(d.body);
+    setSamples({ ...d.examples });
+    setFooter(d.footer || '');
+    setButtons(d.buttons as TemplateButton[]);
+  };
+  const runAi = async (mode: 'draft' | 'refine') => {
+    const about = aiPrompt.trim();
+    if (mode === 'draft' && about.length < 4) return showAlert('Tell me what the message is for', 'For example: a reminder one day before the appointment, with the date and time.');
+    if (mode === 'refine' && !refine.trim()) return;
+    setAiBusy(mode);
+    try {
+      const res = await aiTemplate(channelId, mode === 'refine'
+        ? { current: { name: templateName(label), category, language, header: { format: headerFormat, text: headerText }, body, footer, buttons }, change: refine.trim(), language }
+        : { about, language, category: aiCat === 'AUTO' ? undefined : aiCat, header: aiHeader === 'AUTO' ? undefined : aiHeader });
+      applyDraft(res.draft);
+      setAiNote(res.categoryReason || '');
+      setAiWarnings(res.warnings || []);
+      setRefine('');
+    } catch (err) {
+      showAlert('AI could not write the template', describeCrmError(err));
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
   const selection = useRef<{ start: number; end: number } | null>(null);
   const bodyRef = useRef<{ focus: () => void; setSelection?: (a: number, b: number) => void } | null>(null);
 
@@ -194,6 +237,66 @@ export default function TemplateNew() {
     >
       <View style={desktop ? styles.cols : styles.stack}>
         <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
+        <Card style={{ gap: 12, borderColor: colors.primary, borderWidth: 1 }}>
+          <Row gap={8}>
+            <Sparkles size={18} color={colors.primary} />
+            <Text variant="h3">Write it with AI</Text>
+          </Row>
+          <Text variant="caption" tone="muted">
+            Describe the message in your own words. AI writes a WhatsApp-ready version that follows WhatsApp&rsquo;s rules, then you can edit anything below and submit.
+          </Text>
+          <TextInput
+            value={aiPrompt}
+            onChangeText={setAiPrompt}
+            multiline
+            placeholder="e.g. A reminder to patients one day before their dental appointment, with the date, time and clinic name. Add a Reschedule button."
+            placeholderTextColor={colors.textFaint}
+            style={[styles.body, { minHeight: 90, color: colors.text, backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}
+            textAlignVertical="top"
+          />
+          <Field label="Type">
+            {(['AUTO', 'UTILITY', 'MARKETING'] as const).map((c) => (
+              <Chip key={c} small label={c === 'AUTO' ? 'Let AI decide' : t(`whatsapp.category.${c}`)} selected={aiCat === c} onPress={() => setAiCat(c)} />
+            ))}
+          </Field>
+          <Field label="Header">
+            {(['AUTO', 'NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'] as const).map((h) => (
+              <Chip key={h} small label={h === 'AUTO' ? 'Let AI decide' : t(`wa.headerType.${h}`)} selected={aiHeader === h} onPress={() => setAiHeader(h)} />
+            ))}
+          </Field>
+          <Button
+            title={hasDraft ? 'Rewrite from this prompt' : 'Write with AI'}
+            icon={<Sparkles size={16} color="#fff" />}
+            loading={aiBusy === 'draft'}
+            disabled={!!aiBusy}
+            onPress={() => void runAi('draft')}
+          />
+          {aiNote ? (
+            <Text variant="caption" tone="muted">Why this category: {aiNote}</Text>
+          ) : null}
+          {aiWarnings.length ? (
+            <View style={{ gap: 6 }}>
+              {aiWarnings.map((w, i) => (
+                <Row key={i} gap={6} style={{ alignItems: 'flex-start' }}>
+                  <AlertTriangle size={14} color={colors.warning} style={{ marginTop: 2 }} />
+                  <Text variant="caption" style={{ flex: 1, color: colors.warning, fontWeight: '600' }}>{w}</Text>
+                </Row>
+              ))}
+            </View>
+          ) : null}
+          {hasDraft ? (
+            <View style={{ gap: 8 }}>
+              <View style={{ height: 1, backgroundColor: colors.border }} />
+              <Text variant="caption" tone="muted">Want a change? Tell AI what to adjust.</Text>
+              <Row gap={8}>
+                <View style={{ flex: 1 }}>
+                  <Input value={refine} onChangeText={setRefine} placeholder="e.g. make it warmer, add a 20% off line, shorter" onSubmitEditing={() => void runAi('refine')} />
+                </View>
+                <Button title="Update" size="sm" variant="secondary" loading={aiBusy === 'refine'} disabled={!!aiBusy || !refine.trim()} onPress={() => void runAi('refine')} />
+              </Row>
+            </View>
+          ) : null}
+        </Card>
         <Card style={{ gap: 12 }}>
           <Input label={t('wa.name')} value={label} onChangeText={setLabel} placeholder={t('wa.namePh')} autoCapitalize="none" />
           {/[^\x00-\x7F]/.test(label) ? (

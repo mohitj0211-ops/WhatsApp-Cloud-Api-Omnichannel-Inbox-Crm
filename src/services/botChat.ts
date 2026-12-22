@@ -39,6 +39,25 @@ export const outlineBot = (c: string, messages: ChatTurn[], o: { plan?: string[]
 /** The owner approved these steps (as shown, or edited by hand): the description the bot is built from. */
 export const approvePlan = (c: string, messages: ChatTurn[], plan: string[]) => post<{ steps: string[]; brief: string }>(c, '/bots/outline', { messages, plan, approve: true });
 export const explainFlow = (c: string, draft: Flow) => post<{ bullets: string[]; templateNeeds: TemplateNeed[] }>(c, '/bots/explain', { draft });
+/** The AI template draft that fills the template creator (policy-checked, with the header and category chosen). */
+export type AiTemplateDraft = {
+  name: string;
+  category: 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
+  categoryReason?: string;
+  language: string;
+  header: { format: 'NONE' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'; text: string };
+  body: string;
+  examples: Record<string, string>;
+  footer: string;
+  buttons: ({ type: 'QUICK_REPLY'; text: string } | { type: 'URL'; text: string; url: string } | { type: 'PHONE_NUMBER'; text: string; phone: string })[];
+};
+export type AiTemplateResult = { draft: AiTemplateDraft; categoryReason: string; warnings: string[] };
+/** Write a WhatsApp-policy-safe template from a prompt (or revise the current one), to fill the creator. */
+export const aiTemplate = (
+  c: string,
+  input: { about?: string; category?: string; header?: string; language?: string; current?: unknown; change?: string },
+) => post<AiTemplateResult>(c, '/templates/ai', input);
+
 export const draftTemplate = (c: string, about: string, language = 'en') => post<{ template: TemplateDraftAi }>(c, '/bots/template-draft', { about, language }).then((r) => r.template);
 
 /** Sends the drafted template to WhatsApp for approval. Only ever called from the owner's tap. */
