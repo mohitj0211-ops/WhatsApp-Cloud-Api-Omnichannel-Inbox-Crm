@@ -93,8 +93,9 @@ export default function AppLayoutWeb() {
   };
   useEffect(() => {
     if (!wide || typeof document === 'undefined') return;
-    // After the page (and the rail's width) has settled.
-    const timer = setTimeout(() => {
+    // After the page (and the rail's width) has settled; tried again later too, because on a first load or a
+    // refresh the menu is not on screen yet.
+    const bring = () => {
       const item = document.getElementById('rail-current');
       const box = (railScroll.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
       if (!item || !box || !box.contains(item)) return;
@@ -103,8 +104,9 @@ export default function AppLayoutWeb() {
       const pad = 28;
       if (a.top < b.top + pad) railScroll.current?.scrollTo({ y: Math.max(0, box.scrollTop + a.top - b.top - pad), animated: true });
       else if (a.bottom > b.bottom - pad) railScroll.current?.scrollTo({ y: box.scrollTop + a.bottom - b.bottom + pad, animated: true });
-    }, 60);
-    return () => clearTimeout(timer);
+    };
+    const timers = [60, 700, 2000, 5000].map((ms) => setTimeout(bring, ms));
+    return () => timers.forEach(clearTimeout);
   }, [pathname, wide, winHeight]);
 
   // The menu, grouped by what you are doing: talking, who you talk to, reaching out, setup.
