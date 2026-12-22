@@ -1451,7 +1451,9 @@
       "created": "তৈরি",
       "updated": "আপডেট",
       "status": "অবস্থা"
-    }
+    },
+    "approvedCount": "{{count}}টি অনুমোদিত",
+    "plusOther": "{{source}}-এ আরও {{count}}টি"
   },
   "tplDetail": {
     "overview": "সারসংক্ষেপ",

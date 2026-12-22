@@ -1451,7 +1451,9 @@
       "created": "సృష్టించినది",
       "updated": "అప్‌డేట్",
       "status": "స్థితి"
-    }
+    },
+    "approvedCount": "{{count}} ఆమోదించబడినవి",
+    "plusOther": "{{source}} కింద మరో {{count}}"
   },
   "tplDetail": {
     "overview": "సారాంశం",

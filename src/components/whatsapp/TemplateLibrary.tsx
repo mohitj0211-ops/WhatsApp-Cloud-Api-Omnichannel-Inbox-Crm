@@ -187,17 +187,29 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
     }
     return m;
   }, [data]);
-  const unfiledCount = data.length - [...folderCount.values()].reduce((a, b) => a + b, 0);
+  // What this page lists: with two sources (WA Starbuz / TagMango) only the chosen one.
+  // Every number on the page (heading, folders, status chips, "Showing") counts this same set.
+  const scoped = useMemo(() => (scope ? data.filter((x) => x.name.startsWith('sb_tm_') === (scope === 'tm')) : data), [data, scope]);
+  const shownFolderCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of scoped) {
+      const f = templateFolder(x);
+      if (f) m.set(f, (m.get(f) ?? 0) + 1);
+    }
+    return m;
+  }, [scoped]);
+  const unfiledCount = scoped.length - [...shownFolderCount.values()].reduce((a, b) => a + b, 0);
+  const approvedCount = scoped.filter((x) => x.status === 'approved').length;
+  const elsewhere = data.length - scoped.length;
 
   // Templates in the chosen folder (status counts are taken from these).
   const inFolder = useMemo(
     () =>
-      data.filter((x) => {
-        if (scope && x.name.startsWith('sb_tm_') !== (scope === 'tm')) return false;
+      scoped.filter((x) => {
         const f = templateFolder(x);
         return folder.kind === 'all' || (folder.kind === 'unfiled' ? !f : f === folder.name);
       }),
-    [data, folder, scope],
+    [scoped, folder],
   );
   const statusCount = (s: StatusFilter) => (s === 'all' ? inFolder.length : inFolder.filter((x) => x.status === s).length);
 
@@ -468,7 +480,8 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       <View style={{ gap: 2, flexShrink: 1 }}>
         <Text variant="h3">{t('templateFolders.heading')}</Text>
         <Text variant="caption" tone="muted">
-          {t('templateFolders.summary', { count: data.length })} ·{' '}
+          {t('templateFolders.summary', { count: scoped.length })} · {t('templateFolders.approvedCount', { count: approvedCount })}
+          {scope && elsewhere ? ` · ${t('templateFolders.plusOther', { count: elsewhere, source: scope === 'tm' ? 'WA Starbuz templates' : 'TagMango templates' })}` : ''} ·{' '}
           {updatedAt ? t('whatsapp.updatedAgo', { when: formatWhen(new Date(updatedAt)) }) : t('whatsapp.neverDownloaded')}
         </Text>
       </View>
@@ -518,7 +531,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       <FolderItem
         icon={<LayoutGrid size={16} color={folder.kind === 'all' ? colors.primary : colors.textMuted} />}
         label={t('templateFolders.allTemplates')}
-        count={data.length}
+        count={scoped.length}
         selected={folder.kind === 'all'}
         onPress={() => setFolder({ kind: 'all' })}
       />
@@ -540,7 +553,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
             <FolderItem
               icon={isFolder(f) || over ? <FolderOpen size={16} color={colors.primaryText} /> : <Folder size={16} color={colors.textMuted} />}
               label={f}
-              count={folderCount.get(f) ?? 0}
+              count={shownFolderCount.get(f) ?? 0}
               selected={isFolder(f) || over}
               onPress={() => setFolder({ kind: 'folder', name: f })}
               actions={isFolder(f) && !over ? folderActions(f) : undefined}
@@ -567,14 +580,14 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
   const folderChips = (
     <View style={{ gap: 8 }}>
       <ChipRow bleed={0}>
-        <Chip small label={`${t('templateFolders.all')} · ${data.length}`} selected={folder.kind === 'all'} onPress={() => setFolder({ kind: 'all' })} />
+        <Chip small label={`${t('templateFolders.all')} · ${scoped.length}`} selected={folder.kind === 'all'} onPress={() => setFolder({ kind: 'all' })} />
         <Chip small label={`${t('templateFolders.unfiled')} · ${unfiledCount}`} selected={folder.kind === 'unfiled'} onPress={() => setFolder({ kind: 'unfiled' })} />
         {folders.map((f) => (
           <Chip
             key={f}
             small
             icon={<Folder size={14} color={isFolder(f) ? colors.primary : colors.textMuted} />}
-            label={`${f} · ${folderCount.get(f) ?? 0}`}
+            label={`${f} · ${shownFolderCount.get(f) ?? 0}`}
             selected={isFolder(f)}
             onPress={() => setFolder({ kind: 'folder', name: f })}
           />
@@ -929,7 +942,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
                   {f ?? t('bulkTpl.removeFromFolder')}
                 </Text>
                 <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
-                  {f ? (folderCount.get(f) ?? 0) : unfiledCount}
+                  {f ? (shownFolderCount.get(f) ?? 0) : unfiledCount}
                 </Text>
               </Pressable>
             ))}

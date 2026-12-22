@@ -1451,7 +1451,9 @@
       "created": "બનાવ્યું",
       "updated": "બદલ્યું",
       "status": "સ્થિતિ"
-    }
+    },
+    "approvedCount": "{{count}} મંજૂર",
+    "plusOther": "{{source}} માં બીજાં {{count}}"
   },
   "tplDetail": {
     "overview": "ઝાંખી",

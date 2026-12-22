@@ -1451,7 +1451,9 @@
       "created": "உருவாக்கியது",
       "updated": "புதுப்பித்தது",
       "status": "நிலை"
-    }
+    },
+    "approvedCount": "{{count}} அங்கீகரிக்கப்பட்டவை",
+    "plusOther": "{{source}} பகுதியில் மேலும் {{count}}"
   },
   "tplDetail": {
     "overview": "மேலோட்டம்",

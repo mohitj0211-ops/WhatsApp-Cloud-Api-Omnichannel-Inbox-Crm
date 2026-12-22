@@ -1451,7 +1451,9 @@
       "created": "बनाया",
       "updated": "बदला",
       "status": "स्टेटस"
-    }
+    },
+    "approvedCount": "{{count}} स्वीकृत",
+    "plusOther": "{{source}} में {{count}} और"
   },
   "tplDetail": {
     "overview": "झलक",

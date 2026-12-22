@@ -1451,7 +1451,9 @@
       "created": "CREATED",
       "updated": "UPDATED",
       "status": "STATUS"
-    }
+    },
+    "approvedCount": "{{count}} approved",
+    "plusOther": "{{count}} more under {{source}}"
   },
   "tplDetail": {
     "overview": "Overview",

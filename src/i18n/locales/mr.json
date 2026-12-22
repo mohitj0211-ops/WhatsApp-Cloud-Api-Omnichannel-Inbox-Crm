@@ -1451,7 +1451,9 @@
       "created": "तयार केले",
       "updated": "बदलले",
       "status": "स्टेटस"
-    }
+    },
+    "approvedCount": "{{count}} मंजूर",
+    "plusOther": "{{source}} मध्ये आणखी {{count}}"
   },
   "tplDetail": {
     "overview": "आढावा",
