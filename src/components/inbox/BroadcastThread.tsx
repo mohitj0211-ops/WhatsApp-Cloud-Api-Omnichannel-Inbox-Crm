@@ -15,6 +15,7 @@ import { iconButton } from '@/lib/a11y';
 import { broadcastKeys } from '@/components/campaigns/Broadcast';
 import { Button, Row, Text } from '@/components/ui';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
+import { matchesBroadcast } from '@/components/inbox/broadcastSearch';
 import { ThreadComposer } from '@/components/inbox/ThreadComposer';
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useSegments, useTemplates } from '@/hooks/queries';
@@ -353,7 +354,7 @@ const styles = StyleSheet.create({
 });
 
 /** The inbox's Broadcasts view: one row per broadcast thread, latest activity first. */
-export function BroadcastList({ selected, onOpen }: { selected?: string | null; onOpen: (id: string) => void }) {
+export function BroadcastList({ selected, onOpen, query }: { selected?: string | null; onOpen: (id: string) => void; query?: string }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { channelId } = useWhatsAppConfig();
@@ -361,7 +362,7 @@ export function BroadcastList({ selected, onOpen }: { selected?: string | null; 
   const all = list.data ?? [];
   const ids = new Set(all.map((b) => b.id));
   // A follow-up shows inside its thread; a thread whose first broadcast is gone shows on its own.
-  const roots = all
+  const every = all
     .filter((b) => !b.thread || !ids.has(b.thread))
     .map((b) => {
       const items = threadOf(all, b.id);
@@ -369,11 +370,15 @@ export function BroadcastList({ selected, onOpen }: { selected?: string | null; 
       return { b, last, n: items.length, at: Math.max(...items.map((x) => x.scheduledAt ?? x.triggeredAt ?? x.createdAt)) };
     })
     .sort((x, y) => y.at - x.at);
+  // The inbox's search box: a broadcast shows when every typed word is in its name, its message
+  // template's name, who it went to, or the same of a follow-up in its thread.
+  const words = (query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const roots = words.length ? every.filter(({ b }) => matchesBroadcast(threadOf(all, b.id), words)) : every;
   if (list.isLoading) return <ActivityIndicator color={colors.primary} style={{ padding: 24 }} />;
   if (!roots.length)
     return (
       <Text tone="muted" center style={{ padding: 24 }}>
-        {t('bthread.none')}
+        {every.length ? t('bthread.noMatch', { defaultValue: 'No broadcasts match "{{query}}". Try another name.', query: (query ?? '').trim() }) : t('bthread.none')}
       </Text>
     );
   return (

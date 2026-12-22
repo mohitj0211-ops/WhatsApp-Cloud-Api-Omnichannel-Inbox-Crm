@@ -23,6 +23,8 @@ export type AccountInbox = {
   chats: Chat[];
   nextPage: number | null;
   loaded: boolean;
+  /** The server has answered with the chat list since the app opened (before that, `chats` is the saved list from last time). */
+  fresh?: boolean;
   /** chatId → messages, oldest first */
   threads: Record<string, ChatMessage[]>;
   /** chatId → no older history */

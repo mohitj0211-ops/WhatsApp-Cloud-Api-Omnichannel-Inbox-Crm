@@ -223,7 +223,7 @@ export const connectInbox = (acct: string): Inbox | null => {
   if (isWebPreview()) {
     if (!inboxOf(acct).loaded) {
       const { chats, threads } = previewInbox();
-      patch(acct, () => ({ state: 'connected', loaded: true, chats: chats as never, threads: threads as never, nextPage: null }));
+      patch(acct, () => ({ state: 'connected', loaded: true, fresh: true, chats: chats as never, threads: threads as never, nextPage: null }));
     }
     return null;
   }
@@ -301,6 +301,7 @@ export const loadChats = async (acct: string, reset = false, attempt = 0) => {
     const page = await inbox.chats.list({ limit: 30, nextPage: reset ? undefined : (a.nextPage ?? undefined) });
     patch(acct, (cur) => ({
       loaded: true,
+      fresh: true,
       nextPage: page.nextPage,
       chats: reset ? page.contacts : [...cur.chats, ...page.contacts.filter((c) => !cur.chats.some((x) => x.id === c.id))],
     }));

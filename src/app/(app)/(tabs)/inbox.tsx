@@ -5,7 +5,7 @@
  */
 import { GetStarted } from '@/components/GetStarted';
 import type { Chat, ChatListFilter } from '@ab-ecosystem/cpaas';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
@@ -41,6 +41,7 @@ import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { iconButton } from '@/lib/a11y';
 import { DateField } from '@/components/ui/DateField';
 import { BroadcastList, BroadcastThread } from '@/components/inbox/BroadcastThread';
+import { countInSentence, countState, countText } from '@/components/inbox/counts';
 import { useTranslation } from 'react-i18next';
 
 import { BrandMark, Reveal } from '@/components/Brand';
@@ -122,6 +123,33 @@ const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'closed', 'archived'];
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
 const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'closed', 'archived', 'broadcasts'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
+
+// The open chat and the view live in the page's address (web), so a refresh, the browser's
+// Back / Forward and a bookmark bring them back: /inbox?chat=…&view=closed&scope=me
+const ALL_VIEWS: Filter[] = ['needs', 'all', 'unread', 'mine', 'unassigned', 'open', 'closed', 'archived', 'broadcasts', 'tagmango'];
+type Place = { chat?: string; view?: string; scope?: string; broadcast?: string };
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+const viewFrom = (v: string | undefined): Filter => (ALL_VIEWS.includes(v as Filter) ? (v as Filter) : 'needs');
+const scopeFrom = (v: string | undefined): 'me' | 'none' | undefined => (v === 'me' || v === 'none' ? v : undefined);
+const placeKey = (p: Place) => [p.chat ?? '', p.view ?? '', p.scope ?? '', p.broadcast ?? ''].join('|');
+/** The search box's text, kept for this browser tab so a refresh doesn't empty it. */
+const SEARCH_KEY = 'inbox.search.';
+const savedSearch = (acct: string | null): string => {
+  try {
+    return (Platform.OS === 'web' && acct && window.sessionStorage.getItem(SEARCH_KEY + acct)) || '';
+  } catch {
+    return '';
+  }
+};
+const saveSearch = (acct: string | null, q: string) => {
+  try {
+    if (Platform.OS !== 'web' || !acct) return;
+    if (q) window.sessionStorage.setItem(SEARCH_KEY + acct, q);
+    else window.sessionStorage.removeItem(SEARCH_KEY + acct);
+  } catch {
+    // private mode
+  }
+};
 
 /** Hover state from a Pressable's style callback (web only). */
 const hov = (st: object) => !!(st as { hovered?: boolean }).hovered;
@@ -235,7 +263,10 @@ function InboxBody() {
     },
     [acct],
   );
-  const [filter, setFilter] = useState<Filter>('needs');
+  // Where the address says we are (a refreshed page, a bookmark, Back / Forward).
+  const rawPlace = useLocalSearchParams<{ chat?: string; view?: string; scope?: string; broadcast?: string }>();
+  const urlPlace: Place = { chat: one(rawPlace.chat), view: one(rawPlace.view), scope: one(rawPlace.scope), broadcast: one(rawPlace.broadcast) };
+  const [filter, setFilter] = useState<Filter>(() => viewFrom(urlPlace.view));
   // Desktop filter column: last activity within a period ("Date range").
   const [range, setRange] = useState<DateRange>('all');
   const [custom, setCustom] = useState<Custom>({ from: '', to: '' });
@@ -264,8 +295,32 @@ function InboxBody() {
   };
   // Desktop: newest first, or the chats waiting longest for a reply first.
   const [sort, setSort] = useState<'newest' | 'waiting'>('newest');
-  const [sortOpen, setSortOpen] = useState(false);
-  const [listMenu, setListMenu] = useState(false);
+  // The chat list header's drop-down menus (Sort, More): one at a time; Escape, a click elsewhere,
+  // picking an item or changing the view closes it.
+  const [headMenu, setHeadMenu] = useState<null | 'sort' | 'more'>(null);
+  const sortOpen = headMenu === 'sort';
+  const listMenu = headMenu === 'more';
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !headMenu) return;
+    const doc = (globalThis as unknown as { document: Document }).document;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHeadMenu(null);
+    };
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (!el?.closest?.('#inbox-list-menu, #inbox-list-menu-sort, #inbox-list-menu-more')) setHeadMenu(null);
+    };
+    doc.addEventListener('keydown', onKey);
+    doc.addEventListener('mousedown', onDown);
+    return () => {
+      doc.removeEventListener('keydown', onKey);
+      doc.removeEventListener('mousedown', onDown);
+    };
+  }, [headMenu]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHeadMenu(null);
+  }, [filter]);
   const [askNumber, setAskNumber] = useState(false);
   // Desktop: the filter column, remembered on this browser.
   const [railOpen, setRailOpen] = useState(() => {
@@ -291,7 +346,7 @@ function InboxBody() {
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => savedSearch(acct));
   const [results, setResults] = useState<Chat[] | null>(null);
   const [more, setMore] = useState(false);
   const [pulling, setPulling] = useState(false);
@@ -306,9 +361,9 @@ function InboxBody() {
   const selecting = selected.size > 0;
   const canCampaign = useCan(P.campaigns.create);
   const desktop = useDesktop();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => urlPlace.chat ?? null);
   // Desktop: the broadcast thread open beside the Broadcasts view.
-  const [openBroadcast, setOpenBroadcast] = useState<string | null>(null);
+  const [openBroadcast, setOpenBroadcast] = useState<string | null>(() => urlPlace.broadcast ?? null);
   const team = useTeam();
   const allTags = useTags();
   const toggleSelect = (c: Chat) => {
@@ -328,7 +383,10 @@ function InboxBody() {
     if (failed) showAlert(t('bulk.someFailed', { count: failed }));
   };
   const bulkAction = (action: ChatAction) => runBulk((c) => chatAction(acct!, c, action));
-  const [adv, setAdv] = useState<InboxFilter>(EMPTY_INBOX_FILTER);
+  const [adv, setAdv] = useState<InboxFilter>(() => {
+    const sc = scopeFrom(urlPlace.scope);
+    return sc ? { ...EMPTY_INBOX_FILTER, view: { ...EMPTY_INBOX_FILTER.view, assignment: sc } } : EMPTY_INBOX_FILTER;
+  });
   const [advOpen, setAdvOpen] = useState(false);
   // Server-side list for views the live list can't answer (archived, assignment, contact conditions…).
   const [server, setServer] = useState<{ chats: Chat[]; next: number | null; loading: boolean } | null>(null);
@@ -370,6 +428,69 @@ function InboxBody() {
       showAlert(t('inbox.actionFailed'), describeCrmError(e));
     }
   };
+
+  // A view restored from the address that the server answers (Closed, My chats…): ask for it once the page is up.
+  useEffect(() => {
+    void runServer(filter, adv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Web: keep the address in step with what is open (replacing the current entry, so Back still
+  // leaves the inbox in one step), and follow the address when it changes by itself (Back / Forward).
+  const place: Place = {
+    chat: openId ?? undefined,
+    view: filter === 'needs' ? undefined : filter,
+    scope: scopeFrom(adv.view.assignment),
+    broadcast: filter === 'broadcasts' ? (openBroadcast ?? undefined) : undefined,
+  };
+  const wantKey = placeKey(place);
+  const haveKey = placeKey(urlPlace);
+  const placeRef = useRef({ wantKey, place, adv });
+  const written = useRef(new Set<string>());
+  useEffect(() => {
+    placeRef.current = { wantKey, place, adv };
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web' || wantKey === haveKey) return;
+    written.current.add(wantKey);
+    try {
+      router.setParams({ chat: place.chat, view: place.view, scope: place.scope, broadcast: place.broadcast });
+    } catch {
+      // The address just stays as it was; the inbox itself is unaffected.
+      written.current.delete(wantKey);
+    }
+    // Only when what is open changes (the address catching up must not write again).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantKey]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const cur = placeRef.current;
+    // Our own change arriving in the address: nothing to do.
+    if (haveKey === cur.wantKey) return written.current.clear();
+    if (written.current.delete(haveKey)) return;
+    // The plain /inbox address (the menu's Inbox button) keeps what was open, and gets its address back.
+    if (haveKey === placeKey({})) {
+      written.current.add(cur.wantKey);
+      try {
+        router.setParams({ chat: cur.place.chat, view: cur.place.view, scope: cur.place.scope, broadcast: cur.place.broadcast });
+      } catch {
+        written.current.delete(cur.wantKey);
+      }
+      return;
+    }
+    // The address moved by itself (Back / Forward, an edited link): show what it says.
+    const f = viewFrom(urlPlace.view);
+    const sc = scopeFrom(urlPlace.scope);
+    const nextAdv = scopeFrom(cur.adv.view.assignment) === sc ? cur.adv : { ...cur.adv, view: { ...cur.adv.view, assignment: sc } };
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setOpenId(urlPlace.chat ?? null);
+    setOpenBroadcast(urlPlace.broadcast ?? null);
+    setFilter(f);
+    if (nextAdv !== cur.adv) setAdv(nextAdv);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    void runServer(f, nextAdv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [haveKey]);
 
   // Date range: the server lists chats newest first and pages by `last_seen`, so the list can start
   // right at the end of the period and bring 15 at a time (more as you scroll) — no paging through
@@ -463,7 +584,9 @@ function InboxBody() {
     return [...shown].sort((a, b) => rank(a) - rank(b) || (sort === 'waiting' ? waitedSince(a) - waitedSince(b) : 0));
   })();
 
-  // Tab counts, from the live list.
+  // Tab counts, from the live list: the chats loaded so far. Shown with a "+" (or "…" before the
+  // server has answered) until every chat is loaded; see components/inbox/counts.
+  const cs = countState(inbox);
   const counts = (() => {
     const live = inbox.chats.filter((c) => !c.chat_metadata?.archived);
     return {
@@ -512,11 +635,18 @@ function InboxBody() {
   const searchSeq = useRef(0);
   const runSearch = async (q: string) => {
     setSearch(q);
+    saveSearch(acct, q);
     const n = ++searchSeq.current;
     if (!acct || q.trim().length < 2) return setResults(null);
     const found = await searchChats(acct, q.trim()).catch(() => []);
     if (n === searchSeq.current) setResults(found);
   };
+  // A search kept from before a refresh runs again once the page is back.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (search.trim().length >= 2) void runSearch(search);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 
   const status = inbox.state === 'connected' ? t('inbox.live') : inbox.state === 'error' ? inbox.error || t('inbox.offline') : t('inbox.connecting');
@@ -532,14 +662,14 @@ function InboxBody() {
         </Pressable>
         <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontSize: 16 }}>
           {viewTitle}
-          {viewN ? <Text tone="muted" style={{ fontSize: 14 }}>{`  ${viewN}`}</Text> : null}
+          {viewN && cs.ready ? <Text tone="muted" style={{ fontSize: 14 }}>{`  ${countText(viewN, cs)}`}</Text> : null}
         </Text>
         <View style={{ position: 'relative' }}>
-          <Pressable onPress={() => setSortOpen((o) => !o)} hitSlop={6} style={[styles.iconBtn, sort === 'waiting' && { backgroundColor: colors.primarySoft }]} {...iconButton('Sort')}>
+          <Pressable nativeID="inbox-list-menu-sort" onPress={() => setHeadMenu((m) => (m === 'sort' ? null : 'sort'))} hitSlop={6} style={[styles.iconBtn, sort === 'waiting' && { backgroundColor: colors.primarySoft }]} {...iconButton('Sort')}>
             <ArrowDownUp size={17} color={sort === 'waiting' ? colors.primary : colors.textMuted} />
           </Pressable>
           {sortOpen ? (
-            <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View nativeID="inbox-list-menu" style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text variant="caption" weight="600" tone="faint" style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
                 {t('inbox.sortBy', { defaultValue: 'Sort by' })}
               </Text>
@@ -553,7 +683,7 @@ function InboxBody() {
                   key={k}
                   onPress={() => {
                     setSort(k);
-                    setSortOpen(false);
+                    setHeadMenu(null);
                   }}
                   style={(st) => [styles.menuItem, (hov(st) || sort === k) && { backgroundColor: colors.surfaceAlt }]}
                 >
@@ -566,11 +696,11 @@ function InboxBody() {
           ) : null}
         </View>
         <View style={{ position: 'relative' }}>
-          <Pressable onPress={() => setListMenu((o) => !o)} hitSlop={6} style={styles.iconBtn} {...iconButton('More')}>
+          <Pressable nativeID="inbox-list-menu-more" onPress={() => setHeadMenu((m) => (m === 'more' ? null : 'more'))} hitSlop={6} style={styles.iconBtn} {...iconButton('More')}>
             <EllipsisVertical size={17} color={colors.textMuted} />
           </Pressable>
           {listMenu ? (
-            <View style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View nativeID="inbox-list-menu" style={[styles.menu, shadow.floating, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               {[
                 { label: t('inbox.selectChats'), icon: <Check size={15} color={colors.text} />, on: () => list[0] && toggleSelect(list[0]) },
                 { label: t('trash.title'), icon: <Trash2 size={15} color={colors.text} />, on: () => router.push('/(app)/trash') },
@@ -578,7 +708,7 @@ function InboxBody() {
                 <Pressable
                   key={x.label}
                   onPress={() => {
-                    setListMenu(false);
+                    setHeadMenu(null);
                     x.on();
                   }}
                   style={(st) => [styles.menuItem, { flexDirection: 'row', gap: 8, alignItems: 'center' }, hov(st) && { backgroundColor: colors.surfaceAlt }]}
@@ -596,7 +726,7 @@ function InboxBody() {
         <TextInput
           value={search}
           onChangeText={(q) => void runSearch(q)}
-          placeholder={t('inbox.search')}
+          placeholder={filter === 'broadcasts' ? t('inbox.searchBroadcasts', { defaultValue: 'Search broadcasts by name' }) : t('inbox.search')}
           placeholderTextColor={colors.textFaint}
           style={[styles.deskInput, { color: colors.text }]}
         />
@@ -622,6 +752,8 @@ function InboxBody() {
       {deskHeader}
       {filter === 'broadcasts' ? (
         <BroadcastList
+          // Only the desktop header has a search box in this view.
+          query={desktop ? search : undefined}
           selected={openBroadcast}
           onOpen={(id) => (desktop ? setOpenBroadcast(id) : router.push({ pathname: '/(app)/broadcast/[id]', params: { id } }))}
         />
@@ -670,9 +802,11 @@ function InboxBody() {
                 subtitle={
                   inbox.state !== 'connected'
                     ? status
-                    : counts.needs
-                      ? t('inbox.needsCount', { count: counts.needs })
-                      : t('inbox.caughtUp')
+                    : !cs.ready
+                      ? t('common.loading')
+                      : counts.needs
+                        ? countInSentence(t('inbox.needsCount', { count: counts.needs }), counts.needs, cs)
+                        : t('inbox.caughtUp')
                 }
                 right={
                   desktop ? (
@@ -703,7 +837,7 @@ function InboxBody() {
                 </Pressable>
                 {(tm.connected ? [...TABS, 'tagmango' as Filter] : TABS).map((f) => {
                   const n = f === 'needs' ? counts.needs : f === 'unread' ? counts.unread : f === 'tagmango' ? counts.tagmango : 0;
-                  return <Chip key={f} small label={n ? `${t(viewLabel(f))} · ${n}` : t(viewLabel(f))} selected={filter === f} onPress={() => pickFilter(f)} />;
+                  return <Chip key={f} small label={n && cs.ready ? `${t(viewLabel(f))} · ${countText(n, cs)}` : t(viewLabel(f))} selected={filter === f} onPress={() => pickFilter(f)} />;
                 })}
               </ScrollView>
               )}
@@ -912,7 +1046,7 @@ function InboxBody() {
               {MORE_VIEWS.map((f) => (
                 <Chip
                   key={f}
-                  label={f === 'unassigned' && counts.unassigned ? `${t(viewLabel(f))} · ${counts.unassigned}` : t(viewLabel(f))}
+                  label={f === 'unassigned' && counts.unassigned && cs.ready ? `${t(viewLabel(f))} · ${countText(counts.unassigned, cs)}` : t(viewLabel(f))}
                   selected={filter === f}
                   onPress={() => {
                     setViewsOpen(false);
@@ -1169,7 +1303,13 @@ function InboxBody() {
             <Reveal style={{ alignItems: 'center', gap: 18, width: '100%', maxWidth: 520 }}>
               <BrandMark size={56} animated />
               <View style={{ alignItems: 'center', gap: 4 }}>
-                <Text variant="h2">{counts.needs ? t('inbox.needsCount', { count: counts.needs }) : t('inbox.caughtUpTitle')}</Text>
+                <Text variant="h2">
+                  {!cs.ready
+                    ? t('common.loading')
+                    : counts.needs
+                      ? countInSentence(t('inbox.needsCount', { count: counts.needs }), counts.needs, cs)
+                      : t('inbox.caughtUpTitle')}
+                </Text>
                 <Text tone="muted" center>
                   {t('inbox.pickChat')}
                 </Text>
@@ -1190,7 +1330,7 @@ function InboxBody() {
                       { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: filter === x.f ? colors.primary : colors.border, opacity: pressed ? 0.8 : 1 },
                     ]}
                   >
-                    <Text style={{ fontSize: 26, fontWeight: '800', color: x.tone, fontVariant: ['tabular-nums'] }}>{x.n.toLocaleString('en-IN')}</Text>
+                    <Text style={{ fontSize: 26, fontWeight: '800', color: x.tone, fontVariant: ['tabular-nums'] }}>{countText(x.n, cs)}</Text>
                     <Text variant="caption" tone="muted">
                       {t(viewLabel(x.f))}
                     </Text>
@@ -1286,7 +1426,7 @@ function InboxBody() {
                         <Text variant="caption" style={{ flex: 1, fontSize: 13.5, fontWeight: on ? '700' : '500', color: on ? colors.primaryText : colors.textMuted }}>
                           {v.label}
                         </Text>
-                        {g.sc === 'all' && v.n ? (
+                        {g.sc === 'all' && (v.n || (v.n !== undefined && !cs.ready)) ? (
                           <View
                             style={[
                               styles.stateCount,
@@ -1294,7 +1434,7 @@ function InboxBody() {
                             ]}
                           >
                             <Text style={{ fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'], color: on ? colors.onPrimary : v.f === 'needs' ? colors.text : colors.textMuted }}>
-                              {v.n > 99 ? '99+' : v.n}
+                              {countText(v.n ?? 0, cs, 99)}
                             </Text>
                           </View>
                         ) : null}
