@@ -24,6 +24,7 @@ const raw = {
   EXPO_PUBLIC_RECAPTCHA_VERSION: clean(process.env.EXPO_PUBLIC_RECAPTCHA_VERSION),
   EXPO_PUBLIC_LEGACY_URL: clean(process.env.EXPO_PUBLIC_LEGACY_URL),
   EXPO_PUBLIC_TRACK_BASE: clean(process.env.EXPO_PUBLIC_TRACK_BASE),
+  EXPO_PUBLIC_PANEL_SYNC_ADMINS: clean(process.env.EXPO_PUBLIC_PANEL_SYNC_ADMINS),
 } as const;
 
 // The project id is the user's "Access ID", chosen per account at sign-in
@@ -60,6 +61,8 @@ export const env = {
   legacyUrl: raw.EXPO_PUBLIC_LEGACY_URL,
   /** Link-click tracking address: template link buttons point at `${trackBase}{{1}}`. */
   trackBase: raw.EXPO_PUBLIC_TRACK_BASE || 'https://go.starbuz.co/r/',
+  /** Admin emails whose dashboard sign-in is handed to the connector for its MCP tools. Comma-separated. */
+  panelSyncAdmins: raw.EXPO_PUBLIC_PANEL_SYNC_ADMINS,
   /** Recorded on SSO sessions as the `client` of select-account. */
   ssoClientLabel: 'inbox-campaigns-app',
 } as const;

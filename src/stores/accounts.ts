@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { forgetTokenAccess, getAuthAccessId, registerTokenAccess } from '@/services/accessId';
+import { syncPanelSession } from '@/services/panelSync';
 import { kvStorage, secure, setActiveStorageAccount } from '@/services/storage';
 
 /** 15 account colours, distinct on light and dark backgrounds. */
@@ -66,7 +67,7 @@ export const tokenFor = (id: string | null | undefined) => (id ? (tokens.get(id)
 export const setTokenFor = async (id: string, token: string) => {
   tokens.set(id, token);
   const s = useAccountsStore.getState().sessions.find((x) => x.id === id);
-  if (s) registerTokenAccess(token, s.accessId);
+  if (s) { registerTokenAccess(token, s.accessId); syncPanelSession(s.email, token, s.accessId); }
   await secure.setToken(id, token);
 };
 export const forgetToken = (id: string) => {
@@ -83,6 +84,7 @@ export const hydrateTokens = async (): Promise<void> => {
       if (t) {
         tokens.set(s.id, t);
         registerTokenAccess(t, s.accessId || getAuthAccessId());
+        syncPanelSession(s.email, t, s.accessId || getAuthAccessId());
       }
     }),
   );
