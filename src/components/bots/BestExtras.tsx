@@ -157,7 +157,7 @@ export function DateChips({ onInsert }: { onInsert: (snippet: string) => void })
     <View style={{ gap: 4 }}>
       <Text variant="micro" weight="700" tone="muted">Dates and times (India time)</Text>
       <View style={s.wrap}>{DATE_SNIPPETS.map(([l, v]) => <Chip key={l} label={l} onPress={() => onInsert(v)} />)}</View>
-      <Note>{'Change the number to any days. For a saved date, add or take away days the same way: the day before an appointment is {{appointment_date-1|DD MMM}}. {{name|there}} shows “there” when the name is not known.'}</Note>
+      <Note>Tap one to add it to your message. After adding “In 3 days” you can change the 3 to any number of days.</Note>
     </View>
   );
 }

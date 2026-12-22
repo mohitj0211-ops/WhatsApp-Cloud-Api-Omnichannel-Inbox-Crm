@@ -301,12 +301,12 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time ?? '10:00')) out.push({ step: t.id, level: 'error', text: 'The schedule time must look like 10:00.' });
         if ((t.audience ?? 'numbers') === 'numbers' && !(t.numbers ?? []).length) out.push({ step: t.id, level: 'error', text: 'The schedule has no numbers yet.' });
         if (t.audience === 'field' && !t.field) out.push({ step: t.id, level: 'error', text: 'The schedule needs the field that picks its contacts.' });
-        if (t.repeat === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(t.date ?? '')) out.push({ step: t.id, level: 'error', text: 'Give the schedule’s date like 2026-12-25.' });
+        if (t.repeat === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(t.date ?? '')) out.push({ step: t.id, level: 'error', text: 'Pick the date for the schedule.' });
         if (t.next && flow.steps[t.next]?.type === 'message' && !(flow.steps[t.next] as Extract<Step, { type: 'message' }>).items.some((i) => i.kind === 'template' || i.kind === 'carousel')) out.push({ step: t.id, level: 'warn', text: 'WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. For a scheduled start, make the first message an approved template or carousel, or the others will never receive it.' });
         if (t.repeat === 'weekly' && !(t.weekdays ?? ['mon']).length) out.push({ step: t.id, level: 'error', text: 'Pick at least one weekday for the schedule.' });
       }
       if (t.kind === 'keyword' && !(t.words ?? []).some((w) => w.trim())) out.push({ step: t.id, level: 'error', text: 'A keyword trigger has no words yet.' });
-      if (t.kind === 'keyword' && t.match === 'regex' && (t.words ?? []).some((w) => { try { new RegExp(w, 'i'); return false; } catch { return true; } })) out.push({ step: t.id, level: 'error', text: 'The keyword pattern has a mistake, so it would never match. Fix it in the trigger.' });
+      if (t.kind === 'keyword' && t.match === 'regex' && (t.words ?? []).some((w) => { try { new RegExp(w, 'i'); return false; } catch { return true; } })) out.push({ step: t.id, level: 'error', text: 'The keyword rule you wrote has a mistake, so it would never match. Fix it in the trigger, or pick “Contains”.' });
       if (t.kind === 'sheet_row' && !(t.spreadsheetId && t.phoneCol)) out.push({ step: t.id, level: 'error', text: 'The Google Sheet trigger needs a sheet and its phone number column.' });
       if (t.kind === 'sheet_row' && t.next && flow.steps[t.next]?.type === 'message' && !(flow.steps[t.next] as Extract<Step, { type: 'message' }>).items.some((i) => i.kind === 'template')) out.push({ step: t.id, level: 'warn', text: 'People from a sheet haven’t messaged you yet: the first message should be an approved template.' });
     }
@@ -327,7 +327,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
       for (const it of s.items) {
         if ((it.kind === 'text' || it.kind === 'list') && !it.text.trim())
           out.push({ step: s.id, level: 'error', text: `“${nm}” has an empty message.` });
-        if (it.kind === 'media' && !/^https:\/\//.test(it.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the file needs an https:// link.` });
+        if (it.kind === 'media' && !/^https:\/\//.test(it.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the file’s web link (it starts with https://).` });
         if (it.kind === 'cta' && (!/^https?:\/\//.test(it.url) || !it.title.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}”: the link button needs a title and a link.` });
         const ch = it.kind === 'list' ? it.rows : it.kind === 'text' ? it.buttons ?? [] : [];
         if (ch.some((c) => !c.title.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}” has a button without a title.` });
@@ -363,7 +363,7 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
           out.push({ step: s.id, level: 'warn', text: `“${nm}” asks for ${ANSWER_LABEL[want]}, but it only accepts ${ANSWER_LABEL[kind]}, so customers' answers would be refused again and again.`, fix: { label: FIX_LABEL[want], questionKind: want } });
       }
       if (s.text.length > 1024) out.push({ step: s.id, level: 'error', text: `“${nm}”: the question is too long for WhatsApp (${s.text.length} characters; the most is 1024).` });
-      if (s.kind === 'regex' && (() => { try { new RegExp(s.pattern || '.+', 'i'); return false; } catch { return true; } })()) out.push({ step: s.id, level: 'error', text: `“${nm}”: the answer pattern is not valid, so every answer would be accepted. Fix or clear it.` });
+      if (s.kind === 'regex' && (() => { try { new RegExp(s.pattern || '.+', 'i'); return false; } catch { return true; } })()) out.push({ step: s.id, level: 'error', text: `“${nm}”: the rule for the answer has a mistake, so every answer would be accepted. Pick one of the ready choices, or fix your own rule.` });
       missing(s.id, nm, s.crmField);
       for (const f of s.fields ?? []) missing(s.id, nm, f.crmField);
       if (s.kind === 'collect' && !(s.fields ?? []).some((f) => f.key.trim())) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one detail to collect.` });
@@ -387,21 +387,21 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
         if (a.kind === 'notify' && !a.to.length) out.push({ step: s.id, level: 'error', text: `“${nm}”: add a team number to alert.` });
         if (a.kind === 'wa_send') for (const p of waSendProblems(a)) out.push({ step: s.id, level: 'error', text: `“${nm}”: ${p}` });
         if (a.kind === 'calendly_link' && !a.eventType) out.push({ step: s.id, level: 'error', text: `“${nm}”: connect Calendly and pick the event they should book.` });
-        if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: name the CRM field.` });
+        if (a.kind === 'crm_field' && !a.key) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose which contact field to save to.` });
         if (a.kind === 'crm_field') missing(s.id, nm, a.key);
         if (a.kind === 'sheets' && a.mode === 'google' && !a.spreadsheetId) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the Google Sheet.` });
-        if (a.kind === 'sheets' && a.mode !== 'google' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the Google Sheet's script link.` });
+        if (a.kind === 'sheets' && a.mode !== 'google' && !/^https:\/\/script\.google\.com\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: connect your Google Sheet (pick it, or paste its link).` });
         if (a.kind === 'sheets' && a.op !== 'lookup' && !a.columns.some((c) => c.col)) out.push({ step: s.id, level: 'error', text: `“${nm}”: add at least one column.` });
         if (a.kind === 'format' && !a.saveTo) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field to save the result in.` });
         if ((a.kind === 'rzp_link' || a.kind === 'rzp_order') && !String(a.amount ?? '').trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the amount in rupees.` });
         if (a.kind === 'rzp_refund' && !String(a.paymentId ?? '').trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: add the payment id to refund.` });
-        if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: the webhook needs an https:// link.` });
+        if (a.kind === 'webhook' && !/^https:\/\//.test(a.url)) out.push({ step: s.id, level: 'error', text: `“${nm}”: paste the other app’s web link (it starts with https://).` });
       }
     if (s.type === 'delay' && !s.until && !s.untilOpen) wait += s.minutes;
     if (s.type === 'delay' && s.until && !(s.until.field || s.until.date)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the date to wait for.` });
     // Language versions with no words yet (the original words would be sent instead).
     for (const src of [s as { langs?: Record<string, { text?: string }> }, ...(s.type === 'message' ? (s.items as { langs?: Record<string, { text?: string }> }[]) : [])]) for (const [lc, tr] of Object.entries(src.langs ?? {})) if (!String(tr?.text ?? '').trim()) out.push({ step: s.id, level: 'warn', text: `“${s.name || 'Message'}”: write the ${({ hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi' } as Record<string, string>)[lc] ?? lc} message, or remove that language.` });
-    if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: add the catalogue id and product id(s).` });
+    if (s.type === 'message') for (const it of s.items) if ((it.kind === 'product' && !(it.catalogId && it.productId)) || (it.kind === 'products' && !(it.catalogId && it.productIds.trim()))) out.push({ step: s.id, level: 'error', text: `“${s.name || 'Message'}”: pick the catalogue and the product(s) to show.` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'carousel' && (!it.name || it.cards.filter((c) => c.image.trim()).length < 2)) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose a carousel template and add a picture link on each card.` });
     if (s.type === 'message') for (const it of s.items) if (it.kind === 'template' && !it.name) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose an approved template.` });
     if (s.type === 'foreach' && !s.list.trim()) out.push({ step: s.id, level: 'error', text: `“${nm}”: choose the field that holds the list.` });
@@ -587,7 +587,7 @@ function applyAction(a: ActionItem, st: SimState, out: SimBubble[]) {
   if (a.kind === 'set_field' && a.key) { st.vars[a.key] = fillVars(a.value, st.vars); out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} = ${st.vars[a.key]}` }); }
   if (a.kind === 'clear_field' && a.key) { delete st.vars[a.key]; out.push({ id: uid('n'), from: 'note', text: `✎ ${a.key} cleared` }); }
   if (a.kind === 'human') out.push({ id: uid('n'), from: 'note', text: '👤 Handed over to a human: the bot stays quiet for this contact' });
-  if (a.kind === 'webhook') out.push({ id: uid('n'), from: 'note', text: '↗ Webhook is called (not in preview)' });
+  if (a.kind === 'webhook') out.push({ id: uid('n'), from: 'note', text: '↗ Details are sent to the other app (not in preview)' });
   if (a.kind === 'format' && a.saveTo) { st.vars[a.saveTo] = fillVars(a.input, st.vars); out.push({ id: uid('n'), from: 'note', text: `✎ ${a.saveTo} = ${st.vars[a.saveTo]} (format not applied in preview)` }); }
   if (a.kind === 'math' && a.key) {
     const cur = parseFloat(st.vars[a.key] ?? '') || 0, v = parseFloat(fillVars(a.value, st.vars)) || 0;
@@ -962,7 +962,7 @@ export function producedBy(s: Step): { field: string; label: string; sample?: st
       if (a.kind === 'set_field' && a.key) out.push({ field: a.key, label: prettyName(a.key), sample: a.value && !a.value.includes('{{') ? a.value : undefined });
       if (a.kind === 'format' && a.saveTo) out.push({ field: a.saveTo, label: `${prettyName(a.saveTo)} (formatted)` });
       if (a.kind === 'webhook') {
-        if (a.saveTo) out.push({ field: a.saveTo, label: 'Whole reply from the webhook' });
+        if (a.saveTo) out.push({ field: a.saveTo, label: 'Whole reply from the other app' });
         for (const m of a.responseMap ?? []) if (m.field) out.push({ field: m.field, label: prettyName(m.field), sample: a.samples?.[m.field] });
       }
       if (a.kind === 'sheets' && a.op === 'lookup' && a.saveRow) {
@@ -1006,7 +1006,7 @@ function triggerData(t: Trigger): DataItem[] {
   }
   return [];
 }
-const TRIGGER_DATA_SRC: Record<string, string> = { order: 'Order', missed_call: 'Missed call', ctwa: 'Click-to-WhatsApp ad', phone_received: 'Phone number received', webhook: 'Inbound webhook' };
+const TRIGGER_DATA_SRC: Record<string, string> = { order: 'Order', missed_call: 'Missed call', ctwa: 'Click-to-WhatsApp ad', phone_received: 'Phone number received', webhook: 'Another app' };
 /** Everything the step `stepId` can use: contact basics, data from the trigger that leads here, and answers from steps before it. */
 export function availableData(flow: Flow, stepId: string): DataItem[] {
   const pred = new Map<string, string[]>();
@@ -1022,8 +1022,10 @@ export function availableData(flow: Flow, stepId: string): DataItem[] {
   }
   dist.delete(stepId);
   const ids = [...dist.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-  const out: DataItem[] = [...CONTACT_DATA];
-  if (flow.errorStep === stepId) out.push({ field: 'error_message', label: 'What went wrong', sample: 'The webhook answered with error 500.', group: 'step', source: 'The failed step', stepId: '' }, { field: 'error_step', label: 'Which step failed', sample: 'Send details', group: 'step', source: 'The failed step', stepId: '' });
+  // examples for dates and times are worked out now, so they never look out of date
+  const live = (f: string) => (f === 'weekday' ? previewExtra('today', undefined, undefined, undefined, 'dddd', () => '') : ['now', 'today', 'tomorrow', 'time'].includes(f) ? previewExtra(f, '+', '0', undefined, undefined, () => '') : null);
+  const out: DataItem[] = CONTACT_DATA.map((d) => ({ ...d, sample: live(d.field) ?? d.sample }));
+  if (flow.errorStep === stepId) out.push({ field: 'error_message', label: 'What went wrong', sample: 'The other app answered with an error.', group: 'step', source: 'The failed step', stepId: '' }, { field: 'error_step', label: 'Which step failed', sample: 'Send details', group: 'step', source: 'The failed step', stepId: '' });
   for (const id of ids) {
     const t = flow.triggers?.find((x) => x.id === id);
     if (t) { out.push(...triggerData(t)); continue; }

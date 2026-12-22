@@ -637,7 +637,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
             <View style={{ flexDirection: 'row', gap: 4 }}>
               {t.match && !['is', 'contains', 'starts'].includes(t.match) ? (
                 <View style={[styles.mini, { backgroundColor: G }]}>
-                  <Text variant="micro" weight="700" style={{ color: colors.onPrimary }}>{({ ends: 'Ends with', not_contains: 'Has none of', regex: 'Pattern' } as Record<string, string>)[t.match]}</Text>
+                  <Text variant="micro" weight="700" style={{ color: colors.onPrimary }}>{({ ends: 'Ends with', not_contains: 'Has none of', regex: 'My own rule' } as Record<string, string>)[t.match]}</Text>
                 </View>
               ) : null}
               {(['is', 'contains', 'starts'] as const).map((m) => (

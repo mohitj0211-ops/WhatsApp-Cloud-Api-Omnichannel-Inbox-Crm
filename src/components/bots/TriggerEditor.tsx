@@ -19,7 +19,7 @@ import { TRIGGER_DEF } from './catalog';
 import { listBoxText, stepDisplayName } from '@/lib/botFlow';
 import { SheetPicker } from './SheetPicker';
 import { PabblyTrigger } from './PabblySimple';
-import { Box, Chips, Hint, Pill } from './StepEditor';
+import { Advanced, Box, Chips, Hint, Pill } from './StepEditor';
 
 type Props = { trigger: Trigger; flow: Flow; channelId: string; botId: string; published: boolean; onChange: (t: Trigger) => void; onDelete: () => void; onClose: () => void };
 
@@ -78,11 +78,12 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
 
       {t.kind === 'keyword' ? (
         <Section title="Match">
-          <Chips value={t.match ?? 'is'} options={[['is', 'Exactly'], ['contains', 'Contains'], ['starts', 'Starts with'], ['ends', 'Ends with'], ['not_contains', 'Has none of'], ['regex', 'Pattern']]} onChange={(m) => onChange({ ...t, match: m as Trigger['match'] })} />
+          <Chips value={t.match ?? 'is'} options={[['is', 'Exactly'], ['contains', 'Contains'], ['starts', 'Starts with'], ['ends', 'Ends with'], ['not_contains', 'Has none of'], ...(t.match === 'regex' ? [['regex', 'My own rule'] as [string, string]] : [])]} onChange={(m) => onChange({ ...t, match: m as Trigger['match'] })} />
           {t.match === 'regex' ? (
             <>
-              <Box value={raw} placeholder="A pattern, e.g. order\s*#?\d+" onChangeText={(v) => { setRaw(v); onChange({ ...t, words: v.trim() ? [v.trim()] : [] }); }} />
-              {(() => { try { if (raw.trim()) new RegExp(raw.trim(), 'i'); return <Hint>Example: order\s*#?\d+ matches “order 123” and “Order #45”. Capital letters don’t matter.</Hint>; } catch { return <Text variant="caption" tone="danger">This pattern has a mistake, so it would never match. Check the brackets and slashes.</Text>; } })()}
+              <Text variant="caption" weight="600">Your own matching rule</Text>
+              <Box value={raw} placeholder="Type the rule here" onChangeText={(v) => { setRaw(v); onChange({ ...t, words: v.trim() ? [v.trim()] : [] }); }} />
+              {(() => { try { if (raw.trim()) new RegExp(raw.trim(), 'i'); return <Hint>For people who know “regular expressions”. Example: order\s*#?\d+ starts the bot for “order 123” and “Order #45”. Capital letters don’t matter. Not sure? Pick “Contains” above instead.</Hint>; } catch { return <Text variant="caption" tone="danger">This rule has a mistake, so it would never match. Check the brackets and slashes, or pick “Contains” above.</Text>; } })()}
             </>
           ) : (
             <>
@@ -94,6 +95,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
                 : 'Capital letters and punctuation are ignored. A keyword always starts the bot again from its step, even mid-conversation.'}</Hint>
             </>
           )}
+          {t.match !== 'regex' ? <Advanced><Pill label="Match by my own rule" onPress={() => onChange({ ...t, match: 'regex' })} /><Hint>Only for technical users: starts the bot when a message fits a rule you write (a “regular expression”).</Hint></Advanced> : null}
         </Section>
       ) : null}
       {t.kind === 'media_received' ? (
@@ -208,18 +210,18 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       {t.kind === 'tag_added' || t.kind === 'tag_removed' ? (
         <Section title="Which tag">
           <Box value={t.tag ?? ''} placeholder="Tag name, e.g. Hot lead (leave empty for any tag)" onChangeText={(tag) => onChange({ ...t, tag })} />
-          <Hint>{`Starts when your team ${t.kind === 'tag_added' ? 'puts' : 'takes'} this tag ${t.kind === 'tag_added' ? 'on' : 'off'} a contact in WA Starbuz (the inbox, the contact page or a bulk edit). Changes made in the old panel are not seen here. Each contact starts it at most once a minute. The tag must be spelled the same as in your CRM; capital letters don’t matter.`}</Hint>
+          <Hint>{`Starts when your team ${t.kind === 'tag_added' ? 'puts' : 'takes'} this tag ${t.kind === 'tag_added' ? 'on' : 'off'} a contact in WA Starbuz (the inbox, the contact page or a bulk edit). Changes made anywhere else are not seen here. Each contact starts it at most once a minute. The tag must be spelled the same as in your CRM; capital letters don’t matter.`}</Hint>
         </Section>
       ) : null}
       {t.kind === 'field_changed' ? (
         <Section title="Which field">
           <Box value={t.field ?? ''} placeholder="Field name, e.g. lead_status (empty = any field)" onChangeText={(v) => onChange({ ...t, field: v.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_') })} />
           <Box value={t.value ?? ''} placeholder="Only when it becomes this value, e.g. hot (empty = any value)" onChangeText={(value) => onChange({ ...t, value })} />
-          <Hint>Starts when your team changes that field on a contact in WA Starbuz. Changes made in the old panel or by a bot are not seen here.</Hint>
+          <Hint>Starts when your team changes that field on a contact in WA Starbuz. Changes made anywhere else, or by a bot, are not seen here.</Hint>
         </Section>
       ) : null}
       {t.kind === 'agent_assigned' || t.kind === 'chat_closed' ? (
-        <Section title="How it works"><Hint>{t.kind === 'agent_assigned' ? 'Starts when a chat is given to a team member in WA Starbuz.' : 'Starts when your team marks a chat as done in WA Starbuz.'} Changes made in the old panel are not seen here. Each contact starts it at most once a minute.</Hint></Section>
+        <Section title="How it works"><Hint>{t.kind === 'agent_assigned' ? 'Starts when a chat is given to a team member in WA Starbuz.' : 'Starts when your team marks a chat as done in WA Starbuz.'} Changes made anywhere else are not seen here. Each contact starts it at most once a minute.</Hint></Section>
       ) : null}
       {t.kind === 'date_based' ? (
         <Section title="Which date">

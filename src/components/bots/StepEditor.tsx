@@ -235,8 +235,8 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
           ) : it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' ? (
             <>
               <CatalogPanel catalogId={it.kind === 'catalog' ? '' : it.catalogId} multi={it.kind === 'products'} selected={it.kind === 'product' ? [it.productId] : it.kind === 'products' ? it.productIds.split(',').map((x) => x.trim()).filter(Boolean) : it.thumbnailId ? [it.thumbnailId] : []} onCatalog={(catalogId) => it.kind !== 'catalog' && set(i, { ...it, catalogId } as MessageItem)} onProducts={(ids) => set(i, it.kind === 'product' ? { ...it, productId: ids[0] ?? '' } : it.kind === 'products' ? { ...it, productIds: ids.join(', ') } : { ...it, thumbnailId: ids[0] ?? '' })} />
-              {it.kind !== 'catalog' ? <Box value={it.catalogId} placeholder="Catalogue id (from WhatsApp Manager → Catalogue)" onChangeText={(catalogId) => set(i, { ...it, catalogId } as MessageItem)} /> : null}
-              {it.kind === 'product' ? <Box value={it.productId} placeholder="Product id (the “content id” / retailer id)" onChangeText={(productId) => set(i, { ...it, productId })} /> : null}
+              {it.kind !== 'catalog' ? <Box value={it.catalogId} placeholder="Catalogue number (from WhatsApp Manager → Catalogue)" onChangeText={(catalogId) => set(i, { ...it, catalogId } as MessageItem)} /> : null}
+              {it.kind === 'product' ? <Box value={it.productId} placeholder="Product code (called “Content ID” in your catalogue)" onChangeText={(productId) => set(i, { ...it, productId })} /> : null}
               {it.kind === 'products' ? <Box value={it.productIds} placeholder="Product ids, separated by commas" onChangeText={(productIds) => set(i, { ...it, productIds })} /> : null}
               {it.kind === 'products' ? <Box value={it.title ?? ''} placeholder="Heading shown on top, e.g. Our best sellers" maxLength={60} onChangeText={(title) => set(i, { ...it, title })} /> : null}
               {it.kind === 'catalog' ? <Box value={it.thumbnailId ?? ''} placeholder="Product id shown as the picture (optional)" onChangeText={(thumbnailId) => set(i, { ...it, thumbnailId })} /> : null}
@@ -326,7 +326,7 @@ function ChoicesEditor({ label, choices, max, hint, withDesc, onChange }: { labe
 }
 
 // ---------- question ----------
-const KINDS: [QuestionKind, string][] = [['collect', 'AI collects details'], ['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Custom pattern'], ['address', 'Delivery address']];
+const KINDS: [QuestionKind, string][] = [['collect', 'AI collects details'], ['text', 'Text'], ['number', 'Number'], ['email', 'Email'], ['phone', 'Phone'], ['date', 'Date'], ['choice', 'Choice'], ['location', 'Location'], ['media', 'Photo / file'], ['regex', 'Code or ID'], ['address', 'Delivery address']];
 const RETRY_BY: Partial<Record<QuestionKind, string>> = {
   text: "Sorry, I didn't get that. Please try again.",
   number: 'Please reply with a number only.',
@@ -371,12 +371,17 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
         ) : step.kind === 'media' ? (
           <>
             <Chips value={step.media ?? 'any'} options={[['any', 'Any file'], ['image', 'Photo'], ['document', 'Document'], ['video', 'Video'], ['audio', 'Voice / audio']]} onChange={(m) => onChange({ ...step, media: m as 'any' })} />
-            <Hint>The file’s WhatsApp media id is saved (it opens in the inbox chat).</Hint>
+            <Hint>The file they send is saved with the chat, and opens in the inbox.</Hint>
           </>
         ) : step.kind === 'regex' ? (
           <>
-            <Box value={step.pattern ?? ''} placeholder="Pattern, e.g. ^[0-9]{6}$ for a PIN code" onChangeText={(pattern) => onChange({ ...step, pattern })} />
-            <Chips value="" options={[['^[0-9]{6}$', 'PIN code'], ['^[A-Z]{5}[0-9]{4}[A-Z]$', 'PAN'], ['^[0-9]{12}$', '12 digits'], ['^.{10,}$', '10+ letters']]} onChange={(pattern) => onChange({ ...step, pattern })} />
+            <Text variant="caption" tone="muted">What should the answer look like?</Text>
+            <Chips value={step.pattern ?? ''} options={[['^[0-9]{6}$', 'PIN code (6 digits)'], ['^[A-Z]{5}[0-9]{4}[A-Z]$', 'PAN number'], ['^[0-9]{12}$', '12 digits'], ['^.{10,}$', 'At least 10 letters']]} onChange={(pattern) => onChange({ ...step, pattern })} />
+            <Hint>Only an answer of this shape is accepted; otherwise the “try again” message is sent.</Hint>
+            <Advanced label="Advanced: write my own rule" startOpen={!!step.pattern && !['^[0-9]{6}$', '^[A-Z]{5}[0-9]{4}[A-Z]$', '^[0-9]{12}$', '^.{10,}$'].includes(step.pattern)}>
+              <Box value={step.pattern ?? ''} placeholder="Your own rule" onChangeText={(pattern) => onChange({ ...step, pattern })} />
+              <Hint>For technical users (a “regular expression”). Example: ^[0-9]{'{6}'}$ accepts exactly six digits.</Hint>
+            </Advanced>
           </>
         ) : (
           <Hint>{step.kind === 'text' ? 'Any reply is accepted.' : `Only a valid ${step.kind} is accepted; otherwise the retry message is sent.`}</Hint>
@@ -385,7 +390,7 @@ function QuestionEditor({ step, fields, onChange }: { step: Extract<Step, { type
       </Section>
       {step.kind !== 'collect' ? <Section title="Save the answer to">
         <FieldInput value={step.saveTo ?? ''} fields={fields.filter((f) => !['first_name', 'name', 'number'].includes(f))} onChange={(saveTo) => onChange({ ...step, saveTo })} />
-        <Text variant="caption" tone="muted">Also save to a CRM contact field (optional)</Text>
+        <Text variant="caption" tone="muted">Also save it on the contact (optional)</Text>
         <CrmFieldPicker value={step.crmField ?? ''} onChange={(crmField) => onChange({ ...step, crmField })} />
       </Section> : null}
       <Section title="If the answer is wrong">
@@ -658,7 +663,7 @@ function ActionEditor({ step, flow, botId, fields, onChange }: { step: Extract<S
           {a.kind === 'rzp_refund' || a.kind === 'rzp_payment' ? (
             <>
               <ConnectNotice app="razorpay" text="Paste your Razorpay Key Id and Secret once so bots can look up and refund payments." />
-              <TextWithFields value={a.paymentId ?? ''} placeholder="Payment id (pay_…), usually {{ref}}" fields={fields} onChange={(paymentId) => set(a.id, { ...a, paymentId })} />
+              <TextWithFields value={a.paymentId ?? ''} placeholder="Which payment (use Insert data → Payment id)" fields={fields} onChange={(paymentId) => set(a.id, { ...a, paymentId })} />
               {a.kind === 'rzp_refund' ? <TextWithFields value={a.amount ?? ''} placeholder="Amount in ₹ (leave empty to refund everything)" fields={fields} onChange={(amount) => set(a.id, { ...a, amount })} /> : null}
               <Hint>{a.kind === 'rzp_refund' ? 'A refund moves real money back. Keep this behind a condition or an agent approval.' : 'Saves {{pay_status}}, {{pay_amount}}, {{pay_method}} and {{pay_email}}.'}</Hint>
             </>
@@ -1239,9 +1244,9 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
             <Text variant="micro" tone="faint">Sent with sample contact data (Sample Contact, 919999999999). Nothing was sent to any customer.</Text>
           </View>
         ) : null}
-        {!more ? <><Hint>Sends the contact’s number, name and every saved field. Connect “If it failed” to handle errors.</Hint><AddLink label="Headers, custom body, save the reply" onPress={() => setMore(true)} /></> : (
+        {!more ? <><Hint>Sends the contact’s number, name and every saved field. Connect “If it failed” to handle errors.</Hint><AddLink label="Advanced: extra settings and saving the reply" onPress={() => setMore(true)} /></> : (
           <>
-            <Text variant="caption" weight="700" tone="muted">Headers</Text>
+            <Text variant="caption" weight="700" tone="muted">Extra details the other app asks for (headers)</Text>
             {(a.headers ?? []).map((h, i) => (
               <Row key={i}>
                 <Box value={h.k} placeholder="Name, e.g. Authorization" style={{ flex: 1 }} onChangeText={(k) => onChange({ ...a, headers: (a.headers ?? []).map((x, j) => (j === i ? { ...x, k } : x)) })} />
@@ -1249,15 +1254,15 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
                 <IconBtn onPress={() => onChange({ ...a, headers: (a.headers ?? []).filter((_, j) => j !== i) })}><X size={15} color={colors.textFaint} /></IconBtn>
               </Row>
             ))}
-            <AddLink label="Add header" onPress={() => onChange({ ...a, headers: [...(a.headers ?? []), { k: '', v: '' }] })} />
-            <Text variant="caption" weight="700" tone="muted">BODY</Text>
-            <Chips value={a.bodyMode ?? 'all'} options={[['all', 'All fields (automatic)'], ['custom', 'Custom JSON']]} onChange={(m) => onChange({ ...a, bodyMode: m as 'all', body: a.body ?? '{\n  "phone": "{{number}}",\n  "name": "{{name}}"\n}' })} />
+            <AddLink label="Add a detail" onPress={() => onChange({ ...a, headers: [...(a.headers ?? []), { k: '', v: '' }] })} />
+            <Text variant="caption" weight="700" tone="muted">What to send</Text>
+            <Chips value={a.bodyMode ?? 'all'} options={[['all', 'All fields (automatic)'], ['custom', 'My own layout (technical)']]} onChange={(m) => onChange({ ...a, bodyMode: m as 'all', body: a.body ?? '{\n  "phone": "{{number}}",\n  "name": "{{name}}"\n}' })} />
             {a.bodyMode === 'custom' ? <TextWithFields value={a.body ?? ''} placeholder='{"phone": "{{number}}"}' fields={fields} onChange={(body) => onChange({ ...a, body })} /> : null}
             <Text variant="caption" weight="700" tone="muted">Save from the reply</Text>
             {(a.responseMap ?? []).map((m, i) => (
               <Row key={i}>
-                <Box value={m.path} placeholder="Reply path, e.g. data.id" style={{ flex: 1 }} onChangeText={(path) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, path } : x)) })} />
-                <Box value={m.field} placeholder="→ field" style={{ flex: 1 }} onChangeText={(field) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, field: field.toLowerCase().replace(/[^a-z0-9_]+/g, '_') } : x)) })} />
+                <Box value={m.path} placeholder="Where in the reply, e.g. data.id" style={{ flex: 1 }} onChangeText={(path) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, path } : x)) })} />
+                <Box value={m.field} placeholder="Save as, e.g. order_number" style={{ flex: 1 }} onChangeText={(field) => onChange({ ...a, responseMap: (a.responseMap ?? []).map((x, j) => (j === i ? { ...x, field: field.toLowerCase().replace(/[^a-z0-9_]+/g, '_') } : x)) })} />
                 <IconBtn onPress={() => onChange({ ...a, responseMap: (a.responseMap ?? []).filter((_, j) => j !== i) })}><X size={15} color={colors.textFaint} /></IconBtn>
               </Row>
             ))}
@@ -1304,7 +1309,7 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
                 <Hint>Pick your spreadsheet from Google directly. Or use a script link below.</Hint>
               </View>
             ) : null}
-            <Box value={a.url} placeholder="Sheet script link (https://script.google.com/…/exec)" onChangeText={(url) => onChange({ ...a, url: url.trim(), mode: 'script' })} />
+            <Box value={a.url} placeholder="Paste the link from your Sheet’s script (starts with https://script.google.com/)" onChangeText={(url) => onChange({ ...a, url: url.trim(), mode: 'script' })} />
             <Row>
               <Box value={a.sheet ?? ''} placeholder="Tab name (default: first tab)" style={{ flex: 1 }} onChangeText={(sheet) => onChange({ ...a, sheet })} />
               <SmallBtn label={testing ? 'Testing…' : 'Test'} onPress={() => void test()} />
@@ -1443,10 +1448,10 @@ function DataActionEditor({ a, fields, own, onChange }: { a: ActionItem; fields:
   if (a.kind === 'meta_event') {
     return (
       <>
-        <ConnectNotice app="meta" text="Connect your ad account (and a dataset id) so leads and sales can be reported back to Meta." />
+        <ConnectNotice app="meta" text="Connect your ad account so leads and sales can be reported back to Meta." />
         <Chips value={a.event} options={META_EVENTS} onChange={(event) => onChange({ ...a, event })} />
         {a.event === 'Purchase' ? <Row><Box value={a.value ?? ''} placeholder="Value, e.g. 999 or {{amount}}" style={{ flex: 1 }} onChangeText={(value) => onChange({ ...a, value })} /><Box value={a.currency ?? 'INR'} placeholder="INR" style={{ width: 70 }} onChangeText={(currency) => onChange({ ...a, currency: currency.toUpperCase().slice(0, 3) })} /></Row> : null}
-        <Hint>Reports this to Meta for people who came from a Click-to-WhatsApp ad, so your ads learn who becomes a real lead. Needs Meta Ads connected with a dataset id (Bots → Meta Ads). Others are skipped.</Hint>
+        <Hint>Reports this to Meta for people who came from a Click-to-WhatsApp ad, so your ads learn who becomes a real lead. Needs Meta Ads connected (Bots → Meta Ads). People who did not come from an ad are skipped.</Hint>
       </>
     );
   }
@@ -1563,7 +1568,6 @@ export function TextWithFields({ value, placeholder, fields, onChange }: { value
                     <Text variant="caption" weight="700">{d.label}</Text>
                     <Text variant="micro" tone="muted" numberOfLines={1}>{d.sample ? `e.g. ${d.sample}` : d.field ? 'Saved by an earlier step' : 'Run a test on that step'}</Text>
                   </View>
-                  {d.field ? <Text variant="micro" tone="faint">{`{{${d.field}}}`}</Text> : null}
                 </Pressable>
               ))}
             </View>
@@ -1593,6 +1597,20 @@ export function Pill({ label, on, onPress }: { label: string; on?: boolean; onPr
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pill, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}>
       <Text variant="caption" weight="600" style={{ color: on ? colors.onPrimary : colors.text }}>{label}</Text>
     </Pressable>
+  );
+}
+/** A closed-by-default fold for the technical part of a step, so the plain choices come first. */
+export function Advanced({ label = 'Advanced', startOpen, children }: { label?: string; startOpen?: boolean; children: ReactNode }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(!!startOpen);
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 4 }}>
+        {open ? <ChevronDown size={14} color={colors.textMuted} /> : <ChevronRight size={14} color={colors.textMuted} />}
+        <Text variant="caption" weight="600" tone="muted">{label}</Text>
+      </Pressable>
+      {open ? children : null}
+    </View>
   );
 }
 function SmallBtn({ label, onPress }: { label: string; onPress: () => void }) {

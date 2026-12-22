@@ -146,7 +146,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'ask_location', label: 'Ask for location', hint: '“Send location” button, saves the pin', Icon: MapPin, color: P, make: (f) => ask(f, 'location', 'Please share your location 📍', 'location', 'Location') },
       { key: 'ask_media', label: 'Ask for a photo / file', hint: 'Prescription, ID, screenshot…', Icon: Paperclip, color: P, make: (f) => ask(f, 'media', 'Please send the photo or file here', 'file', 'File') },
       { key: 'ask_dynamic', label: 'Choices from a field', hint: 'Slots or products from another app or a sheet', Icon: ListChecks, color: P, make: (f) => ({ ...ask(f, 'choice', 'Please pick one', 'choice', 'Pick from list'), dynamic: { field: '' } } as Step) },
-      { key: 'ask_regex', label: 'Ask with a pattern', hint: 'PIN code, PAN, order id…', Icon: Hash, color: P, make: (f) => ({ ...ask(f, 'regex', '', '', 'Pattern'), pattern: '^[0-9]{6}$' } as Step) },
+      { key: 'ask_regex', label: 'Ask for a code or ID', hint: 'PIN code, PAN, order number…', Icon: Hash, color: P, make: (f) => ({ ...ask(f, 'regex', '', '', 'Code or ID'), pattern: '^[0-9]{6}$' } as Step) },
     ],
   },
   {
@@ -200,7 +200,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'list_take', label: 'Give a coupon or slot', hint: 'Hands out the next unused row of your list', Icon: Gift, color: R, make: (f) => act(f, { kind: 'list_take', list: '', oncePerContact: true }, 'Give from list') },
       { key: 'list_find', label: 'Look up in a list', hint: 'Find a branch by PIN code, a price by product…', Icon: SearchIcon, color: R, make: (f) => act(f, { kind: 'list_find', list: '', col: '', value: '' }, 'Look up in list') },
       { key: 'list_add', label: 'Add to a list', hint: 'Keep a row of their details in your list', Icon: ListPlus, color: R, make: (f) => act(f, { kind: 'list_add', list: '', values: {} }, 'Add to list') },
-      { key: 'meta_event', label: 'Tell Meta (ads)', hint: 'Report a lead / purchase to Meta for CTWA ads', Icon: Megaphone, color: R, make: (f) => act(f, { kind: 'meta_event', event: 'LeadSubmitted' }, 'Meta event') },
+      { key: 'meta_event', label: 'Tell Meta (ads)', hint: 'Report a lead or sale to Meta for your WhatsApp ads', Icon: Megaphone, color: R, make: (f) => act(f, { kind: 'meta_event', event: 'LeadSubmitted' }, 'Meta event') },
     ],
   },
   {
