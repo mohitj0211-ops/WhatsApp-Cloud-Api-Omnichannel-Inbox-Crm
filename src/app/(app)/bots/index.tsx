@@ -1,4 +1,5 @@
 /** Bots: every bot on the channel with its status and numbers; start a new one from a template. */
+import { hoverTitle } from '@/lib/hoverTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { CalendarDays, FolderInput, BarChart3, Mail, BookmarkPlus, List as ListIcon, ArrowRightLeft, Bot as BotIcon, Copy, Download, History, Lock, Upload, LockOpen, MoreHorizontal, Plug, Plus, Power, Search, Sparkles, Trash2, X } from 'lucide-react-native';
@@ -179,21 +180,22 @@ export default function BotsScreen() {
             const words = b.triggers.keywords.flatMap((k) => k.words).filter(Boolean);
             return (
               <Pressable key={b.id} onPress={() => router.push(`/(app)/bots/${b.id}`)} accessibilityRole="button" accessibilityLabel={`${b.name}, ${st.l}: ${st.d}`} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, { backgroundColor: colors.surface, borderColor: hovered || pressed ? colors.borderStrong : colors.border }]}>
+                {/* The name has its own line (two if it is long) so bots can be told apart; the status, its words and the switch sit on the line below. */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={[styles.ic, { backgroundColor: colors.primarySoft }]}><BotIcon size={19} color={colors.primary} /></View>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="h3" numberOfLines={1}>{b.name}</Text>
-                    <Text variant="micro" tone="muted" numberOfLines={1}>{st.d}</Text>
-                  </View>
+                  <Text variant="h3" numberOfLines={2} style={{ flex: 1 }} {...hoverTitle(b.name)}>{b.name}</Text>
                   {b.locked ? <Lock size={14} color={colors.textMuted} accessibilityLabel="Locked" /> : null}
+                  <Pressable onPress={() => setMenu(b)} accessibilityRole="button" accessibilityLabel={`More for ${b.name}`} {...hoverTitle('Duplicate, lock, folder, delete…')} style={styles.more}><MoreHorizontal size={20} color={colors.textMuted} /></Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <View style={[styles.pill, { backgroundColor: st.c + '22' }]}>
                     <View style={[styles.dot, { backgroundColor: st.c }]} />
                     <Text variant="micro" weight="700" style={{ color: st.c }}>{st.l}</Text>
                   </View>
-                  <Pressable onPress={(e) => { e.stopPropagation?.(); }} accessibilityLabel={b.enabled ? `Switch ${b.name} off` : `Switch ${b.name} on`} {...(Platform.OS === 'web' ? ({ title: b.enabled ? 'On. Tap to switch this bot off' : 'Off. Tap to switch this bot on' } as object) : {})}>
+                  <Text variant="micro" tone="muted" numberOfLines={2} style={{ flex: 1 }}>{st.d}</Text>
+                  <Pressable onPress={(e) => { e.stopPropagation?.(); }} accessibilityLabel={b.enabled ? `Switch ${b.name} off` : `Switch ${b.name} on`} {...hoverTitle(b.enabled ? 'On. Tap to switch this bot off' : 'Off. Tap to switch this bot on')}>
                     <Switch value={!!b.enabled} onChange={(v) => void toggleBot(b, v)} />
                   </Pressable>
-                  <Pressable onPress={() => setMenu(b)} accessibilityRole="button" accessibilityLabel={`More for ${b.name}`} {...(Platform.OS === 'web' ? ({ title: 'Duplicate, lock, folder, delete…' } as object) : {})} style={styles.more}><MoreHorizontal size={20} color={colors.textMuted} /></Pressable>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                   <Text variant="micro" tone="muted">{b.steps} step{b.steps === 1 ? '' : 's'}</Text>
@@ -421,7 +423,8 @@ function NewBot({ open, mode, onClose, channelId, onCreated }: { open: boolean; 
             <TextInput value={name} onChangeText={setName} accessibilityLabel="Bot name (optional)" placeholder="e.g. Masterclass registration" placeholderTextColor={colors.textFaint} style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
           </View>
           {how === 'describe' && channelId ? (
-            <View style={{ height: 470 }}>
+            // On a short window the chat gives up height (its messages scroll inside), so the typing box, Send and the link below always stay in view.
+            <View style={{ height: 470, flexShrink: 1, minHeight: 200 }}>
               <BuildChat channelId={channelId} name={name} testNumbers={TEST_DEFAULT} onCreated={(id) => { setName(''); onClose(); onCreated(id); }} />
             </View>
           ) : null}
@@ -547,7 +550,8 @@ const styles = StyleSheet.create({
   word: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   sheet: { width: '100%', maxWidth: 360, borderRadius: 16, padding: 16, gap: 4 },
-  newBox: { width: '100%', maxWidth: 620, maxHeight: '100%', borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
+  // If the window is shorter than even the smallest layout, the whole dialog scrolls instead of being cut off.
+  newBox: { width: '100%', maxWidth: 620, maxHeight: '100%', borderRadius: 20, borderWidth: 1, padding: 20, gap: 12, ...(Platform.OS === 'web' ? ({ overflowY: 'auto' } as object) : {}) },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tools: { gap: 10 },
