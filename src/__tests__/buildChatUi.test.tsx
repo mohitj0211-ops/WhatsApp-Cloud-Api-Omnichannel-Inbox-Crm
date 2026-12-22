@@ -31,9 +31,10 @@ jest.mock('@/services/bots', () => {
   };
 });
 const mockGetBooking = jest.fn(), mockSaveBooking = jest.fn();
+const mockOutline = jest.fn(), mockApprove = jest.fn();
 const mockPlan = jest.fn(), mockExplain = jest.fn(), mockDraft = jest.fn(), mockSubmit = jest.fn(), mockSetup = jest.fn();
 jest.mock('@/services/botChat', () => ({
-  planBot: (...a: unknown[]) => mockPlan(...a), explainFlow: (...a: unknown[]) => mockExplain(...a), draftTemplate: (...a: unknown[]) => mockDraft(...a),
+  planBot: (...a: unknown[]) => mockPlan(...a), outlineBot: (...a: unknown[]) => mockOutline(...a), approvePlan: (...a: unknown[]) => mockApprove(...a), explainFlow: (...a: unknown[]) => mockExplain(...a), draftTemplate: (...a: unknown[]) => mockDraft(...a),
   submitTemplate: (...a: unknown[]) => mockSubmit(...a), ensureCrmSetup: (...a: unknown[]) => mockSetup(...a),
 }));
 
@@ -47,9 +48,12 @@ const result = (extra = {}) => ({ bot: { name: 'Salon bot', draft: flow }, summa
 
 beforeEach(() => { jest.clearAllMocks(); mockSetup.mockResolvedValue({ fields: ['Visit Day'], tags: ['Booking'], failed: [] }); });
 
-it('new bot: asks the questions once, tapped answers go into the reply, then builds and opens the bot', async () => {
+it('new bot: questions once, then the plan in numbered words; a typed change and a hand edit update it; the bot is built only on approval', async () => {
   mockPlan.mockResolvedValueOnce({ ready: false, understood: 'A salon booking bot', questions: [{ q: 'What are your timings?', options: ['10 am - 7 pm'] }], brief: '' });
-  mockPlan.mockResolvedValueOnce({ ready: true, questions: [], understood: '', brief: 'I run a salon\n(We asked: What are your timings?)\nWhat are your timings: 10 am - 7 pm' });
+  mockPlan.mockResolvedValueOnce({ ready: true, questions: [], understood: '', brief: '' });
+  mockOutline.mockResolvedValueOnce({ title: 'Salon booking', steps: ['Greets and shows Book and Prices', 'Asks the day and time'], assumed: ['Haircut ₹300'], cannot: [], brief: '' });
+  mockOutline.mockResolvedValueOnce({ title: 'Salon booking', steps: ['Greets and shows Book and Prices', 'Asks the day and time', 'Asks their city'], assumed: [], cannot: [], brief: '' });
+  mockApprove.mockResolvedValueOnce({ steps: [], brief: 'I run a salon\n\nThe owner approved this plan…\n1. Greets' });
   mockGen.mockResolvedValueOnce(result());
   const created = jest.fn();
   await render(<BuildChat channelId="c1" name="" testNumbers={['919767610197']} onCreated={created} />);
@@ -59,17 +63,63 @@ it('new bot: asks the questions once, tapped answers go into the reply, then bui
   await fireEvent.press(screen.getByText('10 am - 7 pm'));
   expect(screen.getByLabelText('Describe your bot').props.value).toBe('What are your timings: 10 am - 7 pm');
   await fireEvent.press(screen.getByLabelText('Send'));
-  await waitFor(() => expect(created).toHaveBeenCalledWith('b9'), T);
+  // the plan is shown; nothing is built
+  await screen.findByText('Here’s the plan: Salon booking', {}, T);
+  screen.getByText('Asks the day and time');
+  screen.getByText('• Haircut ₹300');
   expect(mockPlan.mock.calls[1][1].map((t: { r: string }) => t.r)).toEqual(['user', 'assistant', 'user']);
-  expect(mockGen.mock.calls[0][1]).toMatch(/10 am - 7 pm/);
+  expect(mockOutline.mock.calls[0][2]).toEqual({});
+  expect(mockGen).not.toHaveBeenCalled();
+  // a typed message changes the plan (it is not built)
+  await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'After the time, also ask their city');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Here’s the updated plan: Salon booking', {}, T);
+  expect(mockOutline.mock.calls[1][2]).toEqual({ plan: ['Greets and shows Book and Prices', 'Asks the day and time'], change: 'After the time, also ask their city' });
+  expect(mockOutline.mock.calls[1][1].map((t: { r: string }) => t.r)).toEqual(['user', 'assistant', 'user']);
+  screen.getByText(/Plan, version 1/);
+  expect(mockGen).not.toHaveBeenCalled();
+  // the owner edits a step by hand
+  await fireEvent.press(screen.getByText('Edit the steps myself'));
+  await fireEvent.changeText(screen.getByLabelText('Step 3'), 'Asks their city and area');
+  await fireEvent.press(screen.getByText('Save my changes'));
+  screen.getByText('Asks their city and area');
+  // approval builds it, from exactly the steps on screen
+  await fireEvent.press(screen.getByText('Approve and build the bot'));
+  await waitFor(() => expect(created).toHaveBeenCalledWith('b9'), T);
+  expect(mockApprove.mock.calls[0][2]).toEqual(['Greets and shows Book and Prices', 'Asks the day and time', 'Asks their city and area']);
+  expect(mockGen.mock.calls[0][1]).toMatch(/approved this plan/);
   const saved = getBotChat('b9')!;
-  expect(saved.at(-1)).toMatchObject({ kind: 'built', name: 'Salon bot', todo: ['Fill in your prices'], cannot: ['Phone calls'] });
+  expect(saved.at(-1)).toMatchObject({ kind: 'built', name: 'Salon booking', todo: ['Fill in your prices'], cannot: ['Phone calls'] });
+  expect(saved.find((m) => m.from === 'ai' && m.kind === 'plan' && m.state === 'approved')).toBeTruthy();
+  expect(getBotChat('new:c1')).toBeNull();
+});
+
+it('new bot: "approve" typed builds it; "try a new version" plans it afresh', async () => {
+  mockPlan.mockResolvedValueOnce({ ready: true, questions: [], understood: '', brief: '' });
+  mockOutline.mockResolvedValueOnce({ title: 'Gym leads', steps: ['Greets', 'Asks the goal'], assumed: [], cannot: [], brief: '' });
+  mockOutline.mockResolvedValueOnce({ title: 'Gym leads', steps: ['Asks the goal first', 'Then greets by name'], assumed: [], cannot: [], brief: '' });
+  mockApprove.mockResolvedValueOnce({ steps: [], brief: 'gym\napproved this plan' });
+  mockGen.mockResolvedValueOnce(result());
+  const created = jest.fn();
+  await render(<BuildChat channelId="c2" onCreated={created} />);
+  await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'Leads bot for my gym');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Here’s the plan: Gym leads', {}, T);
+  await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'Kindly try a new version of it');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await screen.findByText('Then greets by name', {}, T);
+  expect(mockOutline.mock.calls[1][2]).toMatchObject({ fresh: true });
+  expect(mockGen).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'Approve');
+  await fireEvent.press(screen.getByLabelText('Send'));
+  await waitFor(() => expect(created).toHaveBeenCalledWith('b9'), T);
+  expect(mockApprove.mock.calls[0][2]).toEqual(['Asks the goal first', 'Then greets by name']);
 });
 
 it('new bot: no AI connected shows the plain connect notice', async () => {
   const { GenError } = jest.requireMock('@/services/bots');
   mockPlan.mockRejectedValueOnce(new GenError('no_ai', 'Connect an AI provider'));
-  await render(<BuildChat channelId="c1" onCreated={jest.fn()} />);
+  await render(<BuildChat channelId="c3" onCreated={jest.fn()} />);
   await fireEvent.changeText(screen.getByLabelText('Describe your bot'), 'A bot for my gym');
   await fireEvent.press(screen.getByLabelText('Send'));
   await screen.findByText(/Connect your AI key once/, {}, T);

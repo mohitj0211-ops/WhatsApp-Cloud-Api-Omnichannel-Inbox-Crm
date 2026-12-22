@@ -12,6 +12,7 @@ import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type ChatTurn = { r: 'user' | 'assistant'; t: string };
 export type PlanResult = { ready: boolean; questions: { q: string; options: string[] }[]; understood: string; brief: string };
+export type Outline = { title: string; steps: string[]; assumed: string[]; cannot: string[]; brief: string };
 export type TemplateNeed = { step: string; why: string; text: string };
 export type TemplateDraftAi = { name: string; category: 'UTILITY' | 'MARKETING'; language: string; body: string; examples: Record<string, string>; buttons: string[]; footer: string };
 
@@ -33,6 +34,10 @@ const post = async <T>(c: string, path: string, body: unknown): Promise<T> => {
 };
 
 export const planBot = (c: string, messages: ChatTurn[]) => post<PlanResult>(c, '/bots/plan', { messages });
+/** The plan in plain numbered words, shown before anything is built. With a plan: one change, or a fresh version. */
+export const outlineBot = (c: string, messages: ChatTurn[], o: { plan?: string[]; change?: string; fresh?: boolean } = {}) => post<Outline>(c, '/bots/outline', { messages, ...o });
+/** The owner approved these steps (as shown, or edited by hand): the description the bot is built from. */
+export const approvePlan = (c: string, messages: ChatTurn[], plan: string[]) => post<{ steps: string[]; brief: string }>(c, '/bots/outline', { messages, plan, approve: true });
 export const explainFlow = (c: string, draft: Flow) => post<{ bullets: string[]; templateNeeds: TemplateNeed[] }>(c, '/bots/explain', { draft });
 export const draftTemplate = (c: string, about: string, language = 'en') => post<{ template: TemplateDraftAi }>(c, '/bots/template-draft', { about, language }).then((r) => r.template);
 

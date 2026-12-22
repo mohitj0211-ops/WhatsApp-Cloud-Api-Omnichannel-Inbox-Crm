@@ -1,4 +1,4 @@
-import { fillExamples, friendlyLabel, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
+import { fillExamples, friendlyLabel, intentOf, mergeAnswer, planIntentOf, tidySteps, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
 
 describe('Build with AI chat helpers', () => {
   it('reads what a message asks for; anything else is a change', () => {
@@ -10,6 +10,14 @@ describe('Build with AI chat helpers', () => {
     expect(intentOf('Test my bot')).toBe('selftest');
     expect(intentOf('Make the welcome shorter and explain prices')).toBe('change');
     expect(intentOf('welcome message mein hindi option add karo')).toBe('change');
+  });
+  it('reads a reply to the plan: approve, a fresh version, or a change', () => {
+    for (const x of ['Approve', 'ok', 'Yes, looks good', 'go ahead', 'Build it', 'theek hai', 'haan bana do', 'Perfect!', 'ok approved please']) expect(planIntentOf(x)).toBe('approve');
+    for (const x of ['Kindly try a new version of it', 'show me another plan', 'try again', 'naya version dikhao', 'a revamped version please']) expect(planIntentOf(x)).toBe('fresh');
+    for (const x of ['Add a step to ask their city', 'build it with a Hindi option', 'ok but remove the price list', 'step 3 mein time bhi pucho', 'yes and also send it to my Google Sheet']) expect(planIntentOf(x)).toBe('change');
+  });
+  it('tidies steps the owner edited by hand', () => {
+    expect(tidySteps(['1. Greets the customer ', '', 'Step 2: asks   the city', '  '])).toEqual(['Greets the customer', 'asks the city']);
   });
   it('takes the template wording out of the request', () => {
     expect(templateAbout('Write a template for: reminder before visit')).toBe('reminder before visit');

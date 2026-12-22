@@ -13,6 +13,20 @@ export function intentOf(text: string): ChatIntent {
   return 'change';
 }
 
+export type PlanIntent = 'approve' | 'fresh' | 'change';
+const YES = /^(?:(?:ok(?:ay)?|yes|yep|ha+n?|ji(?: ha+n)?|हाँ|हां|ठीक है|theek hai|thik hai|sahi hai|approved?|i approve|approve it|looks? (?:good|fine|great|perfect)|perfect|great|go ahead|build(?: it| this| the bot)?(?: now)?|make it|bana ?do|banao|बना दो|बनाओ|final|confirm(?:ed)?|please|pls)[\s,.!]*)+$/i;
+const FRESH = /\b(?:new|another|different|fresh|revamped?|alternate|other|second) (?:version|plan|flow|one|option|approach|way)\b|\btry (?:it )?again\b|\bstart over\b|\bredo\b|\bnaya (?:version|plan)\b|\bdobara\b|दूसरा|नया/i;
+/** What a typed message means while a plan is waiting for approval: build it, plan it afresh, or change it. */
+export function planIntentOf(text: string): PlanIntent {
+  const t = text.trim();
+  if (t.length <= 60 && YES.test(t)) return 'approve';
+  if (FRESH.test(t)) return 'fresh';
+  return 'change';
+}
+
+/** The steps as the owner left them after editing by hand: trimmed, numbering typed in front dropped, empty rows gone. */
+export const tidySteps = (steps: string[]) => steps.map((x) => x.replace(/^\s*(?:step\s*)?\d+\s*[.):-]\s*/i, '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 20);
+
 /** The template wording after "write a template …", or '' when nothing was said. */
 export const templateAbout = (text: string) =>
   text.trim().replace(/^(please\s+)?(write|make|create|draft)\s+(me\s+)?(a\s+|an\s+)?(new\s+)?(whatsapp\s+)?template\b\s*(?:for|to|about)?\s*:?\s*/i, '').trim();

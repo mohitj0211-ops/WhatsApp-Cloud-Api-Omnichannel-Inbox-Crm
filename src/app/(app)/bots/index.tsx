@@ -414,7 +414,7 @@ function NewBot({ open, mode, onClose, channelId, onCreated }: { open: boolean; 
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="h2">{how === 'describe' ? 'Build with AI' : 'Build it myself'}</Text>
-              <Text variant="caption" tone="muted">{how === 'describe' ? 'Tell us in your own words what the bot should do. We build every step; you check it and test it before it answers customers.' : 'Pick a ready-made template to change, or start blank and add each step yourself.'}</Text>
+              <Text variant="caption" tone="muted">{how === 'describe' ? 'Tell us in your own words what the bot should do. We show you the plan step by step first; once you approve it, we build the bot.' : 'Pick a ready-made template to change, or start blank and add each step yourself.'}</Text>
             </View>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.more}><X size={20} color={colors.textMuted} /></Pressable>
           </View>

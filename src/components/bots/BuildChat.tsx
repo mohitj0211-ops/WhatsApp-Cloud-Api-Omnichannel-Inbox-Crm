@@ -1,12 +1,14 @@
 /**
  * "Build with AI": the owner makes and changes a bot just by chatting, in any language.
- * New bot: up to 3 short questions (once), then the bot is built and opened with this chat beside it.
+ * New bot: up to 3 short questions (once), then the plan is shown as numbered steps in plain words.
+ * The owner changes it by typing, asks for a different version, or edits the steps by hand; the bot
+ * is built only after they approve the plan, and opens with this chat beside it.
  * In a bot: every message changes the bot (with Undo), plus Explain, Try it, Publish in Test mode,
  * Test my bot and WhatsApp templates written and sent for approval from the chat.
  * Nothing goes live from here: Test mode answers only the owner's test numbers.
  */
 import { hoverTitle } from '@/lib/hoverTitle';
-import { MessageCircle, Send, Sparkles, Undo2, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, MessageCircle, Plus, Send, Sparkles, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,10 +16,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Text } from '@/components/ui';
 import { useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
-import { fillExamples, friendlyLabel, intentOf, mergeAnswer, stepsInOrder, templateAbout, testNumberOf } from '@/lib/buildChat';
+import { fillExamples, friendlyLabel, intentOf, mergeAnswer, planIntentOf, stepsInOrder, templateAbout, testNumberOf, tidySteps } from '@/lib/buildChat';
 import { createBot, GenError, generateBot, saveBot, type Flow, type GenChanges, type GenConnect, type GenResult } from '@/services/bots';
 import { getBooking, saveBookingSettings } from '@/services/booking';
-import { draftTemplate, ensureCrmSetup, explainFlow, planBot, submitTemplate, type ChatTurn, type TemplateDraftAi, type TemplateNeed } from '@/services/botChat';
+import { approvePlan, draftTemplate, ensureCrmSetup, explainFlow, outlineBot, planBot, submitTemplate, type ChatTurn, type TemplateDraftAi, type TemplateNeed } from '@/services/botChat';
 import { useTheme } from '@/theme/ThemeProvider';
 import { CannotList, ConnectButtons, NoAi, useGenContext, Working } from './PromptBot';
 
@@ -29,6 +31,8 @@ export type ChatMsg =
   | { id: string; from: 'me'; text: string }
   | { id: string; from: 'ai'; kind: 'text'; text: string; tone?: 'danger'; noAi?: boolean; cannot?: string[]; goLive?: boolean }
   | { id: string; from: 'ai'; kind: 'questions'; understood: string; questions: { q: string; options: string[] }[] }
+  /** The plan in words, before anything is built. 'open' waits for the owner; 'old' was replaced by a newer plan. */
+  | { id: string; from: 'ai'; kind: 'plan'; title: string; steps: string[]; assumed: string[]; cannot: string[]; version: number; state: 'open' | 'old' | 'building' | 'approved'; edited?: boolean }
   | ({ id: string; from: 'ai'; kind: 'built'; name: string } & Built)
   | ({ id: string; from: 'ai'; kind: 'changed'; changes?: GenChanges; prev: Flow; undone?: boolean } & Built)
   | { id: string; from: 'ai'; kind: 'explain'; bullets: string[]; needs: TemplateNeed[] }
@@ -94,16 +98,20 @@ export function BuildChat(p: Props) {
   const ctx = useGenContext();
   const tpl = useTemplates(p.botId ? p.channelId : null);
   const editing = !!p.botId;
-  const [msgs, setMsgsRaw] = useState<ChatMsg[]>(() => (p.botId ? getBotChat(p.botId) : null) ?? []);
+  /** A new bot's chat is kept too, so closing the box by mistake doesn't lose the plan. */
+  const chatKey = p.botId ?? `new:${p.channelId}`;
+  const [msgs, setMsgsRaw] = useState<ChatMsg[]>(() => (getBotChat(chatKey) ?? []).map((m) => (m.from === 'ai' && m.kind === 'plan' && m.state === 'building' ? { ...m, state: 'open' as const } : m)));
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [num, setNum] = useState('');
+  /** The plan steps while the owner edits them by hand (null: not editing). */
+  const [editSteps, setEditSteps] = useState<string[] | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const msgsRef = useRef(msgs);
   const setMsgs = (fn: (m: ChatMsg[]) => ChatMsg[]) => {
     const next = fn(msgsRef.current);
     msgsRef.current = next;
-    if (p.botId) setBotChat(p.botId, next);
+    setBotChat(chatKey, next);
     setMsgsRaw(next);
   };
   const add = (...m: ChatMsg[]) => setMsgs((x) => [...x, ...m]);
@@ -111,37 +119,81 @@ export function BuildChat(p: Props) {
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60); }, [msgs.length, busy]);
   const fail = (e: unknown) => { const g = errText(e); add({ id: mid(), from: 'ai', kind: 'text', text: g.message, tone: 'danger', noAi: g.code === 'no_ai', cannot: g.cannot }); };
 
-  // ---------- new bot: questions once, then build ----------
-  const turns = (list: ChatMsg[]): ChatTurn[] => list.flatMap((m): ChatTurn[] =>
-    m.from === 'me' ? [{ r: 'user', t: m.text }] : m.kind === 'questions' ? [{ r: 'assistant', t: m.questions.map((q) => q.q).join('\n') }] : []);
-  const buildNew = async (brief: string) => {
-    setBusy('Building your bot…');
+  // ---------- new bot: questions once, then the plan in words, then build on approval ----------
+  type PlanMsg = Extract<ChatMsg, { kind: 'plan' }>;
+  const openPlan = () => msgsRef.current.find((m): m is PlanMsg => m.from === 'ai' && m.kind === 'plan' && m.state === 'open');
+  /** What the owner said before the first plan (their description and answers). Later messages change the plan. */
+  const turns = (list: ChatMsg[]): ChatTurn[] => {
+    const i = list.findIndex((m) => m.from === 'ai' && m.kind === 'plan');
+    return (i < 0 ? list : list.slice(0, i)).flatMap((m): ChatTurn[] =>
+      m.from === 'me' ? [{ r: 'user', t: m.text }] : m.kind === 'questions' ? [{ r: 'assistant', t: m.questions.map((q) => q.q).join('\n') }] : []);
+  };
+  /** Shows the plan (first one, a changed one, or a fresh version). Nothing is built here. */
+  const showPlan = async (o: { change?: string; fresh?: boolean } = {}) => {
+    const cur = openPlan();
+    setBusy(cur ? (o.fresh ? 'Planning it a different way…' : 'Changing the plan…') : 'Writing the plan…');
     try {
-      const r = await generateBot(p.channelId, brief, ctx);
-      const b = await createBot(p.channelId, { name: p.name?.trim() || r.bot.name || 'New bot', draft: { start: null, steps: {} }, triggers: { keywords: [], fallback: false, fallbackEvery: 0, anyMessage: false }, testNumbers: p.testNumbers ?? [] });
-      await saveBot(p.channelId, b.id, { draft: r.bot.draft });
-      setBusy('Adding contact fields and tags…');
-      const setup = await ensureCrmSetup(r.bot.draft).catch(() => undefined);
-      const done: ChatMsg = { id: mid(), from: 'ai', kind: 'built', name: p.name?.trim() || r.bot.name || 'New bot', ...builtFrom(r), setup };
-      setBotChat(b.id, [...msgsRef.current, done]);
-      openOnArrival.add(b.id);
-      p.onCreated?.(b.id);
+      const r = await outlineBot(p.channelId, turns(msgsRef.current), cur ? { plan: cur.steps, ...o } : {});
+      setEditSteps(null);
+      setMsgs((x) => [
+        ...x.map((m) => (m.from === 'ai' && m.kind === 'plan' && m.state === 'open' ? { ...m, state: 'old' as const } : m)),
+        { id: mid(), from: 'ai', kind: 'plan', title: r.title, steps: r.steps, assumed: r.assumed ?? [], cannot: r.cannot ?? [], version: (cur?.version ?? 0) + 1, state: 'open' },
+      ]);
     } catch (e) { fail(e); }
     finally { setBusy(null); }
   };
+  /** The owner approved the plan: only now is the bot built, from exactly these steps. */
+  const buildFromPlan = async (plan: PlanMsg) => {
+    patch(plan.id, (x) => ({ ...x, state: 'building' }) as ChatMsg);
+    setEditSteps(null);
+    setBusy('Building your bot from the plan…');
+    try {
+      const { brief } = await approvePlan(p.channelId, turns(msgsRef.current), plan.steps);
+      const r = await generateBot(p.channelId, brief, ctx);
+      const name = p.name?.trim() || plan.title || r.bot.name || 'New bot';
+      const b = await createBot(p.channelId, { name, draft: { start: null, steps: {} }, triggers: { keywords: [], fallback: false, fallbackEvery: 0, anyMessage: false }, testNumbers: p.testNumbers ?? [] });
+      await saveBot(p.channelId, b.id, { draft: r.bot.draft });
+      setBusy('Adding contact fields and tags…');
+      const setup = await ensureCrmSetup(r.bot.draft).catch(() => undefined);
+      const done: ChatMsg = { id: mid(), from: 'ai', kind: 'built', name, ...builtFrom(r), setup };
+      setBotChat(b.id, [...msgsRef.current.map((m) => (m.id === plan.id ? ({ ...m, state: 'approved' } as ChatMsg) : m)), done]);
+      openOnArrival.add(b.id);
+      chats.delete(chatKey);
+      p.onCreated?.(b.id);
+    } catch (e) {
+      // The plan stays, so the owner can approve again or change it.
+      patch(plan.id, (x) => ({ ...x, state: 'open' }) as ChatMsg);
+      fail(e);
+    }
+    finally { setBusy(null); }
+  };
+  const saveEdit = (plan: PlanMsg) => {
+    const steps = tidySteps(editSteps ?? []);
+    if (steps.length < 2) { add({ id: mid(), from: 'ai', kind: 'text', text: 'The plan needs at least two steps. Add a step, or cancel the editing.', tone: 'danger' }); return; }
+    const same = steps.length === plan.steps.length && steps.every((t, i) => t === plan.steps[i]);
+    setEditSteps(null);
+    if (!same) patch(plan.id, (x) => ({ ...x, steps, edited: true }) as ChatMsg);
+  };
   const sendNew = async (said: string) => {
+    const plan = openPlan();
     const list = [...msgsRef.current, { id: mid(), from: 'me', text: said } as ChatMsg];
     setMsgs(() => list);
+    // A plan is waiting: the message approves it, asks for a different version, or changes it.
+    if (plan) {
+      const intent = planIntentOf(said);
+      if (intent === 'approve') return void buildFromPlan(plan);
+      return void showPlan(intent === 'fresh' ? { fresh: true, change: said } : { change: said });
+    }
     setBusy('Reading what you need…');
-    let plan;
-    try { plan = await planBot(p.channelId, turns(list)); }
+    let plan0;
+    try { plan0 = await planBot(p.channelId, turns(list)); }
     catch (e) { setBusy(null); fail(e); return; }
-    if (!plan.ready && plan.questions.length) {
+    if (!plan0.ready && plan0.questions.length) {
       setBusy(null);
-      add({ id: mid(), from: 'ai', kind: 'questions', understood: plan.understood, questions: plan.questions });
+      add({ id: mid(), from: 'ai', kind: 'questions', understood: plan0.understood, questions: plan0.questions });
       return;
     }
-    await buildNew(plan.brief);
+    await showPlan();
   };
 
   // ---------- in a bot: every message is a change ----------
@@ -350,8 +402,69 @@ export function BuildChat(p: Props) {
               </View>
             ))}
             <Text variant="micro" tone="muted">Tap answers or type your own, then send. Or:</Text>
-            <View style={styles.wrap}>{pill('Just build it', () => send('Just build it'), true)}</View>
+            <View style={styles.wrap}>{pill('Skip the questions', () => send('Skip the questions'), true)}</View>
           </>;
+        case 'plan': {
+          const editingThis = m.state === 'open' && editSteps !== null;
+          if (m.state === 'old') return <>
+            <Text variant="caption" weight="700" tone="muted">{`Plan, version ${m.version} (replaced by the newer one below)`}</Text>
+            {m.steps.map((t, i) => <Text key={i} variant="micro" tone="muted">{`${i + 1}. ${t}`}</Text>)}
+          </>;
+          return <>
+            <Text variant="bodyStrong">{m.state === 'approved' ? `The plan you approved${m.title ? `: ${m.title}` : ''}` : m.version > 1 || m.edited ? `Here’s the updated plan${m.title ? `: ${m.title}` : ''}` : `Here’s the plan${m.title ? `: ${m.title}` : ''}`}</Text>
+            {m.state === 'open' ? <Text variant="micro" tone="muted">Nothing is built yet. Read the steps; I build the bot only after you approve.</Text> : null}
+            {editingThis ? (
+              <View style={{ gap: 6 }}>
+                {editSteps!.map((t, i) => (
+                  <View key={i} style={[styles.row, { alignItems: 'flex-start', gap: 4 }]}>
+                    <Text variant="caption" weight="700" style={{ width: 22, paddingTop: 9 }}>{`${i + 1}.`}</Text>
+                    <TextInput value={t} onChangeText={(v) => setEditSteps((x) => (x ?? []).map((y, j) => (j === i ? v : y)))} multiline placeholder="What happens in this step?" placeholderTextColor={colors.textFaint} accessibilityLabel={`Step ${i + 1}`} style={[styles.stepInput, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]} />
+                    <View style={{ gap: 2 }}>
+                      <Pressable disabled={i === 0} onPress={() => setEditSteps((x) => { const a = [...(x ?? [])]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; return a; })} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Move step ${i + 1} up`} {...hoverTitle('Move up')} style={{ opacity: i === 0 ? 0.3 : 1, padding: 3 }}><ArrowUp size={14} color={colors.textMuted} /></Pressable>
+                      <Pressable disabled={i === editSteps!.length - 1} onPress={() => setEditSteps((x) => { const a = [...(x ?? [])]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; return a; })} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Move step ${i + 1} down`} {...hoverTitle('Move down')} style={{ opacity: i === editSteps!.length - 1 ? 0.3 : 1, padding: 3 }}><ArrowDown size={14} color={colors.textMuted} /></Pressable>
+                    </View>
+                    <Pressable onPress={() => setEditSteps((x) => (x ?? []).filter((_y, j) => j !== i))} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Remove step ${i + 1}`} {...hoverTitle('Remove this step')} style={{ padding: 3, paddingTop: 9 }}><X size={15} color={colors.danger} /></Pressable>
+                  </View>
+                ))}
+                {editSteps!.length < 20 ? (
+                  <Pressable onPress={() => setEditSteps((x) => [...(x ?? []), ''])} accessibilityRole="button" style={[styles.row, { gap: 4, alignSelf: 'flex-start' }]}>
+                    <Plus size={14} color={colors.primary} /><Text variant="caption" weight="700" tone="primary">Add a step</Text>
+                  </Pressable>
+                ) : null}
+                <View style={styles.wrap}>
+                  {pill('Save my changes', () => saveEdit(m), true)}
+                  {pill('Cancel', () => setEditSteps(null))}
+                </View>
+              </View>
+            ) : (
+              <View style={{ gap: 4 }}>
+                {m.steps.map((t, i) => (
+                  <View key={i} style={[styles.row, { alignItems: 'flex-start', gap: 6 }]}>
+                    <Text variant="body" weight="700" tone="primary" style={{ width: 22 }}>{`${i + 1}.`}</Text>
+                    <Text variant="body" style={{ flex: 1 }}>{t}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {m.assumed.length && !editingThis && m.state !== 'approved' ? (
+              <View style={{ gap: 2 }}>
+                <Text variant="caption" weight="700">I assumed these. Tell me if any is wrong:</Text>
+                {m.assumed.map((d, i) => <Text key={i} variant="caption">{`• ${d}`}</Text>)}
+              </View>
+            ) : null}
+            {m.cannot.length && !editingThis ? <CannotList items={m.cannot} /> : null}
+            {m.state === 'open' && !editingThis ? (
+              <>
+                <View style={styles.wrap}>
+                  {pill('Approve and build the bot', () => void buildFromPlan(m), true)}
+                  {pill('Try a different version', () => void showPlan({ fresh: true }))}
+                  {pill('Edit the steps myself', () => setEditSteps([...m.steps]))}
+                </View>
+                <Text variant="micro" tone="muted">Or type what to change, for example: “After the name, also ask their city”.</Text>
+              </>
+            ) : null}
+          </>;
+        }
         case 'built':
           return <>
             <Text variant="bodyStrong">{`Your bot “${m.name}” is ready.`}</Text>
@@ -455,6 +568,7 @@ export function BuildChat(p: Props) {
   };
 
   const empty = !msgs.length;
+  const waiting = !editing && msgs.some((m) => m.from === 'ai' && m.kind === 'plan' && m.state === 'open');
   return (
     <View style={{ flex: 1, gap: 8 }}>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
@@ -469,7 +583,7 @@ export function BuildChat(p: Props) {
                   </>
             ) : (
               <>
-                <Text variant="body">Hi! Tell me about your business and what the bot should do, in your own words and any language. I may ask 2–3 quick questions, then I’ll build it.</Text>
+                <Text variant="body">Hi! Tell me about your business and what the bot should do, in your own words and any language. I may ask 2–3 quick questions, then I’ll show you the plan step by step. I build the bot only after you approve it.</Text>
                 <View style={styles.wrap}>
                   {[
                     'I run a salon. I want customers to book a haircut or spa and get a reminder.',
@@ -484,13 +598,18 @@ export function BuildChat(p: Props) {
         {busy ? <Working label={busy} /> : null}
       </ScrollView>
       {actions}
+      {!editing && !empty && !busy ? (
+        <Pressable onPress={() => { setEditSteps(null); setMsgs(() => []); }} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <Text variant="micro" weight="700" tone="primary">Start over with a new description</Text>
+        </Pressable>
+      ) : null}
       <View style={[styles.inputRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
         <TextInput
           value={text}
           onChangeText={setText}
           multiline
           editable={!busy}
-          placeholder={editing ? 'Tell me what to change…' : 'Describe your business and what the bot should do…'}
+          placeholder={editing ? 'Tell me what to change…' : waiting ? 'Type what to change in the plan, or say “approve”…' : 'Describe your business and what the bot should do…'}
           placeholderTextColor={colors.textFaint}
           accessibilityLabel={editing ? 'Tell the AI what to change' : 'Describe your bot'}
           onKeyPress={(e) => {
@@ -503,7 +622,7 @@ export function BuildChat(p: Props) {
           <Send size={17} color={colors.onPrimary} />
         </Pressable>
       </View>
-      <Text variant="micro" tone="faint" center>{editing ? 'Changes go to the draft. Nothing goes live until you publish.' : 'The new bot starts switched off.'}</Text>
+      <Text variant="micro" tone="faint" center>{editing ? 'Changes go to the draft. Nothing goes live until you publish.' : 'Nothing is built until you approve the plan. The new bot starts switched off.'}</Text>
     </View>
   );
 }
@@ -589,6 +708,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, borderWidth: 1, borderRadius: 14, padding: 6 },
   input: { flex: 1, minHeight: 40, maxHeight: 140, paddingHorizontal: 8, paddingVertical: 8, fontSize: 15, textAlignVertical: 'top' },
   sendBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  stepInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, minHeight: 38, textAlignVertical: 'top' },
   numInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15 },
   overlay: { flex: 1 },
   panel: { flex: 1, borderLeftWidth: 1, padding: 14, gap: 10 },
