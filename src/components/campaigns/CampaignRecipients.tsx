@@ -69,6 +69,7 @@ export function CampaignRecipients({
   totals,
   from,
   title,
+  onReplyCount,
 }: {
   channelId: string;
   /** The old-panel campaign(s) that carried it (a big broadcast is split in parts). */
@@ -77,6 +78,8 @@ export function CampaignRecipients({
   /** When it went out (ms), to find replies. */
   from: number | null;
   title?: string;
+  /** Tells the page how many people were seen replying, so its top "Replied" number matches the tab here. */
+  onReplyCount?: (n: number) => void;
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
@@ -150,6 +153,10 @@ export function CampaignRecipients({
   });
 
   const replyCount = replies.data ? [...replies.data.keys()].length : 0;
+  useEffect(() => {
+    onReplyCount?.(replyCount);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replyCount]);
   const counts: Record<RecipientStatus, number> = { ...totals, replied: Math.max(totals.replied, replyCount) };
   const term = search.trim().toLowerCase();
   const shown = rows.filter((r) => {

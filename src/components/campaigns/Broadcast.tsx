@@ -198,6 +198,8 @@ export function BroadcastView({ id }: { id: string }) {
   const desktop = useDesktop();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  // People seen replying (from the recipients list below): the top tile shows the same number as its "Replied" tab.
+  const [seenReplies, setSeenReplies] = useState(0);
   const stateColor = useStateColor();
   const { channelId } = useWhatsAppConfig();
   const channels = useWaChannels();
@@ -227,6 +229,7 @@ export function BroadcastView({ id }: { id: string }) {
   const parsed = tpl ? parseTemplateForSend(tpl) : null;
   const total = b.receivers || 1;
   const pct = (n: number) => Math.round((n / total) * 100);
+  const replied = Math.max(s.replied, seenReplies);
   const channel = channels.data?.find((c) => c.id === channelId)?.name ?? '';
   // The server refuses once it is about to start.
   const canCancel = s.status === 'scheduled' && !!b.scheduledAt;
@@ -367,7 +370,7 @@ export function BroadcastView({ id }: { id: string }) {
       <Stat label={t('camp.stat.sent')} value={s.sent} pct={pct(s.sent)} color={colors.primary} />
       <Stat label={t('camp.stat.delivered')} value={s.delivered} pct={pct(s.delivered)} color={colors.success} />
       <Stat label={t('camp.stat.read')} value={s.read} pct={pct(s.read)} color={colors.success} />
-      <Stat label={t('camp.stat.replied')} value={s.replied} pct={pct(s.replied)} color={colors.primary} />
+      <Stat label={t('camp.stat.replied')} value={replied} pct={pct(replied)} color={colors.primary} />
       <Stat label={t('camp.stat.failed')} value={s.failed} pct={pct(s.failed)} color={colors.danger} />
     </View>
   );
@@ -403,6 +406,7 @@ export function BroadcastView({ id }: { id: string }) {
           title={b.name}
           from={(b.triggeredAt ?? b.scheduledAt ?? b.createdAt) || null}
           totals={{ all: b.receivers, sent: s.sent, delivered: s.delivered, read: s.read, replied: s.replied, failed: s.failed }}
+          onReplyCount={setSeenReplies}
         />
       ) : (
         <CampaignReplies channelId={channelId} from={from} until={s.completedAt ? Math.floor(toMs(s.completedAt) / 1000) + 3 * 86400 : null} />
