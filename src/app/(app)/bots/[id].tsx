@@ -13,6 +13,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Canvas } from '@/components/bots/Canvas';
+import { hoverTitle } from '@/lib/hoverTitle';
 import { BuilderTips, FindStep, MOD, ShortcutSheet, copyStep, duplicateBranch, freshCopy, readClip, revealCard, tipsSeen } from '@/components/bots/BuilderHelp';
 import { BotSettings } from '@/components/bots/BotSettings';
 import { AppsButton } from '@/components/bots/ConnectDrawer';
@@ -43,8 +44,12 @@ export default function BotStudio() {
   const { channelId } = useWhatsAppConfig();
   const { colors } = useTheme();
   const desktop = useDesktop();
-  // Wide screens have room for words next to the status; narrower laptops keep the header on one line.
-  const roomy = useWindowDimensions().width >= 1440;
+  // The top bar shows more words as the window gets wider, so that everything fits on one line and Publish is never cut off:
+  // laptops (about 1280) get short labels and tight icons; wider windows add the version, then the status words, then full labels.
+  const winW = useWindowDimensions().width;
+  const showVersion = winW >= 1500;
+  const roomy = winW >= 1640;
+  const compact = desktop && winW < 1900;
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const crmFields = useFields();
@@ -306,7 +311,8 @@ export default function BotStudio() {
   };
 
   // ---------- publish & status ----------
-  const doPublish = async () => {
+  /** Saves and publishes the draft. Says true when it worked. `quiet`: the caller switches the bot on next and reports that itself. */
+  const doPublish = async (quiet = false): Promise<boolean> => {
     setBusy(true);
     try {
       if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -318,10 +324,14 @@ export default function BotStudio() {
       setBot(b);
       setIssues(null);
       void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
-      toast(b.enabled ? `Published: version ${b.version} is now running (${b.mode === 'live' ? 'Live' : 'Test'})` : `Published version ${b.version}. Switch it to Test to try it.`);
-      if (!b.enabled) setTab('settings');
+      if (!quiet) {
+        toast(b.enabled ? `Published: version ${b.version} is now running (${b.mode === 'live' ? 'Live' : 'Test'})` : `Published version ${b.version}. Switch it to Test to try it.`);
+        if (!b.enabled) setTab('settings');
+      }
+      return true;
     } catch (e) {
       showAlert('Could not publish', (e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -341,23 +351,32 @@ export default function BotStudio() {
   const setStatus = async (s: 'off' | 'test' | 'live') => {
     if (!bot) return;
     if (s === 'test' && !testNumbers.length) return showAlert('Add your number first', 'In Test mode the bot answers only the test numbers. Type your own WhatsApp number under “Test numbers” and tap Add, then choose Test again.');
-    if (s !== 'off' && !bot.published && !bot.publishedAt) {
+    // A bot that was never published has to be published before it can answer anyone.
+    const first = s !== 'off' && !bot.published && !bot.publishedAt;
+    if (first) {
       const found = checkFlow(flow, triggers, crmFieldSlugs);
       // Only real problems stop it; notes ("doesn't save the answer") can be checked later.
       if (found.some((i) => i.level === 'error')) { setIssues(found); toast('Fix these first, then switch it on.'); return; }
-      await doPublish();
     }
+    // Ask before anything changes: Cancel leaves the bot exactly as it was (not published, not switched on).
     if (s === 'live') {
-      const ok = await confirmAction({ title: 'Go live for everyone?', message: 'The published version will answer every customer who starts it on this WhatsApp number (not only your test numbers).', confirmText: 'Go live', cancelText: 'Cancel' });
+      const ok = await confirmAction(first
+        ? { title: 'Publish and go live for everyone?', message: 'This bot has not been published yet. It will be published now and will answer every customer who starts it on this WhatsApp number (not only your test numbers).', confirmText: 'Publish and go live', cancelText: 'Cancel' }
+        : { title: 'Go live for everyone?', message: 'The published version will answer every customer who starts it on this WhatsApp number (not only your test numbers).', confirmText: 'Go live', cancelText: 'Cancel' });
+      if (!ok) return;
+    } else if (s === 'test' && first) {
+      const ok = await confirmAction({ title: 'Publish and start Test mode?', message: 'This bot has not been published yet. It will be published now and will answer only your test numbers. Customers get nothing from it.', confirmText: 'Publish and test', cancelText: 'Cancel' });
       if (!ok) return;
     }
+    // Publishing failed (its own message is already on screen): stop, don't try to switch on.
+    if (first && !(await doPublish(true))) return;
     try {
       const b = await enableBot(channelId!, id, s !== 'off', s === 'off' ? undefined : s);
       setBot((x) => (x ? { ...x, ...b } : x));
       void qc.invalidateQueries({ queryKey: botKeys.list(channelId) });
       toast(s === 'off' ? 'Bot switched off' : s === 'test' ? 'Test mode: answering test numbers only' : 'The bot is live');
     } catch (e) {
-      showAlert('Could not change it', (e as Error).message);
+      showAlert('Could not change it', first ? `The bot was published, but it is still switched off. ${(e as Error).message}` : (e as Error).message);
     }
   };
   const revert = async (v: number) => {
@@ -552,9 +571,9 @@ export default function BotStudio() {
 
   const statusHint = !bot.enabled ? 'answering nobody' : bot.mode === 'live' ? 'answering customers' : 'only your test numbers';
   const publishBtn = (
-    <Pressable onPress={publish} disabled={busy} accessibilityRole="button" accessibilityLabel={bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }, !desktop && { height: 40, paddingHorizontal: 12 }]}>
+    <Pressable onPress={publish} disabled={busy} accessibilityRole="button" accessibilityLabel={bot.publishedAt && bot.hasChanges ? 'Publish changes' : 'Publish'} {...hoverTitle(bot.publishedAt && bot.hasChanges ? 'Publish your changes' : 'Publish this bot')} style={[styles.publish, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }, !desktop && { height: 40, paddingHorizontal: 12 }]}>
       <Rocket size={15} color={colors.onPrimary} />
-      <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? (desktop ? 'Publish changes' : 'Publish') : 'Publish'}</Text>
+      <Text variant="caption" weight="700" style={{ color: colors.onPrimary }}>{busy ? 'Publishing…' : bot.publishedAt && bot.hasChanges ? (desktop && !compact ? 'Publish changes' : 'Publish') : 'Publish'}</Text>
       {bot.publishedAt && bot.hasChanges ? <View style={[styles.changes, { backgroundColor: colors.warning, borderColor: colors.surface }]} /> : null}
     </Pressable>
   );
@@ -566,28 +585,29 @@ export default function BotStudio() {
           </Text>
         ) : null}
         {liveIssues.length ? (
-          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} ${liveIssues.length === 1 ? 'thing' : 'things'} to check before publishing`} {...(Platform.OS === 'web' ? ({ title: 'See what to fix before publishing' } as object) : {})} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
+          <Pressable onPress={() => setIssues(liveIssues)} accessibilityRole="button" accessibilityLabel={`${liveIssues.length} ${liveIssues.length === 1 ? 'thing' : 'things'} to check before publishing`} {...hoverTitle('See what to fix before publishing')} style={[styles.status, { backgroundColor: (liveErrors ? colors.danger : colors.warning) + '1F' }]}>
             <AlertTriangle size={13} color={liveErrors ? colors.danger : colors.warning} />
             <Text variant="micro" weight="700" style={{ color: liveErrors ? colors.danger : colors.warning }}>{liveErrors ? `${liveErrors} to fix` : `${liveIssues.length} to check`}</Text>
           </Pressable>
         ) : Object.keys(flow.steps).length ? (
-          <View style={[styles.status, { backgroundColor: colors.success + '1F' }]} {...(Platform.OS === 'web' ? ({ title: 'No problems found' } as object) : {})}>
+          <View style={[styles.status, { backgroundColor: colors.success + '1F' }]} {...hoverTitle('No problems found')}>
             <Text variant="micro" weight="700" style={{ color: colors.success }}>✓ Ready</Text>
           </View>
         ) : null}
-        <AskAiButton onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setChatOpen(true); }} />
+        <AskAiButton short={compact} onPress={() => { if (bot.locked) { toast('This bot is locked. Tap Unlock at the top to edit it.'); return; } setChatOpen(true); }} />
         <AppsButton />
-        <View style={[styles.sep, { backgroundColor: colors.border }]} />
-        <TopBtn label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
-        <TopBtn label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
-        {desktop ? <TopBtn label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
-        {desktop ? <TopBtn label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
-        <TopBtn label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
-        <TopBtn label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
-        <TopBtn label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
-        {desktop ? <TopBtn label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
+        {compact ? null : <View style={[styles.sep, { backgroundColor: colors.border }]} />}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 0 : 8 }}>
+        <TopBtn tight={compact} label="Undo" onPress={undo} disabled={!hist.p}><Undo2 size={17} color={colors.text} /></TopBtn>
+        <TopBtn tight={compact} label="Redo" onPress={redo} disabled={!hist.f}><Redo2 size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn tight={compact} label={pw === 'wide' ? 'Narrow side panel' : 'Wider side panel'} onPress={() => setPw((p) => (p === 'normal' ? 'wide' : 'normal'))} on={pw === 'wide'}><Maximize2 size={16} color={pw === 'wide' ? colors.primary : colors.text} /></TopBtn> : null}
+        {desktop ? <TopBtn tight={compact} label={pw === 'hidden' ? 'Show side panel' : 'Hide side panel'} onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} on={pw === 'hidden'}>{pw === 'hidden' ? <PanelRightOpen size={17} color={colors.primaryText} /> : <PanelRightClose size={17} color={colors.text} />}</TopBtn> : null}
+        <TopBtn tight={compact} label={numbers ? 'Hide numbers on the steps' : 'Show how many people reached each step'} onPress={() => setNumbers((n) => !n)} on={numbers}><BarChart3 size={17} color={numbers ? colors.primary : colors.text} /></TopBtn>
+        <TopBtn tight={compact} label={`Find a step (${MOD} K)`} onPress={() => setFindOpen(true)}><Search size={17} color={colors.text} /></TopBtn>
+        <TopBtn tight={compact} label="Run history" onPress={() => router.push(`/(app)/bots/runs?bot=${id}`)}><History size={17} color={colors.text} /></TopBtn>
+        {desktop ? <TopBtn tight={compact} label="Keyboard shortcuts (?)" onPress={() => setHelpOpen(true)}><Keyboard size={17} color={colors.text} /></TopBtn> : null}
+        </View>
         {Object.keys(flow.steps).length ? <SelfTestButton test={selfTest} flow={flow} onPress={openSelfTest} /> : null}
-        {desktop ? publishBtn : null}
     </>
   );
   return (
@@ -605,7 +625,10 @@ export default function BotStudio() {
         <Pressable onPress={leave} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to bots" style={[styles.iconBtn, !desktop && { width: 44, height: 44 }]}>
           <ChevronLeft size={20} color={colors.text} />
         </Pressable>
-        <TextInput value={name} editable={!bot.locked} accessibilityLabel="Bot name" onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }, !desktop && { width: undefined, flex: 1, minWidth: 60, fontSize: 16 }]} />
+        {/* The name gives way first when the bar is tight, but never below a readable width; a long name ends in "…" and shows in full on hover. */}
+        <View {...hoverTitle(name)} style={[styles.titleBox, !desktop && { width: undefined, flex: 1, minWidth: 60 }]}>
+          <TextInput value={name} editable={!bot.locked} accessibilityLabel="Bot name" onChangeText={(v) => { setName(v); queue({ name: v }); }} style={[styles.title, { color: colors.text }, !desktop && { fontSize: 16 }]} />
+        </View>
         <Pressable
           onPress={async () => {
             // One tap switches the bot off, or back on the way it was (Live asks first).
@@ -616,25 +639,34 @@ export default function BotStudio() {
           }}
           accessibilityRole="button"
           accessibilityLabel={`${statusLabel}: ${statusHint}. Tap to switch ${bot.enabled ? 'off' : 'on'}`}
-          {...(Platform.OS === 'web' ? ({ title: `${statusHint}. Tap to switch it ${bot.enabled ? 'off' : 'on'} (Test mode is in Settings)` } as object) : {})}
+          {...hoverTitle(`${statusHint}. Tap to switch it ${bot.enabled ? 'off' : 'on'} (Test mode is in Settings)`)}
           style={[styles.status, styles.statusBtn, { backgroundColor: statusColor + '22' }]}
         >
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
           <Text variant="micro" weight="700" style={{ color: statusColor }}>{statusLabel}</Text>
           {roomy ? <Text variant="micro" style={{ color: statusColor }}>{statusHint}</Text> : null}
         </Pressable>
-        {roomy ? (
+        {showVersion ? (
           <View style={[styles.status, { backgroundColor: bot.published && bot.hasChanges ? colors.warningSoft : colors.surfaceAlt }]}>
             <Text variant="micro" weight="700" tone={bot.published && bot.hasChanges ? 'warning' : 'muted'}>{!bot.published ? 'Draft: not published yet' : bot.hasChanges ? 'Changes not live yet' : `Version ${bot.version} is live`}</Text>
           </View>
         ) : null}
         {desktop ? (
-          <Text variant="micro" tone={save === 'error' ? 'danger' : 'faint'} style={{ marginLeft: 4 }}>
-            {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : save === 'saved' ? 'Draft saved' : save === 'conflict' ? 'Not saved' : ''}
-          </Text>
+          // A fixed width, so the bar doesn't shift when "Saving…" becomes "Draft saved".
+          <View style={styles.saveBox}>
+            <Text variant="micro" numberOfLines={1} tone={save === 'error' ? 'danger' : 'faint'}>
+              {save === 'saving' ? 'Saving…' : save === 'error' ? 'Not saved' : save === 'saved' ? 'Draft saved' : save === 'conflict' ? 'Not saved' : ''}
+            </Text>
+          </View>
         ) : null}
         {desktop ? <View style={{ flex: 1 }} /> : null}
-        {desktop ? tools : publishBtn}
+        {desktop ? (
+          // If the window is too narrow even so, the tools slide sideways; Publish stays whole at the right edge.
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.toolsDesk} contentContainerStyle={[styles.toolsDeskRow, compact && { gap: 6 }]}>
+            {tools}
+          </ScrollView>
+        ) : null}
+        {publishBtn}
       </View>
       {!desktop ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.toolsPhone, { borderBottomColor: colors.border, backgroundColor: colors.surface }]} contentContainerStyle={styles.toolsRow}>
@@ -727,8 +759,8 @@ export default function BotStudio() {
             <Pressable onPress={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))} style={styles.zBtn}><Minus size={15} color={colors.text} /></Pressable>
             <Text variant="micro" weight="700" style={{ width: 40, textAlign: 'center' }}>{Math.round(zoom * 100)}%</Text>
             <Pressable onPress={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))} style={styles.zBtn}><Plus size={15} color={colors.text} /></Pressable>
-            <Pressable onPress={() => setZoom(1)} accessibilityLabel="Zoom to 100%" {...(Platform.OS === 'web' ? ({ title: 'Zoom to 100% (0)' } as object) : {})} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
-            <Pressable onPress={() => setFitSignal((n) => n + 1)} accessibilityLabel="Fit the whole bot on screen" {...(Platform.OS === 'web' ? ({ title: 'Fit the whole bot on screen (F)' } as object) : {})} style={styles.zBtn}><Maximize2 size={14} color={colors.text} /></Pressable>
+            <Pressable onPress={() => setZoom(1)} accessibilityLabel="Zoom to 100%" {...hoverTitle('Zoom to 100% (0)')} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
+            <Pressable onPress={() => setFitSignal((n) => n + 1)} accessibilityLabel="Fit the whole bot on screen" {...hoverTitle('Fit the whole bot on screen (F)')} style={styles.zBtn}><Maximize2 size={14} color={colors.text} /></Pressable>
             <Pressable onPress={() => { if (flow.pos && Object.keys(flow.pos).length) { update({ ...flow, pos: {} }); toast('Flow arranged'); } else toast('Already arranged'); }} style={[styles.zBtn, { flexDirection: 'row', gap: 4, paddingHorizontal: 8 }]}>
               <Wand2 size={15} color={colors.primaryText} />
               <Text variant="micro" weight="700" tone="primary">Arrange</Text>
@@ -746,12 +778,12 @@ export default function BotStudio() {
 
         {/* right panel */}
         {desktop ? (
-          <Pressable onPress={() => setLeftHidden((v) => !v)} accessibilityRole="button" accessibilityLabel={leftHidden ? 'Show the steps list' : 'Hide the steps list'} {...(Platform.OS === 'web' ? ({ title: leftHidden ? 'Show the steps list' : 'Hide the steps list' } as object) : {})} style={[styles.fold, { left: leftHidden ? 0 : 250, borderColor: colors.border, backgroundColor: colors.surface, borderTopRightRadius: 8, borderBottomRightRadius: 8, borderLeftWidth: 0 }]}>
+          <Pressable onPress={() => setLeftHidden((v) => !v)} accessibilityRole="button" accessibilityLabel={leftHidden ? 'Show the steps list' : 'Hide the steps list'} {...hoverTitle(leftHidden ? 'Show the steps list' : 'Hide the steps list')} style={[styles.fold, { left: leftHidden ? 0 : 250, borderColor: colors.border, backgroundColor: colors.surface, borderTopRightRadius: 8, borderBottomRightRadius: 8, borderLeftWidth: 0 }]}>
             <ChevronLeft size={14} color={colors.textMuted} style={leftHidden ? { transform: [{ rotate: '180deg' }] } : undefined} />
           </Pressable>
         ) : null}
         {desktop ? (
-          <Pressable onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} accessibilityRole="button" accessibilityLabel={pw === 'hidden' ? 'Show the side panel' : 'Hide the side panel'} {...(Platform.OS === 'web' ? ({ title: pw === 'hidden' ? 'Show the side panel' : 'Hide the side panel' } as object) : {})} style={[styles.fold, { right: pw === 'hidden' ? 0 : pw === 'wide' ? 560 : 390, borderColor: colors.border, backgroundColor: colors.surface, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, borderRightWidth: 0 }]}>
+          <Pressable onPress={() => setPw((p) => (p === 'hidden' ? 'normal' : 'hidden'))} accessibilityRole="button" accessibilityLabel={pw === 'hidden' ? 'Show the side panel' : 'Hide the side panel'} {...hoverTitle(pw === 'hidden' ? 'Show the side panel' : 'Hide the side panel')} style={[styles.fold, { right: pw === 'hidden' ? 0 : pw === 'wide' ? 560 : 390, borderColor: colors.border, backgroundColor: colors.surface, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, borderRightWidth: 0 }]}>
             <ChevronLeft size={14} color={colors.textMuted} style={pw === 'hidden' ? undefined : { transform: [{ rotate: '180deg' }] }} />
           </Pressable>
         ) : null}
@@ -839,10 +871,10 @@ export default function BotStudio() {
   );
 }
 
-function TopBtn({ onPress, disabled, on, label, children }: { onPress: () => void; disabled?: boolean; on?: boolean; label: string; children: React.ReactNode }) {
+function TopBtn({ onPress, disabled, on, label, tight, children }: { onPress: () => void; disabled?: boolean; on?: boolean; label: string; tight?: boolean; children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} {...(Platform.OS === 'web' ? ({ title: label } as object) : {})} style={[styles.iconBtn, { opacity: disabled ? 0.35 : 1, backgroundColor: on ? colors.primarySoft : 'transparent' }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} {...hoverTitle(label)} style={[styles.iconBtn, tight && { width: 30 }, { opacity: disabled ? 0.35 : 1, backgroundColor: on ? colors.primarySoft : 'transparent' }]}>
       {children}
     </Pressable>
   );
@@ -859,7 +891,11 @@ const styles = StyleSheet.create({
   conflict: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, flexWrap: 'wrap' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   iconBtn: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '700', minWidth: 120, flexShrink: 1, width: 360, paddingVertical: 4, outlineStyle: 'none' } as never,
+  titleBox: { width: 360, minWidth: 170, flexShrink: 1000 },
+  title: { fontSize: 17, fontWeight: '700', width: '100%', minWidth: 0, paddingVertical: 4, outlineStyle: 'none', textOverflow: 'ellipsis' } as never,
+  saveBox: { width: 68, flexShrink: 0, marginLeft: 4 },
+  toolsDesk: { flexGrow: 0, flexShrink: 1 },
+  toolsDeskRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusBtn: { minHeight: 28, paddingHorizontal: 10 },
   fold: { position: 'absolute', top: '45%', width: 18, height: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center', zIndex: 30 },
   sep: { width: 1, height: 22, marginHorizontal: 2 },

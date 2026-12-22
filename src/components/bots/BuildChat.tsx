@@ -5,6 +5,7 @@
  * Test my bot and WhatsApp templates written and sent for approval from the chat.
  * Nothing goes live from here: Test mode answers only the owner's test numbers.
  */
+import { hoverTitle } from '@/lib/hoverTitle';
 import { MessageCircle, Send, Sparkles, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -565,12 +566,12 @@ export function BuildChatPanel({ open, onClose, ...p }: Props & { open: boolean;
 const STATUS_TONE: Record<string, string> = { Off: '#64748B', Test: '#B7791F', Live: '#16A34A', 'Changes not live yet': '#B7791F', 'Needs attention': '#DC2626' };
 
 /** The top-bar button that opens the chat inside a bot. */
-export function AskAiButton({ onPress }: { onPress: () => void }) {
+export function AskAiButton({ onPress, short }: { onPress: () => void; short?: boolean }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Ask AI to change it" style={[styles.askBtn, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Ask AI to change it" {...hoverTitle('Ask AI to change this bot')} style={[styles.askBtn, { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}>
       <MessageCircle size={15} color={colors.primary} />
-      <Text variant="caption" weight="700" tone="primary">Ask AI to change it</Text>
+      <Text variant="caption" weight="700" tone="primary">{short ? 'Ask AI' : 'Ask AI to change it'}</Text>
     </Pressable>
   );
 }
