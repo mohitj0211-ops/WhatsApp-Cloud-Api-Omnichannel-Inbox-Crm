@@ -27,22 +27,27 @@ export const formatTalkTime = (seconds: number): string => {
   return `${s}s`;
 };
 
-/** `Today · 3:51 PM`, `Yesterday · 9:52 AM`, `20 Sep · 5:01 PM`. */
+/**
+ * THE way a date-and-time is shown anywhere in the app:
+ * `Today · 3:51 PM`, `Yesterday · 9:52 AM`, `20 Sep · 5:01 PM`, and with the year only when it is not this year (`20 Sep 2025 · 5:01 PM`).
+ */
 export const formatWhen = (d: Date | string | number | null | undefined): string => {
   if (!d) return '';
   const t = dayjs(d);
   if (!t.isValid()) return '';
-  return t.calendar(null, {
-    sameDay: '[Today] · h:mm A',
-    lastDay: '[Yesterday] · h:mm A',
-    nextDay: '[Tomorrow] · h:mm A',
-    lastWeek: 'D MMM · h:mm A',
-    nextWeek: 'D MMM · h:mm A',
-    sameElse: 'D MMM YY · h:mm A',
-  });
+  const days = dayjs().startOf('day').diff(t.startOf('day'), 'day');
+  const time = t.format('h:mm A');
+  if (days === 0) return `Today · ${time}`;
+  if (days === 1) return `Yesterday · ${time}`;
+  if (days === -1) return `Tomorrow · ${time}`;
+  return `${formatDay(t.toDate())} · ${time}`;
 };
 
-export const formatDay = (d: Date | string | number) => dayjs(d).format('D MMM');
+/** THE way a date alone is shown: `20 Sep`, or `20 Sep 2025` when it is not this year. */
+export function formatDay(d: Date | string | number): string {
+  const t = dayjs(d);
+  return t.format(t.year() === dayjs().year() ? 'D MMM' : 'D MMM YYYY');
+}
 
 /**
  * The day chip over a chat's messages, as WhatsApp shows it: `Today`, `Yesterday`,
