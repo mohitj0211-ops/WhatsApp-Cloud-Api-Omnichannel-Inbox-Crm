@@ -33,7 +33,7 @@ export default function ResultsScreen() {
           ))}
         </View>
         {rows.map((x) => (
-          <Pressable key={x.id} onPress={() => router.push(kind === 'agent' ? { pathname: '/(app)/agents/[id]', params: { id: x.id } } : `/(app)/bots/${x.id}`)} style={[styles.tr, { borderBottomColor: colors.border }]}>
+          <Pressable key={x.id} onPress={() => router.push(kind === 'agent' ? { pathname: '/(app)/agents/[id]', params: { id: x.id } } : x.id === '_deleted' ? '/(app)/bots/runs' : `/(app)/bots/${x.id}`)} style={[styles.tr, { borderBottomColor: colors.border }]}>
             <View style={styles.name}>
               <Text variant="body" numberOfLines={1}>{x.name}</Text>
               {x.topQuestions.length ? <Text variant="micro" tone="muted" numberOfLines={1}>Asked most: “{x.topQuestions[0].question}”{x.topQuestions[0].count > 1 ? ` (${x.topQuestions[0].count})` : ''}</Text> : null}
@@ -72,7 +72,7 @@ export default function ResultsScreen() {
           <>
             <View style={styles.wrap}>
               {([
-                ['Conversations', fmt(r.total.conversations)],
+                ['Conversations (AI agents and bots)', fmt(r.total.conversations)],
                 ['Leads collected', fmt(r.total.leads)],
                 ...(hasBookings ? [['Bookings', fmt(r.total.bookings)] as const] : []),
                 ['Handed to your team', fmt(r.total.handovers)],

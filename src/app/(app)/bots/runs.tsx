@@ -73,6 +73,7 @@ function BotRunsPage() {
         <Tile n={stats?.success} label="Finished well" color={colors.success} />
         <Tile n={stats?.failed} label="Had a problem" color={colors.danger} />
         <Tile n={stats?.waiting} label="In progress" color={colors.warning} />
+        {stats?.other ? <Tile n={stats.other} label="Stopped or no reply" color={colors.textMuted} /> : null}
         <Tile n={stats?.sent} label="Messages sent" color={colors.text} />
       </View>
 

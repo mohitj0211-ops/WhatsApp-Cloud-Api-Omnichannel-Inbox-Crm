@@ -70,7 +70,7 @@ export default function BotUsageScreen() {
                   {['Bot', 'People', 'Sent', 'Finished', 'Goals', 'Goal rate'].map((h, i) => <Text key={h} variant="caption" weight="700" tone="muted" style={i ? styles.num : styles.name}>{h}</Text>)}
                 </View>
                 {bots.map((b) => (
-                  <Pressable key={b.id} onPress={() => router.push(`/(app)/bots/${b.id}`)} style={[styles.tr, { borderBottomColor: colors.border }]}>
+                  <Pressable key={b.id} onPress={() => router.push(b.id === '_deleted' ? '/(app)/bots/runs' : `/(app)/bots/${b.id}`)} style={[styles.tr, { borderBottomColor: colors.border }]}>
                     <Text variant="body" numberOfLines={1} style={styles.name}>{b.name}</Text>
                     {[b.runs, b.sent, b.finished, b.goals].map((v, i) => <Text key={i} style={styles.num}>{fmt(v)}</Text>)}
                     <Text style={styles.num}>{b.goals ? `${b.conversion}%` : '–'}</Text>

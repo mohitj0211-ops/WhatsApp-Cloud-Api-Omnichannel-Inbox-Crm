@@ -424,7 +424,7 @@ export type RunFilters = { bot?: string; status?: string; q?: string; n?: string
 export const runKeys = { list: (c: string | null, f: RunFilters) => ['botruns', c, f] as const, one: (c: string | null, id: string) => ['botruns', c, 'one', id] as const };
 export const listRuns = (c: string, f: RunFilters) => {
   const qs = Object.entries(f).filter(([, v]) => v !== undefined && v !== '' && v !== null).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
-  return call<{ total: number; stats: { runs: number; success: number; failed: number; waiting: number; sent: number }; rows: RunSummary[] }>(`${base(c)}/botruns${qs ? `?${qs}` : ''}`);
+  return call<{ total: number; stats: { runs: number; success: number; failed: number; waiting: number; other?: number; sent: number }; rows: RunSummary[] }>(`${base(c)}/botruns${qs ? `?${qs}` : ''}`);
 };
 export const getRun = (c: string, id: string) =>
   call<{ run: Omit<RunSummary, 'steps'> & { steps: RunStep[]; failed: number }; windowOpen: boolean; lastIn: number; botExists: boolean }>(`${base(c)}/botruns/${id}`);
