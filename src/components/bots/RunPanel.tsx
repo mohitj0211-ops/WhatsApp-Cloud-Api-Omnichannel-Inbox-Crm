@@ -12,6 +12,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
+import { countOf, formatWhen, showPhone } from '@/lib/display';
 import { STEP_META, actionSummary } from '@/lib/botFlow';
 import { getRun, rerunRun, resumeBots, runKeys, stopRun, type ActionItem, type RunError, type RunStatus, type RunStep } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,17 +21,17 @@ import { TRIGGER_DEF } from './catalog';
 
 /** The status to show for a run: a message WhatsApp dropped after sending makes it "Failed after send". */
 export function runStatusOf(r: { status: RunStatus | string; late?: boolean; lateFailure?: boolean; label?: string | null }): { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary' } {
-  if (r.late || r.lateFailure) return { label: r.label || 'Failed after send', tone: 'danger' };
+  if (r.late || r.lateFailure) return { label: 'Had a problem', tone: 'danger' };
   return RUN_STATUS[r.status as RunStatus] ?? { label: String(r.status), tone: 'muted' };
 }
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' | 'primary' }> = {
-  success: { label: 'Success', tone: 'success' },
+  success: { label: 'Finished well', tone: 'success' },
   handed_over: { label: 'Handed to a human', tone: 'success' },
-  partial: { label: 'Partial', tone: 'warning' },
-  failed: { label: 'Failed', tone: 'danger' },
-  waiting: { label: 'Waiting for reply', tone: 'primary' },
-  running: { label: 'Running', tone: 'primary' },
-  retrying: { label: 'Retry scheduled', tone: 'warning' },
+  partial: { label: 'Had a problem', tone: 'warning' },
+  failed: { label: 'Had a problem', tone: 'danger' },
+  waiting: { label: 'In progress', tone: 'primary' },
+  running: { label: 'In progress', tone: 'primary' },
+  retrying: { label: 'In progress', tone: 'warning' },
   no_reply: { label: 'No reply', tone: 'muted' },
   stopped: { label: 'Stopped', tone: 'muted' },
 };
@@ -44,6 +45,7 @@ export const TRIGGER_LABEL: Record<string, string> = {
 export function triggerText(t: { kind: string; x?: string }): string {
   const label = TRIGGER_LABEL[t.kind] ?? TRIGGER_DEF[t.kind]?.label ?? t.kind.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   let x = (t.x ?? '').trim();
+  if (/^\([a-z_ ]+\)$/i.test(x)) x = ''; // "(schedule)", "(webhook)": a placeholder, not a detail
   // The engine sometimes repeats the kind at the start of the detail ("tag_added: test 2").
   while (x.toLowerCase().startsWith(`${t.kind.toLowerCase()}:`)) x = x.slice(t.kind.length + 1).trim();
   if (x.toLowerCase().startsWith(`${label.toLowerCase()}:`)) x = x.slice(label.length + 1).trim();
@@ -54,7 +56,9 @@ export function useToneColor() {
   const { colors } = useTheme();
   return (t: string) => (t === 'success' ? colors.success : t === 'danger' ? colors.danger : t === 'warning' ? colors.warning : t === 'primary' ? colors.primary : colors.textMuted);
 }
-export const when = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+export const when = (ms: number) => formatWhen(ms);
+/** Server wording for a failed save, in the owner's words. */
+export const plainError = (s: string) => s.replace(/The CRM refused it/gi, 'Could not save to the contact').replace(/super fields/gi, 'contact fields');
 
 export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: string; runId: string; onClose: () => void; onOpenRun: (id: string) => void }) {
   const { colors } = useTheme();
@@ -73,8 +77,8 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
     if (!r) return;
     const ok = await confirmAction({
       title: from === 'failed' ? 'Send again from the failed step?' : 'Run the whole conversation again?',
-      message: `This will message +${r.n}${r.name ? ` (${r.name})` : ''} again on WhatsApp, for real, using the bot's current published version. Only do this if the customer is still waiting for an answer.`,
-      confirmText: `Yes, message +${r.n}`,
+      message: `This will message ${showPhone(r.n)}${r.name ? ` (${r.name})` : ''} again on WhatsApp, for real, using the bot's current published version. Only do this if the customer is still waiting for an answer.`,
+      confirmText: `Yes, message ${showPhone(r.n)}`,
       cancelText: 'Cancel',
     });
     if (!ok) return;
@@ -101,11 +105,11 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
       <View style={[styles.head, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
           <View style={{ flex: 1, gap: 3 }}>
-            <Text variant="h3" numberOfLines={1}>{r ? `${r.botName} · ${r.name || `+${r.n}`}` : 'Run'}</Text>
+            <Text variant="h3" numberOfLines={1}>{r ? `${r.botName} · ${r.name || showPhone(r.n)}` : 'Conversation'}</Text>
             {r ? (
               <>
                 <Text variant="micro" tone="muted">
-                  Started {when(r.at)} · +{r.n} · {triggerText(r.trigger)} · {r.sent} message{r.sent === 1 ? '' : 's'} sent
+                  Started {when(r.at)} · {showPhone(r.n)} · {triggerText(r.trigger)} · {countOf(r.sent, 'message')} sent
                 </Text>
                 <Pressable onPress={() => { void Clipboard.setStringAsync(r.id); toast('Reference copied. Share it with support if you need help with this conversation.'); }} accessibilityRole="button" accessibilityLabel="Copy a reference for support" style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Copy size={11} color={colors.textFaint} />
@@ -166,7 +170,7 @@ export function RunPanel({ channelId, runId, onClose, onOpenRun }: { channelId: 
           ) : null}
           {failedStep && !r.retry ? (
             <Banner tone="danger" icon={<XCircle size={16} color={colors.danger} />}>
-              Failed at step {failedStep.i} “{failedStep.name}”: {failedStep.err?.title}
+              Had a problem at step {failedStep.i} “{failedStep.name}”: {plainError(failedStep.err?.title ?? '')}
               {failedStep.err?.transient ? ' (a temporary problem: a re-run usually works)' : ''}
             </Banner>
           ) : null}
@@ -258,7 +262,7 @@ function DeliveryList({ step }: { step: RunStep }) {
         const why = d.tone === 'danger' ? reasonOf(m) : '';
         return (
           <View key={m.id ?? i} style={[styles.tr, { alignItems: 'flex-start', borderTopColor: colors.border, borderTopWidth: i ? StyleSheet.hairlineWidth : 0 }]}>
-            <Text variant="micro" tone="muted" style={{ width: '38%' }}>{list.length > 1 ? `Message ${i + 1}` : 'Message'}{m.to ? ` to +${String(m.to).replace(/\D/g, '')}` : ''}</Text>
+            <Text variant="micro" tone="muted" style={{ width: '38%' }}>{list.length > 1 ? `Message ${i + 1}` : 'Message'}{m.to ? ` to ${showPhone(String(m.to))}` : ''}</Text>
             <View style={{ flex: 1, gap: 3 }}>
               <View style={[styles.pill, { alignSelf: 'flex-start', paddingVertical: 2, backgroundColor: tone(d.tone) + '22' }]}>
                 <Text variant="micro" weight="700" style={{ color: tone(d.tone) }}>{d.label}</Text>
@@ -320,7 +324,7 @@ function StepRow({ step, tries = [], of }: { step: RunStep; tries?: RunStep[]; o
         <View style={[styles.icon, { backgroundColor: color + '1A' }]}><Icon size={15} color={color} /></View>
         <View style={{ flex: 1 }}>
           <Text variant="caption" weight="700" numberOfLines={1}>{step.i}. {step.name}</Text>
-          <Text variant="micro" tone="muted">{step.type === 'tap' ? 'Button tap' : STEP_META[step.type]?.label} · {new Date(step.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</Text>
+          <Text variant="micro" tone="muted">{step.type === 'tap' ? 'Button tap' : STEP_META[step.type]?.label} · {new Date(step.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
           {story ? <Text variant="micro" numberOfLines={open ? undefined : 2} style={{ color: step.status === 'failed' ? colors.danger : unhappy ? colors.warning : colors.text }}>{story}</Text> : null}
         </View>
         {tries.length ? (
@@ -431,7 +435,7 @@ function storyOf(step: RunStep): string {
   if (o.answer !== undefined) return `The customer answered ${q(o.answer)}${o.savedTo ? `, saved as ${String(o.savedTo).replace(/_/g, ' ')}` : ''}.`;
   const results = Array.isArray(o.results) ? (o.results as Record<string, unknown>[]) : [];
   if (step.status === 'waiting' && results.some((x) => x.action === 'calendly_link')) return 'Sent the Calendly link; waiting for them to book.';
-  if (step.status === 'waiting') return step.type === 'delay' ? `Waiting until ${o.resumesAt ? new Date(String(o.resumesAt)).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'later'}.${resent}` : `Sent; waiting for the customer to answer.${resent}`;
+  if (step.status === 'waiting') return step.type === 'delay' ? `Waiting until ${o.resumesAt ? formatWhen(String(o.resumesAt)) : 'later'}.${resent}` : `Sent; waiting for the customer to answer.${resent}`;
   if (step.type === 'condition' && o.path) return o.path === 'Otherwise' ? 'No rule matched, so it went the “Otherwise” way.' : `${String(o.path)} matched.`;
   if (step.type === 'split' && o.path) return `Took path ${String(o.path)}.`;
   if (step.type === 'goto') return o.note ? String(o.note) : `Jumped to ${q(i.jumpTo ?? 'a step')}.`;
@@ -499,7 +503,7 @@ export function actionChecklist(step: RunStep): Check[] {
   for (let i = 0; i < n; i++) {
     const a = actions[i];
     const r = results[i];
-    const text = a ? doneText(a) : r?.action === 'crm_field' ? 'Saved the answer to the CRM' : String(r?.action ?? 'Action').replace(/_/g, ' ');
+    const text = a ? doneText(a) : r?.action === 'crm_field' ? 'Saved the answer on the contact' : String(r?.action ?? 'Action').replace(/_/g, ' ');
     list.push({ text, status: resultStatus(r, step, i < results.length) });
   }
   return list;
@@ -522,7 +526,7 @@ function resultStatus(r: Record<string, unknown> | undefined, step: RunStep, ran
   if (!ran || !r) return step.status === 'running' || step.status === 'waiting' ? { label: 'Waiting', tone: 'muted' } : step.status === 'failed' ? { label: 'Not run (an earlier action failed)', tone: 'muted' } : undefined;
   const crm = typeof r.crm === 'string' ? r.crm : '';
   if (r.ok === false) return { label: `Failed${step.err?.title ? `: ${step.err.title}` : ''}`, tone: 'danger' };
-  if (/^failed/i.test(crm)) return { label: `Failed: ${crm.replace(/^failed:?\s*/i, '') || 'the CRM refused it'}`, tone: 'danger' };
+  if (/^failed/i.test(crm)) return { label: `Failed: ${crm.replace(/^failed:?\s*/i, '') || 'could not save to the contact'}`, tone: 'danger' };
   if (crm === 'applied') return { label: 'Saved', tone: 'success' };
   if (crm) return { label: crm.charAt(0).toUpperCase() + crm.slice(1), tone: 'warning' };
   if (r.queued) return { label: 'Saving…', tone: 'warning' };

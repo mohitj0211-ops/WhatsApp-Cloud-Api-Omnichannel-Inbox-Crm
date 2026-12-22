@@ -2,17 +2,16 @@
  * Bot run history: every bot conversation with its status, filters like
  * Pabbly's task history, and a step-by-step panel with errors and re-run.
  */
-import * as Clipboard from 'expo-clipboard';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Copy, RefreshCw, Search } from 'lucide-react-native';
+import { ChevronLeft, RefreshCw, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { RunPanel, runStatusOf, triggerText, useToneColor, when } from '@/components/bots/RunPanel';
+import { RunPanel, plainError, runStatusOf, triggerText, useToneColor, when } from '@/components/bots/RunPanel';
 import { Button, Screen, Skeleton, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
-import { toast } from '@/lib/toast';
+import { countOf, showPhone } from '@/lib/display';
 import { botKeys, listBots, listRuns, runKeys, type RunFilters } from '@/services/bots';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -20,12 +19,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const STATUS_CHIPS: [string, string][] = [
   ['', 'All'],
-  ['failed', 'Failed'],
-  ['partial', 'Partly done'],
-  ['success,handed_over', 'Success'],
+  ['success,handed_over', 'Finished well'],
+  ['failed,partial', 'Had a problem'],
   ['waiting,running,retrying', 'In progress'],
-  ['no_reply', 'No reply'],
-  ['stopped', 'Stopped'],
+  ['no_reply,stopped', 'Stopped or no reply'],
 ];
 const PERIODS: [string, string, number][] = [['today', 'Today', 0], ['7', '7 days', 7], ['30', '30 days', 30]];
 
@@ -85,7 +82,7 @@ function BotRunsPage() {
             onChangeText={setText}
             onSubmitEditing={() => setQ(text)}
             onBlur={() => setQ(text)}
-            placeholder="Search a number, a run ID, or any text in the data (e.g. an email)"
+            placeholder="Search a number, a name or anything the customer typed (e.g. an email)"
             placeholderTextColor={colors.textFaint}
             style={{ flex: 1, color: colors.text, paddingVertical: 9, fontSize: 14 }}
           />
@@ -107,7 +104,6 @@ function BotRunsPage() {
           {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cBot}>Bot</Text> : null}
           <Text variant="micro" weight="700" tone="muted" style={styles.cContact}>Contact</Text>
           {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cWhat}>What happened</Text> : null}
-          {desktop ? <Text variant="micro" weight="700" tone="muted" style={styles.cId}>Run ID</Text> : null}
         </View>
         {(runs.data?.rows ?? []).map((r) => {
           const st = runStatusOf(r);
@@ -128,22 +124,16 @@ function BotRunsPage() {
                 </View>
               ) : null}
               <View style={styles.cContact}>
-                <Text variant="caption" weight="600" numberOfLines={1}>{r.name || `+${r.n}`}</Text>
-                <Text variant="micro" tone="muted">+{r.n}</Text>
+                <Text variant="caption" weight="600" numberOfLines={1}>{r.name || showPhone(r.n)}</Text>
+                {r.name ? <Text variant="micro" tone="muted">{showPhone(r.n)}</Text> : null}
               </View>
               {desktop ? (
                 <View style={styles.cWhat}>
                   <Text variant="micro" numberOfLines={2} tone={r.error || r.late ? 'danger' : 'default'}>
-                    {r.error ?? (r.late ? 'Sent, but WhatsApp could not deliver a message' : r.retry ? `Retry ${r.retry.attempt}/${r.retry.of} at ${when(r.retry.at)}` : r.lastStep ? `${r.steps} step${r.steps === 1 ? '' : 's'} · last: ${r.lastStep}` : `${r.steps} step${r.steps === 1 ? '' : 's'}`)}
+                    {r.error ? plainError(r.error) : r.late ? 'Sent, but WhatsApp could not deliver a message' : r.retry ? `Will try again (${r.retry.attempt} of ${r.retry.of}) · ${when(r.retry.at)}` : r.lastStep ? `${countOf(r.steps, 'step')} · ended at “${r.lastStep}”` : countOf(r.steps, 'step')}
                   </Text>
-                  <Text variant="micro" tone="faint">{r.sent} sent{r.noReport ? ` · ${r.noReport} not confirmed by WhatsApp` : ''}{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
+                  <Text variant="micro" tone="faint">{countOf(r.sent, 'message')} sent{r.noReport ? ` · ${r.noReport} not confirmed by WhatsApp` : ''}{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
                 </View>
-              ) : null}
-              {desktop ? (
-                <Pressable style={styles.cId} onPress={() => { void Clipboard.setStringAsync(r.id); toast('Run ID copied'); }}>
-                  <Text variant="micro" tone="primary" numberOfLines={1}>{r.id}</Text>
-                  <Copy size={11} color={colors.primaryText} />
-                </Pressable>
               ) : null}
             </Pressable>
           );
@@ -250,7 +240,6 @@ const styles = StyleSheet.create({
   cBot: { flex: 1.2, gap: 2 },
   cContact: { flex: 1, gap: 2 },
   cWhat: { flex: 1.6, gap: 2 },
-  cId: { width: 150, flexDirection: 'row', alignItems: 'center', gap: 4 },
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   drawer: { width: 580, borderLeftWidth: StyleSheet.hairlineWidth },
 });
