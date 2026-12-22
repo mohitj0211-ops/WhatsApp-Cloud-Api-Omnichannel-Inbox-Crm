@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, MoreHorizontal, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Keyboard, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Row, Screen, Skeleton, StatusDot, Text, UnderlineTabs } from '@/components/ui';
 import { KnowledgePanel } from '@/components/agents/KnowledgePanel';
@@ -14,7 +14,8 @@ import { SkillsPanel } from '@/components/agents/SkillsPanel';
 import { TryPanel } from '@/components/agents/TryPanel';
 import { UnansweredCard } from '@/components/agents/LearnPanel';
 import { BudgetMeter, ExamPanel, ReadinessCard } from '@/components/agents/TrustPanels';
-import { confirmAction, showAlert } from '@/lib/dialog';
+import { confirmAction, showAlert, useDialogStore } from '@/lib/dialog';
+import { goBack } from '@/lib/nav';
 import { toast } from '@/lib/toast';
 import { AgentError, agentKeys, getAgent, removeAgent, saveAgent, setAgentMode, type Agent, type AgentMode, type FixTab } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -158,6 +159,36 @@ export default function AgentScreen() {
     }
   };
 
+  // Leaving with unsaved changes asks first: the Back arrow (and Android's back button), and a refresh or closed tab on the web.
+  const leave = () => goBack('/(app)/agents');
+  const askLeave = () => {
+    if (!dirty) return leave();
+    useDialogStore.getState().push({
+      title: 'You have unsaved changes',
+      message: 'Save them before you leave, or they will be lost.',
+      tone: 'warning',
+      buttons: [
+        { text: 'Stay', style: 'cancel' },
+        { text: 'Leave without saving', onPress: leave },
+        { text: 'Save and leave', onPress: () => void save().then((ok) => { if (ok) leave(); }) },
+      ],
+    });
+  };
+  const askLeaveRef = useRef(askLeave);
+  useEffect(() => { askLeaveRef.current = askLeave; });
+  useEffect(() => {
+    if (!dirty) return;
+    if (Platform.OS === 'web') {
+      if (typeof window === 'undefined' || !window.addEventListener) return;
+      // The browser shows its own "Leave site? Changes may not be saved" question.
+      const h = (ev: BeforeUnloadEvent) => { ev.preventDefault(); ev.returnValue = ''; };
+      window.addEventListener('beforeunload', h);
+      return () => window.removeEventListener('beforeunload', h);
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { askLeaveRef.current(); return true; });
+    return () => sub.remove();
+  }, [dirty]);
+
   const mode = async (m: AgentMode) => {
     if (!draft || !channelId || m === draft.mode) return;
     if (m === 'live' && (dirty || !draft.exam?.passed || !draft.examCurrent)) {
@@ -218,6 +249,7 @@ export default function AgentScreen() {
       title={(isClient && draft?.name) || 'AI agent'}
       subtitle={draft && isClient ? `${MODE_LABEL[draft.mode]}${draft.role ? ` · ${draft.role}` : ''}` : undefined}
       back
+      onBack={askLeave}
       scroll
       actions={draft ? [{ label: 'More', icon: <MoreHorizontal size={18} color={colors.text} />, onPress: () => setMoreOpen(true) }] : undefined}
       scrollKey={tab}

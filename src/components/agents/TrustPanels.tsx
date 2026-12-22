@@ -43,14 +43,15 @@ export function ReadinessCard({ channelId, agentId, dirty, onFix }: { channelId:
         {dirty ? <Text variant="caption" tone="warning">Save your changes to update this list.</Text> : null}
       </View>
       {items.filter((i) => showDone || !i.ok).map((i) => (
-        <Row key={i.id} style={{ alignItems: 'flex-start' }}>
+        // Narrow screens: the buttons drop under the text instead of squeezing it into a one-word column.
+        <Row key={i.id} style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
           {i.ok ? <CheckCircle2 size={18} color={colors.success} /> : i.level === 'must' ? <CircleAlert size={18} color={colors.danger} /> : <Circle size={18} color={colors.textFaint} />}
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
             <Text variant="caption" tone={i.ok ? 'muted' : 'default'}>{i.text}</Text>
             {!i.ok ? <Text variant="micro" tone={i.level === 'must' ? 'danger' : 'muted'}>{i.level === 'must' ? 'Needed' : 'Recommended'}</Text> : null}
           </View>
           {!i.ok ? (
-            <Row gap={6}>
+            <Row gap={6} style={{ flexWrap: 'wrap', justifyContent: 'flex-end', marginStart: 'auto', maxWidth: '100%' }}>
               {i.id.startsWith('td_') ? <Button size="sm" variant="ghost" title="Mark done" loading={busy === i.id} onPress={() => void tick(i.id)} /> : null}
               <Button size="sm" variant="secondary" title={i.label ?? (i.fix === 'exam' ? 'Run the exam' : i.fix === 'connections' ? 'Connect' : 'Open')} onPress={() => onFix(i.fix)} />
             </Row>
