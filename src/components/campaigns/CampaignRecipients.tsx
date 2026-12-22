@@ -9,18 +9,29 @@ import { ListSkeleton } from '@/components/ListSkeleton';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { AlertTriangle, CheckCheck, Download, MessageCircleReply, Search, Send, Users, XCircle } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Text } from '@/components/ui';
+import { showAlert } from '@/lib/dialog';
 import { formatPhone, phoneKey } from '@/lib/phone';
 import { findLeadByPhone } from '@/services/crm/leads';
 import { legacyRecipients, repliesBetween, type Recipient, type RecipientStatus } from '@/services/legacy';
+import { readJson, writeJson } from '@/services/storage';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 
 export type RecipientTotals = { all: number; sent: number; delivered: number; read: number; replied: number; failed: number };
+
+/**
+ * Some numbers can't give the person-by-person list at all, and finding that out
+ * takes several seconds. Once a number has said no, that is remembered for a few
+ * hours so its reports open straight on the plain note instead of loading bars.
+ */
+const OFF_FOR = 6 * 3600_000;
+const offKey = (channelId: string) => `rcpt.off.${channelId}`;
+const listKnownOff = (channelId: string) => Date.now() - (readJson<number>(offKey(channelId)) ?? 0) < OFF_FOR;
 
 const TABS: RecipientStatus[] = ['all', 'sent', 'delivered', 'read', 'replied', 'failed'];
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
@@ -72,6 +83,7 @@ export function CampaignRecipients({
   const [tab, setTab] = useState<RecipientStatus>('all');
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [knownOff, setKnownOff] = useState(() => listKnownOff(channelId));
 
   // Pages run through each campaign in turn.
   const q = useInfiniteQuery({
@@ -84,9 +96,24 @@ export function CampaignRecipients({
     initialPageParam: { idx: 0, page: 0 },
     getNextPageParam: (last) =>
       last.more ? { idx: last.at.idx, page: last.at.page + 1 } : last.at.idx + 1 < campaignIds.length ? { idx: last.at.idx + 1, page: 0 } : undefined,
-    enabled: campaignIds.length > 0,
+    enabled: campaignIds.length > 0 && !knownOff,
     staleTime: 60_000,
+    // One try: when the list can't be had, asking again only makes the wait longer.
+    retry: false,
   });
+  const failed = q.isError && !q.data;
+  useEffect(() => {
+    if (!failed) return;
+    writeJson(offKey(channelId), Date.now());
+    setKnownOff(true);
+  }, [failed, channelId]);
+  /** The person-by-person list can't be shown (now, or remembered from a moment ago). */
+  const listOff = knownOff || failed;
+  const tryAgain = () => {
+    writeJson(offKey(channelId), 0);
+    setKnownOff(false);
+    void q.refetch();
+  };
   const rows = useMemo(() => q.data?.pages.flatMap((p) => p.rows) ?? [], [q.data]);
 
   // Replies the connector caught (the old panel's own reply count is often 0).
@@ -162,6 +189,8 @@ export function CampaignRecipients({
       a.download = `${(title || 'campaign').replace(/[^\w.-]+/g, '_').slice(0, 60)}_${tab}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch {
+      showAlert(t('rcpt.exportFailed'));
     } finally {
       setExporting(false);
     }
@@ -217,7 +246,8 @@ export function CampaignRecipients({
               style={{ flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 14, paddingVertical: 7 }}
             />
           </Row>
-          {Platform.OS === 'web' && campaignIds.length ? (
+          {/* Export saves the list that is on screen in full, so it is only offered once that list has loaded. */}
+          {Platform.OS === 'web' && campaignIds.length && !listOff && rows.length ? (
             <Button size="sm" variant="secondary" title={t('rcpt.export', { tab: t(`rcpt.tab.${tab}`) })} icon={<Download size={15} color={colors.primaryText} />} loading={exporting} onPress={() => void exportCsv()} />
           ) : null}
         </Row>
@@ -251,23 +281,26 @@ export function CampaignRecipients({
       {/* The people. */}
       <View>
         {q.isLoading ? <ListSkeleton /> : null}
-        {q.error && !(tab === 'replied' && replyCount) ? (
+        {listOff && !(tab === 'replied' && replyCount) ? (
           <View style={[styles.note, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md }]}>
             <Text variant="caption" style={{ fontWeight: '700' }}>
               {t('rcpt.unavailableTitle')}
             </Text>
             <Text variant="caption" tone="muted">
-              {t('rcpt.unavailableBody')}
+              {t('rcpt.unavailableBody', { tab: t('rcpt.tab.replied') })}
             </Text>
-            {replyCount ? <Button size="sm" variant="secondary" title={t('rcpt.seeReplies', { count: replyCount })} onPress={() => setTab('replied')} /> : null}
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
+              {replyCount ? <Button size="sm" variant="secondary" title={t('rcpt.seeReplies', { count: replyCount })} onPress={() => setTab('replied')} /> : null}
+              <Button size="sm" variant="ghost" title={t('common.retry')} onPress={tryAgain} />
+            </Row>
           </View>
         ) : null}
-        {!q.isLoading && !q.error && !shown.length && !(tab === 'replied' && replyCount) ? (
+        {!q.isLoading && !listOff && !shown.length && !(tab === 'replied' && replyCount) ? (
           <Text variant="caption" tone="muted" style={{ padding: 14 }}>
             {term ? t('rcpt.noMatch') : t('rcpt.none')}
           </Text>
         ) : null}
-        {(tab === 'replied' && (!totals.replied || q.error) ? repliedRows(replies.data, rows) : shown).map((r, i) => {
+        {(tab === 'replied' && (!totals.replied || listOff) ? repliedRows(replies.data, rows) : shown).map((r, i) => {
           const who = names.data?.get(r.n);
           const name = r.name || who?.name || '';
           const st = statusOf(r);
@@ -329,7 +362,7 @@ export function CampaignRecipients({
   );
 }
 
-/** When the old panel counts no replies, the people the connector saw reply, as rows. */
+/** When the report itself counts no replies, the people the connector saw reply, as rows. */
 const repliedRows = (by: Map<string, { text: string; t: number; button: boolean }[]> | undefined, loaded: Recipient[]): Recipient[] => {
   if (!by) return [];
   return [...by.entries()].map(([k, list]) => {
