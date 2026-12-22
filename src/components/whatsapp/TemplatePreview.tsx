@@ -1,15 +1,18 @@
 /**
  * A WhatsApp-style chat bubble showing a template the way the lead will see
  * it: header (text or media), body with variables filled, footer, buttons.
- * Unfilled variables stay visible as highlighted `{{1}}` chips.
+ * A blank nobody filled yet shows as a highlighted "[Blank 1]" (never the raw `{{1}}`).
  */
 import { Image } from 'expo-image';
 import { ExternalLink, FileText, Image as ImageIcon, Phone, Reply, Video } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ImageViewer, Text } from '@/components/ui';
 import { linkify } from '@/components/inbox/LinkText';
+import { plainWord } from '@/lib/display';
+import { dayjs } from '@/lib/time';
 import type { ParsedTemplate, TemplateButton } from '@/services/crm/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -20,6 +23,7 @@ const BUBBLE = { light: '#FFFFFF', dark: '#202C33' };
 
 /** Renders text with `{{var}}` tokens replaced, or highlighted when empty. `linkColor`: make links in it tappable. */
 function Filled({ text, values, style, linkColor }: { text: string; values: (name: string) => string | undefined; style?: object; linkColor?: string }) {
+  const { t } = useTranslation();
   const parts = text.split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g);
   return (
     <Text style={style}>
@@ -33,7 +37,7 @@ function Filled({ text, values, style, linkColor }: { text: string; values: (nam
           </Text>
         ) : (
           <Text key={i} style={styles.token}>
-            {p}
+            {`[${/^\d+$/.test(m[1]) ? t('wa.blankN', { n: m[1] }) : plainWord(m[1])}]`}
           </Text>
         );
       })}
@@ -66,6 +70,7 @@ export function TemplatePreview({
   mediaName,
   bare,
   meta,
+  at,
   onMediaPress,
   onButtonPress,
   onLongPress,
@@ -82,6 +87,8 @@ export function TemplatePreview({
   bare?: boolean;
   /** Bare only: the message's own time and ticks, drawn where WhatsApp puts them (above the buttons). */
   meta?: React.ReactNode;
+  /** When it was (or will be) sent, for the small time in the bubble's corner. Left out for a message not sent yet: no time is shown. */
+  at?: Date | string | number | null;
   /** Makes the media header and the buttons tappable (a sent template in the inbox). */
   onMediaPress?: () => void;
   onButtonPress?: (b: TemplateButton, index: number) => void;
@@ -155,9 +162,9 @@ export function TemplatePreview({
           {footer ? <Text style={{ color: muted, fontSize: 12.5, lineHeight: 17 }}>{footer}</Text> : null}
           {bare ? (
             meta
-          ) : (
-            <Text style={{ color: muted, fontSize: 11, alignSelf: 'flex-end' }}>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-          )}
+          ) : at && dayjs(at).isValid() ? (
+            <Text style={{ color: muted, fontSize: 11, alignSelf: 'flex-end' }}>{dayjs(at).format('h:mm A')}</Text>
+          ) : null}
         </View>
         {buttons.map((b, i) => (
           <Pressable

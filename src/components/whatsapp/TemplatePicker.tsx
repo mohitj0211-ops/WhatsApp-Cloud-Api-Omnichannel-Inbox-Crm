@@ -11,7 +11,6 @@
  *   or as its own page on phones (tap a card, then "Use this template").
  */
 import type { Template, TemplateCategory } from '@ab-ecosystem/cpaas';
-import dayjs from 'dayjs';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -38,6 +37,7 @@ import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
 import { allFolders, parseTemplate, slotsOf, templateDefaultMedia, templateFolder, templateSamples, type ParsedTemplate } from '@/services/crm/whatsapp';
+import { formatDay, languageName, plainWord, templateLabel } from '@/lib/display';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type SortBy = 'newest' | 'oldest' | 'name';
@@ -80,11 +80,19 @@ function Tag({ icon, label, tone }: { icon: ReactNode; label: string; tone?: 'wa
   );
 }
 
-/** The message as people read it: sample values filled in (bold), blanks without a sample shown as a soft chip. */
-export function ReadableBody({ tpl, parsed, lines = 3 }: { tpl: Template; parsed: ParsedTemplate; lines?: number }) {
+/** A blank as people read it: "blank 1" for a numbered one, the field's own words for a named one. */
+export const blankWords = (name: string, t: (k: string, o?: Record<string, unknown>) => unknown): string =>
+  /^\d+$/.test(name) ? String(t('tplCard.blank', { n: name })) : plainWord(name).toLowerCase();
+
+/**
+ * The message as people read it. Every blank is a soft chip: with the template's example inside it (never bold,
+ * so it does not read as a real customer's name), or as "blank 1" when `blanksOnly` (sending to one known person)
+ * or when the template has no example.
+ */
+export function ReadableBody({ tpl, parsed, lines = 3, blanksOnly }: { tpl: Template; parsed: ParsedTemplate; lines?: number; blanksOnly?: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const samples = templateSamples(tpl).body;
+  const samples = blanksOnly ? {} : templateSamples(tpl).body;
   const parts = (parsed.body || '—').replace(/\*([^*\n]+)\*/g, '$1').replace(/\s*\n+\s*/g, ' ').split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g);
   return (
     <Text numberOfLines={lines} style={{ color: colors.textMuted, fontSize: 14, lineHeight: 20 }}>
@@ -93,8 +101,8 @@ export function ReadableBody({ tpl, parsed, lines = 3 }: { tpl: Template; parsed
         if (!m) return <Fragment key={i}>{p}</Fragment>;
         const v = samples[m[1]];
         return (
-          <Text key={i} style={{ color: v ? colors.text : colors.primary, fontWeight: '700', backgroundColor: v ? 'transparent' : colors.primarySoft }}>
-            {v || ` ${t('tplCard.blank', { n: m[1] })} `}
+          <Text key={i} style={{ color: colors.primaryText, fontWeight: v ? '500' : '700', fontStyle: v ? 'italic' : 'normal', backgroundColor: colors.primarySoft }}>
+            {` ${v || blankWords(m[1], t)} `}
           </Text>
         );
       })}
@@ -179,10 +187,11 @@ function TemplateFocus({ tpl, chosen, onUse, onBack }: { tpl: Template; chosen: 
           <CategoryBadge category={tpl.category} />
           {f ? <Tag icon={<Folder size={12} color={colors.textMuted} />} label={f} /> : null}
           <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
-            {[tpl.language, dayjs(tpl.createdAt).format('D MMM YYYY')].filter(Boolean).join(' · ')}
+            {[languageName(tpl.language), tpl.createdAt ? formatDay(tpl.createdAt) : ''].filter(Boolean).join(' · ')}
           </Text>
         </Row>
-        <Text variant="h3" selectable>
+        <Text variant="h3">{templateLabel(tpl.name)}</Text>
+        <Text variant="micro" tone="faint" selectable style={{ letterSpacing: 0 }}>
           {tpl.name}
         </Text>
         <Needs tpl={tpl} parsed={parsed} />
@@ -317,12 +326,12 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
             </Row>
           ) : (
             <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
-              {dayjs(item.createdAt).format('D MMM YYYY')}
+              {item.createdAt ? formatDay(item.createdAt) : ''}
             </Text>
           )}
         </Row>
         <Text variant="bodyStrong" numberOfLines={1}>
-          {item.name}
+          {templateLabel(item.name)}
         </Text>
         <ReadableBody tpl={item} parsed={parsed} lines={desktop ? 2 : 3} />
         <Needs tpl={item} parsed={parsed} />
@@ -374,8 +383,9 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
 
   // The picker fits the window, so its "Use this template" bar is always on screen.
   const { height: winH } = useWindowDimensions();
-  // The dialog is at most 88% of the window; its title and button bar take about 250px.
-  const paneH = Math.max(300, Math.min(640, Math.floor(winH * 0.88) - 250));
+  // The dialog is at most 88% of the window; its title and button bar take about 250px. On a short window the
+  // list gets shorter (it scrolls) rather than pushing the button bar past the dialog's bottom edge.
+  const paneH = Math.max(180, Math.min(640, Math.floor(winH * 0.88) - 270));
 
   const listView = (
     <FlatList
@@ -412,7 +422,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
             {/* Phones: the name gets its own line (it wraps rather than being cut). */}
             <Row gap={8} style={{ alignItems: 'center', flexWrap: desktop ? 'nowrap' : 'wrap' }}>
               <Text variant="bodyStrong" numberOfLines={desktop ? 1 : 2} style={{ flexShrink: 1 }}>
-                {current.name}
+                {templateLabel(current.name)}
               </Text>
               <CategoryBadge category={current.category} />
             </Row>
@@ -461,7 +471,7 @@ export function TemplatePicker({ channelId, value, onPick, label }: { channelId:
             focus ? (
               <Row gap={12} style={{ alignItems: 'center' }}>
                 <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-                  {t('tplCard.selected', { name: focus.name })}
+                  {t('tplCard.selected', { name: templateLabel(focus.name) })}
                 </Text>
                 <Button
                   title={focus.id === value ? t('tplCard.chosen') : t('tplCard.useNext')}

@@ -16,6 +16,7 @@ import { CategoryBadge, ReadableBody, useCategoryColor } from '@/components/what
 import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { VariableMapper } from '@/components/whatsapp/VariableMapper';
 import { useLead, useTemplates } from '@/hooks/queries';
+import { templateLabel } from '@/lib/display';
 import { showAlert } from '@/lib/dialog';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { rtlFlip } from '@/lib/rtl';
@@ -114,7 +115,7 @@ function PickStep({ channelId, onPick }: { channelId: string; onPick: (t: Templa
             <Pressable
               onPress={() => onPick(item)}
               accessibilityRole="button"
-              accessibilityLabel={item.name}
+              accessibilityLabel={templateLabel(item.name)}
               style={({ pressed }) => [
                 styles.card,
                 { borderRadius: radius.md, borderColor: colors.border, borderStartColor: tone(item.category), backgroundColor: pressed ? colors.surfaceAlt : colors.surface },
@@ -122,11 +123,11 @@ function PickStep({ channelId, onPick }: { channelId: string; onPick: (t: Templa
             >
               <Row gap={8} style={{ justifyContent: 'space-between' }}>
                 <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                  {item.name.replace(/_/g, ' ')}
+                  {templateLabel(item.name)}
                 </Text>
                 <CategoryBadge category={item.category} />
               </Row>
-              <ReadableBody tpl={item} parsed={parsed} lines={2} />
+              <ReadableBody tpl={item} parsed={parsed} lines={2} blanksOnly />
             </Pressable>
           );
         }}
@@ -179,7 +180,7 @@ function SendStep({
 
   const send = async () => {
     if (!lead.data) return;
-    if (missing.length) return showAlert(t('wa.fillVariables'), missing.map((s) => `{{${s.name}}}`).join(', '));
+    if (missing.length) return showAlert(t('wa.fillVariables'), missing.map((s) => t('wa.blankN', { n: s.name })).join(', '));
     if (needsFile) return showAlert(t('wa.needMedia'));
     setSending(true);
     try {
@@ -206,7 +207,7 @@ function SendStep({
       open
       onClose={onClose}
       locked={sending}
-      title={template.name.replace(/_/g, ' ')}
+      title={templateLabel(template.name)}
       subtitle={lead.data ? t('wa.toLead', { name: lead.data.name }) : undefined}
       footer={
         <Button

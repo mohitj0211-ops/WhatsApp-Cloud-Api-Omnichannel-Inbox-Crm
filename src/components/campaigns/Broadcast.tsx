@@ -390,7 +390,7 @@ export function BroadcastView({ id }: { id: string }) {
   const message = parsed ? (
     <Card style={{ gap: 8 }}>
       <Text variant="h3">{t('bc.message')}</Text>
-      <TemplatePreview template={parsed} values={(n) => b.values?.[`body:${n}`] || undefined} headerValues={(n) => b.values?.[`header:${n}`] || undefined} mediaUri={b.header ?? undefined} />
+      <TemplatePreview at={b.triggeredAt ?? b.scheduledAt ?? null} template={parsed} values={(n) => b.values?.[`body:${n}`] || undefined} headerValues={(n) => b.values?.[`header:${n}`] || undefined} mediaUri={b.header ?? undefined} />
     </Card>
   ) : null;
 
