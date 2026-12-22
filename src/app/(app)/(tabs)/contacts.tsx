@@ -693,9 +693,11 @@ export default function LeadsScreenGate() {
   const native = Platform.OS !== 'web';
   const show = tm.connected || native;
   const view: Source = src === 'tm' && !tm.connected ? 'wa' : src;
+  // The strip behind the source tabs follows the theme (it was left white in the dark theme).
+  const { colors } = useTheme();
   return (
     <RequireCan any={[P.contacts.list]}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
         {show ? (
           <View style={{ paddingHorizontal: 12, paddingTop: 8, alignItems: 'flex-start' }}>
             <SourceSwitch value={view} onChange={setSrc} waLabel="WA Starbuz contacts" showTm={tm.connected} tmLabel={`TagMango contacts (${tm.count})`} phoneLabel={native ? 'Phone contacts' : undefined} />
