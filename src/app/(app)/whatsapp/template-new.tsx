@@ -17,6 +17,7 @@ import { TemplatePreview } from '@/components/whatsapp/TemplatePreview';
 import { Button, Card, Chip, Input, Row, Screen, Switch, Text } from '@/components/ui';
 import { env } from '@/config/env';
 import { saveTemplateLinks } from '@/services/links';
+import { languageName } from '@/lib/display';
 import { showAlert } from '@/lib/dialog';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { describeCrmError } from '@/services/crm/client';
@@ -111,7 +112,7 @@ export default function TemplateNew() {
   };
 
   const validate = (submit: boolean): string | null => {
-    if (!slug) return t('wa.needName');
+    if (!slug) return label.trim() ? t('wa.nameEnglishNeeded') : t('wa.needName');
     if (!body.trim()) return t('wa.needBody');
     if (body.length > BODY_MAX) return t('wa.bodyTooLong', { max: BODY_MAX });
     if (headerFormat === 'TEXT' && !headerText.trim()) return t('wa.needHeaderText');
@@ -195,6 +196,11 @@ export default function TemplateNew() {
         <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
         <Card style={{ gap: 12 }}>
           <Input label={t('wa.name')} value={label} onChangeText={setLabel} placeholder={t('wa.namePh')} autoCapitalize="none" />
+          {/[^\x00-\x7F]/.test(label) ? (
+            <Text variant="caption" style={{ color: colors.warning, fontWeight: '700' }}>
+              {slug ? t('wa.nameEnglishOnly') : t('wa.nameEnglishNeeded')}
+            </Text>
+          ) : null}
           {slug ? (
             <Text variant="caption" tone="muted">
               {t('wa.savedAs')} <Text style={{ fontWeight: '700' }}>{slug}</Text>
@@ -208,7 +214,7 @@ export default function TemplateNew() {
           <Text variant="caption" tone="muted">{t(`wa.categoryHint.${category}`)}</Text>
           <Field label={t('wa.language')}>
             {LANGUAGES.map((l) => (
-              <Chip key={l} small label={l} selected={language === l} onPress={() => setLanguage(l)} />
+              <Chip key={l} small label={languageName(l)} selected={language === l} onPress={() => setLanguage(l)} />
             ))}
           </Field>
         </Card>

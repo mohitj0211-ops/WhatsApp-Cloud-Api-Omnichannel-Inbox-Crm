@@ -249,10 +249,20 @@ function Meta({ text, tone }: { text: string; tone?: 'primary' }) {
  * ones not saved yet or older than FRESH, so opening a field is instant.
  */
 
-function OptionsInput({ options, onChange }: { options: string[]; onChange: (o: string[]) => void }) {
+/** The saved options plus an option that was typed but not yet added with "+": saving counts it too. */
+const withTyped = (options: string[], typed: string) => {
+  const v = typed.trim();
+  return v && !options.includes(v) ? [...options, v] : options;
+};
+
+function OptionsInput({ options, onChange, onTyping }: { options: string[]; onChange: (o: string[]) => void; onTyping: (text: string) => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraftOnly] = useState('');
+  const setDraft = (v: string) => {
+    setDraftOnly(v);
+    onTyping(v);
+  };
   const add = () => {
     const v = draft.trim();
     if (v && !options.includes(v)) onChange([...options, v]);
@@ -289,10 +299,12 @@ function AddFieldSheet({ taken, onClose }: { taken: string[]; onClose: () => voi
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [type, setType] = useState<UserFieldType>('text');
-  const [options, setOptions] = useState<string[]>([]);
+  const [savedOptions, setOptions] = useState<string[]>([]);
+  const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
+    const options = withTyped(savedOptions, typed);
     if (!name.trim()) return showAlert(t('fields.needName'));
     if (hasOptions(type) && !options.length) return showAlert(t('fields.needOptions'));
     setBusy(true);
@@ -327,7 +339,7 @@ function AddFieldSheet({ taken, onClose }: { taken: string[]; onClose: () => voi
             <Chip key={ty} small label={t(`fields.type.${ty}`)} selected={type === ty} onPress={() => setType(ty)} />
           ))}
         </Row>
-        {hasOptions(type) ? <OptionsInput options={options} onChange={setOptions} /> : null}
+        {hasOptions(type) ? <OptionsInput options={savedOptions} onChange={setOptions} onTyping={setTyped} /> : null}
       </View>
     </Sheet>
   );
@@ -356,11 +368,13 @@ function EditFieldSheet({ field, onClose }: { field: CustomField; onClose: () =>
   const canUpdate = useCan(P.fields.update);
   const canDelete = useCan(P.fields.delete) && field.type !== 'system';
   const [name, setName] = useState(field.name ?? '');
-  const [options, setOptions] = useState<string[]>(() => dropdownOptions(field));
+  const [savedOptions, setOptions] = useState<string[]>(() => dropdownOptions(field));
+  const [typed, setTyped] = useState('');
   const [showAsLabel, setShowAsLabel] = useState(field.showAsLabel);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
+    const options = withTyped(savedOptions, typed);
     setBusy(true);
     try {
       const optionsChanged = hasOptions(field.dataType) && options.join('\u0000') !== dropdownOptions(field).join('\u0000');
@@ -420,7 +434,7 @@ function EditFieldSheet({ field, onClose }: { field: CustomField; onClose: () =>
     >
       <View style={{ gap: 12 }} pointerEvents={canUpdate ? 'auto' : 'none'}>
         <Input label={t('fields.name')} value={name} onChangeText={setName} editable={canUpdate} />
-        {hasOptions(field.dataType) ? <OptionsInput options={options} onChange={setOptions} /> : null}
+        {hasOptions(field.dataType) ? <OptionsInput options={savedOptions} onChange={setOptions} onTyping={setTyped} /> : null}
         <Toggle label={t('fields.showAsLabel')} hint={t('fields.showAsLabelHint')} value={showAsLabel} onChange={setShowAsLabel} />
       </View>
     </Sheet>

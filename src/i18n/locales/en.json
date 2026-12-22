@@ -463,7 +463,9 @@
     "pasteValuesHint": "One value per line, in order: line 1 goes in blank 1, and so on ({{count}} blanks). Empty lines are skipped.",
     "pasteApply": "Fill the blanks",
     "typeOrPickExample": "Type, paste or insert a field (for example: {{value}})",
-    "sampleWarn": "This is only the template's example text. “{{value}}” will be sent exactly as written. Replace it with the real value, unless this is what you mean to send."
+    "sampleWarn": "This is only the template's example text. “{{value}}” will be sent exactly as written. Replace it with the real value, unless this is what you mean to send.",
+    "nameEnglishOnly": "WhatsApp allows only English letters and numbers in a template's name, so the other letters and emoji are left out of it. The message itself can be in any language.",
+    "nameEnglishNeeded": "Type the name in English letters or numbers. WhatsApp does not accept other letters or emoji in a template's name; the message itself can be in any language."
   },
   "followup": {
     "pickTemplate": "Choose a template",
