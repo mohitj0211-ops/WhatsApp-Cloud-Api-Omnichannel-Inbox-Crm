@@ -82,7 +82,9 @@ export function PhoneInput({
             value={national}
             editable={editable}
             autoFocus={autoFocus}
-            onChangeText={(v) => {
+            onChangeText={(raw) => {
+              // A phone number has no letters: they are dropped as typed (spaces, brackets, + and - are fine).
+              const v = raw.replace(/[^\d\s()+-]/g, '');
               setNational(v);
               emit(country, v);
             }}

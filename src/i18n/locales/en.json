@@ -865,7 +865,18 @@
     "markDoneHint": "Leaves Needs reply and frees it from whoever had it. Stays open.",
     "closeChatHint": "Ends the conversation and moves it to Closed chats.",
     "noNumberTitle": "Connect your WhatsApp number first",
-    "noNumberBody": "Customer chats show up here once your WhatsApp Business number is connected."
+    "noNumberBody": "Customer chats show up here once your WhatsApp Business number is connected.",
+    "phoneNeeded": "Type the full phone number, digits only (at least 8).",
+    "emptyMine": "No chats assigned to you",
+    "emptyMineBody": "Chats that are assigned to you show up here.",
+    "emptyArchived": "No archived chats",
+    "emptyUnassigned": "No unassigned chats",
+    "emptyClosed": "No closed chats",
+    "emptyOpen": "No open chats",
+    "emptyUnread": "No unread chats",
+    "emptyTagmango": "No TagMango chats",
+    "emptyFiltered": "No chats match these filters",
+    "emptyFilteredBody": "Remove a filter to see more chats."
   },
   "quick": {
     "title": "Quick replies",

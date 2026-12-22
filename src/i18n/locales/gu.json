@@ -865,7 +865,18 @@
     "markDoneHint": "\"જવાબ બાકી\"માંથી નીકળી જાય છે અને જેની પાસે હતી તેનાથી છૂટી જાય છે. ચેટ ખુલ્લી રહે છે.",
     "closeChatHint": "વાતચીત પૂરી કરીને તેને બંધ ચેટમાં ખસેડે છે.",
     "noNumberTitle": "પહેલાં તમારો WhatsApp નંબર જોડો",
-    "noNumberBody": "તમારો WhatsApp Business નંબર જોડાયા પછી ગ્રાહકોની ચેટ અહીં દેખાશે."
+    "noNumberBody": "તમારો WhatsApp Business નંબર જોડાયા પછી ગ્રાહકોની ચેટ અહીં દેખાશે.",
+    "phoneNeeded": "પૂરો ફોન નંબર લખો, ફક્ત અંકો (ઓછામાં ઓછા 8).",
+    "emptyMine": "તમને કોઈ ચેટ સોંપવામાં આવી નથી",
+    "emptyMineBody": "તમને સોંપેલી ચેટ અહીં દેખાય છે.",
+    "emptyArchived": "કોઈ આર્કાઇવ કરેલી ચેટ નથી",
+    "emptyUnassigned": "કોઈને ન સોંપેલી ચેટ નથી",
+    "emptyClosed": "કોઈ બંધ ચેટ નથી",
+    "emptyOpen": "કોઈ ખુલ્લી ચેટ નથી",
+    "emptyUnread": "કોઈ ન વાંચેલી ચેટ નથી",
+    "emptyTagmango": "કોઈ TagMango ચેટ નથી",
+    "emptyFiltered": "આ ફિલ્ટર સાથે કોઈ ચેટ મેળ ખાતી નથી",
+    "emptyFilteredBody": "વધુ ચેટ જોવા માટે એક ફિલ્ટર દૂર કરો."
   },
   "quick": {
     "title": "ક્વિક રિપ્લાય",

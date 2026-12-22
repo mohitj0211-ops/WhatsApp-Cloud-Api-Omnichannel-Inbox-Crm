@@ -865,7 +865,18 @@
     "markDoneHint": "\"जवाब बाकी\" से हट जाती है और जिसके पास थी उससे छूट जाती है। चैट खुली रहती है।",
     "closeChatHint": "बातचीत खत्म करके इसे बंद चैट में भेज देता है।",
     "noNumberTitle": "पहले अपना WhatsApp नंबर जोड़ें",
-    "noNumberBody": "आपका WhatsApp Business नंबर जुड़ने के बाद ग्राहकों की चैट यहाँ दिखेंगी।"
+    "noNumberBody": "आपका WhatsApp Business नंबर जुड़ने के बाद ग्राहकों की चैट यहाँ दिखेंगी।",
+    "phoneNeeded": "पूरा फ़ोन नंबर लिखें, केवल अंक (कम से कम 8)।",
+    "emptyMine": "आपको कोई चैट नहीं सौंपी गई है",
+    "emptyMineBody": "आपको सौंपी गई चैट यहाँ दिखती हैं।",
+    "emptyArchived": "कोई आर्काइव की गई चैट नहीं",
+    "emptyUnassigned": "कोई बिना सौंपी गई चैट नहीं",
+    "emptyClosed": "कोई बंद चैट नहीं",
+    "emptyOpen": "कोई खुली चैट नहीं",
+    "emptyUnread": "कोई अपठित चैट नहीं",
+    "emptyTagmango": "कोई TagMango चैट नहीं",
+    "emptyFiltered": "इन फ़िल्टर से कोई चैट मेल नहीं खाती",
+    "emptyFilteredBody": "और चैट देखने के लिए कोई फ़िल्टर हटाएँ।"
   },
   "quick": {
     "title": "क्विक रिप्लाई",

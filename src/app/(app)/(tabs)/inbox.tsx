@@ -12,7 +12,6 @@ import {
   ArrowDownUp,
   Ban,
   Clock3,
-  Inbox as InboxIcon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -82,6 +81,7 @@ import { setChatDetailsWanted, useContactPanel } from '@/stores/contactPanel';
 import { LeadView } from '@/components/leads/LeadView';
 import type { Colors } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
+import { formatDay, formatTime } from '@/lib/display';
 import { P } from '@/lib/permissions';
 import { useCan, useIsOwner, usePermissionsSettled } from '@/stores/auth';
 
@@ -122,6 +122,8 @@ const SERVER_VIEWS: Filter[] = ['mine', 'unassigned', 'closed', 'archived'];
 /** The tabs; the rarer views sit in the Filters sheet. */
 const TABS: Filter[] = ['needs', 'unread', 'mine', 'all'];
 const MORE_VIEWS: Filter[] = ['unassigned', 'open', 'closed', 'archived', 'broadcasts'];
+/** Sub-views that stay picked when moving between All chats / My chats / Unassigned; anything else starts at Open. */
+const GROUP_KEEPS: Filter[] = ['open', 'closed', 'needs', 'unread', 'all'];
 const viewLabel = (f: Filter) => `inbox.filter.${f}`;
 
 // The open chat and the view live in the page's address (web), so a refresh, the browser's
@@ -160,9 +162,9 @@ const when = (ts: number | undefined, yesterday: string) => {
   if (!ts) return '';
   const d = new Date(ts * 1000);
   const today = new Date();
-  if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return formatTime(d);
   if (d.toDateString() === new Date(today.getTime() - DAY * 1000).toDateString()) return yesterday;
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return formatDay(d);
 };
 
 /** When the customer last wrote (seconds), from the chat's own record (`ic_message`) or a newer message this device has. */
@@ -185,6 +187,18 @@ const needsReply = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg
   !c.chat_metadata?.closed &&
   !c.chat_metadata?.marked_as_done &&
   ((c.chat_metadata?.unread ?? 0) > 0 || !!c.chat_metadata?.marked_as_unread || customerLast(c, thread, fetched));
+
+/**
+ * When the chat last had a message (seconds): the chat's own record, or a newer message this device
+ * already has (one just sent, say), so the row's time never lags behind the text shown beside it.
+ */
+const lastAt = (c: Chat, thread: ThreadMsg[] | undefined, fetched: ThreadMsg | undefined): number | undefined => {
+  const newest = Math.max(thread?.[thread.length - 1]?.timestamp ?? 0, fetched?.timestamp ?? 0);
+  const seen = c.last_seen ? (c.last_seen < 1e12 ? c.last_seen : c.last_seen / 1000) : 0;
+  // A time later than now isn't a real message time.
+  const at = newest > seen && newest <= Date.now() / 1000 + 60 ? newest : seen;
+  return at || undefined;
+};
 
 const nameOf = (c: Chat) => [c.name?.first_name, c.name?.last_name].filter(Boolean).join(' ') || formatPhone(identifierOf(c)) || '—';
 type ThreadMsg = { content: unknown; direction?: string; status?: string; pending?: boolean; timestamp?: number };
@@ -651,7 +665,30 @@ function InboxBody() {
 
   const status = inbox.state === 'connected' ? t('inbox.live') : inbox.state === 'error' ? inbox.error || t('inbox.offline') : t('inbox.connecting');
 
-  const viewTitle = t(viewLabel(filter));
+  // "My chats" and "Unassigned" (the filter column's groups) are part of the title, so the list says whose chats it shows.
+  const scopeNow = filter === 'mine' ? undefined : filter === 'unassigned' ? undefined : scopeFrom(adv.view.assignment);
+  const scopeTitle = scopeNow === 'me' ? t('inbox.myChats') : scopeNow === 'none' ? t('inbox.filter.unassigned') : '';
+  const viewTitle = !scopeTitle || filter === 'broadcasts' ? t(viewLabel(filter)) : filter === 'all' ? scopeTitle : `${scopeTitle} · ${t(viewLabel(filter))}`;
+  // What an empty list says: about the view that is open, never "No chats yet" when chats exist elsewhere.
+  const mineNow = filter === 'mine' || scopeNow === 'me';
+  const narrowed = viewCount - (adv.view.assignment ? 1 : 0) > 0 || leadCount > 0 || !!adv.member || range !== 'all' || chans.length > 0;
+  const emptyText: { title: string; body?: string } = narrowed
+    ? { title: t('inbox.emptyFiltered'), body: t('inbox.emptyFilteredBody') }
+    : filter === 'archived'
+      ? { title: t('inbox.emptyArchived') }
+      : mineNow
+        ? { title: t('inbox.emptyMine'), body: t('inbox.emptyMineBody') }
+        : filter === 'unassigned' || scopeNow === 'none'
+          ? { title: t('inbox.emptyUnassigned') }
+          : filter === 'closed'
+            ? { title: t('inbox.emptyClosed') }
+            : filter === 'unread'
+              ? { title: t('inbox.emptyUnread') }
+              : filter === 'tagmango'
+                ? { title: t('inbox.emptyTagmango') }
+                : filter === 'open'
+                  ? { title: t('inbox.emptyOpen') }
+                  : { title: t('inbox.empty'), body: t('inbox.emptyBody') };
   const viewN = filter === 'needs' ? counts.needs : filter === 'unread' ? counts.unread : filter === 'unassigned' ? counts.unassigned : 0;
   const deskHeader = desktop ? (
     <View style={[styles.deskHead, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
@@ -775,7 +812,8 @@ function InboxBody() {
           // Rows on screen fetch their newest message (template text, ticks) when the chat isn't loaded.
           onViewableItemsChanged={onViewable}
           viewabilityConfig={VIEWABILITY}
-          contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 24 }}
+          // Room under the last row, so the floating "New chat" button never sits on it.
+          contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 76 }}
           onEndReached={async () => {
             if (rangeMode) {
               if (!results) void loadRange(true);
@@ -918,7 +956,7 @@ function InboxBody() {
                       </View>
                     ) : null}
                     <Text variant="micro" style={{ color: flagged ? signal.text : colors.textFaint, letterSpacing: 0, fontVariant: ['tabular-nums'] }}>
-                      {when(c.last_seen, t('inbox.yesterday'))}
+                      {when(lastAt(c, inbox.threads[c.id], inbox.lasts?.[c.id]), t('inbox.yesterday'))}
                     </Text>
                   </Row>
                   <Row style={{ justifyContent: 'space-between' }}>
@@ -965,7 +1003,7 @@ function InboxBody() {
               <ChatRowsSkeleton desktop={desktop} />
             ) : (
               <View style={[{ margin: 16 }, shadow.card]}>
-                {filter === 'needs' && !results ? (
+                {filter === 'needs' && !results && !narrowed && !scopeNow ? (
                   <EmptyState
                     icon={<CheckCheck size={26} color={colors.primaryText} />}
                     title={t('inbox.caughtUpTitle')}
@@ -985,8 +1023,8 @@ function InboxBody() {
                 ) : (
                   <EmptyState
                     icon={<MessageCircle size={26} color={colors.primaryText} />}
-                    title={results ? t('inbox.noResults') : t('inbox.empty')}
-                    body={results ? undefined : t('inbox.emptyBody')}
+                    title={results ? t('inbox.noResults') : filter === 'needs' && !narrowed ? t('inbox.caughtUpTitle') : emptyText.title}
+                    body={results ? undefined : filter === 'needs' && !narrowed ? undefined : emptyText.body}
                   />
                 )}
               </View>
@@ -1209,9 +1247,8 @@ function InboxBody() {
             onPress={() => setBulkEdit('addTags')}
             hitSlop={6}
             style={styles.bulkBtn}
-            accessibilityLabel={t('bulk.addTags')}
+            {...iconButton(t('bulk.addTags'))}
             disabled={bulkBusy}
-            {...(Platform.OS === 'web' ? ({ title: t('bulk.addTags') } as object) : {})}
           >
             <TagIcon size={20} color={colors.primary} />
           </Pressable>
@@ -1343,16 +1380,6 @@ function InboxBody() {
     </>
   ) : null;
 
-  // Desktop: every view with its count in one column (hide it with the button by the title).
-  const views: { f: Filter; icon: React.ReactNode; n?: number }[] = [
-    { f: 'needs', icon: <MessageSquareDot size={16} color={filter === 'needs' ? colors.primary : colors.textMuted} />, n: counts.needs },
-    { f: 'unread', icon: <MessageCircle size={16} color={filter === 'unread' ? colors.primary : colors.textMuted} />, n: counts.unread },
-    { f: 'all', icon: <InboxIcon size={16} color={filter === 'all' ? colors.primary : colors.textMuted} /> },
-    { f: 'mine', icon: <UserRound size={16} color={filter === 'mine' ? colors.primary : colors.textMuted} /> },
-    { f: 'unassigned', icon: <UserX size={16} color={filter === 'unassigned' ? colors.primary : colors.textMuted} />, n: counts.unassigned },
-    { f: 'open', icon: <CheckCheck size={16} color={filter === 'open' ? colors.primary : colors.textMuted} /> },
-    { f: 'archived', icon: <Archive size={16} color={filter === 'archived' ? colors.primary : colors.textMuted} /> },
-  ];
   // Desktop filter column, laid out, mine, unassigned), each
   // with the same states, then drop-down filters for team member, tags and date range.
   const scope = adv.view.assignment ?? 'all';
@@ -1366,7 +1393,7 @@ function InboxBody() {
   const STATES: { f: Filter; label: string; n?: number; icon?: React.ReactNode }[] = [
     { f: 'open', label: t('inbox.filter.open'), n: liveOpen },
     { f: 'closed', label: t('inbox.filter.closed') },
-    { f: 'needs', label: t('inbox.awaitingReply'), n: counts.needs, icon: <MessageSquareDot size={14} color={colors.textFaint} /> },
+    { f: 'needs', label: t('inbox.filter.needs'), n: counts.needs, icon: <MessageSquareDot size={14} color={colors.textFaint} /> },
     { f: 'unread', label: t('inbox.filter.unread'), n: counts.unread },
     { f: 'all', label: t('inbox.filter.all') },
     ...(tm.connected ? [{ f: 'tagmango' as Filter, label: 'TagMango', n: counts.tagmango }] : []),
@@ -1378,7 +1405,7 @@ function InboxBody() {
   ];
   const memberName = team.data?.find((m) => m.userId === adv.member)?.name;
   const tagNames = pickedTags.map((id) => allTags.data?.find((x) => x.id === id)?.name ?? '…');
-  const shortDay = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '…');
+  const shortDay = (d: string) => (d ? formatDay(new Date(`${d}T00:00:00`)) : '…');
   const rangeLabel = (r: DateRange) =>
     r === 'custom' && (custom.from || custom.to) ? `${shortDay(custom.from)} – ${shortDay(custom.to)}` : t(`inbox.range.${r}`);
   const filterRail = desktop && railOpen ? (
@@ -1400,7 +1427,7 @@ function InboxBody() {
           return (
             <View key={g.sc} style={{ paddingHorizontal: 8 }}>
               <Pressable
-                onPress={() => setView(g.sc, filter === 'archived' || filter === 'mine' || filter === 'unassigned' ? 'open' : filter)}
+                onPress={() => setView(g.sc, GROUP_KEEPS.includes(filter) ? filter : 'open')}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: openG }}
                 style={(st) => [styles.groupRow, { borderRadius: 12 }, hov(st) && { backgroundColor: colors.surfaceAlt }]}
@@ -1730,6 +1757,8 @@ function NewChatPanel({
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const ok = phone.replace(/\D/g, '').length >= 8;
+  // Something typed, but not a full number yet: say why Start chat is still grey.
+  const [typed, setTyped] = useState(false);
   const start = async () => {
     if (!ok || busy) return;
     const existing = findChat(phone);
@@ -1763,7 +1792,20 @@ function NewChatPanel({
     <View style={compact ? { gap: 4 } : { flex: 1, backgroundColor: colors.surface }}>
       <View style={compact ? { gap: 14 } : { padding: 16, gap: 14, flex: 1 }}>
         {compact ? null : <Text variant="h3">{t('inbox.newChat', { defaultValue: 'New chat' })}</Text>}
-        <PhoneInput label={t('inbox.customerPhone')} value={phone} onChange={setPhone} autoFocus />
+        <PhoneInput
+          label={t('inbox.customerPhone')}
+          value={phone}
+          onChange={(v) => {
+            setPhone(v);
+            setTyped(true);
+          }}
+          autoFocus
+        />
+        {typed && !ok ? (
+          <Text variant="caption" style={{ color: colors.danger, marginTop: -8 }}>
+            {t('inbox.phoneNeeded')}
+          </Text>
+        ) : null}
         <Input label={t('inbox.newChatName')} value={name} onChangeText={setName} placeholder={t('services.optional')} autoCapitalize="words" />
         <Text variant="caption" tone="muted">
           {t('inbox.startChatHint')}
