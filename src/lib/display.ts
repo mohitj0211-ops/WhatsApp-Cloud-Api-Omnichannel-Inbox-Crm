@@ -4,6 +4,7 @@
  *
  *  - Date and time: `formatWhen` (lib/time)   -> "Today · 3:51 PM", "20 Sep · 5:01 PM", "20 Sep 2025 · 5:01 PM"
  *  - Date only:     `formatDay` (lib/time)    -> "20 Sep", "20 Sep 2025"
+ *  - Time only:     `formatTime` (lib/time)   -> "3:51 PM" (always 12-hour; only where the day is already clear, e.g. a message bubble)
  *  - Phone number:  `showPhone`               -> "+91 98765 43210"
  *  - Template name: `templateLabel`           -> "Ng mc session started" (never the raw snake_case name)
  *  - Language:      `languageName`            -> "English", "Hindi" (never "en", "en_US", "hi")
@@ -13,7 +14,7 @@
  */
 import { formatPhone } from '@/lib/phone';
 
-export { formatDay, formatWhen } from '@/lib/time';
+export { formatDay, formatTime, formatWhen } from '@/lib/time';
 export { hoverTitle } from '@/lib/hoverTitle';
 
 export const showPhone = (n: string | null | undefined): string => {

@@ -43,6 +43,13 @@ export const formatWhen = (d: Date | string | number | null | undefined): string
   return `${formatDay(t.toDate())} · ${time}`;
 };
 
+/** THE way a clock time alone is shown (always 12-hour): `3:51 PM`. For message bubbles and other places where the day is already clear. */
+export const formatTime = (d: Date | string | number | null | undefined): string => {
+  if (d === null || d === undefined || d === '') return '';
+  const t = dayjs(d);
+  return t.isValid() ? t.format('h:mm A') : '';
+};
+
 /** THE way a date alone is shown: `20 Sep`, or `20 Sep 2025` when it is not this year. */
 export function formatDay(d: Date | string | number): string {
   const t = dayjs(d);
