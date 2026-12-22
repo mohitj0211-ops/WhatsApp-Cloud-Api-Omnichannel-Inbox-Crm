@@ -4,7 +4,7 @@
  * pick from a searchable list inserts that field (filled per lead at send time). A value that is just
  * one field is stored as that field. Everything starts empty.
  */
-import { Check, ChevronDown, ClipboardPaste, MousePointerClick, Plus, Search, Sparkles, X } from 'lucide-react-native';
+import { AlertTriangle, Check, ChevronDown, ClipboardPaste, MousePointerClick, Plus, Search, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native';
@@ -57,7 +57,7 @@ export function VariableMapper({
   resolve?: (slot: Slot) => string;
   /** More sources offered first, e.g. a CSV file's columns. */
   extraFields?: FieldOption[];
-  /** Meta's approved sample value per slot key, shown as a hint with a "Use sample" shortcut. */
+  /** The template's approved example per slot key: shown as the box's hint and as an explicit "use the example" choice, never filled in on its own. */
   samples?: Record<string, string>;
   /** The words around a slot in the message ("Hi … , this is Pooja"), so it's clear what goes there. */
   contextOf?: (slot: Slot) => string | undefined;
@@ -95,15 +95,7 @@ export function VariableMapper({
     onChange(src ? { ...rest, [key]: src } : rest);
   };
 
-  // One tap fills every empty blank with its approved sample (as the old "Auto fill" did).
-  const fillable = slots.filter((x) => samples?.[x.key] && !mapping[x.key]);
-  const fillAll = () => {
-    const next = { ...mapping };
-    for (const x of fillable) next[x.key] = { kind: 'text', value: samples![x.key] };
-    onChange(next);
-  };
-
-  // The old panel's "Auto fill": paste one value per line, in the order of the blanks.
+  // Paste one value per line, in the order of the blanks.
   const applyPasted = () => {
     const lines = pasted.split(/\r?\n/).map((l) => l.trim());
     const next = { ...mapping };
@@ -120,14 +112,6 @@ export function VariableMapper({
     <View style={{ gap: 10 }}>
       {trackedNote}
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        {fillable.length ? (
-          <Pressable onPress={fillAll} style={(st) => [styles.fillAll, { borderColor: colors.primary, backgroundColor: isHovered(st) ? colors.primarySoft : 'transparent', borderRadius: radius.md }]}>
-            <Sparkles size={15} color={colors.primaryText} />
-            <Text variant="caption" style={{ color: colors.primaryText, fontWeight: '800' }}>
-              {t('wa.fillAll', { count: fillable.length })}
-            </Text>
-          </Pressable>
-        ) : null}
         <Pressable onPress={() => setPasting(true)} style={(st) => [styles.fillAll, { borderColor: colors.borderStrong, backgroundColor: isHovered(st) ? colors.surfaceAlt : 'transparent', borderRadius: radius.md }]}>
           <ClipboardPaste size={15} color={colors.text} />
           <Text variant="caption" style={{ fontWeight: '800' }}>
@@ -267,7 +251,7 @@ function VariableRow({
           onSelectionChange={(e: TextInputSelectionChangeEvent) => {
             selection.current = e.nativeEvent.selection;
           }}
-          placeholder={t('wa.typeOrPick')}
+          placeholder={sample ? t('wa.typeOrPickExample', { value: sample }) : t('wa.typeOrPick')}
           placeholderTextColor={colors.textFaint}
           multiline
           style={[styles.input, { color: colors.text, fontFamily: fonts.regular }]}
@@ -291,12 +275,20 @@ function VariableRow({
           {resolved ? `→ ${resolved}` : t('wa.emptyForLead')}
         </Text>
       ) : null}
-      {/* Quick fills: the approved sample, then contact fields (all of them while typing in this box). */}
+      {/* The example text is not a real value: say so plainly while it sits in the box. */}
+      {sample && text.trim() === sample.trim() ? (
+        <Row gap={6} style={{ alignItems: 'flex-start' }}>
+          <AlertTriangle size={14} color={colors.warning} style={{ marginTop: 2 }} />
+          <Text variant="caption" style={{ flex: 1, color: colors.warning, fontWeight: '700' }}>
+            {t('wa.sampleWarn', { value: sample })}
+          </Text>
+        </Row>
+      ) : null}
+      {/* Quick fills: the template's example (an explicit choice), then contact fields. */}
       <ChipRow bleed={0}>
         {sample && text !== sample ? (
-          <Pressable onPress={() => onChange(sample)} style={[styles.quick, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]} accessibilityLabel={t('wa.useSample')}>
-            <Sparkles size={13} color={colors.primaryText} />
-            <Text variant="caption" numberOfLines={1} style={{ color: colors.primaryText, fontWeight: '700', maxWidth: 260 }}>
+          <Pressable onPress={() => onChange(sample)} style={[styles.quick, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]} accessibilityLabel={t('wa.useSample')}>
+            <Text variant="caption" numberOfLines={1} style={{ color: colors.text, fontWeight: '700', maxWidth: 260 }}>
               {t('wa.useSampleValue', { value: sample })}
             </Text>
           </Pressable>
