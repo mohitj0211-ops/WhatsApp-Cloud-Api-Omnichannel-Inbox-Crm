@@ -9,12 +9,12 @@
  */
 import { LowWalletBanner } from '@/components/channels/LowWalletBanner';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { AlertTriangle, Bot, Boxes, Columns3, Ellipsis, Layers, LayoutTemplate, Lightbulb, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Bot, Boxes, ChevronDown, ChevronUp, Columns3, Ellipsis, Layers, LayoutTemplate, Lightbulb, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { AccountRailButton } from '@/components/accounts/AccountSwitcher';
 import { BrandMark } from '@/components/Brand';
@@ -74,6 +74,39 @@ export default function AppLayoutWeb() {
     railTimer.current = setTimeout(() => setRailOpen(on), on ? 180 : 120);
   };
 
+  // Short windows: the menu list scrolls. A fade and a small arrow at the cut edge say so, the icons sit a
+  // little closer together, and the section you are in is scrolled into view.
+  const { height: winHeight } = useWindowDimensions();
+  const compact = winHeight < 720;
+  const railScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const railBox = useRef({ view: 0, content: 0, y: 0 });
+  const [railMore, setRailMore] = useState({ up: false, down: false });
+  const railEdges = () => {
+    const { view, content, y } = railBox.current;
+    const up = y > 4;
+    const down = view > 0 && content - view - y > 4;
+    setRailMore((m) => (m.up === up && m.down === down ? m : { up, down }));
+  };
+  const onRailScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    railBox.current.y = e.nativeEvent.contentOffset.y;
+    railEdges();
+  };
+  useEffect(() => {
+    if (!wide || typeof document === 'undefined') return;
+    // After the page (and the rail's width) has settled.
+    const timer = setTimeout(() => {
+      const item = document.getElementById('rail-current');
+      const box = (railScroll.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
+      if (!item || !box || !box.contains(item)) return;
+      const a = item.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      const pad = 28;
+      if (a.top < b.top + pad) railScroll.current?.scrollTo({ y: Math.max(0, box.scrollTop + a.top - b.top - pad), animated: true });
+      else if (a.bottom > b.bottom - pad) railScroll.current?.scrollTo({ y: box.scrollTop + a.bottom - b.bottom + pad, animated: true });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [pathname, wide, winHeight]);
+
   // The menu, grouped by what you are doing: talking, who you talk to, reaching out, setup.
   const chat: Item[] = [{ href: '/(app)/(tabs)/inbox', match: ['/inbox', '/chat', '/'], label: t('tabs.inbox'), Icon: MessageCircle, show: can.chats }];
   const audience: Item[] = [
@@ -116,17 +149,20 @@ export default function AppLayoutWeb() {
     const claimed = [...work, ...whatsapp].some((x) => x !== i && x.show && isActive(pathname, x.match));
     const active = isActive(pathname, i.match) && !(i === settings && claimed);
     return (
-      <RailButton key={i.label} label={i.label} active={active} badge={i.match[0] === '/inbox' ? waiting : undefined} onPress={() => router.navigate(i.href)}>
-        <i.Icon size={20} strokeWidth={active ? 2.25 : 2} color={active ? '#FFFFFF' : colors.railText} />
-      </RailButton>
+      // The wrapper only names the current section, so the list can scroll to it.
+      <View key={i.label} nativeID={active ? 'rail-current' : undefined} style={{ alignSelf: railOpen ? 'stretch' : 'center' }}>
+        <RailButton label={i.label} active={active} badge={i.match[0] === '/inbox' ? waiting : undefined} onPress={() => router.navigate(i.href)}>
+          <i.Icon size={20} strokeWidth={active ? 2.25 : 2} color={active ? '#FFFFFF' : colors.railText} />
+        </RailButton>
+      </View>
     );
   };
   const railGroup = (items: Item[], first = false) => {
     const shown = items.filter((i) => i.show);
     if (!shown.length) return null;
     return (
-      <View style={{ gap: 4, alignItems: railOpen ? 'stretch' : 'center' }}>
-        {first ? null : <View style={[styles.railRule, railOpen ? { width: 'auto' as never, marginHorizontal: 6 } : null]} />}
+      <View style={{ gap: compact ? 2 : 4, alignItems: railOpen ? 'stretch' : 'center' }}>
+        {first ? null : <View style={[styles.railRule, compact ? { marginVertical: 3 } : null, railOpen ? { width: 'auto' as never, marginHorizontal: 6 } : null]} />}
         {shown.map(railItem)}
       </View>
     );
@@ -212,12 +248,34 @@ export default function AppLayoutWeb() {
               </RailButton>
             ) : null}
           </View>
-          <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingVertical: 10, gap: 6, alignItems: railOpen ? 'stretch' : 'center', paddingHorizontal: railOpen ? 10 : 0 }} showsVerticalScrollIndicator={false}>
-            {railGroup(chat, true)}
-            {railGroup(audience)}
-            {railGroup(marketing)}
-            {railGroup([...setup, products])}
-          </ScrollView>
+          <View style={{ flex: 1, minHeight: 0 }}>
+            <ScrollView
+              ref={railScroll}
+              style={{ flex: 1, minHeight: 0 }}
+              contentContainerStyle={{ paddingVertical: compact ? 6 : 10, gap: compact ? 3 : 6, alignItems: railOpen ? 'stretch' : 'center', paddingHorizontal: railOpen ? 10 : 0 }}
+              showsVerticalScrollIndicator={false}
+              scrollEventThrottle={32}
+              onScroll={onRailScroll}
+              onLayout={(e) => { railBox.current.view = e.nativeEvent.layout.height; railEdges(); }}
+              onContentSizeChange={(_w, h) => { railBox.current.content = h; railEdges(); }}
+            >
+              {railGroup(chat, true)}
+              {railGroup(audience)}
+              {railGroup(marketing)}
+              {railGroup([...setup, products])}
+            </ScrollView>
+            {/* More of the menu above or below: a fade over the cut icons and a small arrow. */}
+            {railMore.up ? (
+              <View style={[styles.railFade, { top: 0, backgroundImage: `linear-gradient(to bottom, ${colors.rail} 30%, transparent)` } as never]}>
+                <ChevronUp size={14} color="rgba(255,255,255,0.75)" />
+              </View>
+            ) : null}
+            {railMore.down ? (
+              <View style={[styles.railFade, { bottom: 0, justifyContent: 'flex-end', backgroundImage: `linear-gradient(to top, ${colors.rail} 30%, transparent)` } as never]}>
+                <ChevronDown size={14} color="rgba(255,255,255,0.75)" />
+              </View>
+            ) : null}
+          </View>
           <View style={[styles.railFooter, { backgroundColor: colors.rail }, railOpen ? { alignItems: 'stretch', paddingHorizontal: 10 } : null]}>
             {can.channels ? <RailWallet /> : null}
             {errorLog.data ? (
@@ -268,6 +326,7 @@ const styles = StyleSheet.create({
   } as never,
   railOpen: { width: 232, boxShadow: '8px 0 28px rgba(4,20,15,0.32)' } as never,
   railRule: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 6 },
+  railFade: { position: 'absolute', start: 0, end: 0, height: 34, alignItems: 'center', zIndex: 3, pointerEvents: 'none' } as never,
   // Opaque and above the list: the list scrolls under it (its overflow stays visible for the hover tips).
   railFooter: { alignItems: 'center', gap: 6, paddingVertical: 10, zIndex: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   brand: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },
