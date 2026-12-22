@@ -12,7 +12,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type Layo
 import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
-import { STEP_META, choiceList, fmtMinutes, layout, outputsOf, reachable, uid, type Out } from '@/lib/botFlow';
+import { hoverTitle } from '@/lib/hoverTitle';
+import { STEP_META, choiceList, fmtMinutes, layout, listBoxText, outputsOf, reachable, uid, type Out } from '@/lib/botFlow';
 import { actionStepTitle, actionSummary, isAutoActionName, plainField, stepDisplayName, triggerTargets } from '@/lib/botFlow';
 import type { BotStats, Choice, Flow, MessageItem, Step, StepType, Trigger } from '@/services/bots';
 import { TRIGGER_DEF } from './catalog';
@@ -545,7 +546,7 @@ function StepCard({
         {step.type === 'delay' ? <Text variant="bodyStrong">{step.untilOpen ? 'Wait until we are open' : step.until ? (step.until.field ? `Wait until the date in ${step.until.field || 'a field'}` : `Wait until ${step.until.date || 'a date'}`) : `Wait ${fmtMinutes(step.minutes)}`}</Text> : null}
         {step.type === 'foreach' ? <Text variant="caption">{step.list ? `Repeats for each item in “${plainField(step.list)}” (up to ${step.max ?? 20})` : 'Choose the list in the panel'}</Text> : null}
         {step.type === 'booking' ? <Text variant="caption">{`${step.text || 'Pick a day'} · free days, then times${step.service ? ` · ${step.service}` : ''}`}</Text> : null}
-        {step.type === 'goto' ? <Text variant="caption" tone="muted">{step.target ? `Jumps to “${flow.steps[step.target]?.name ?? 'step'}”` : 'Choose where to jump in the panel'}</Text> : null}
+        {step.type === 'goto' ? <Text variant="caption" tone="muted">{step.target ? (flow.steps[step.target] ? `Jumps to “${stepDisplayName(flow.steps[step.target])}”` : 'The step it jumped to was removed. Choose another in the panel') : 'Choose where to jump in the panel'}</Text> : null}
 
         <View style={{ gap: 6, marginTop: 2 }} onLayout={(e) => { outsY.current = e.nativeEvent.layout.y; emit(); }}>
           {outs.map((o) => {
@@ -591,7 +592,10 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
   const G = colors.primary;
   const def = TRIGGER_DEF[t.kind];
   const Icon = def?.Icon ?? Flag;
-  const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.words)?.join(', ') ?? '');
+  // The box shows what is saved on the trigger, so the side panel and this card never disagree.
+  const [typed, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.words)?.join(', ') ?? '');
+  const whole = t.kind === 'keyword' && t.match === 'regex';
+  const raw = listBoxText(typed, t.kind === 'template_button' ? t.buttons : t.words, whole);
   const bodyY = useRef(0);
   const rowY = useRef<Record<string, number>>({});
   const emit = () => { for (const [k, y] of Object.entries(rowY.current)) onDotY(k, Math.round(bodyY.current + y)); };
@@ -647,7 +651,7 @@ function TriggerCard({ trigger: t, selected, count, onSelect, onChange, onMenu, 
               onFocus={onSelect}
               placeholder="hi, hello, menu"
               placeholderTextColor={colors.textFaint}
-              onChangeText={(v) => { setRaw(v); onChange({ ...t, words: v.split(',').map((w) => w.trim()).filter(Boolean) }); }}
+              onChangeText={(v) => { setRaw(v); onChange({ ...t, words: whole ? (v.trim() ? [v.trim()] : []) : v.split(',').map((w) => w.trim()).filter(Boolean) }); }}
               style={[styles.kwBox, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surfaceAlt }]}
             />
           </>
@@ -686,7 +690,7 @@ export const newChoice = (title = ''): Choice => ({ id: uid('c'), title, next: n
 export { Copy, Trash2 };
 
 /** A hover hint on the web for icon-only buttons. */
-const tip = (t: string) => (Platform.OS === 'web' ? ({ title: t } as object) : {});
+const tip = hoverTitle;
 
 const styles = StyleSheet.create({
   lineBtn: { width: 26, height: 26, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
+import { dayLabel } from '@/lib/botFlow';
 import { toast } from '@/lib/toast';
 import type { Bot, BotLog } from '@/services/bots';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -29,6 +30,8 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
   const [num, setNum] = useState('');
   const status = !bot.enabled ? 'off' : bot.mode;
   const firstWord = testWord;
+  // Newest first, whatever order they arrive in.
+  const recent = [...logs].sort((a, b) => new Date(b.t).getTime() - new Date(a.t).getTime()).slice(0, 25);
   const link = channelNumber ? `https://wa.me/${channelNumber.replace(/\D/g, '')}${firstWord ? `?text=${encodeURIComponent(firstWord)}` : ''}` : '';
 
   return (
@@ -118,8 +121,11 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
           <Text variant="caption" tone="primary" weight="700">Open the run history: every conversation, step by step</Text>
         </Pressable>
         {logs.length ? (
-          logs.slice(0, 25).map((l, i) => (
-            <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+          recent.map((l, i) => (
+            <View key={i} style={{ gap: 4 }}>
+              {/* A day heading whenever the day changes, so times from different days are never mixed up. */}
+              {i === 0 || dayLabel(l.t) !== dayLabel(recent[i - 1].t) ? <Text variant="micro" weight="700" tone="muted" style={{ marginTop: i ? 6 : 0 }}>{dayLabel(l.t)}</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <Text variant="micro" tone="faint" style={{ width: 64 }}>{new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
               <Text variant="micro" style={{ flex: 1 }} tone={/fail|error|stopped/.test(l.ev) ? 'danger' : 'default'}>
                 {l.n ? `…${l.n.slice(-4)} ` : ''}
@@ -129,6 +135,7 @@ export function BotSettings({ bot, testWord, testNumbers, channelNumber, logs, s
                 {l.v ? ` ${l.v}` : ''}
                 {l.err ? ` · ${l.err}` : ''}
               </Text>
+            </View>
             </View>
           ))
         ) : (

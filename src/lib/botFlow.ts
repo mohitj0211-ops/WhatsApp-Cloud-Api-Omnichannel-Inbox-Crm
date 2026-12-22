@@ -265,6 +265,27 @@ const FIX_LABEL: Record<string, string> = { text: 'Accept any typed answer', num
 const WA_BUTTON_MAX = 20;
 const slugOfField = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 /** crmSlugs: the CRM fields that exist (pass undefined while they are still loading, so nothing is flagged by mistake). */
+/** The day of an event in plain words: "Today", "Yesterday", or "19 Dec" (with the year when it is not this year). Uses the device's own time zone. */
+export function dayLabel(when: number | string | Date, now: Date = new Date()): string {
+  const d = new Date(when);
+  if (isNaN(d.getTime())) return '';
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`}`;
+}
+
+/** The text to show in a "words, separated by commas" box. What the owner typed stays as typed
+ *  (spaces, a trailing comma) while it still means the saved list; when the list was changed
+ *  somewhere else (the card on the canvas, or the side panel), the saved list wins. */
+export function listBoxText(typed: string, saved: string[] | undefined, whole = false): string {
+  const want = (saved ?? []).map((w) => w.trim()).filter(Boolean);
+  const got = whole ? (typed.trim() ? [typed.trim()] : []) : typed.split(',').map((w) => w.trim()).filter(Boolean);
+  return got.length === want.length && got.every((w, i) => w === want[i]) ? typed : want.join(', ');
+}
+
 export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): Issue[] {
   const out: Issue[] = [];
   const have = crmSlugs ? new Set(crmSlugs.map(slugOfField)) : null;
@@ -326,6 +347,8 @@ export function checkFlow(flow: Flow, triggers: Triggers, crmSlugs?: string[]): 
       if (s.kind === 'choice' && !(s.choices ?? []).length) out.push({ step: s.id, level: 'error', text: `“${nm}” has no choices.` });
       if (s.kind === 'choice' && !s.dynamic?.field) {
         const cs = s.choices ?? [];
+        const blank = cs.filter((c) => !c.title.trim()).length;
+        if (blank) out.push({ step: s.id, level: 'error', text: `“${nm}” has ${blank === 1 ? 'a choice' : `${blank} choices`} without a title. Type a title on ${blank === 1 ? 'it' : 'each one'}, or remove ${blank === 1 ? 'it' : 'them'}.` });
         const lim = (s.display === 'list' || cs.length > 3) ? 24 : WA_BUTTON_MAX;
         if (cs.some((c) => c.title.length > lim)) out.push({ step: s.id, level: 'warn', text: `“${nm}”: WhatsApp shows only ${lim} characters of each choice.` });
         const ts = cs.map((c) => c.title.trim().toLowerCase()).filter(Boolean);

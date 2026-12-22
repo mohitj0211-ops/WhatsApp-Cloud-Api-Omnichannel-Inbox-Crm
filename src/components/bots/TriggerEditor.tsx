@@ -16,6 +16,7 @@ import { hookLast, metaAds, metaDisconnect, metaStatus, recentAds, type Flow, ty
 import { BrandLogo } from './BrandLogo';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
+import { listBoxText, stepDisplayName } from '@/lib/botFlow';
 import { SheetPicker } from './SheetPicker';
 import { PabblyTrigger } from './PabblySimple';
 import { Box, Chips, Hint, Pill } from './StepEditor';
@@ -35,7 +36,9 @@ const EXPLAIN: Partial<Record<Trigger['kind'], string>> = {
 export function TriggerEditor({ trigger: t, flow, channelId, botId, published, onChange, onDelete, onClose }: Props) {
   const { colors } = useTheme();
   const def = TRIGGER_DEF[t.kind];
-  const [raw, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.kind === 'ctwa' ? t.adIds : t.words)?.join(', ') ?? '');
+  // The box shows what is saved on the trigger, so the card on the canvas and this panel never disagree.
+  const [typed, setRaw] = useState((t.kind === 'template_button' ? t.buttons : t.kind === 'ctwa' ? t.adIds : t.words)?.join(', ') ?? '');
+  const raw = listBoxText(typed, t.kind === 'template_button' ? t.buttons : t.kind === 'ctwa' ? t.adIds : t.words, t.kind === 'keyword' && t.match === 'regex');
   const list = (v: string) => v.split(',').map((w) => w.trim()).filter(Boolean);
   const link = `${env.legacyUrl}/bothook/${channelId}/${botId}/${t.secret ?? ''}`;
   const eventLink = `${env.legacyUrl}/botevent/${channelId}/${botId}/${t.secret ?? ''}`;
@@ -313,7 +316,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
       ) : null}
 
       <Section title="Then">
-        {targets.length ? targets.map((x, i) => <Text key={x} variant="caption">{`${targets.length > 1 ? `${i + 1}. ` : ''}Runs “${flow.steps[x].name || 'step'}”`}</Text>) : <Text variant="caption">Not connected yet: tap the “+” on the card to add the first step.</Text>}
+        {targets.length ? targets.map((x, i) => <Text key={x} variant="caption">{`${targets.length > 1 ? `${i + 1}. ` : ''}Runs “${stepDisplayName(flow.steps[x])}”`}</Text>) : <Text variant="caption">Not connected yet: tap the “+” on the card to add the first step.</Text>}
         <Hint>Use “Connect another step” on the card to start several steps from this trigger. They run one after another: when one branch finishes (or waits and then finishes), the next one runs.</Hint>
       </Section>
 
