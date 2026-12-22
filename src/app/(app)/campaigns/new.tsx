@@ -69,7 +69,7 @@ import { readIds } from '@/lib/handoff';
 import { type LeadFilter } from '@/lib/filters';
 import { MAX_BYTES, pickForFormat } from '@/lib/pickFile';
 import { formatPhone, normalizePhone } from '@/lib/phone';
-import { isOverdue } from '@/lib/time';
+import { formatDay, formatTime, formatWhen, isOverdue } from '@/lib/time';
 import {
   columnKey,
   countLeads,
@@ -279,7 +279,7 @@ function NewCampaign() {
     setMapping({});
     setMedia(null);
     setLinkPick(null);
-    if (!name.trim()) setName(`${tpl.name} · ${new Date().toLocaleDateString()}`);
+    if (!name.trim()) setName(`${tpl.name} · ${formatDay(new Date())}`);
   };
 
   // A re-target starts from the original campaign's channel and template; any other can be picked.
@@ -474,7 +474,7 @@ function NewCampaign() {
     // Setting up sends nothing, so it needs no "are you sure": the Send button asks that.
     const ok = hold || (await confirmAction({
       title: hold ? t('bc.setUpQ') : when === 'draft' ? t('camp.confirmDraft') : when === 'later' ? t('camp.confirmSchedule') : t('camp.confirmSend'),
-      message: `${when === 'later' ? `${recipients} · ${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : recipients}${hold ? `\n\n${t('bc.setUpNote')}` : ''}`,
+      message: `${when === 'later' ? `${recipients} · ${formatWhen(at)}` : recipients}${hold ? `\n\n${t('bc.setUpNote')}` : ''}`,
       confirmText: hold ? t('bc.setUp') : when === 'draft' ? t('camp.saveDraft') : when === 'later' ? t('camp.schedule') : t('camp.sendNow'),
       cancelText: t('common.cancel'),
     }));
@@ -724,7 +724,7 @@ function NewCampaign() {
     !picked || kind === 'retarget' ? null : count != null ? t(kind === 'leads' || kind === 'selected' ? 'camp.upTo' : 'camp.recipients', { count }) : null;
   const whenLabel =
     when === 'later'
-      ? `${at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${repeat !== 'off' ? ` · ${t(`camp.rep.${repeat}`)}` : ''}`
+      ? `${formatWhen(at)}${repeat !== 'off' ? ` · ${t(`camp.rep.${repeat}`)}` : ''}`
       : t(`camp.when.${when}`);
 
   if (!channels.isLoading && !channel) {
@@ -908,7 +908,7 @@ function NewCampaign() {
           {when === 'later' ? (
             <View style={{ gap: 10 }}>
               <DateTimeField
-                label={at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                label={formatWhen(at)}
                 value={at}
                 onChange={setAt}
                 minimumDate={new Date()}
@@ -1319,7 +1319,7 @@ function NewCampaign() {
         </Text>
       ) : draftSavedAt ? (
         <Text variant="caption" tone="muted" center>
-          {t('draft.savedAt', { time: new Date(draftSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
+          {t('draft.savedAt', { time: formatTime(draftSavedAt) })}
         </Text>
       ) : null}
       <Row gap={desktop ? 10 : 8} style={{ alignItems: 'center' }}>
@@ -1450,7 +1450,7 @@ function TestStatus({ report }: { report: TestReport & { to: string } }) {
         </Text>
         {report.at ? (
           <Text variant="micro" tone="faint">
-            {new Date(report.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            {formatTime(report.at * 1000)}
           </Text>
         ) : null}
       </Row>

@@ -4,6 +4,7 @@
  * replying to a message. Files WhatsApp would refuse are rejected when picked,
  * with the reason; unsupported image formats are converted to JPEG first.
  */
+import { formatWhen } from '@/lib/time';
 import type { Chat } from '@ab-ecosystem/cpaas';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Image } from 'expo-image';
@@ -405,7 +406,7 @@ export function Composer({
             if (scheduling === 'files') setTray(null);
             else setText('');
             setScheduling(null);
-            showAlert(t('inbox.scheduled'), t('inbox.scheduledBody', { count: n, when: at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }));
+            showAlert(t('inbox.scheduled'), t('inbox.scheduledBody', { count: n, when: formatWhen(at) }));
           } catch (e) {
             showAlert(t('wa.sendFailed'), describeCrmError(e));
           }
@@ -524,13 +525,13 @@ function ScheduleSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
             key={o.key}
             variant="secondary"
             disabled={busy}
-            title={`${t(`inbox.at.${o.key}`)} · ${o.date.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`}
+            title={`${t(`inbox.at.${o.key}`)} · ${formatWhen(o.date)}`}
             onPress={() => void go(o.date)}
           />
         ))}
         <DateTimeField value={custom} minimumDate={now} label={t('reminders.pickDateTime')} onChange={setCustom} />
         <Button
-          title={t('inbox.scheduleFor', { when: custom.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })}
+          title={t('inbox.scheduleFor', { when: formatWhen(custom) })}
           loading={busy}
           onPress={() => void go(custom)}
         />

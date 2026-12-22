@@ -33,7 +33,7 @@ export const RUN_STATUS: Record<RunStatus, { label: string; tone: 'success' | 'd
   running: { label: 'In progress', tone: 'primary' },
   retrying: { label: 'In progress', tone: 'warning' },
   no_reply: { label: 'No reply', tone: 'muted' },
-  stopped: { label: 'Stopped', tone: 'muted' },
+  stopped: { label: 'Stopped or no reply', tone: 'muted' },
 };
 export const TRIGGER_LABEL: Record<string, string> = {
   keyword: 'Keyword', tap: 'Button tap', default: 'Default reply', any: 'Any message', rerun: 'Re-run', resume: 'Continued',

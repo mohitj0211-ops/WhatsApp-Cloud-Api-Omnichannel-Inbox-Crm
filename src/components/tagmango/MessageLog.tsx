@@ -1,4 +1,5 @@
 /** Every WhatsApp message TagMango automations and the Send tab handled: when, to whom, which automation, the exact words, and where it got to. */
+import { formatWhen } from '@/lib/time';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -15,7 +16,7 @@ const STATES: { value: string; label: string }[] = [
 ];
 const kindOf = (s: TmLogState) => (s === 'failed' ? 'failed' : s === 'queued' || s === 'skipped' ? 'pending' : s === 'sent' ? 'info' : 'active');
 const labelOf = (s: TmLogState) => STATES.find((x) => x.value === s)?.label ?? s;
-const when = (t: number) => (t ? new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (t: number) => (t ? formatWhen(t) : '—');
 const maskErr = (e: string) => (e === 'opted_out' ? 'The person opted out of messages.' : e === 'cancelled' ? 'Cancelled before sending.' : e);
 
 export function MessageLog() {

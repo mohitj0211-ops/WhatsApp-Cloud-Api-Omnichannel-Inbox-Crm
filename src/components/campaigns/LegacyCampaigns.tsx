@@ -4,6 +4,7 @@
  * went (or goes) out and to how many; tapping one opens its delivery report:
  * sent, delivered, read, replied, failed, and the counts of each button reply.
  */
+import { formatWhen } from '@/lib/time';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { CalendarClock, CheckCheck, ChevronDown, ChevronUp, History, IndianRupee, MessageCircleReply, MousePointerClick, Send, Users, XCircle } from 'lucide-react-native';
@@ -29,7 +30,7 @@ export type CampaignCost = { amount: number; currency: string; conversations: nu
  */
 const SHOW_OLD_PANEL_COST = false;
 
-const fmt = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const fmt = (ms: number) => formatWhen(ms);
 
 export function LegacyCampaigns({ search }: { search: string }) {
   const { t } = useTranslation();

@@ -2,6 +2,7 @@
  * The report of a campaign sent from the old panel: what it was and when, the
  * delivery totals, and everyone it went to (CampaignRecipients).
  */
+import { formatWhen } from '@/lib/time';
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { CalendarClock, Megaphone, Users, Zap } from 'lucide-react-native';
@@ -16,7 +17,7 @@ import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const ms = (x: number | null | undefined) => (!x ? null : x > 1e12 ? x : x * 1000);
-const fmt = (x: number | null) => (x ? new Date(x).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '–');
+const fmt = (x: number | null) => (x ? formatWhen(x) : '–');
 
 export default function OldCampaignReport() {
   const { t } = useTranslation();

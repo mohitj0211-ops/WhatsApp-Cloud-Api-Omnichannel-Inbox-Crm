@@ -5,6 +5,7 @@
  * here and campaigns sent earlier from the old panel all sit in it, newest first.
  * On phones each row becomes a compact card with the same facts and actions.
  */
+import { formatDay, formatTime, formatWhen } from '@/lib/time';
 import { BarChart3, CalendarClock, Copy, Download, FilePen, Pencil, Rows3, Rows4, Send, Trash2, X, Zap } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,8 +51,8 @@ export type TableRow = {
 };
 
 const ms = (x: number | null | undefined) => (!x ? null : x > 1e12 ? x : x * 1000);
-const day = (x: number | null) => (x ? new Date(x).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-const time = (x: number | null) => (x ? new Date(x).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+const day = (x: number | null) => (x ? formatDay(x) : '');
+const time = (x: number | null) => (x ? formatTime(x) : '');
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 
 export function CampaignTable({ rows, channelId }: { rows: TableRow[]; channelId: string }) {
@@ -84,7 +85,8 @@ const stamp = (x: number | null) => {
   if (!x) return '';
   const d = new Date(x);
   const sameYear = d.getFullYear() === new Date().getFullYear();
-  return `${d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: '2-digit' }) })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  void sameYear;
+  return formatWhen(d);
 };
 
 const WAITING: CampaignState[] = ['draft', 'ready'];

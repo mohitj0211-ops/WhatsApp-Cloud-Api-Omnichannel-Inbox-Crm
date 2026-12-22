@@ -7,6 +7,7 @@
  * quoted message for replies, delivery ticks for outgoing ones, and which
  * channel (WhatsApp number, Instagram, RCS…) the message travelled over.
  */
+import { formatTime } from '@/lib/time';
 import type { Template } from '@ab-ecosystem/cpaas';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as WebBrowser from 'expo-web-browser';
@@ -36,7 +37,7 @@ const open = (url: string) => {
 /** The channel a message came or went over, for its badge. */
 export type MessageChannel = { kind: string; color: string; name: string };
 
-const time = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const time = (ts: number) => formatTime(ts * 1000);
 
 /** A bubble's colours, shared with the album card. */
 export const useBubbleColors = (mine: boolean) => {

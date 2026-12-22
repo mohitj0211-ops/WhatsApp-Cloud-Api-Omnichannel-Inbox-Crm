@@ -22,7 +22,7 @@ const META_SAMPLE = /fbcdn|fbsbx|whatsapp\.net|lookaside/i;
 const BUBBLE = { light: '#FFFFFF', dark: '#202C33' };
 
 /** Renders text with `{{var}}` tokens replaced, or highlighted when empty. `linkColor`: make links in it tappable. */
-function Filled({ text, values, style, linkColor }: { text: string; values: (name: string) => string | undefined; style?: object; linkColor?: string }) {
+function Filled({ text, values, style, linkColor, sample }: { text: string; values: (name: string) => string | undefined; style?: object; linkColor?: string; sample?: boolean }) {
   const { t } = useTranslation();
   const parts = text.split(/(\{\{\s*[a-zA-Z0-9_]+\s*\}\})/g);
   return (
@@ -32,7 +32,7 @@ function Filled({ text, values, style, linkColor }: { text: string; values: (nam
         if (!m) return <Fragment key={i}>{renderBold(p, linkColor)}</Fragment>;
         const v = values(m[1]);
         return v ? (
-          <Text key={i} style={{ fontWeight: '600' }}>
+          <Text key={i} style={sample ? { fontStyle: 'italic', opacity: 0.7 } : { fontWeight: '600' }}>
             {linkColor ? linkify(v, linkColor) : v}
           </Text>
         ) : (
@@ -74,7 +74,10 @@ export function TemplatePreview({
   onMediaPress,
   onButtonPress,
   onLongPress,
+  sampleValues,
 }: {
+  /** The values are the template's examples, not real ones: shown soft, never as bold names. */
+  sampleValues?: boolean;
   template: ParsedTemplate;
   /** Body (and button) variable values by name. */
   values?: (name: string) => string | undefined;
@@ -152,10 +155,10 @@ export function TemplatePreview({
         ) : null}
         <View style={styles.inner}>
           {header.format === 'TEXT' && header.text ? (
-            <Filled text={header.text} values={headerValues ?? values} style={{ color: textColor, fontWeight: '700', fontSize: 15, lineHeight: 20 }} />
+            <Filled sample={sampleValues} text={header.text} values={headerValues ?? values} style={{ color: textColor, fontWeight: '700', fontSize: 15, lineHeight: 20 }} />
           ) : null}
           {body ? (
-            <Filled text={body} values={values} style={{ color: textColor, fontSize: 14.5, lineHeight: 20 }} linkColor={onButtonPress ? link : undefined} />
+            <Filled sample={sampleValues} text={body} values={values} style={{ color: textColor, fontSize: 14.5, lineHeight: 20 }} linkColor={onButtonPress ? link : undefined} />
           ) : (
             <Text style={{ color: muted, fontStyle: 'italic' }}>…</Text>
           )}

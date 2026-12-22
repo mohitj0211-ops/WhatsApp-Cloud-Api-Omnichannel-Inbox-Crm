@@ -1,4 +1,6 @@
 /** The TagMango CRM list: customers and leads, filtered, ticked, tagged and noted. Separate from the WhatsApp contacts. */
+import { showPhone } from '@/lib/display';
+import { formatDay } from '@/lib/time';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -119,7 +121,7 @@ function Expiry({ s }: { s?: TmPerson['services'][number] }) {
   if (s?.lifetime) return <Text variant="caption" tone="muted">Lifetime</Text>;
   if (!s?.expiresAt) return <Text variant="caption" tone="faint">—</Text>;
   const left = s.expiresAt - new Date().getTime();
-  return <Text variant="caption" style={{ color: left < 0 ? TM.red : left < 30 * 86400000 ? TM.amber : undefined }}>{new Date(s.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>;
+  return <Text variant="caption" style={{ color: left < 0 ? TM.red : left < 30 * 86400000 ? TM.amber : undefined }}>{formatDay(s.expiresAt)}</Text>;
 }
 
 function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: boolean; wide: boolean; on: boolean; onTick: () => void; onPress: () => void }) {
@@ -142,14 +144,14 @@ function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: bool
           </View>
         </View>
         <View style={{ flex: 2.3 }}>
-          <Text variant="caption" numberOfLines={1}>{p.phone ? `+${p.phone}` : '—'}</Text>
+          <Text variant="caption" numberOfLines={1}>{p.phone ? showPhone(p.phone) : '—'}</Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>{p.email}</Text>
         </View>
         <View style={{ flex: 2.6 }}>
           <Text variant="caption" weight="600" numberOfLines={2}>{live ? live.name : '—'}</Text>
           {p.services.length > 1 ? <Text variant="micro" tone="faint" numberOfLines={1}>also {p.services.slice(1, 3).map((x) => x.name).join(', ')}{p.services.length > 3 ? ` +${p.services.length - 3}` : ''}</Text> : null}
         </View>
-        <View style={{ flex: 1.2 }}><Text variant="caption" tone="muted">{p.createdAt ? new Date(p.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</Text></View>
+        <View style={{ flex: 1.2 }}><Text variant="caption" tone="muted">{p.createdAt ? formatDay(p.createdAt) : '—'}</Text></View>
         <View style={{ flex: 1.2 }}><Expiry s={live} /></View>
         <View style={{ flex: 1.1 }}>{pill}</View>
       </TmRow>
@@ -160,7 +162,7 @@ function Row({ p, first, wide, on, onTick, onPress }: { p: TmPerson; first: bool
       <TmCheck on={on} onPress={onTick} />
       <Avatar name={p.name || p.phone} size={38} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text weight="700" numberOfLines={1}>{p.name || (p.phone ? `+${p.phone}` : p.email)}</Text>
+        <Text weight="700" numberOfLines={1}>{p.name || (p.phone ? showPhone(p.phone) : p.email)}</Text>
         <Text variant="caption" tone="muted" numberOfLines={1}>{[p.phone ? `+${p.phone}` : '', p.email].filter(Boolean).join(' · ')}</Text>
         {live ? <Text variant="caption" tone="faint" numberOfLines={1}>{live.name}{p.services.length > 1 ? ` +${p.services.length - 1}` : ''}</Text> : null}
       </View>

@@ -4,6 +4,7 @@
  * broadcasts sent to the same people from this thread, in order. Sending another template is
  * there at the bottom, only when you choose it.
  */
+import { formatDay, formatTime } from '@/lib/time';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { ArrowLeft, BarChart3, CalendarClock, ChevronDown, ChevronUp, Filter, Megaphone, Pencil, Send, Users, X } from 'lucide-react-native';
@@ -27,8 +28,8 @@ import { threadSetup, type ThreadSnap } from '@/services/threadSend';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const day = (ms: number) => new Date(ms).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const day = (ms: number) => formatDay(ms);
+const time = (ms: number) => formatTime(ms);
 const toMs = (x: number) => (x > 1e12 ? x : x * 1000);
 
 /** The broadcasts of one thread, oldest first: the first one and the follow-ups sent from it. */

@@ -7,6 +7,7 @@
  * 3. A media header takes a photo, video or document from the phone.
  * 4. Send now, or schedule it (it then shows on the lead's scheduled list).
  */
+import { languageName, plainWord, templateLabel } from '@/lib/display';
 import type { Template } from '@ab-ecosystem/cpaas';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/nav';
@@ -163,10 +164,10 @@ export default function SendWhatsApp() {
               <Card style={{ gap: 6 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                    {tpl.name}
+                    {templateLabel(tpl.name)}
                   </Text>
                   <Text variant="micro" tone="faint">
-                    {tpl.language}
+                    {languageName(tpl.language)}
                   </Text>
                 </Row>
                 {p.header.format === 'TEXT' && p.header.text ? (
@@ -182,7 +183,7 @@ export default function SendWhatsApp() {
                   </Row>
                 ) : null}
                 <Text variant="caption" tone="muted" numberOfLines={3}>
-                  {p.body}
+                  {p.body.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_m: string, n: string) => (/^\d+$/.test(n) ? `[Blank ${n}]` : `[${plainWord(n)}]`))}
                 </Text>
               </Card>
             </Pressable>
@@ -302,7 +303,7 @@ function Compose({
 
   const send = async () => {
     if (!lead) return;
-    if (missing.length) return showAlert(t('wa.fillVariables'), missing.map((s) => `{{${s.name}}}`).join(', '));
+    if (missing.length) return showAlert(t('wa.fillVariables'), missing.map((s) => (/^\d+$/.test(s.name) ? `Blank ${s.name}` : plainWord(s.name))).join(', '));
     if (mediaFormat && !file && !reusableHeaderUrl(parsed)) return showAlert(t('wa.needMedia'));
     setSending(true);
     try {

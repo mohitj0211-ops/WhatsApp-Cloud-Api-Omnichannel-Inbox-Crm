@@ -3,6 +3,7 @@
  * the next campaign, at most 48 hours), with what they said. Tapping a reply opens
  * that chat.
  */
+import { formatWhen } from '@/lib/time';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -64,7 +65,7 @@ export function CampaignReplies({ channelId, from, until }: { channelId: string;
           {!since
             ? t('replies.startedNow')
             : beforeTracking
-              ? t('replies.before', { when: new Date(since).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })
+              ? t('replies.before', { when: formatWhen(since) })
               : t('replies.none')}
         </Text>
       ) : null}
@@ -83,7 +84,7 @@ export function CampaignReplies({ channelId, from, until }: { channelId: string;
                 {p.who ? <Text variant="caption" tone="faint">{`  ${formatPhone(p.n)}`}</Text> : null}
               </Text>
               <Text variant="micro" tone="faint" style={{ letterSpacing: 0 }}>
-                {new Date(last.t).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                {formatWhen(last.t)}
               </Text>
             </Row>
             {p.list.slice(-3).map((m, i) => (

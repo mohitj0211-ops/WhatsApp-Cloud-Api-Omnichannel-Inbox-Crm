@@ -5,6 +5,7 @@
  * the provider's error), and one-tap re-targets of the people who did not
  * read, did not reply or failed.
  */
+import { formatWhen } from '@/lib/time';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import type { CampaignMessageStatus } from '@ab-ecosystem/cpaas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -485,7 +486,7 @@ function CampaignScreen() {
   );
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string) => formatWhen(iso);
 
 function Meta({ label, value }: { label: string; value: string }) {
   return (

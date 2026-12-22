@@ -1,3 +1,4 @@
+import { formatDay } from '@/lib/time';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -67,12 +68,12 @@ export function Overview({ status, go }: { status: TmStatus; go: (tab: string) =
                 </View>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text variant="micro" tone="faint">{days[0]?.d}</Text>
+                <Text variant="micro" tone="faint">{days[0]?.d ? formatDay(days[0].d + 'T00:00:00') : ''}</Text>
                 <View style={{ flexDirection: 'row', gap: 12 }}>
                   <Text variant="micro" style={{ color: TM.green }}>● Customers</Text>
                   <Text variant="micro" style={{ color: TM.amber }}>● Leads</Text>
                 </View>
-                <Text variant="micro" tone="faint">{days[days.length - 1]?.d}</Text>
+                <Text variant="micro" tone="faint">{days.length ? formatDay(days[days.length - 1].d + 'T00:00:00') : ''}</Text>
               </View>
             </>
           )}

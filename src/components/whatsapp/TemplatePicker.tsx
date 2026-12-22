@@ -197,7 +197,7 @@ function TemplateFocus({ tpl, chosen, onUse, onBack }: { tpl: Template; chosen: 
         <Needs tpl={tpl} parsed={parsed} />
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
-        <TemplatePreview template={parsed} values={(n) => samples.body[n] || undefined} headerValues={(n) => samples.header[n] || undefined} />
+        <TemplatePreview sampleValues template={parsed} values={(n) => samples.body[n] || undefined} headerValues={(n) => samples.header[n] || undefined} />
         <Text variant="micro" tone="faint" style={{ marginTop: 8, letterSpacing: 0 }}>
           {t('tplCard.sampleNote')}
         </Text>

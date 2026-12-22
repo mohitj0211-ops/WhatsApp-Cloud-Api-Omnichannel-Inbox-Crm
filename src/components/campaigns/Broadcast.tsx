@@ -3,6 +3,7 @@
  * page. Same look and wording as other campaigns: status, delivery numbers,
  * message, link clicks and replies.
  */
+import { formatWhen } from '@/lib/time';
 import { toast } from '@/lib/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -28,7 +29,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /** The old panel gives times in seconds or milliseconds: either becomes milliseconds. */
 const toMs = (x: number) => (x > 1e12 ? x : x * 1000);
-const fmt = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const fmt = (ms: number) => formatWhen(ms);
 
 export const broadcastKeys = {
   list: (ch: string | null | undefined) => ['broadcasts', ch] as const,

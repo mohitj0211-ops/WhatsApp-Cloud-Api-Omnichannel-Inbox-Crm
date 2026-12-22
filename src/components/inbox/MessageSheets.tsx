@@ -5,6 +5,7 @@
  *    in plain words, plus the raw message for support;
  *  - ForwardSheet: pick a chat to send copies of one or more messages to.
  */
+import { formatWhen } from '@/lib/time';
 import type { Chat } from '@ab-ecosystem/cpaas';
 import * as Clipboard from 'expo-clipboard';
 import { CircleAlert, Copy, Download, Forward, Info, RefreshCw, Reply, Trash2 } from 'lucide-react-native';
@@ -188,7 +189,7 @@ export function MessageInfo({ m, channelName, onClose }: { m: ChatMessage; chann
   const { colors, radius } = useTheme();
   const err = m.status === 'failed' ? parseDeliveryError(m.failedText || m.error) : null;
   const receipts = (m.receipts ?? {}) as Partial<Record<'sent' | 'delivered' | 'read' | 'failed', number>>;
-  const at = (s?: number) => (s ? new Date(s * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+  const at = (s?: number) => (s ? formatWhen(s * 1000) : '—');
   const rows: [string, string][] = [
     [t('inbox.status'), t(`inbox.st.${m.pending ? 'pending' : m.status}`, { defaultValue: m.status })],
     [t('inbox.sentAt'), at(receipts.sent ?? m.timestamp)],

@@ -1,4 +1,5 @@
 /** Small shared pieces for the TagMango product screens. */
+import { formatWhen } from '@/lib/time';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
@@ -34,7 +35,7 @@ export const ago = (t: number | null | undefined) => {
 };
 export const dateOf = (iso: string | number | undefined) => {
   const t = typeof iso === 'number' ? iso : Date.parse(String(iso ?? ''));
-  return t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  return t ? formatWhen(t) : '';
 };
 export const money = (n: number, cur = 'INR') => {
   try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur || 'INR', maximumFractionDigits: 0 }).format(n); } catch { return `${cur} ${Math.round(n)}`; }

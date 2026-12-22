@@ -23,7 +23,7 @@ import { Button, Card, Chip, ChipRow, EmptyState, Input, Row, SearchField, Segme
 import { DragSource, DropTarget } from '@/components/ui/DragDrop';
 import { templatesUpdatedAt, useTemplates } from '@/hooks/queries';
 import { useDesktop } from '@/hooks/useDesktop';
-import { formatWhen } from '@/lib/time';
+import { formatDay, formatWhen } from '@/lib/time';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { describeCrmError } from '@/services/crm/client';
 import {
@@ -692,7 +692,7 @@ export function TemplateLibrary({ channelId, scope }: { channelId: string; scope
       </View>
     ) : null;
 
-  const dateOf = (tpl: Template) => dayjs(sortBy === 'updated' ? tpl.updatedAt : tpl.createdAt).format('D MMM YYYY');
+  const dateOf = (tpl: Template) => formatDay(sortBy === 'updated' ? tpl.updatedAt : tpl.createdAt);
 
   // An empty list's one obvious next step: make the first template (not for synced TagMango ones).
   const newAction =

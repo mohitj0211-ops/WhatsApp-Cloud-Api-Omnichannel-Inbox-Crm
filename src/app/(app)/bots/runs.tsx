@@ -130,7 +130,7 @@ function BotRunsPage() {
               {desktop ? (
                 <View style={styles.cWhat}>
                   <Text variant="micro" numberOfLines={2} tone={r.error || r.late ? 'danger' : 'default'}>
-                    {r.error ? plainError(r.error) : r.late ? 'Sent, but WhatsApp could not deliver a message' : r.retry ? `Will try again (${r.retry.attempt} of ${r.retry.of}) · ${when(r.retry.at)}` : r.lastStep ? `${countOf(r.steps, 'step')} · ended at “${r.lastStep}”` : countOf(r.steps, 'step')}
+                    {r.error ? plainError(r.error) : r.late ? 'Sent, but WhatsApp could not deliver a message' : r.retry ? `Will try again (${r.retry.attempt} of ${r.retry.of}) · ${when(r.retry.at)}` : r.lastStep ? `${countOf(r.steps, 'step')} · last step: ${r.lastStep === 'Action' ? 'an action' : `“${r.lastStep}”`}` : countOf(r.steps, 'step')}
                   </Text>
                   <Text variant="micro" tone="faint">{countOf(r.sent, 'message')} sent{r.noReport ? ` · ${r.noReport} not confirmed by WhatsApp` : ''}{r.reruns ? ` · re-run ${r.reruns}×` : ''}</Text>
                 </View>

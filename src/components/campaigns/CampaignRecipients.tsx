@@ -5,6 +5,7 @@
  * tabs filter the list; search narrows what is loaded; Export saves a CSV of
  * the whole tab. Tapping a person opens their chat.
  */
+import { formatWhen } from '@/lib/time';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -36,7 +37,7 @@ const listKnownOff = (channelId: string) => Date.now() - (readJson<number>(offKe
 const TABS: RecipientStatus[] = ['all', 'sent', 'delivered', 'read', 'replied', 'failed'];
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 const ms = (s: number | null) => (!s ? null : s > 1e12 ? s : s * 1000);
-const clock = (s: number | null) => (s ? new Date(ms(s)!).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const clock = (s: number | null) => (s ? formatWhen(ms(s)!) : '');
 /** "32 min", "2 h 5 min", "1 day" between two times. */
 const gap = (a: number | null, b: number | null) => {
   if (!a || !b) return '';

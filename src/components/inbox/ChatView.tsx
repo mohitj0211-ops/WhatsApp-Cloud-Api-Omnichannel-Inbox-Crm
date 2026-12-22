@@ -9,6 +9,7 @@
  * (Today, Yesterday, the date) like WhatsApp, and each one shows the channel
  * it came over, since one contact can write on several.
  */
+import { hoverTitle } from '@/lib/hoverTitle';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import {
@@ -62,7 +63,7 @@ import { automationState, closeChat, deleteMessage, inboxFor, loadThread, openCh
 import { useNow } from '@/hooks/useNow';
 import { useChannels } from '@/hooks/channels';
 import { channelColor, channelName, channelType } from '@/services/crm/channels';
-import { chatDayLabel, dayjs } from '@/lib/time';
+import { chatDayLabel, dayjs, formatWhen } from '@/lib/time';
 import { useTeam, useTemplates, useWaChannels } from '@/hooks/queries';
 import { useTemplateLookup } from '@/hooks/useTemplateLookup';
 import { channelFor, identifierOf, sendReaction } from '@/services/inbox/send';
@@ -86,7 +87,7 @@ const rowMessages = (r: Row) => (r.kind === 'event' ? [] : msgsOfRow(r));
 
 const DAY = 24 * 3600;
 /** Hover text on web buttons. */
-const webTitle = (label: string) => (Platform.OS === 'web' ? ({ title: label } as object) : {});
+const webTitle = (label: string) => hoverTitle(label);
 const dayKey = (ts: number) => dayjs(ts * 1000).format('YYYY-MM-DD');
 
 function DayChip({ label }: { label: string }) {
@@ -700,7 +701,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
         <View style={[styles.window, { borderTopColor: colors.border, backgroundColor: colors.surface }]}>
           <View style={[styles.dot, { backgroundColor: colors.success }]} />
           <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-            {t('inbox.windowUntil', { time: new Date((lastInbound + DAY) * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })}
+            {t('inbox.windowUntil', { time: formatWhen((lastInbound + DAY) * 1000) })}
           </Text>
         </View>
       ) : null}
