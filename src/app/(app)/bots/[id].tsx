@@ -16,7 +16,7 @@ import { Canvas } from '@/components/bots/Canvas';
 import { hoverTitle } from '@/lib/hoverTitle';
 import { BuilderTips, FindStep, MOD, ShortcutSheet, copyStep, duplicateBranch, freshCopy, readClip, revealCard, tipsSeen } from '@/components/bots/BuilderHelp';
 import { BotSettings } from '@/components/bots/BotSettings';
-import { AppsButton } from '@/components/bots/ConnectDrawer';
+import { AppsButton, FlowConnections } from '@/components/bots/ConnectDrawer';
 import { Palette } from '@/components/bots/Palette';
 import { PhonePreview } from '@/components/bots/PhonePreview';
 import { StepEditor } from '@/components/bots/StepEditor';
@@ -27,7 +27,7 @@ import { testNumberOf } from '@/lib/buildChat';
 import { StepPicker } from '@/components/bots/StepPicker';
 import { Button, Text } from '@/components/ui';
 import { useDesktop } from '@/hooks/useDesktop';
-import { STEP_META, actionStepTitle, actionSummary, checkFlow, isAutoActionName, entryPoints, outputsOf, setOut, setTriggerOut, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
+import { STEP_META, actionStepTitle, actionSummary, checkFlow, isAutoActionName, entryPoints, outputsOf, setOut, setTriggerOut, stepNumbers, uid, withTriggers, type Issue, type Out } from '@/lib/botFlow';
 import { ACTION_GROUPS, TRIGGER_DEF, TRIGGER_GROUPS, newTrigger, type ActionDef, type TriggerDef } from '@/components/bots/catalog';
 import { TriggerEditor } from '@/components/bots/TriggerEditor';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -198,7 +198,7 @@ export default function BotStudio() {
       if (!mod && (e.key === '?' || (e.shiftKey && k === '/'))) { e.preventDefault(); setHelpOpen(true); return; }
       if (e.key === 'Escape') { setSelected(null); setMenu(null); return; }
       if (!mod && (k === '+' || k === '=')) { setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2))); return; }
-      if (!mod && (k === '-' || k === '_')) { setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2))); return; }
+      if (!mod && (k === '-' || k === '_')) { setZoom((z) => Math.max(0.2, +(z - 0.1).toFixed(2))); return; }
       if (!mod && k === '0') { setZoom(1); return; }
       if (!mod && k === 'f') { setFitSignal((n) => n + 1); return; }
       if (mod && k === 'v') {
@@ -458,6 +458,8 @@ export default function BotStudio() {
   const errorsCount = useMemo(() => (issues ?? []).filter((i) => i.level === 'error').length, [issues]);
   // Live check while editing, so problems show before Publish is tapped.
   const liveIssues = useMemo(() => checkFlow(flow, triggers, crmFieldSlugs), [flow, crmFields.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every step's "#N", so cards, the search and the fix-list all point to the same number.
+  const stepNos = useMemo(() => stepNumbers(flow), [flow]);
   const liveErrors = liveIssues.filter((i) => i.level === 'error').length;
 
   if (!channelId) return <Center text="Choose a WhatsApp channel first." />;
@@ -724,11 +726,13 @@ export default function BotStudio() {
 
         {/* canvas */}
         <View style={{ flex: desktop ? 1 : undefined, height: desktop ? undefined : 460, backgroundColor: colors.background }}>
+          <FlowConnections flow={flow} />
           {Object.keys(flow.steps).length || flow.triggers?.length ? (
             <Canvas
               flow={flow}
               selected={selected}
               zoom={zoom}
+              numbers={stepNos}
               stats={numbers ? stats.data?.stats : null}
               onSelect={(sid) => { setSelected(sid); if (sid) { setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); } }}
               onChange={(s) => putStep(s)}
@@ -756,7 +760,7 @@ export default function BotStudio() {
             </View>
           )}
           <View style={[styles.zoom, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Pressable onPress={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))} style={styles.zBtn}><Minus size={15} color={colors.text} /></Pressable>
+            <Pressable onPress={() => setZoom((z) => Math.max(0.2, +(z - 0.1).toFixed(2)))} style={styles.zBtn}><Minus size={15} color={colors.text} /></Pressable>
             <Text variant="micro" weight="700" style={{ width: 40, textAlign: 'center' }}>{Math.round(zoom * 100)}%</Text>
             <Pressable onPress={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))} style={styles.zBtn}><Plus size={15} color={colors.text} /></Pressable>
             <Pressable onPress={() => setZoom(1)} accessibilityLabel="Zoom to 100%" {...hoverTitle('Zoom to 100% (0)')} style={styles.zBtn}><LocateFixed size={15} color={colors.text} /></Pressable>
@@ -840,7 +844,7 @@ export default function BotStudio() {
         onClose={() => setMenu(null)}
       />
       <ShortcutSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <FindStep open={findOpen} flow={flow} onClose={() => setFindOpen(false)} onPick={(sid) => { setSelected(sid); setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); revealCard(sid); }} />
+      <FindStep open={findOpen} flow={flow} numbers={stepNos} onClose={() => setFindOpen(false)} onPick={(sid) => { setSelected(sid); setTab('edit'); setPw((p) => (p === 'hidden' ? 'normal' : p)); revealCard(sid); }} />
       <StepPicker
         open={!!issues}
         title={errorsCount ? `Fix ${errorsCount} thing${errorsCount === 1 ? '' : 's'} before publishing` : 'Check before publishing'}
@@ -849,7 +853,7 @@ export default function BotStudio() {
         actions={[
           ...(issues ?? []).flatMap((i) => [
             {
-              label: `${i.level === 'error' ? '⛔' : '⚠️'} ${i.text}`,
+              label: `${i.level === 'error' ? '⛔' : '⚠️'} ${i.step && stepNos[i.step] ? `Step ${stepNos[i.step]} — ` : ''}${i.text}`,
               onPress: () => { if (i.step) { setSelected(i.step); setTab('edit'); revealCard(i.step); } else if (/keyword/.test(i.text)) setTab('settings'); },
             },
             ...(i.fix && i.step && flow.steps[i.step]?.type === 'question' ? [{

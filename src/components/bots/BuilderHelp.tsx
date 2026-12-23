@@ -108,14 +108,18 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
   );
 }
 
-export function FindStep({ open, flow, onPick, onClose }: { open: boolean; flow: Flow; onPick: (id: string) => void; onClose: () => void }) {
+export function FindStep({ open, flow, numbers, onPick, onClose }: { open: boolean; flow: Flow; numbers?: Record<string, number>; onPick: (id: string) => void; onClose: () => void }) {
   const { colors } = useTheme();
   const [q, setQ] = useState('');
   useEffect(() => { if (open) setQ(''); }, [open]);
   const hits = useMemo(() => {
     const w = q.trim().toLowerCase();
-    return Object.values(flow.steps).filter((s) => !w || stepText(s).includes(w)).slice(0, 40);
-  }, [q, flow]);
+    const all = Object.values(flow.steps);
+    // A bare number jumps to that step; otherwise match name / what it says.
+    const byNum = /^\d+$/.test(w) ? all.filter((s) => String(numbers?.[s.id] ?? '') === w) : [];
+    const rest = all.filter((s) => (!w || stepText(s).includes(w)) && !byNum.includes(s));
+    return [...byNum, ...rest].slice(0, 40);
+  }, [q, flow, numbers]);
   const pick = (id: string) => { onPick(id); onClose(); };
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
@@ -139,6 +143,7 @@ export function FindStep({ open, flow, onPick, onClose }: { open: boolean; flow:
               const Icon = STEP_ICON[s.type];
               return (
                 <Pressable key={s.id} onPress={() => pick(s.id)} style={[styles.hit, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                  {numbers?.[s.id] ? <Text variant="micro" weight="700" tone="muted" style={{ fontVariant: ['tabular-nums'], minWidth: 20 }}>{numbers[s.id]}</Text> : null}
                   <Icon size={15} color={STEP_META[s.type].color} />
                   <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{s.name || STEP_META[s.type].label}</Text>
                   <Text variant="micro" tone="muted">{STEP_META[s.type].label}</Text>

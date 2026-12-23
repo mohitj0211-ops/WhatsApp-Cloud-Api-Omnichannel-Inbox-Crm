@@ -44,6 +44,8 @@ type Props = {
   selected: string | null;
   zoom: number;
   stats?: BotStats | null;
+  /** Step id → its "#N" number, shown on each card so a step is easy to find and refer to. */
+  numbers?: Record<string, number>;
   onSelect: (id: string | null) => void;
   onChange: (step: Step) => void;
   /** `at`: where a dragged line was dropped on empty canvas (the new step goes there). */
@@ -65,7 +67,7 @@ type Props = {
   onMoveCard?: (id: string, p: { x: number; y: number }) => void;
 };
 
-export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onDuplicate, onDelete, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect, fitSignal, onFit }: Props) {
+export function Canvas({ flow, selected, zoom, stats, numbers, onSelect, onChange, onAddFrom, onOutMenu, onStepMenu, onDuplicate, onDelete, onStatPress, onTriggerChange, onMoveCard, onConnect, onDisconnect, fitSignal, onFit }: Props) {
   const [vp, setVp] = useState({ w: 0, h: 0 });
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   // A line being dragged from an output dot: start and pointer, in canvas units.
@@ -197,7 +199,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
     fitRef.current = fitSignal;
     if (!vp.w || !vp.h || !onFit) return;
     const cw = maxX + PAD, ch = maxH + PAD;
-    onFit(Math.max(0.4, Math.min(1.2, +Math.min(vp.w / cw, vp.h / ch).toFixed(2))));
+    onFit(Math.max(0.2, Math.min(1.2, +Math.min(vp.w / cw, vp.h / ch).toFixed(2))));
   });
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ minHeight: '100%' }} onLayout={(e: LayoutChangeEvent) => { const { width: w, height: h } = e.nativeEvent.layout; setVp((v) => (v.w === w && v.h === h ? v : { w, h })); }}>
@@ -261,6 +263,7 @@ export function Canvas({ flow, selected, zoom, stats, onSelect, onChange, onAddF
                   {grip(s.id)}
                   <StepCard
                     step={s}
+                    num={numbers?.[s.id]}
                     isStart={!flow.triggers?.length && flow.start === s.id}
                     loose={!reach.has(s.id)}
                     selected={selected === s.id}
@@ -349,6 +352,7 @@ function DotGrid({ width, height, color }: { width: number; height: number; colo
 // ---------- the card ----------
 function StepCard({
   step,
+  num,
   flow,
   isStart,
   loose,
@@ -366,6 +370,7 @@ function StepCard({
   onDotY,
 }: {
   step: Step;
+  num?: number;
   flow: Flow;
   isStart: boolean;
   loose: boolean;
@@ -430,6 +435,11 @@ function StepCard({
         </View>
       ) : null}
       <View style={[styles.head, { borderBottomColor: colors.border }]}>
+        {num ? (
+          <View style={[styles.num, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+            <Text variant="micro" weight="700" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>{num}</Text>
+          </View>
+        ) : null}
         {step.type === 'action' && step.items[0] ? (
           <ActionIcon action={step.items[0] as never} size={22} />
         ) : (
@@ -703,6 +713,7 @@ const styles = StyleSheet.create({
   startTag: { position: 'absolute', top: -11, left: 14, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, zIndex: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, height: 45 },
   icon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  num: { minWidth: 22, height: 20, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, fontSize: 14, fontWeight: '600', paddingVertical: 2, outlineStyle: 'none' } as never,
   badge: { minWidth: 22, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   more: { padding: 2 },

@@ -213,6 +213,29 @@ export function reachable(flow: Flow): Set<string> {
 }
 
 /**
+ * A stable step number for every step, so the builder, the search and the
+ * "fix this" list can all point to the same "#7". Numbered top-to-bottom in the
+ * order the flow runs (breadth-first from the triggers), with any step no path
+ * reaches numbered last, in the order it was added.
+ */
+export function stepNumbers(flow: Flow): Record<string, number> {
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const q = entryPoints(flow);
+  while (q.length) {
+    const id = q.shift()!;
+    if (!id || seen.has(id) || !flow.steps[id]) continue;
+    seen.add(id);
+    order.push(id);
+    for (const o of outputsOf(flow.steps[id])) if (o.next && !seen.has(o.next)) q.push(o.next);
+  }
+  for (const id of Object.keys(flow.steps)) if (!seen.has(id)) { seen.add(id); order.push(id); }
+  const map: Record<string, number> = {};
+  order.forEach((id, i) => { map[id] = i + 1; });
+  return map;
+}
+
+/**
  * Automatic layout: columns by distance from the start, steps in a column in
  * the order they were found; unreachable steps go in a last column.
  */

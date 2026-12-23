@@ -8,7 +8,8 @@ import { CalendarCheck, Check, ChevronLeft, FileSpreadsheet, Megaphone, Plug, Se
 import { useState, type ComponentType } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Sheet, Text } from '@/components/ui';
+import { Button, Card, Sheet, Text } from '@/components/ui';
+import type { Flow } from '@/services/bots';
 import { aiGet, calendlyGet, googleStatus, metaStatus, razorpayGet } from '@/services/bots';
 import { CalendlyPanel, calendlyKey } from './ActionsExtra';
 import { RazorpayPanel, razorpayKey } from './RazorpayPanel';
@@ -170,8 +171,73 @@ export function AppsButton() {
   );
 }
 
+/** The external apps a flow's triggers and steps use, in CONNECT_APPS order. */
+export function appsUsedInFlow(flow: Flow): AppKey[] {
+  const used = new Set<AppKey>();
+  for (const t of flow.triggers ?? []) {
+    const k = String(t.kind ?? '');
+    if (k === 'sheet_row') used.add('google');
+    if (/ctwa|meta|ad/i.test(k)) used.add('meta');
+  }
+  for (const s of Object.values(flow.steps)) {
+    if (s.type !== 'action') continue;
+    for (const a of s.items) {
+      const k = a.kind;
+      if (k === 'sheets') used.add('google');
+      else if (k === 'meta_event') used.add('meta');
+      else if (k === 'calendly_link') used.add('calendly');
+      else if (k.startsWith('rzp_')) used.add('razorpay');
+      else if (k === 'agent' || k.startsWith('ai_')) used.add('ai');
+    }
+  }
+  return CONNECT_APPS.map((d) => d.key).filter((x) => used.has(x));
+}
+
+/**
+ * A compact "what this bot needs connected" panel for the builder. Lists only
+ * the apps this flow actually uses, each with its one connected account and a
+ * Connect / Switch button — so an AI-built bot is wired by picking the account
+ * in one place; the AI already set up every step that uses it.
+ */
+export function FlowConnections({ flow }: { flow: Flow }) {
+  const { state } = useConnections();
+  const apps = appsUsedInFlow(flow);
+  const [open, setOpen] = useState<AppKey | null>(null);
+  if (!apps.length) return null;
+  const defs = CONNECT_APPS.filter((d) => apps.includes(d.key));
+  const missing = defs.filter((d) => !state[d.key].connected).length;
+  return (
+    <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
+    <Card>
+      <View style={{ gap: 10 }}>
+        <Text variant="micro" weight="700" tone="muted">
+          {missing ? `CONNECT ${missing} APP${missing === 1 ? '' : 'S'} THIS BOT USES` : 'APPS THIS BOT USES · ALL CONNECTED'}
+        </Text>
+        {defs.map((d) => {
+          const st = state[d.key];
+          return (
+            <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={[styles.rowIcon, { backgroundColor: d.color + '1A' }]}>
+                <d.Icon size={16} color={d.color} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>{d.name}</Text>
+                <Text variant="caption" tone={st.connected ? 'muted' : 'danger'} numberOfLines={1}>{st.detail}</Text>
+              </View>
+              <Button size="sm" variant={st.connected ? 'ghost' : 'primary'} title={st.connected ? 'Switch' : 'Connect'} onPress={() => setOpen(d.key)} />
+            </View>
+          );
+        })}
+      </View>
+      <ConnectDrawer open={!!open} onClose={() => setOpen(null)} initial={open} />
+    </Card>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 9, height: 9, borderRadius: 5 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
