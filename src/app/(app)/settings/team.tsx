@@ -32,10 +32,34 @@ import {
   updateMember,
   updateRole,
 } from '@/services/sso/client';
+import { toast } from '@/lib/toast';
 import { useAuthStore, useCanManageTeam } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'members' | 'roles';
+
+/**
+ * Ready-made roles, so a non-technical owner can pick "this role is for support"
+ * instead of ticking permissions one by one. Each one's permissions are matched
+ * against the live catalogue (`templateKeys`), not hard-coded, so they stay
+ * correct whatever the plan includes.
+ */
+type RoleTemplate = { key: string; title: string; description: string; scope: 'own' | 'all'; pick: (a: { key: string; verb: string }, feature: string) => boolean };
+
+const ROLE_TEMPLATES: RoleTemplate[] = [
+  { key: 'admin', title: 'Administrator', description: 'Full access to everything, including the team and settings.', scope: 'all', pick: () => true },
+  { key: 'manager', title: 'Manager', description: 'Can do everything day to day, but not permanently delete records.', scope: 'all', pick: (a) => a.verb.toLowerCase() !== 'delete' },
+  { key: 'support', title: 'Support agent', description: 'Handles WhatsApp chats and the contacts they work with. Sees only their own chats.', scope: 'own', pick: (a, f) => /CHAT/i.test(f) || (/CONTACT/i.test(f) && /(list|update|create)/i.test(a.verb)) || /CANNED_REPLY/i.test(a.key) },
+  { key: 'marketer', title: 'Marketer', description: 'Runs campaigns and templates and works with the contact list.', scope: 'all', pick: (a, f) => /CAMPAIGN|TEMPLATE|SEGMENT/i.test(f) || (/CONTACT/i.test(f) && /(list|export)/i.test(a.verb)) },
+  { key: 'viewer', title: 'Viewer (read-only)', description: 'Can see things, but not change anything.', scope: 'own', pick: (a) => a.verb.toLowerCase() === 'list' },
+];
+
+/** The action keys a template selects, read from the live permission catalogue. */
+function templateKeys(catalogue: PermissionCatalogue | undefined, tpl: RoleTemplate): string[] {
+  const out: string[] = [];
+  for (const g of catalogue?.groups ?? []) for (const f of g.features ?? []) for (const a of f.actions ?? []) if (tpl.pick({ key: a.key, verb: a.verb }, f.key)) out.push(a.key);
+  return out;
+}
 
 /** Owner self-row + members + pending invites, loaded together. */
 type TeamData = { members: Member[]; invites: Invitation[] };
@@ -329,6 +353,7 @@ function RolesTab({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Role | 'new' | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -344,6 +369,19 @@ function RolesTab({ token }: { token: string }) {
     }
   }, [token]);
 
+  const addTemplate = async (tpl: RoleTemplate) => {
+    setAdding(tpl.key);
+    try {
+      await createRole(token, { title: tpl.title, description: tpl.description, permission: expandPermissions(catalogue, templateKeys(catalogue, tpl)), data_scope: tpl.scope });
+      await load();
+      toast(`Added the “${tpl.title}” role`);
+    } catch (e) {
+      showAlert('Could not add that role', e instanceof Error ? e.message : 'Please try again.');
+    } finally {
+      setAdding(null);
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load sets loading state
     void load();
@@ -353,12 +391,34 @@ function RolesTab({ token }: { token: string }) {
   if (error && !roles) return <EmptyState title="Roles couldn't be loaded" body={error} action="Retry" onAction={() => void load()} />;
 
   const list = roles ?? [];
+  const have = new Set(list.map((r) => r.title.trim().toLowerCase()));
 
   return (
     <View style={{ gap: 16 }}>
       <Button title="Create a role" variant="primary" icon={<Plus size={17} color={colors.onPrimary} />} onPress={() => setEditing('new')} />
+
+      <View style={{ gap: 8 }}>
+        <Text variant="caption" weight="600" tone="muted" style={{ paddingHorizontal: 4 }}>
+          Ready-made roles — tap Add to use one, then tweak it if you like
+        </Text>
+        <Card padded={false}>
+          {ROLE_TEMPLATES.map((tpl, i) => {
+            const added = have.has(tpl.title.toLowerCase());
+            return (
+              <Row key={tpl.key} style={[{ alignItems: 'center', gap: 12, padding: 14 }, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null]}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{tpl.title}</Text>
+                  <Text variant="caption" tone="muted">{tpl.description}</Text>
+                </View>
+                <Button size="sm" variant={added ? 'ghost' : 'secondary'} title={added ? 'Added' : 'Add'} disabled={added || adding !== null} loading={adding === tpl.key} onPress={() => void addTemplate(tpl)} />
+              </Row>
+            );
+          })}
+        </Card>
+      </View>
+
       {!list.length ? (
-        <EmptyState icon={<Shield size={24} color={colors.primary} />} title="No roles yet" body="A role is a named set of permissions. Create one, tick what it can do, then give it to members when you invite them." action="Create a role" onAction={() => setEditing('new')} />
+        <EmptyState icon={<Shield size={24} color={colors.primary} />} title="No custom roles yet" body="Pick a ready-made role above, or create your own and tick exactly what it can do." />
       ) : (
         <Card padded={false}>
           {list.map((r, i) => (
@@ -414,6 +474,13 @@ function RoleEditor({ token, role, catalogue, onClose, onDone }: { token: string
 
   const count = selected.size;
 
+  const applyTemplate = (tpl: RoleTemplate) => {
+    setTitle((cur) => cur || tpl.title);
+    setDescription(tpl.description);
+    setScope(tpl.scope);
+    setSelected(new Set(templateKeys(catalogue, tpl)));
+  };
+
   const save = async () => {
     if (!title.trim()) {
       setErr('Give the role a name');
@@ -459,6 +526,18 @@ function RoleEditor({ token, role, catalogue, onClose, onDone }: { token: string
       footer={<Button title={role ? 'Save role' : 'Create role'} variant="primary" loading={busy} onPress={() => void save()} />}
     >
       <View style={{ gap: 18 }}>
+        {!role && catalogue ? (
+          <View>
+            <Text variant="caption" weight="600" tone="muted" style={{ marginBottom: 8 }}>
+              Start from a template (optional)
+            </Text>
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
+              {ROLE_TEMPLATES.map((tpl) => (
+                <Chip key={tpl.key} label={tpl.title} onPress={() => applyTemplate(tpl)} />
+              ))}
+            </Row>
+          </View>
+        ) : null}
         <Input label="Role name" value={title} onChangeText={setTitle} placeholder="e.g. Support agent" error={err && !title.trim() ? err : undefined} />
         <Input label="Description (optional)" value={description} onChangeText={setDescription} placeholder="What this role is for" />
         <View>
