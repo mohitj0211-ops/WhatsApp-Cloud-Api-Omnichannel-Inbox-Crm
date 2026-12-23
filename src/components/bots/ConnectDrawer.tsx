@@ -205,15 +205,18 @@ export function FlowConnections({ flow }: { flow: Flow }) {
   const [open, setOpen] = useState<AppKey | null>(null);
   if (!apps.length) return null;
   const defs = CONNECT_APPS.filter((d) => apps.includes(d.key));
-  const missing = defs.filter((d) => !state[d.key].connected).length;
+  const needed = defs.filter((d) => !state[d.key].connected);
+  // Only surface this when something actually needs connecting. When every app
+  // the bot uses is already connected there's nothing to do, so it stays hidden.
+  if (!needed.length) return null;
   return (
     <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
     <Card>
       <View style={{ gap: 10 }}>
         <Text variant="micro" weight="700" tone="muted">
-          {missing ? `CONNECT ${missing} APP${missing === 1 ? '' : 'S'} THIS BOT USES` : 'APPS THIS BOT USES · ALL CONNECTED'}
+          {`CONNECT ${needed.length} APP${needed.length === 1 ? '' : 'S'} THIS BOT USES`}
         </Text>
-        {defs.map((d) => {
+        {needed.map((d) => {
           const st = state[d.key];
           return (
             <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
