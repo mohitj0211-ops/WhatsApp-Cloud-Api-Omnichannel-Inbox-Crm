@@ -387,6 +387,8 @@ function StepCard({
   const Icon = STEP_ICON[step.type];
   const outs = outputsOf(step);
   const bodyY = useRef(0);
+  // The inline message box grows to fit its text, so the whole message is always shown (not clipped to a line or two).
+  const [msgH, setMsgH] = useState<Record<string, number>>({});
   const outsY = useRef(0);
   const rowY = useRef<Record<string, number>>({});
   const emit = () => {
@@ -477,12 +479,14 @@ function StepCard({
                   <View style={[styles.bubble, { backgroundColor: bubble }]}>
                     <TextInput
                       multiline
+                      scrollEnabled={false}
                       value={it.kind === 'media' ? it.caption ?? '' : it.text}
                       placeholder={it.kind === 'media' ? 'Caption (optional)' : 'Type your message…'}
                       placeholderTextColor={colors.textFaint}
                       onFocus={onSelect}
+                      onContentSizeChange={(e) => { const h = Math.ceil(e.nativeEvent.contentSize.height); setMsgH((m) => (m[it.id] === h ? m : { ...m, [it.id]: h })); }}
                       onChangeText={(v) => setItem(i, it.kind === 'media' ? { ...it, caption: v } : { ...it, text: v })}
-                      style={[styles.bubbleText, { color: colors.text }]}
+                      style={[styles.bubbleText, { color: colors.text, height: Math.max(38, msgH[it.id] ?? 0) }]}
                     />
                   </View>
                 ) : null}
