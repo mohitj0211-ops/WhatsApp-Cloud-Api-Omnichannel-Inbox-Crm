@@ -15,13 +15,19 @@ import type {
   AccountOption,
   AuthConfig,
   AuthResponse,
+  CreateInvitePayload,
+  CreateRolePayload,
+  Invitation,
+  InvitationLookup,
   LoginRequest,
   MappedProfile,
   Member,
   MemberStatus,
   PermissionCatalogue,
+  Role,
   SignupRequest,
   TeamMember,
+  UpdateMemberPayload,
   VerifyTwoFactorRequest,
 } from '@ab-ecosystem/sso';
 
@@ -516,4 +522,78 @@ export const getCurrencies = async (): Promise<{ name: string; code: string }[]>
       };
     })
     .filter((c) => c.code);
+};
+
+/* ------------------------------------------------------------------ */
+/* Team management (owner / manage-team permission) — writes          */
+/*                                                                     */
+/* Endpoints taken verbatim from @ab-ecosystem/sso's compiled source:  */
+/*   GET    /account/invites[?status]       list invites              */
+/*   POST   /account/invites                create an invite          */
+/*   DELETE /account/invites/:id            revoke an invite          */
+/*   PUT    /account/members/:id            change a member's role    */
+/*   DELETE /account/members/:id            revoke a member           */
+/*   GET    /account/roles                  list roles                */
+/*   POST   /account/roles                  create a role             */
+/*   PUT    /account/roles/:id              edit a role               */
+/*   DELETE /account/roles/:id              delete a role             */
+/*   GET    /invitations/:token             look up an invite link    */
+/*   POST   /invitations/:token/accept      accept (existing login)   */
+/* ------------------------------------------------------------------ */
+
+/** Pending / past invites. Owners only; the server scopes to the account. */
+export const listInvites = (token: string, status?: string) =>
+  request<Invitation[]>(`/account/invites${status ? `?status=${encodeURIComponent(status)}` : ''}`, { method: 'GET', token }).then((r) => (Array.isArray(r) ? r : []));
+
+/** Invite someone by email. The server emails them the join link. */
+export const createInvite = (token: string, payload: CreateInvitePayload) =>
+  request<Invitation>('/account/invites', { ...json(payload), token });
+
+export const revokeInvite = (token: string, inviteId: string) =>
+  request<unknown>(`/account/invites/${encodeURIComponent(inviteId)}`, { method: 'DELETE', token });
+
+/** Change a member's role / access expiry. `role: null` clears the role. */
+export const updateMember = (token: string, memberId: string, payload: UpdateMemberPayload) =>
+  request<Member>(`/account/members/${encodeURIComponent(memberId)}`, { method: 'PUT', body: JSON.stringify(payload), token });
+
+export const revokeMember = (token: string, memberId: string) =>
+  request<unknown>(`/account/members/${encodeURIComponent(memberId)}`, { method: 'DELETE', token });
+
+export const listRoles = (token: string) =>
+  request<Role[]>('/account/roles', { method: 'GET', token }).then((r) => (Array.isArray(r) ? r : []));
+
+export const createRole = (token: string, payload: CreateRolePayload) =>
+  request<Role>('/account/roles', { ...json(payload), token });
+
+export const updateRole = (token: string, roleId: string, payload: Partial<CreateRolePayload>) =>
+  request<Role>(`/account/roles/${encodeURIComponent(roleId)}`, { method: 'PUT', body: JSON.stringify(payload), token });
+
+export const deleteRole = (token: string, roleId: string) =>
+  request<unknown>(`/account/roles/${encodeURIComponent(roleId)}`, { method: 'DELETE', token });
+
+/** `GET /invitations/:token` — what an invite link resolves to (no sign-in needed). */
+export const getInvitation = (inviteToken: string) =>
+  request<InvitationLookup>(`/invitations/${encodeURIComponent(inviteToken)}`, { method: 'GET' });
+
+/** `POST /invitations/:token/accept` — join with an existing signed-in account. */
+export const acceptInvitation = (token: string, inviteToken: string) =>
+  request<{ accountId?: string; account_id?: string }>(`/invitations/${encodeURIComponent(inviteToken)}/accept`, { method: 'POST', token });
+
+/**
+ * Expand a set of chosen action keys to the complete effective set the role
+ * API must be sent: each action's `implies` are added transitively (the server
+ * stores exactly what it is given). Feature keys (no third segment match in the
+ * catalogue) are left as-is; only known action keys contribute implies.
+ */
+export const expandPermissions = (catalogue: PermissionCatalogue | undefined, selected: Iterable<string>): string[] => {
+  const implies = new Map<string, string[]>();
+  for (const g of catalogue?.groups ?? []) for (const f of g.features ?? []) for (const a of f.actions ?? []) implies.set(a.key, a.implies ?? []);
+  const out = new Set<string>();
+  const add = (k: string) => {
+    if (out.has(k)) return;
+    out.add(k);
+    for (const dep of implies.get(k) ?? []) add(dep);
+  };
+  for (const k of selected) add(k);
+  return [...out].sort();
 };

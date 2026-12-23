@@ -4,7 +4,7 @@
 import { GetStarted } from '@/components/GetStarted';
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, Lightbulb, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, Lightbulb, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Users, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -18,7 +18,7 @@ import { Avatar, Group, GroupRow, Hero, Row, StatusPill, Text } from '@/componen
 import { LANGUAGES } from '@/i18n';
 import { confirmAction } from '@/lib/dialog';
 import { useAccountsStore, useActiveSession } from '@/stores/accounts';
-import { useAuthStore, useCan, useCanAny, useIsOwner, useMyName } from '@/stores/auth';
+import { useAuthStore, useCan, useCanAny, useCanManageTeam, useIsOwner, useMyName } from '@/stores/auth';
 import { P } from '@/lib/permissions';
 import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -39,6 +39,7 @@ export default function MoreScreen() {
   const errorsOpen = errorLog.data ? errorLog.data.entries.filter((e) => !e.resolved).length : 0;
   const signOut = useAuthStore((s) => s.signOut);
   const isOwner = useIsOwner();
+  const canManageTeam = useCanManageTeam();
   // A member sees what their role allows.
   const can = {
     trash: useCanAny([P.contacts.update, P.contacts.delete]),
@@ -110,13 +111,22 @@ export default function MoreScreen() {
         <View style={{ width: '100%' }}><GetStarted /></View>
         <Group style={half}>
           <GroupRow
-            last
             icon={<Building2 size={18} color={session?.color ?? colors.primary} />}
             tint={session?.color ?? colors.primary}
             title={t('accounts.manage')}
             subtitle={t('accounts.signedIn', { count: sessionCount })}
             onPress={go('/(app)/settings/accounts')}
           />
+          {canManageTeam ? (
+            <GroupRow
+              last
+              icon={<Users size={18} color={colors.primary} />}
+              tint={colors.primary}
+              title={t('team.title', { defaultValue: 'Team members' })}
+              subtitle={t('team.moreSub', { defaultValue: 'Invite people and manage roles' })}
+              onPress={go('/(app)/settings/team')}
+            />
+          ) : null}
         </Group>
 
         {/* The contact data: its fields, labels, replies, and where contacts come from. */}

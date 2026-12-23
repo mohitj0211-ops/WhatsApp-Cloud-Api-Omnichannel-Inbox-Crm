@@ -423,6 +423,20 @@ export const useCanAny = (permissions: string[]) => permissions.some(useAllows()
 
 /** True when every key is allowed. */
 export const useCanAll = (permissions: string[]) => permissions.every(useAllows());
+
+/**
+ * May the signed-in person manage team members & roles? The owner always can;
+ * a member can when their role carries any member/role/team management
+ * permission. Matched by shape rather than one fixed key, so it keeps working
+ * whatever the SSO names those permissions (e.g. `ACCOUNT.MEMBER.INVITE`).
+ */
+export const useCanManageTeam = (): boolean => {
+  const enforced = usePermissionsEnforced();
+  const context = useRoleContext();
+  if (!context || context.isOwner) return true;
+  if (!enforced) return true;
+  return (context.permission ?? []).some((p) => /\b[A-Z.]*(MEMBER|ROLE|TEAM|INVIT)[A-Z.]*\b/.test(p) && /(CREATE|UPDATE|INVIT|MANAGE|REVOKE|DELETE|ADD)/.test(p));
+};
 export const useMyUserId = () => useAuthStore((s) => s.profile?.id ?? '');
 export const useMyName = () => useAuthStore((s) => [s.profile?.firstName, s.profile?.lastName].filter(Boolean).join(' ') || s.profile?.email || 'You');
 

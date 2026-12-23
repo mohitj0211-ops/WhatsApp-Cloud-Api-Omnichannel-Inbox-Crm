@@ -1,5 +1,5 @@
 import { HOME } from '@/lib/nav';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Sparkles } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,10 +32,14 @@ export default function SignupScreen() {
   const adoptToken = useAuthStore((s) => s.adoptToken);
   const setDefaultCountrySetting = useSettingsStore((s) => s.setCountry);
   const captcha = useCaptchaField('submit');
+  // When arriving from a team invite link, the server takes the email from the
+  // invite record and lets the person join even if open signups are disabled.
+  const { invite, email: invitedEmail } = useLocalSearchParams<{ invite?: string; email?: string }>();
+  const inviteToken = typeof invite === 'string' ? invite : undefined;
   const [detected] = useState<Country>(() => detectCountry());
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(typeof invitedEmail === 'string' ? invitedEmail : '');
   const [password, setPassword] = useState('');
   const [dialCountry, setDialCountry] = useState<Country>(detected);
   const [number, setNumber] = useState('');
@@ -87,6 +91,7 @@ export default function SignupScreen() {
         country: country.code,
         currency,
         captchaToken,
+        inviteToken,
       });
       setDefaultCountrySetting(country.code);
       const token = readAccessToken(res);
