@@ -11,7 +11,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { Text } from '@/components/ui';
 import { confirmAction } from '@/lib/dialog';
-import { useAuthStore, useCanManageTeam } from '@/stores/auth';
+import { useAuthStore } from '@/stores/auth';
 import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -20,14 +20,13 @@ type NavItem = { path: string; label: string; Icon: LucideIcon; show?: boolean }
 /** The settings pages the menu lists, by group. A page listed here needs no back button on desktop. */
 export const useSettingsNav = () => {
   const { t } = useTranslation();
-  const canManageTeam = useCanManageTeam();
   const groups: { title: string; items: NavItem[] }[] = [
     {
       title: t('settings.navAccount'),
       items: [
         { path: '/settings/profile', label: t('settings.profile'), Icon: User },
         { path: '/settings/accounts', label: t('accounts.manage'), Icon: Building2 },
-        { path: '/settings/team', label: t('team.title', { defaultValue: 'Team members' }), Icon: Users, show: canManageTeam },
+        { path: '/settings/team', label: t('team.title', { defaultValue: 'Team members' }), Icon: Users, show: false /* parked: hidden from live app (was canManageTeam) */ },
         { path: '/settings/language', label: t('more.language'), Icon: Languages },
         { path: '/settings/notifications', label: t('more.notifications'), Icon: Bell },
       ],

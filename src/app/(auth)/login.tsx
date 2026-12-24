@@ -206,11 +206,7 @@ export default function LoginScreen() {
         </Text>
       ) : null}
       <Button title={t('auth.signIn')} size="lg" full onPress={() => void submit()} loading={busy || captcha.loading} />
-      <Pressable onPress={() => router.push('/team/login')} hitSlop={8} style={{ alignSelf: 'center', marginTop: 2 }}>
-        <Text variant="caption" tone={error ? 'primary' : 'muted'} center style={error ? { fontWeight: '700' } : undefined}>
-          {error ? 'Are you a team member? Sign in here' : 'Team member? Sign in here'}
-        </Text>
-      </Pressable>
+      {/* Team-member sign-in is parked for now — hidden from the live app (routes/code kept). */}
       {layout?.termsEnabled || layout?.privacyPolicyEnabled ? (
         <Row gap={14} style={{ justifyContent: 'center' }}>
           {layout.termsEnabled && layout.termsUrl ? (
