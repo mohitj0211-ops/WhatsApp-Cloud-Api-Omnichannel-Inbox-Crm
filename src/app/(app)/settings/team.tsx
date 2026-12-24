@@ -26,7 +26,7 @@ import {
   adminUpdateMember,
   adminUpdateRole,
   ROLE_TEMPLATES,
-  TEAM_PERMISSIONS,
+  PERMISSION_GROUPS,
   type AdminChannel,
   type AdminMember,
   type AdminRole,
@@ -464,14 +464,32 @@ function RoleEditor({ role, onClose, onDone }: { role: AdminRole | null; onClose
     <Sheet open onClose={onClose} locked={busy} scroll title={role ? 'Edit role' : 'Create a role'} subtitle="Tick what this role can do" footer={<Button title={role ? 'Save role' : 'Create role'} variant="primary" loading={busy} onPress={() => void save()} />}>
       <View style={{ gap: 18 }}>
         <Input label="Role name" value={name} onChangeText={setName} placeholder="e.g. Support agent" />
-        <View style={{ gap: 10 }}>
-          <Text variant="caption" weight="600" tone="muted">Permissions</Text>
+        <View style={{ gap: 6 }}>
+          <Text variant="caption" weight="600" tone="muted">Full access</Text>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
-            {TEAM_PERMISSIONS.map((p) => (
-              <Chip key={p.key} label={p.label} selected={p.key === '*' ? fullAccess : fullAccess ? false : selected.has(p.key)} onPress={() => toggle(p.key)} />
-            ))}
+            <Chip label="Everything (full access)" selected={fullAccess} onPress={() => toggle('*')} />
           </Row>
+          <Text variant="caption" tone="faint">Turn this off to pick exactly what this role can do, feature by feature.</Text>
         </View>
+        {!fullAccess ? (
+          <View style={{ gap: 16 }}>
+            {PERMISSION_GROUPS.map((g) => (
+              <View key={g.group} style={{ gap: 10 }}>
+                <Text variant="caption" weight="700">{g.group}</Text>
+                {g.resources.map((rsc) => (
+                  <View key={rsc.resource} style={{ gap: 6, paddingLeft: 2 }}>
+                    <Text variant="caption" tone="muted">{rsc.resource}</Text>
+                    <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                      {rsc.actions.map((a) => (
+                        <Chip key={a.key} label={a.label} selected={selected.has(a.key)} onPress={() => toggle(a.key)} />
+                      ))}
+                    </Row>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        ) : null}
         {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
         {role ? <Button title="Delete role" variant="danger" icon={<Trash2 size={16} color={colors.danger} />} onPress={remove} disabled={busy} /> : null}
       </View>

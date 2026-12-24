@@ -20,9 +20,9 @@ export type AdminRole = { id: string; name: string; perms: string[] };
 export const ROLE_TEMPLATES: { name: string; perms: string[] }[] = [
   { name: 'Administrator', perms: ['*'] },
   { name: 'Manager', perms: ['*'] },
-  { name: 'Support agent', perms: ['inbox.read', 'inbox.reply', 'contacts.read', 'contacts.edit', 'campaigns.read'] },
-  { name: 'Marketer', perms: ['broadcasts.read', 'broadcasts.send', 'campaigns.read', 'templates.read', 'contacts.read'] },
-  { name: 'Viewer', perms: ['inbox.read', 'inbox.all', 'contacts.read', 'broadcasts.read', 'campaigns.read', 'templates.read'] },
+  { name: 'Support agent', perms: ['inbox.view', 'inbox.reply', 'contacts.read', 'contacts.update', 'quickreplies.read', 'campaigns.read'] },
+  { name: 'Marketer', perms: ['contacts.read', 'segments.read', 'segments.create', 'campaigns.read', 'campaigns.create', 'broadcasts.send', 'templates.read'] },
+  { name: 'Viewer', perms: ['inbox.view', 'inbox.all', 'contacts.read', 'campaigns.read', 'templates.read'] },
 ];
 
 const FRIENDLY: Record<string, string> = {
@@ -98,15 +98,107 @@ export const adminDeleteRole = (id: string) =>
  * What an owner can grant a role, ticked per role. The engine enforces these keys
  * as screens move into team mode; the owner can mix and match them freely.
  */
-export const TEAM_PERMISSIONS: { key: string; label: string }[] = [
-  { key: '*', label: 'Full access (everything)' },
-  { key: 'inbox.read', label: 'See chats assigned to them' },
-  { key: 'inbox.all', label: 'See all chats (not just assigned)' },
-  { key: 'inbox.reply', label: 'Reply to chats' },
-  { key: 'contacts.read', label: 'See contacts' },
-  { key: 'contacts.edit', label: 'Add & edit contacts' },
-  { key: 'broadcasts.read', label: 'See broadcasts' },
-  { key: 'broadcasts.send', label: 'Send broadcasts' },
-  { key: 'campaigns.read', label: 'See campaign history' },
-  { key: 'templates.read', label: 'See message templates' },
+/**
+ * Granular permission catalog, grouped like the old panel (feature → resource →
+ * action). The owner ticks any combination; the engine stores the keys verbatim
+ * and gates on them. `*` (handled separately in the UI) is full access.
+ * Keys are the contract with the engine — never rename a key in use; add new ones.
+ */
+export type PermAction = { key: string; label: string };
+export type PermResource = { resource: string; actions: PermAction[] };
+export type PermGroup = { group: string; resources: PermResource[] };
+
+export const PERMISSION_GROUPS: PermGroup[] = [
+  {
+    group: 'Inbox',
+    resources: [
+      { resource: 'Chats', actions: [
+        { key: 'inbox.view', label: 'Open inbox' },
+        { key: 'inbox.reply', label: 'Reply' },
+        { key: 'inbox.assign', label: 'Assign / transfer' },
+        { key: 'inbox.delete', label: 'Delete chats' },
+      ] },
+      { resource: 'Chat access', actions: [
+        { key: 'inbox.all', label: 'See all chats (off = only chats assigned to them)' },
+      ] },
+    ],
+  },
+  {
+    group: 'Contacts',
+    resources: [
+      { resource: 'Contacts', actions: [
+        { key: 'contacts.read', label: 'Read' },
+        { key: 'contacts.create', label: 'Create' },
+        { key: 'contacts.update', label: 'Update' },
+        { key: 'contacts.export', label: 'Export' },
+        { key: 'contacts.delete', label: 'Delete' },
+      ] },
+      { resource: 'Custom fields', actions: [
+        { key: 'fields.read', label: 'Read' },
+        { key: 'fields.create', label: 'Create' },
+        { key: 'fields.update', label: 'Update' },
+        { key: 'fields.delete', label: 'Delete' },
+      ] },
+      { resource: 'Tags', actions: [
+        { key: 'tags.read', label: 'Read' },
+        { key: 'tags.manage', label: 'Manage' },
+      ] },
+      { resource: 'Segments', actions: [
+        { key: 'segments.read', label: 'Read' },
+        { key: 'segments.create', label: 'Create' },
+        { key: 'segments.update', label: 'Update' },
+        { key: 'segments.delete', label: 'Delete' },
+      ] },
+      { resource: 'Quick replies', actions: [
+        { key: 'quickreplies.read', label: 'Read' },
+        { key: 'quickreplies.manage', label: 'Manage' },
+      ] },
+    ],
+  },
+  {
+    group: 'Campaigns',
+    resources: [
+      { resource: 'Broadcasts', actions: [
+        { key: 'campaigns.read', label: 'See campaign history' },
+        { key: 'broadcasts.send', label: 'Send broadcasts' },
+        { key: 'campaigns.create', label: 'Create' },
+        { key: 'campaigns.update', label: 'Update' },
+        { key: 'campaigns.delete', label: 'Delete' },
+      ] },
+    ],
+  },
+  {
+    group: 'Templates',
+    resources: [
+      { resource: 'Templates', actions: [
+        { key: 'templates.read', label: 'Read' },
+        { key: 'templates.create', label: 'Create' },
+        { key: 'templates.update', label: 'Update' },
+        { key: 'templates.delete', label: 'Delete' },
+      ] },
+    ],
+  },
+  {
+    group: 'Bots',
+    resources: [
+      { resource: 'Bots', actions: [
+        { key: 'bots.read', label: 'Read' },
+        { key: 'bots.create', label: 'Create' },
+        { key: 'bots.update', label: 'Update' },
+        { key: 'bots.delete', label: 'Delete' },
+      ] },
+    ],
+  },
+  {
+    group: 'Channels',
+    resources: [
+      { resource: 'Channels', actions: [
+        { key: 'channels.read', label: 'Read' },
+        { key: 'channels.update', label: 'Update' },
+      ] },
+    ],
+  },
 ];
+
+/** Flat list of every grantable key (excludes the `*` master toggle). */
+export const ALL_PERMISSION_KEYS: string[] = PERMISSION_GROUPS.flatMap((g) => g.resources.flatMap((r) => r.actions.map((a) => a.key)));
