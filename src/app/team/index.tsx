@@ -111,6 +111,20 @@ function BroadcastsView({ channelId }: { channelId: string }) {
   );
 }
 
+/** Coerce any field to a safe display string — a contact's name can arrive as an
+ *  object ({first_name,last_name,…}) from some panels; never hand React an object. */
+function asText(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    const parts = [o.salutation, o.first_name, o.last_name, o.name, o.full_name].filter((x) => typeof x === 'string' && x.trim());
+    return parts.join(' ').trim();
+  }
+  return '';
+}
+
 function ContactsView({ channelId }: { channelId: string }) {
   const q = useQuery({ queryKey: ['team-contacts', channelId], queryFn: () => teamContacts(channelId, 1) });
   const rows = q.data?.rows ?? [];
@@ -121,12 +135,17 @@ function ContactsView({ channelId }: { channelId: string }) {
       {q.isLoading ? <Text tone="muted">Loading…</Text> : null}
       {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
       {!q.isLoading && !err && rows.length === 0 ? <Text tone="muted">No contacts yet for this profile.</Text> : null}
-      {rows.map((c) => (
-        <Card key={c.id}>
-          <Text weight="600">{c.name || c.number || 'Contact'}</Text>
-          <Text tone="muted" variant="caption">{[c.number, c.email].filter(Boolean).join(' · ') || '—'}</Text>
-        </Card>
-      ))}
+      {rows.map((c) => {
+        const name = asText(c.name);
+        const number = asText(c.number);
+        const email = asText(c.email);
+        return (
+          <Card key={asText(c.id) || number || email}>
+            <Text weight="600">{name || number || 'Contact'}</Text>
+            <Text tone="muted" variant="caption">{[number, email].filter(Boolean).join(' · ') || '—'}</Text>
+          </Card>
+        );
+      })}
     </View>
   );
 }
