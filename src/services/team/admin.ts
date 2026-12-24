@@ -22,7 +22,7 @@ export const ROLE_TEMPLATES: { name: string; perms: string[] }[] = [
   { name: 'Manager', perms: ['*'] },
   { name: 'Support agent', perms: ['inbox.read', 'inbox.reply', 'contacts.read', 'contacts.edit', 'campaigns.read'] },
   { name: 'Marketer', perms: ['broadcasts.read', 'broadcasts.send', 'campaigns.read', 'templates.read', 'contacts.read'] },
-  { name: 'Viewer', perms: ['inbox.read', 'contacts.read', 'broadcasts.read', 'campaigns.read', 'templates.read'] },
+  { name: 'Viewer', perms: ['inbox.read', 'inbox.all', 'contacts.read', 'broadcasts.read', 'campaigns.read', 'templates.read'] },
 ];
 
 const FRIENDLY: Record<string, string> = {
@@ -100,7 +100,8 @@ export const adminDeleteRole = (id: string) =>
  */
 export const TEAM_PERMISSIONS: { key: string; label: string }[] = [
   { key: '*', label: 'Full access (everything)' },
-  { key: 'inbox.read', label: 'See the inbox (chats)' },
+  { key: 'inbox.read', label: 'See chats assigned to them' },
+  { key: 'inbox.all', label: 'See all chats (not just assigned)' },
   { key: 'inbox.reply', label: 'Reply to chats' },
   { key: 'contacts.read', label: 'See contacts' },
   { key: 'contacts.edit', label: 'Add & edit contacts' },
