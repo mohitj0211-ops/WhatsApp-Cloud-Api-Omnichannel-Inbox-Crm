@@ -1,156 +1,195 @@
 import { useQuery } from '@tanstack/react-query';
 import { Redirect, router } from 'expo-router';
+import { Ellipsis, type LucideIcon, Megaphone, MessageCircle, Users } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Text } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Hero, Input, Text } from '@/components/ui';
 import { memberCan, teamCampaigns, teamContacts, teamMe, TeamError } from '@/services/team/client';
 import { useTeamStore } from '@/stores/team';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Section = 'broadcasts' | 'contacts';
+type Tab = 'inbox' | 'contacts' | 'campaigns' | 'more';
 
-/** Team-member workspace: profile switcher + the sections their role allows. */
+/** Member dashboard — mirrors the owner app (hero + bottom tab bar), scoped to the member's role. */
 export default function TeamHome() {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const token = useTeamStore((s) => s.token);
   const me = useTeamStore((s) => s.me);
   const active = useTeamStore((s) => s.activeChannelId);
-  const setActive = useTeamStore((s) => s.setActiveChannel);
   const setMe = useTeamStore((s) => s.setMe);
-  const signOut = useTeamStore((s) => s.signOut);
 
-  // Refresh membership on open (roles/channels may have changed).
   useEffect(() => {
     if (!token) return;
     teamMe().then((r) => setMe(r.me)).catch(() => undefined);
   }, [token, setMe]);
 
-  const sections = useMemo<{ key: Section; label: string }[]>(() => {
-    const out: { key: Section; label: string }[] = [];
-    if (memberCan(me, 'campaigns.read') || memberCan(me, 'broadcasts.read')) out.push({ key: 'broadcasts', label: 'Broadcasts' });
-    if (memberCan(me, 'contacts.read')) out.push({ key: 'contacts', label: 'Contacts' });
+  const tabs = useMemo<{ key: Tab; label: string; icon: LucideIcon }[]>(() => {
+    const out: { key: Tab; label: string; icon: LucideIcon }[] = [];
+    if (memberCan(me, 'inbox.view')) out.push({ key: 'inbox', label: 'Inbox', icon: MessageCircle });
+    if (memberCan(me, 'contacts.read')) out.push({ key: 'contacts', label: 'Contacts', icon: Users });
+    if (memberCan(me, 'campaigns.read') || memberCan(me, 'broadcasts.read')) out.push({ key: 'campaigns', label: 'Campaigns', icon: Megaphone });
+    out.push({ key: 'more', label: 'More', icon: Ellipsis });
     return out;
   }, [me]);
 
-  const [section, setSection] = useState<Section | null>(null);
-  const current = section && sections.some((s) => s.key === section) ? section : sections[0]?.key ?? null;
+  const [tab, setTab] = useState<Tab>('contacts');
+  const current = tabs.some((t) => t.key === tab) ? tab : tabs[0]?.key ?? 'more';
+  const channelId = active || me?.channels[0]?.channelId || null;
 
   if (!token || !me) return <Redirect href="/team/login" />;
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="h2">WA Starbuz</Text>
-          <Text tone="muted" variant="caption">{me.email}{me.roles?.length ? ` · ${me.roles.join(', ')}` : ''}</Text>
-        </View>
-        <Button title="Sign out" variant="ghost" size="sm" onPress={() => { signOut(); router.replace('/team/login'); }} />
-      </View>
-
-      {me.mustReset ? (
-        <Card><Text weight="600">Set your own password</Text><Text tone="muted" variant="caption">Your admin set a temporary password. Please change it soon from your profile.</Text></Card>
-      ) : null}
-
-      {me.channels.length > 1 ? (
-        <View style={{ gap: 6 }}>
-          <Text variant="caption" weight="600" tone="muted">Profile</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {me.channels.map((c) => {
-              const on = c.channelId === active;
-              return (
-                <Pressable key={c.channelId} onPress={() => setActive(c.channelId)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : 'transparent' }]}>
-                  <Text variant="caption" weight="600" style={{ color: on ? '#fff' : colors.text }}>{c.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {sections.length === 0 ? (
-        <Card><Text tone="muted">You don&apos;t have access to any sections yet. Your admin can grant you access.</Text></Card>
-      ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {sections.map((s) => {
-            const on = s.key === current;
-            return (
-              <Pressable key={s.key} onPress={() => setSection(s.key)} style={[styles.tab, { borderBottomColor: on ? colors.primary : 'transparent' }]}>
-                <Text weight={on ? '700' : '500'} style={{ color: on ? colors.text : colors.textMuted }}>{s.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-
-      {current === 'broadcasts' && active ? <BroadcastsView channelId={active} /> : null}
-      {current === 'contacts' && active ? <ContactsView channelId={active} /> : null}
-    </ScrollView>
-  );
-}
-
-function BroadcastsView({ channelId }: { channelId: string }) {
-  const q = useQuery({ queryKey: ['team-campaigns', channelId], queryFn: () => teamCampaigns(channelId, 1) });
-  const rows = q.data?.rows ?? [];
-  const err = q.error instanceof TeamError ? q.error.message : q.error ? 'Could not load broadcasts.' : null;
-  return (
-    <View style={{ gap: 10 }}>
-      <Text variant="h3">Broadcasts</Text>
-      {q.isLoading ? <Text tone="muted">Loading…</Text> : null}
-      {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
-      {!q.isLoading && !err && rows.length === 0 ? <Text tone="muted">No broadcasts yet for this profile.</Text> : null}
-      {rows.map((r) => (
-        <Card key={r.id}>
-          <Text weight="600">{r.name || 'Untitled broadcast'}</Text>
-          <Text tone="muted" variant="caption">{r.status}{typeof r.receivers === 'number' ? ` · ${r.receivers} recipients` : ''}{r.messages ? ` · ${r.messages} messages` : ''}</Text>
-        </Card>
-      ))}
+    <View style={{ flex: 1 }}>
+      {current === 'inbox' ? <InboxView /> : null}
+      {current === 'contacts' ? <ContactsView channelId={channelId} /> : null}
+      {current === 'campaigns' ? <BroadcastsView channelId={channelId} /> : null}
+      {current === 'more' ? <MoreView /> : null}
+      <MemberTabBar tabs={tabs} current={current} onSelect={setTab} />
     </View>
   );
 }
 
-/** Coerce any field to a safe display string — a contact's name can arrive as an
- *  object ({first_name,last_name,…}) from some panels; never hand React an object. */
-function asText(v: unknown): string {
-  if (v == null) return '';
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number') return String(v);
-  if (typeof v === 'object') {
-    const o = v as Record<string, unknown>;
-    const parts = [o.salutation, o.first_name, o.last_name, o.name, o.full_name].filter((x) => typeof x === 'string' && x.trim());
-    return parts.join(' ').trim();
-  }
-  return '';
-}
-
-function ContactsView({ channelId }: { channelId: string }) {
-  const q = useQuery({ queryKey: ['team-contacts', channelId], queryFn: () => teamContacts(channelId, 1) });
-  const rows = q.data?.rows ?? [];
-  const err = q.error instanceof TeamError ? q.error.message : q.error ? 'Could not load contacts.' : null;
+/* ---------- bottom tab bar (mirrors FloatingTabBar) ---------- */
+function MemberTabBar({ tabs, current, onSelect }: { tabs: { key: Tab; label: string; icon: LucideIcon }[]; current: Tab; onSelect: (t: Tab) => void }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 8);
   return (
-    <View style={{ gap: 10 }}>
-      <Text variant="h3">Contacts</Text>
-      {q.isLoading ? <Text tone="muted">Loading…</Text> : null}
-      {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
-      {!q.isLoading && !err && rows.length === 0 ? <Text tone="muted">No contacts yet for this profile.</Text> : null}
-      {rows.map((c) => {
-        const name = asText(c.name);
-        const number = asText(c.number);
-        const email = asText(c.email);
+    <View style={[styles.bar, { backgroundColor: colors.tabBar, borderTopColor: colors.border, paddingBottom: bottom }]}>
+      {tabs.map(({ key, label, icon: Icon }) => {
+        const on = key === current;
         return (
-          <Card key={asText(c.id) || number || email}>
-            <Text weight="600">{name || number || 'Contact'}</Text>
-            <Text tone="muted" variant="caption">{[number, email].filter(Boolean).join(' · ') || '—'}</Text>
-          </Card>
+          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onSelect(key)} style={styles.tab}>
+            <View style={[styles.pill, on ? { backgroundColor: colors.primarySoft } : null]}>
+              <Icon size={22} color={on ? colors.primaryText : colors.textMuted} strokeWidth={on ? 2.3 : 1.9} />
+            </View>
+            <Text variant="caption" style={{ color: on ? colors.primaryText : colors.textMuted, fontWeight: on ? '700' : '500', marginTop: 2 }}>{label}</Text>
+          </Pressable>
         );
       })}
     </View>
   );
 }
 
+/* ---------- Contacts ---------- */
+/** A contact's name can arrive as an object ({first_name,last_name,…}); never hand React an object. */
+function asText(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return [o.salutation, o.first_name, o.last_name, o.name, o.full_name].filter((x) => typeof x === 'string' && (x as string).trim()).join(' ').trim();
+  }
+  return '';
+}
+
+function ContactsView({ channelId }: { channelId: string | null }) {
+  const [q, setQ] = useState('');
+  const query = useQuery({ queryKey: ['team-contacts', channelId], queryFn: () => teamContacts(channelId as string, 1), enabled: !!channelId });
+  const rows = query.data?.rows ?? [];
+  const err = query.error instanceof TeamError ? query.error.message : query.error ? 'Could not load contacts.' : null;
+  const filtered = rows
+    .map((c) => ({ id: asText(c.id), name: asText(c.name), number: asText(c.number), email: asText(c.email) }))
+    .filter((c) => { const s = q.trim().toLowerCase(); return !s || c.name.toLowerCase().includes(s) || c.number.includes(s) || c.email.toLowerCase().includes(s); });
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <Hero title="Contacts" subtitle={rows.length ? `${rows.length} on this number` : undefined}>
+        <Input placeholder="Search contacts" value={q} onChangeText={setQ} />
+      </Hero>
+      <View style={{ padding: 16, gap: 8 }}>
+        {query.isLoading ? <Text tone="muted">Loading…</Text> : null}
+        {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
+        {!query.isLoading && !err && filtered.length === 0 ? <EmptyState title="No contacts" body={q ? 'No contact matches your search.' : 'No contacts on this number yet.'} /> : null}
+        {filtered.map((c) => (
+          <Card key={c.id || c.number || c.email} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar name={c.name || c.number || 'Contact'} size={40} />
+            <View style={{ flex: 1 }}>
+              <Text weight="600">{c.name || c.number || 'Contact'}</Text>
+              <Text tone="muted" variant="caption">{[c.number, c.email].filter(Boolean).join(' · ') || '—'}</Text>
+            </View>
+          </Card>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+/* ---------- Broadcasts ---------- */
+function BroadcastsView({ channelId }: { channelId: string | null }) {
+  const query = useQuery({ queryKey: ['team-campaigns', channelId], queryFn: () => teamCampaigns(channelId as string, 1), enabled: !!channelId });
+  const rows = query.data?.rows ?? [];
+  const err = query.error instanceof TeamError ? query.error.message : query.error ? 'Could not load broadcasts.' : null;
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <Hero title="Campaigns" subtitle={rows.length ? `${rows.length} recent` : undefined} />
+      <View style={{ padding: 16, gap: 8 }}>
+        {query.isLoading ? <Text tone="muted">Loading…</Text> : null}
+        {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
+        {!query.isLoading && !err && rows.length === 0 ? <EmptyState title="No campaigns" body="No broadcasts have been sent on this number yet." /> : null}
+        {rows.map((r) => (
+          <Card key={r.id}>
+            <Text weight="600">{asText(r.name) || 'Untitled broadcast'}</Text>
+            <Text tone="muted" variant="caption">{[asText(r.status), typeof r.receivers === 'number' ? `${r.receivers} recipients` : '', r.messages ? `${r.messages} messages` : ''].filter(Boolean).join(' · ')}</Text>
+          </Card>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+/* ---------- Inbox (next stage) ---------- */
+function InboxView() {
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <Hero title="Inbox" />
+      <View style={{ padding: 16 }}>
+        <EmptyState title="Live inbox is on the way" body="Chats you're assigned will appear here in the next update. Contacts and Campaigns are ready to use now." />
+      </View>
+    </ScrollView>
+  );
+}
+
+/* ---------- More ---------- */
+function MoreView() {
+  const { colors } = useTheme();
+  const me = useTeamStore((s) => s.me);
+  const active = useTeamStore((s) => s.activeChannelId);
+  const setActive = useTeamStore((s) => s.setActiveChannel);
+  const signOut = useTeamStore((s) => s.signOut);
+  if (!me) return null;
+  const activeId = active || me.channels[0]?.channelId || null;
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <Hero title={me.email} subtitle={me.roles?.length ? me.roles.join(', ') : me.role ?? undefined} />
+      <View style={{ padding: 16, gap: 16 }}>
+        {me.channels.length > 0 ? (
+          <View style={{ gap: 8 }}>
+            <Text variant="caption" weight="600" tone="muted">WhatsApp number</Text>
+            {me.channels.map((c) => {
+              const on = c.channelId === activeId;
+              return (
+                <Pressable key={c.channelId} onPress={() => setActive(c.channelId)}>
+                  <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderColor: on ? colors.primary : colors.border, borderWidth: 1 }}>
+                    <Avatar name={c.name} size={36} />
+                    <Text weight="600" style={{ flex: 1 }}>{c.name}</Text>
+                    {on ? <Text variant="caption" style={{ color: colors.primaryText }}>Active</Text> : null}
+                  </Card>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <Button title="Sign out" variant="ghost" onPress={() => { signOut(); router.replace('/team/login'); }} />
+      </View>
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
-  tab: { paddingHorizontal: 4, paddingVertical: 8, borderBottomWidth: 2 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, ...(Platform.OS === 'web' ? { paddingBottom: 10 } : null) },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pill: { width: 56, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });
