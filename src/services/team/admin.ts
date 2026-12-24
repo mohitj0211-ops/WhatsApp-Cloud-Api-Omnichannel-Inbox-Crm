@@ -1,0 +1,92 @@
+/**
+ * Owner-side team management (Option B), talking to OUR engine's /team/admin/*
+ * routes. Authenticated with the owner's existing dashboard sign-in (the same
+ * token + client-id the /legacy routes use); the engine confirms the caller is
+ * an admin via the login service before allowing any of this.
+ */
+import { env } from '@/config/env';
+import { activeClientId } from '@/services/crm/client';
+import { originHeaders } from '@/services/sso/client';
+import { activeAccountId, tokenFor } from '@/stores/accounts';
+
+export type AdminChannel = { panel?: string; channelId: string; name: string };
+export type AdminMember = {
+  email: string; role: string | null; roleId: string | null;
+  disabled: boolean; mustReset: boolean; channels: AdminChannel[]; createdAt?: number;
+};
+export type AdminRole = { id: string; name: string; perms: string[] };
+
+const FRIENDLY: Record<string, string> = {
+  not_admin: 'Only the account owner can manage the team.',
+  no_channels: 'Pick at least one WhatsApp number to share.',
+  bad_email: 'Enter a valid email address.',
+  bad_role: 'That role no longer exists. Pick another.',
+  no_member: 'That member no longer exists.',
+  weak_password: 'Use at least 8 characters.',
+  sign_in_required: 'Please sign in again.',
+};
+
+const base = () => (env.legacyUrl || '').replace(/\/+$/, '');
+
+async function admin<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!base()) throw new Error('Team management is not available in this app build.');
+  let res: Response;
+  try {
+    res = await fetch(`${base()}${path}`, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${tokenFor(activeAccountId())}`,
+        'x-client-id': activeClientId(),
+        ...originHeaders(),
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new Error("Can't reach WA Starbuz. Check your internet connection and try again.");
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: string; detail?: string } & Record<string, unknown>;
+  if (!res.ok) {
+    const code = body?.error;
+    throw new Error((code && FRIENDLY[code]) || body?.detail || 'Something went wrong. Try again.');
+  }
+  return body as T;
+}
+
+export const adminListMembers = () => admin<{ members: AdminMember[] }>('/team/admin/members').then((r) => r.members);
+export const adminListRoles = () => admin<{ roles: AdminRole[] }>('/team/admin/roles').then((r) => r.roles);
+
+export const adminInvite = (email: string, roleId: string | null, channels: AdminChannel[]) =>
+  admin<{ ok: boolean; invited: string; link: string; email_result: unknown }>('/team/admin/invite', {
+    method: 'POST',
+    body: JSON.stringify({ email, roleId, channels }),
+  });
+
+/** Owner sets a new password directly (forces a change on next sign-in), or sends a reset link. */
+export const adminSetPassword = (email: string, opts: { password?: string; sendReset?: boolean }) =>
+  admin<{ ok: boolean; sent?: boolean; mustReset?: boolean }>(`/team/admin/members/${encodeURIComponent(email)}/password`, {
+    method: 'POST',
+    body: JSON.stringify(opts.sendReset ? { sendReset: true } : { password: opts.password }),
+  });
+
+export const adminUpdateMember = (email: string, patch: { roleId?: string | null; channels?: AdminChannel[]; disabled?: boolean }) =>
+  admin<{ ok: boolean }>(`/team/admin/members/${encodeURIComponent(email)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+
+export const adminRemoveMember = (email: string) =>
+  admin<{ ok: boolean }>(`/team/admin/members/${encodeURIComponent(email)}`, { method: 'DELETE' });
+
+export const adminCreateRole = (name: string, perms: string[]) =>
+  admin<{ ok: boolean; role: AdminRole }>('/team/admin/roles', { method: 'POST', body: JSON.stringify({ name, perms }) });
+
+export const adminDeleteRole = (id: string) =>
+  admin<{ ok: boolean }>(`/team/admin/roles/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+/** The simple permission set the engine understands (extended as more screens move to team mode). */
+export const TEAM_PERMISSIONS: { key: string; label: string }[] = [
+  { key: '*', label: 'Full access (everything)' },
+  { key: 'campaigns.read', label: 'See campaign history' },
+  { key: 'contacts.read', label: 'See contacts' },
+  { key: 'broadcasts.read', label: 'See broadcasts' },
+  { key: 'inbox.read', label: 'See the inbox' },
+  { key: 'inbox.reply', label: 'Reply in the inbox' },
+];
