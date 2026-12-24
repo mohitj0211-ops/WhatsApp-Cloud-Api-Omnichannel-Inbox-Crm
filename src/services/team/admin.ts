@@ -11,10 +11,19 @@ import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type AdminChannel = { panel?: string; channelId: string; name: string };
 export type AdminMember = {
-  email: string; role: string | null; roleId: string | null;
+  email: string; roles: string[]; roleIds: string[];
   disabled: boolean; mustReset: boolean; channels: AdminChannel[]; createdAt?: number;
 };
 export type AdminRole = { id: string; name: string; perms: string[] };
+
+/** Ready-made roles an owner can add in one tap, then customise. */
+export const ROLE_TEMPLATES: { name: string; perms: string[] }[] = [
+  { name: 'Administrator', perms: ['*'] },
+  { name: 'Manager', perms: ['*'] },
+  { name: 'Support agent', perms: ['inbox.read', 'inbox.reply', 'contacts.read', 'campaigns.read'] },
+  { name: 'Marketer', perms: ['broadcasts.read', 'campaigns.read', 'contacts.read'] },
+  { name: 'Viewer', perms: ['inbox.read', 'contacts.read', 'broadcasts.read', 'campaigns.read'] },
+];
 
 const FRIENDLY: Record<string, string> = {
   not_admin: 'Only the account owner can manage the team.',
@@ -56,10 +65,10 @@ async function admin<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const adminListMembers = () => admin<{ members: AdminMember[] }>('/team/admin/members').then((r) => r.members);
 export const adminListRoles = () => admin<{ roles: AdminRole[] }>('/team/admin/roles').then((r) => r.roles);
 
-export const adminInvite = (email: string, roleId: string | null, channels: AdminChannel[]) =>
+export const adminInvite = (email: string, roleIds: string[], channels: AdminChannel[]) =>
   admin<{ ok: boolean; invited: string; link: string; email_result: unknown }>('/team/admin/invite', {
     method: 'POST',
-    body: JSON.stringify({ email, roleId, channels }),
+    body: JSON.stringify({ email, roleIds, channels }),
   });
 
 /** Owner sets a new password directly (forces a change on next sign-in), or sends a reset link. */
@@ -69,7 +78,7 @@ export const adminSetPassword = (email: string, opts: { password?: string; sendR
     body: JSON.stringify(opts.sendReset ? { sendReset: true } : { password: opts.password }),
   });
 
-export const adminUpdateMember = (email: string, patch: { roleId?: string | null; channels?: AdminChannel[]; disabled?: boolean }) =>
+export const adminUpdateMember = (email: string, patch: { roleIds?: string[]; channels?: AdminChannel[]; disabled?: boolean }) =>
   admin<{ ok: boolean }>(`/team/admin/members/${encodeURIComponent(email)}`, { method: 'PATCH', body: JSON.stringify(patch) });
 
 export const adminRemoveMember = (email: string) =>
@@ -77,6 +86,10 @@ export const adminRemoveMember = (email: string) =>
 
 export const adminCreateRole = (name: string, perms: string[]) =>
   admin<{ ok: boolean; role: AdminRole }>('/team/admin/roles', { method: 'POST', body: JSON.stringify({ name, perms }) });
+
+/** Edit an existing role (keeps its id, changes name/permissions). */
+export const adminUpdateRole = (id: string, name: string, perms: string[]) =>
+  admin<{ ok: boolean; role: AdminRole }>('/team/admin/roles', { method: 'POST', body: JSON.stringify({ id, name, perms }) });
 
 export const adminDeleteRole = (id: string) =>
   admin<{ ok: boolean }>(`/team/admin/roles/${encodeURIComponent(id)}`, { method: 'DELETE' });

@@ -1,16 +1,13 @@
 /**
- * Team members & roles (Option B) — manage who can use this account's WhatsApp
- * numbers and what they can do. This talks to OUR engine (not the login
- * service's plan-gated team feature): the owner invites by email, the engine
- * emails a set-password link, and the member signs in against the engine. The
- * owner can also set or reset a member's password, change their role and the
- * numbers they can open, disable them, or remove them.
- *
- * A member's password is stored hashed on the engine, so the owner can set or
- * reset it but never see it.
+ * Team members & roles (Option B) — each client account owner manages their own
+ * team against our engine (not the login service's plan-gated feature). Owners can
+ * invite by email with one or more roles and a choice of WhatsApp numbers, set or
+ * reset a member's password, disable or remove them, and create/edit/delete roles
+ * (including one-tap ready-made roles). Passwords are stored hashed, so an owner can
+ * set or reset one but never see it.
  */
 import { useQuery } from '@tanstack/react-query';
-import { KeyRound, Mail, Plus, Shield, Trash2, UserPlus } from 'lucide-react-native';
+import { KeyRound, Mail, Pencil, Plus, Shield, Trash2, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -27,6 +24,8 @@ import {
   adminRemoveMember,
   adminSetPassword,
   adminUpdateMember,
+  adminUpdateRole,
+  ROLE_TEMPLATES,
   TEAM_PERMISSIONS,
   type AdminChannel,
   type AdminMember,
@@ -52,7 +51,7 @@ export default function TeamScreen() {
   }
 
   return (
-    <Screen title="Team members" subtitle="Invite people, give them a role, and manage access" hero back scroll maxWidth={900}>
+    <Screen title="Team members" subtitle="Invite people, give them roles, and manage access" hero back scroll maxWidth={900}>
       <View style={{ marginTop: 6, marginBottom: 12 }}>
         <SegmentedControl<Tab>
           value={tab}
@@ -86,6 +85,12 @@ function useWaChannels() {
   });
 }
 
+const useToggleSet = (initial: string[]) => {
+  const [set, setSet] = useState<Set<string>>(() => new Set(initial));
+  const toggle = (id: string) => setSet((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return [set, toggle] as const;
+};
+
 function MembersTab({ ownerEmail, ownerName }: { ownerEmail: string; ownerName: string }) {
   const { colors } = useTheme();
   const membersQ = useQuery({ queryKey: ['team-members'], queryFn: adminListMembers });
@@ -110,14 +115,13 @@ function MembersTab({ ownerEmail, ownerName }: { ownerEmail: string; ownerName: 
       <Section title="Members" count={members.length + 1}>
         <Card padded={false}>
           <MemberRow name={ownerName} email={ownerEmail} roleLabel="Owner" owner first />
-          {members.map((m, i) => (
+          {members.map((m) => (
             <MemberRow
               key={m.email}
               name={m.email}
               email={m.channels.length ? `${m.channels.length} number${m.channels.length === 1 ? '' : 's'}` : 'No numbers yet'}
-              roleLabel={m.disabled ? 'Disabled' : m.role || 'No role'}
+              roleLabel={m.disabled ? 'Disabled' : m.roles.length ? m.roles.join(', ') : 'No role'}
               disabled={m.disabled}
-              first={false}
               onPress={() => setEditMember(m)}
             />
           ))}
@@ -158,16 +162,20 @@ function MemberRow({ name, email, roleLabel, disabled, owner, first, onPress }: 
   );
 }
 
-function RolePicker({ roles, value, onChange }: { roles: AdminRole[]; value: string | null; onChange: (id: string | null) => void }) {
+/** Multi-select role chooser, used by the invite and member sheets. */
+function RolePicker({ roles, selected, onToggle }: { roles: AdminRole[]; selected: Set<string>; onToggle: (id: string) => void }) {
   return (
     <View>
-      <Text variant="caption" weight="600" tone="muted" style={{ marginBottom: 8 }}>Role</Text>
-      <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        <Chip label="No role" selected={!value} onPress={() => onChange(null)} />
-        {roles.map((r) => (
-          <Chip key={r.id} label={r.name} selected={value === r.id} onPress={() => onChange(r.id)} />
-        ))}
-      </Row>
+      <Text variant="caption" weight="600" tone="muted" style={{ marginBottom: 8 }}>Roles (pick one or more)</Text>
+      {roles.length ? (
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          {roles.map((r) => (
+            <Chip key={r.id} label={r.name} selected={selected.has(r.id)} onPress={() => onToggle(r.id)} />
+          ))}
+        </Row>
+      ) : (
+        <Text variant="caption" tone="faint">No roles yet — add one in the Roles tab first.</Text>
+      )}
     </View>
   );
 }
@@ -191,13 +199,11 @@ function ChannelPicker({ channels, selected, onToggle }: { channels: AdminChanne
 
 function InviteSheet({ roles, channels, onClose, onDone }: { roles: AdminRole[]; channels: AdminChannel[]; onClose: () => void; onDone: () => void }) {
   const [email, setEmail] = useState('');
-  const [roleId, setRoleId] = useState<string | null>(roles[0]?.id ?? null);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(channels.length === 1 ? [channels[0].channelId] : []));
+  const [roleSel, toggleRole] = useToggleSet(roles[0] ? [roles[0].id] : []);
+  const [picked, togglePick] = useToggleSet(channels.length === 1 ? [channels[0].channelId] : []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && picked.size > 0;
-
-  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const submit = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErr('Enter a valid email address');
@@ -205,8 +211,7 @@ function InviteSheet({ roles, channels, onClose, onDone }: { roles: AdminRole[];
     setBusy(true);
     setErr(null);
     try {
-      const chans = channels.filter((c) => picked.has(c.channelId));
-      await adminInvite(email.trim(), roleId, chans);
+      await adminInvite(email.trim(), [...roleSel], channels.filter((c) => picked.has(c.channelId)));
       toast('Invite sent');
       onDone();
     } catch (e) {
@@ -220,8 +225,8 @@ function InviteSheet({ roles, channels, onClose, onDone }: { roles: AdminRole[];
     <Sheet open onClose={onClose} locked={busy} title="Invite a member" subtitle="We'll email them a link to set their password and join." footer={<Button title="Send invite" variant="primary" loading={busy} disabled={!valid} onPress={() => void submit()} />}>
       <View style={{ gap: 16 }}>
         <Input label="Email address" value={email} onChangeText={setEmail} placeholder="name@company.com" autoCapitalize="none" keyboardType="email-address" error={err ?? undefined} />
-        <RolePicker roles={roles} value={roleId} onChange={setRoleId} />
-        <ChannelPicker channels={channels} selected={picked} onToggle={toggle} />
+        <RolePicker roles={roles} selected={roleSel} onToggle={toggleRole} />
+        <ChannelPicker channels={channels} selected={picked} onToggle={togglePick} />
       </View>
     </Sheet>
   );
@@ -229,20 +234,17 @@ function InviteSheet({ roles, channels, onClose, onDone }: { roles: AdminRole[];
 
 function MemberSheet({ member, roles, channels, onClose, onDone }: { member: AdminMember; roles: AdminRole[]; channels: AdminChannel[]; onClose: () => void; onDone: () => void }) {
   const { colors } = useTheme();
-  const [roleId, setRoleId] = useState<string | null>(member.roleId ?? null);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(member.channels.map((c) => c.channelId)));
+  const [roleSel, toggleRole] = useToggleSet(member.roleIds);
+  const [picked, togglePick] = useToggleSet(member.channels.map((c) => c.channelId));
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
-  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const save = async () => {
     setBusy(true);
     setErr(null);
     try {
-      const chans = channels.filter((c) => picked.has(c.channelId));
-      await adminUpdateMember(member.email, { roleId, channels: chans, disabled: member.disabled });
+      await adminUpdateMember(member.email, { roleIds: [...roleSel], channels: channels.filter((c) => picked.has(c.channelId)), disabled: member.disabled });
       toast('Saved');
       onDone();
     } catch (e) {
@@ -304,10 +306,10 @@ function MemberSheet({ member, roles, channels, onClose, onDone }: { member: Adm
     });
 
   return (
-    <Sheet open onClose={onClose} locked={busy} scroll title={member.email} subtitle={member.role || 'No role'} footer={<Button title="Save changes" variant="primary" loading={busy} onPress={() => void save()} />}>
+    <Sheet open onClose={onClose} locked={busy} scroll title={member.email} subtitle={member.roles.length ? member.roles.join(', ') : 'No role'} footer={<Button title="Save changes" variant="primary" loading={busy} onPress={() => void save()} />}>
       <View style={{ gap: 18 }}>
-        <RolePicker roles={roles} value={roleId} onChange={setRoleId} />
-        <ChannelPicker channels={channels} selected={picked} onToggle={toggle} />
+        <RolePicker roles={roles} selected={roleSel} onToggle={toggleRole} />
+        <ChannelPicker channels={channels} selected={picked} onToggle={togglePick} />
 
         <View style={{ gap: 10 }}>
           <Text variant="caption" weight="600" tone="muted">Password</Text>
@@ -337,13 +339,22 @@ function MemberSheet({ member, roles, channels, onClose, onDone }: { member: Adm
 function RolesTab() {
   const { colors } = useTheme();
   const rolesQ = useQuery({ queryKey: ['team-roles'], queryFn: adminListRoles });
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<AdminRole | 'new' | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
 
   if (rolesQ.isLoading) return <Loading />;
   if (rolesQ.error) return <EmptyState title="Roles couldn't be loaded" body={rolesQ.error instanceof Error ? rolesQ.error.message : 'Please try again.'} action="Retry" onAction={() => void rolesQ.refetch()} />;
 
   const roles = rolesQ.data ?? [];
+  const have = new Set(roles.map((r) => r.name.trim().toLowerCase()));
   const refresh = () => { void rolesQ.refetch(); };
+
+  const addTemplate = async (tpl: { name: string; perms: string[] }) => {
+    setAdding(tpl.name);
+    try { await adminCreateRole(tpl.name, tpl.perms); refresh(); toast(`Added the "${tpl.name}" role`); }
+    catch (e) { showAlert('Could not add that role', e instanceof Error ? e.message : 'Please try again.'); }
+    finally { setAdding(null); }
+  };
 
   const del = (r: AdminRole) =>
     void confirmAction({ title: 'Delete role?', message: `"${r.name}" will be removed. Members who had it keep access but lose its permissions.`, confirmText: 'Delete', cancelText: 'Cancel', destructive: true }).then(async (ok) => {
@@ -353,35 +364,64 @@ function RolesTab() {
 
   return (
     <View style={{ gap: 16 }}>
-      <Button title="Create a role" variant="primary" icon={<Plus size={17} color={colors.onPrimary} />} onPress={() => setEditing(true)} />
+      <Button title="Create a role" variant="primary" icon={<Plus size={17} color={colors.onPrimary} />} onPress={() => setEditing('new')} />
+
+      <View style={{ gap: 8 }}>
+        <Text variant="caption" weight="600" tone="muted" style={{ paddingHorizontal: 4 }}>Ready-made roles — tap Add, then edit if you like</Text>
+        <Card padded={false}>
+          {ROLE_TEMPLATES.map((tpl, i) => {
+            const added = have.has(tpl.name.toLowerCase());
+            return (
+              <Row key={tpl.name} style={[{ alignItems: 'center', gap: 12, padding: 14 }, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null]}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{tpl.name}</Text>
+                  <Text variant="caption" tone="muted">{tpl.perms.includes('*') ? 'Full access' : `${tpl.perms.length} permission${tpl.perms.length === 1 ? '' : 's'}`}</Text>
+                </View>
+                <Button size="sm" variant={added ? 'ghost' : 'secondary'} title={added ? 'Added' : 'Add'} disabled={added || adding !== null} loading={adding === tpl.name} onPress={() => void addTemplate(tpl)} />
+              </Row>
+            );
+          })}
+        </Card>
+      </View>
+
       {!roles.length ? (
-        <EmptyState icon={<Shield size={24} color={colors.primary} />} title="No roles yet" body="Create a role and tick what it can do, then assign it when you invite someone." />
+        <EmptyState icon={<Shield size={24} color={colors.primary} />} title="No roles yet" body="Add a ready-made role above, or create your own and tick what it can do." />
       ) : (
         <Card padded={false}>
           {roles.map((r, i) => (
-            <Row key={r.id} style={[{ alignItems: 'center', gap: 12, padding: 14 }, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null]}>
+            <Pressable
+              key={r.id}
+              onPress={() => setEditing(r)}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit role ${r.name}`}
+              style={({ hovered, pressed }: { hovered?: boolean; pressed?: boolean }) => [
+                { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+                i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null,
+                { backgroundColor: hovered || pressed ? colors.surfaceAlt : 'transparent' },
+              ]}
+            >
               <Shield size={18} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" numberOfLines={1}>{r.name}</Text>
-                <Text variant="caption" tone="muted" numberOfLines={1}>
-                  {r.perms.includes('*') ? 'Full access' : `${r.perms.length} permission${r.perms.length === 1 ? '' : 's'}`}
-                </Text>
+                <Text variant="caption" tone="muted" numberOfLines={1}>{r.perms.includes('*') ? 'Full access' : `${r.perms.length} permission${r.perms.length === 1 ? '' : 's'}`}</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Delete role ${r.name}`} onPress={() => del(r)} style={styles.iconBtn}>
-                <Trash2 size={16} color={colors.danger} />
+              <Pressable accessibilityRole="button" accessibilityLabel={`Delete role ${r.name}`} onPress={() => del(r)} style={{ padding: 6 }}>
+                <Trash2 size={15} color={colors.danger} />
               </Pressable>
-            </Row>
+              <Pencil size={15} color={colors.textFaint} />
+            </Pressable>
           ))}
         </Card>
       )}
-      {editing ? <RoleEditor onClose={() => setEditing(false)} onDone={() => { setEditing(false); refresh(); }} /> : null}
+      {editing ? <RoleEditor role={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); refresh(); }} /> : null}
     </View>
   );
 }
 
-function RoleEditor({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [name, setName] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+function RoleEditor({ role, onClose, onDone }: { role: AdminRole | null; onClose: () => void; onDone: () => void }) {
+  const { colors } = useTheme();
+  const [name, setName] = useState(role?.name ?? '');
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(role?.perms ?? []));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fullAccess = selected.has('*');
@@ -401,8 +441,9 @@ function RoleEditor({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     setBusy(true);
     setErr(null);
     try {
-      await adminCreateRole(name.trim(), [...selected]);
-      toast(`Added the "${name.trim()}" role`);
+      if (role) await adminUpdateRole(role.id, name.trim(), [...selected]);
+      else await adminCreateRole(name.trim(), [...selected]);
+      toast(role ? 'Role updated' : `Added the "${name.trim()}" role`);
       onDone();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not save this role');
@@ -410,8 +451,17 @@ function RoleEditor({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     }
   };
 
+  const remove = () =>
+    role
+      ? void confirmAction({ title: 'Delete role?', message: `"${role.name}" will be removed.`, confirmText: 'Delete', cancelText: 'Cancel', destructive: true }).then(async (ok) => {
+          if (!ok) return;
+          setBusy(true);
+          try { await adminDeleteRole(role.id); onDone(); } catch (e) { showAlert('Could not delete', e instanceof Error ? e.message : 'Please try again.'); setBusy(false); }
+        })
+      : undefined;
+
   return (
-    <Sheet open onClose={onClose} locked={busy} scroll title="Create a role" subtitle="Tick what this role can do" footer={<Button title="Create role" variant="primary" loading={busy} onPress={() => void save()} />}>
+    <Sheet open onClose={onClose} locked={busy} scroll title={role ? 'Edit role' : 'Create a role'} subtitle="Tick what this role can do" footer={<Button title={role ? 'Save role' : 'Create role'} variant="primary" loading={busy} onPress={() => void save()} />}>
       <View style={{ gap: 18 }}>
         <Input label="Role name" value={name} onChangeText={setName} placeholder="e.g. Support agent" />
         <View style={{ gap: 10 }}>
@@ -423,6 +473,7 @@ function RoleEditor({ onClose, onDone }: { onClose: () => void; onDone: () => vo
           </Row>
         </View>
         {err ? <Text tone="danger" variant="caption">{err}</Text> : null}
+        {role ? <Button title="Delete role" variant="danger" icon={<Trash2 size={16} color={colors.danger} />} onPress={remove} disabled={busy} /> : null}
       </View>
     </Sheet>
   );
@@ -450,7 +501,3 @@ function Loading() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  iconBtn: { padding: 8 },
-});
