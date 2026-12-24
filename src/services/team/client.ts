@@ -8,7 +8,11 @@ import { env } from '@/config/env';
 import { useTeamStore } from '@/stores/team';
 
 export type TeamChannel = { panel?: string; channelId: string; name: string };
-export type TeamMe = { email: string; role: string | null; mustReset: boolean; channels: TeamChannel[] };
+export type TeamMe = { email: string; role: string | null; roles?: string[]; perms: string[]; mustReset: boolean; channels: TeamChannel[] };
+export type TeamContact = { id: string; name: string; number: string; email: string; lastSeen?: string | null };
+
+/** True if the member's combined roles allow an action ("*" = everything). */
+export const memberCan = (me: TeamMe | null, perm: string) => !!me && (me.perms?.includes('*') || me.perms?.includes(perm));
 
 export class TeamError extends Error {
   status?: number;
@@ -88,3 +92,6 @@ export type LegacyCampaignRow = {
 
 export const teamCampaigns = (channelId: string, page = 1) =>
   call<{ page: number; rows: LegacyCampaignRow[]; more: boolean }>(`/team/channels/${encodeURIComponent(channelId)}/campaigns?page=${page}`, { method: 'GET' });
+
+export const teamContacts = (channelId: string, page = 1) =>
+  call<{ page: number; rows: TeamContact[]; more: boolean }>(`/team/channels/${encodeURIComponent(channelId)}/contacts?page=${page}`, { method: 'GET' });
