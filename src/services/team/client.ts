@@ -95,3 +95,21 @@ export const teamCampaigns = (channelId: string, page = 1) =>
 
 export const teamContacts = (channelId: string, page = 1) =>
   call<{ page: number; rows: TeamContact[]; more: boolean }>(`/team/channels/${encodeURIComponent(channelId)}/contacts?page=${page}`, { method: 'GET' });
+
+export type TeamField = { id: string; name: string; type?: string; value: string };
+export const teamContactFields = (channelId: string, chatId: string) =>
+  call<{ fields: TeamField[] }>(`/team/channels/${encodeURIComponent(channelId)}/contacts/${encodeURIComponent(chatId)}/fields`, { method: 'GET' });
+
+export const teamUpdateContactFields = (channelId: string, chatId: string, data: { id: string; value: string }[]) =>
+  call<{ ok: boolean }>(`/team/channels/${encodeURIComponent(channelId)}/contacts/${encodeURIComponent(chatId)}/fields`, { method: 'POST', body: JSON.stringify({ data }) });
+
+export type TeamChat = { id: string; name: string; number: string; lastSeen: string | null; lastMessage: string; unread: number };
+export const teamChats = (channelId: string, page = 1) =>
+  call<{ page: number; rows: TeamChat[]; more: boolean; scope: 'all' | 'assigned' }>(`/team/channels/${encodeURIComponent(channelId)}/chats?page=${page}`, { method: 'GET' });
+
+export type TeamMessage = { id: string; text: string; type: string; outgoing: boolean; at: string | null };
+export const teamChatMessages = (channelId: string, chatId: string, page = 1) =>
+  call<{ page: number; messages: TeamMessage[]; more: boolean }>(`/team/channels/${encodeURIComponent(channelId)}/chats/${encodeURIComponent(chatId)}/messages?page=${page}`, { method: 'GET' });
+
+export const teamSend = (channelId: string, chatId: string, to: string, text: string) =>
+  call<{ ok: boolean; id: string | null }>(`/team/channels/${encodeURIComponent(channelId)}/chats/${encodeURIComponent(chatId)}/send`, { method: 'POST', body: JSON.stringify({ to, text }) });
