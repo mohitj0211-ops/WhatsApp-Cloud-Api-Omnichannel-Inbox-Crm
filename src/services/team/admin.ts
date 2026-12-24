@@ -20,9 +20,9 @@ export type AdminRole = { id: string; name: string; perms: string[] };
 export const ROLE_TEMPLATES: { name: string; perms: string[] }[] = [
   { name: 'Administrator', perms: ['*'] },
   { name: 'Manager', perms: ['*'] },
-  { name: 'Support agent', perms: ['inbox.read', 'inbox.reply', 'contacts.read', 'campaigns.read'] },
-  { name: 'Marketer', perms: ['broadcasts.read', 'campaigns.read', 'contacts.read'] },
-  { name: 'Viewer', perms: ['inbox.read', 'contacts.read', 'broadcasts.read', 'campaigns.read'] },
+  { name: 'Support agent', perms: ['inbox.read', 'inbox.reply', 'contacts.read', 'contacts.edit', 'campaigns.read'] },
+  { name: 'Marketer', perms: ['broadcasts.read', 'broadcasts.send', 'campaigns.read', 'templates.read', 'contacts.read'] },
+  { name: 'Viewer', perms: ['inbox.read', 'contacts.read', 'broadcasts.read', 'campaigns.read', 'templates.read'] },
 ];
 
 const FRIENDLY: Record<string, string> = {
@@ -94,12 +94,18 @@ export const adminUpdateRole = (id: string, name: string, perms: string[]) =>
 export const adminDeleteRole = (id: string) =>
   admin<{ ok: boolean }>(`/team/admin/roles/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
-/** The simple permission set the engine understands (extended as more screens move to team mode). */
+/**
+ * What an owner can grant a role, ticked per role. The engine enforces these keys
+ * as screens move into team mode; the owner can mix and match them freely.
+ */
 export const TEAM_PERMISSIONS: { key: string; label: string }[] = [
   { key: '*', label: 'Full access (everything)' },
-  { key: 'campaigns.read', label: 'See campaign history' },
+  { key: 'inbox.read', label: 'See the inbox (chats)' },
+  { key: 'inbox.reply', label: 'Reply to chats' },
   { key: 'contacts.read', label: 'See contacts' },
+  { key: 'contacts.edit', label: 'Add & edit contacts' },
   { key: 'broadcasts.read', label: 'See broadcasts' },
-  { key: 'inbox.read', label: 'See the inbox' },
-  { key: 'inbox.reply', label: 'Reply in the inbox' },
+  { key: 'broadcasts.send', label: 'Send broadcasts' },
+  { key: 'campaigns.read', label: 'See campaign history' },
+  { key: 'templates.read', label: 'See message templates' },
 ];
