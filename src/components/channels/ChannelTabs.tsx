@@ -111,7 +111,7 @@ export function OverviewTab({ channel }: { channel: Channel }) {
   };
 
   const h = healthAsked ? health.data : undefined;
-  const limit = h?.messaging_limit_tier?.replace(/^TIER_/, '');
+  const limit = h?.daily_limit;
   const setup = state === 'setup' && canRegister ? <SetupCard channel={channel} onDone={() => void refresh()} /> : null;
   const delivery =
     wa && !channel.upgraded_webhook_listener && state !== 'setup' ? (

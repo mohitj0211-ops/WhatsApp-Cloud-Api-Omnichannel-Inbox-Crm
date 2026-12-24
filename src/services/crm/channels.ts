@@ -18,6 +18,7 @@ import { formatPhone } from '@/lib/phone';
 
 import type { PickedFile } from './whatsapp';
 import { crm } from './client';
+import { dailyLimitLabel, legacyEnabled, numberLimit } from '@/services/legacy';
 
 export type { Channel, ChannelType };
 
@@ -154,7 +155,8 @@ export type NumberHealth = {
   verified_name?: string;
   display_phone_number?: string;
   quality_rating?: string;
-  messaging_limit_tier?: string;
+  /** From the connector: Meta retired `messaging_limit_tier` in this record, and it still answers with an old value. */
+  daily_limit?: string;
   name_status?: string;
   code_verification_status?: string;
   status?: string;
@@ -169,7 +171,14 @@ const unwrap = <T>(v: unknown): T => {
   return (v ?? {}) as T;
 };
 
-export const numberHealth = async (id: string): Promise<NumberHealth> => unwrap<NumberHealth>((await crm().channels.getProp(id, 'general')).data);
+export const numberHealth = async (id: string): Promise<NumberHealth> => {
+  const [record, limit] = await Promise.all([
+    crm().channels.getProp(id, 'general'),
+    // No answer means the limit is left out: an old number would be worse than none.
+    legacyEnabled() ? numberLimit(id).catch(() => null) : null,
+  ]);
+  return { ...unwrap<NumberHealth>(record.data), daily_limit: dailyLimitLabel(limit) };
+};
 
 /* ---------------------------- business profile --------------------------- */
 

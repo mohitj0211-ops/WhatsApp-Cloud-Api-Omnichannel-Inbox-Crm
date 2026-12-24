@@ -56,6 +56,13 @@ export const legacyCampaigns = (channelId: string, page: number) =>
 export const legacyReport = (channelId: string, campaignId: string) =>
   get<LegacyReport>(`/legacy/channels/${channelId}/campaigns/${campaignId}/report`);
 
+/** The number's current daily limit, read live from Meta. `limit` is null when it is unlimited or not known. */
+export type NumberLimit = { tier: string | null; limit: number | null };
+export const numberLimit = (channelId: string) => get<NumberLimit>(`/legacy/channels/${channelId}/number-limit`);
+/** "2,000", "Unlimited", or nothing when Meta gave no limit. */
+export const dailyLimitLabel = (l: NumberLimit | null): string | undefined =>
+  l?.limit ? l.limit.toLocaleString('en-IN') : l?.tier === 'TIER_UNLIMITED' ? 'Unlimited' : undefined;
+
 export type LegacyCharges = {
   start: number;
   end: number;
