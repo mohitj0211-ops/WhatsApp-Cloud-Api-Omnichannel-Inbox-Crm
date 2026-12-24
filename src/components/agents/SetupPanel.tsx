@@ -111,6 +111,7 @@ export function RulesPanel({ g, onChange, channelId, budget, usage }: { g: Guard
         <Text variant="bodyStrong">A conversation ends after no messages for</Text>
         <Pills options={[{ value: '30', label: '30 minutes' }, { value: '60', label: '1 hour' }, { value: '240', label: '4 hours' }, { value: '1440', label: '1 day' }]} value={[String(g.idleMinutes ?? 60)]} onChange={([v]) => set({ idleMinutes: Number(v) })} />
         <Lines label="Words that bring in a person" hint="If a customer writes any of these, it hands over at once." items={g.escalationWords ?? []} onChange={(escalationWords) => set({ escalationWords })} placeholder="complaint" max={30} />
+        {sw('Hand over when it can’t answer', 'On: if the answer isn’t in its knowledge, it passes the chat to your team instead of a best-effort reply.', g.onUnanswered === 'handover', (on) => set({ onUnanswered: on ? 'handover' : 'off' }))}
         <Field label="Message when handing over" value={g.handoverText ?? ''} onChange={(handoverText) => set({ handoverText })} lines={2} placeholder="Let me connect you with our team. They will reply here shortly." />
         <Field label="If it can’t answer" hint="Sent if the AI is unavailable. Leave empty to hand over to your team instead." value={g.fallback ?? ''} onChange={(fallback) => set({ fallback })} lines={2} placeholder="Thanks for your message! Our team will get back to you soon." />
         <Text variant="bodyStrong">Voice notes it can’t listen to</Text>
@@ -126,9 +127,9 @@ export function RulesPanel({ g, onChange, channelId, budget, usage }: { g: Guard
               <DayHours key={d.k} label={d.label} value={hours[d.k] ?? (d.k === 'sun' ? 'closed' : '09:00-18:00')} onChange={(v) => set({ hours: { ...hours, [d.k]: v } })} />
             ))}
             <Text variant="bodyStrong">Outside these hours</Text>
-            <Pills options={[{ value: 'reply', label: 'Keep replying' }, { value: 'message', label: 'Send a closed message' }]} value={[g.afterHours ?? 'reply']} onChange={([afterHours]) => set({ afterHours })} />
-            {g.afterHours === 'message' ? (
-              <Field label="Closed message" value={g.afterHoursText ?? ''} onChange={(afterHoursText) => set({ afterHoursText })} lines={2} placeholder="Thanks for writing! We’re closed now and will reply when we open." />
+            <Pills options={[{ value: 'reply', label: 'Keep replying' }, { value: 'message', label: 'Send a closed message' }, { value: 'handover', label: 'Hand to my team' }]} value={[g.afterHours ?? 'reply']} onChange={([afterHours]) => set({ afterHours })} />
+            {g.afterHours === 'message' || g.afterHours === 'handover' ? (
+              <Field label={g.afterHours === 'handover' ? 'Message before handing over' : 'Closed message'} value={g.afterHoursText ?? ''} onChange={(afterHoursText) => set({ afterHoursText })} lines={2} placeholder={g.afterHours === 'handover' ? 'Thanks for writing! We’re closed now — our team will reply when we’re back.' : 'Thanks for writing! We’re closed now and will reply when we open.'} />
             ) : null}
           </>
         ) : null}

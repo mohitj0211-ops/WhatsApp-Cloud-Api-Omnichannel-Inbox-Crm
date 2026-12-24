@@ -60,8 +60,10 @@ export type Guardrails = {
   fallback?: string;
   handoverText?: string;
   hours?: BizHours | null;
-  afterHours?: 'reply' | 'message';
+  afterHours?: 'reply' | 'message' | 'handover';
   afterHoursText?: string;
+  /** When the agent can't answer from its knowledge: carry on (default) or hand over to a person. */
+  onUnanswered?: 'off' | 'handover';
   /** A voice note the AI connection can't listen to: ask them to type (default), or pass the chat to the team. */
   voiceNote?: '' | 'type' | 'handover';
 };
