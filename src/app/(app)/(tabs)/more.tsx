@@ -24,6 +24,8 @@ import { useSettingsStore } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { rtlFlip } from '@/lib/rtl';
 import { useDesktop } from '@/hooks/useDesktop';
+import { useFeatures } from '@/services/entitlement';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 
 export default function MoreScreen() {
   const { t } = useTranslation();
@@ -40,6 +42,7 @@ export default function MoreScreen() {
   const signOut = useAuthStore((s) => s.signOut);
   const isOwner = useIsOwner();
   const canManageTeam = useCanManageTeam();
+  const feat = useFeatures(useWhatsAppConfig().channelId).features;
   // A member sees what their role allows.
   const can = {
     trash: useCanAny([P.contacts.update, P.contacts.delete]),
@@ -202,20 +205,24 @@ export default function MoreScreen() {
               subtitle={t('tplPage.moreSub')}
               onPress={go('/(app)/templates')}
             />
-            <GroupRow
-              icon={<Bot size={18} color={colors.accent} />}
-              tint={colors.accent}
-              title="Bots"
-              subtitle="Automatic replies, built in the Bot Studio"
-              onPress={go('/(app)/bots')}
-            />
-            <GroupRow
-              icon={<Sparkles size={18} color={colors.primary} />}
-              tint={colors.primary}
-              title="AI agents"
-              subtitle="An assistant that chats with customers in your words"
-              onPress={go('/(app)/agents')}
-            />
+            {feat.botBuilder ? (
+              <GroupRow
+                icon={<Bot size={18} color={colors.accent} />}
+                tint={colors.accent}
+                title="Bots"
+                subtitle="Automatic replies, built in the Bot Studio"
+                onPress={go('/(app)/bots')}
+              />
+            ) : null}
+            {feat.aiAgent ? (
+              <GroupRow
+                icon={<Sparkles size={18} color={colors.primary} />}
+                tint={colors.primary}
+                title="AI agents"
+                subtitle="An assistant that chats with customers in your words"
+                onPress={go('/(app)/agents')}
+              />
+            ) : null}
             <GroupRow
               icon={<Boxes size={18} color={colors.success} />}
               tint={colors.success}

@@ -10,6 +10,8 @@ import { Button, Screen, Skeleton, Switch, Text } from '@/components/ui';
 import { TRIGGER_DEF } from '@/components/bots/catalog';
 import { STARTERS } from '@/lib/botFlow';
 import { BuildChat } from '@/components/bots/BuildChat';
+import { PlanBanner } from '@/components/plan/PlanBanner';
+import { useFeatures } from '@/services/entitlement';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, enableBot, duplicateBot, exportBot, importBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
@@ -28,6 +30,7 @@ export default function BotsScreen() {
   const { colors } = useTheme();
   const desktop = useDesktop();
   const { channelId, channelName } = useWhatsAppConfig();
+  const canAi = useFeatures(channelId).features.aiBotBuilder;
   const qc = useQueryClient();
   const q = useQuery({ queryKey: botKeys.list(channelId), queryFn: () => listBots(channelId!), enabled: !!channelId && botsEnabled(), refetchInterval: 30000 });
   // Two separate ways in: 'describe' = Build with AI, 'template' = Build it myself (template or blank).
@@ -104,10 +107,11 @@ export default function BotsScreen() {
 
   return (
     <Screen title="Bots" subtitle={channelName ? `Automatic replies on ${channelName}` : 'Automatic replies on WhatsApp'} hero back={false} scroll maxWidth={1100} onRefresh={() => q.refetch()}
-      action={desktop ? { label: '✨ Build with AI', onPress: () => setNewOpen('describe') } : undefined}
+      action={desktop && canAi ? { label: '✨ Build with AI', onPress: () => setNewOpen('describe') } : undefined}
       actions={desktop ? [{ label: 'Run history', onPress: pageLinks[0].go }, { label: 'More tools', onPress: () => setMoreOpen(true) }, { label: 'Build it myself', onPress: () => setNewOpen('template') }] : [{ label: 'More tools', icon: <MoreHorizontal size={18} color={colors.onHero} />, onPress: () => setMoreOpen(true) }]}>
       <View style={{ gap: 14, marginTop: 8 }}>
-        {!desktop && all.length ? <NewButtons onAi={() => setNewOpen('describe')} onManual={() => setNewOpen('template')} /> : null}
+        <PlanBanner channelId={channelId} />
+        {!desktop && all.length ? <NewButtons ai={canAi} onAi={() => setNewOpen('describe')} onManual={() => setNewOpen('template')} /> : null}
         <ChannelSwitcher />
         {q.data?.off ? (
           <Pressable onPress={allOff} style={[styles.banner, { backgroundColor: colors.dangerSoft }]}>
@@ -152,13 +156,14 @@ export default function BotsScreen() {
             <View style={[styles.ic, { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primarySoft }]}><Sparkles size={24} color={colors.primaryText} /></View>
             <Text variant="h2" center>Make your first bot</Text>
             <Text tone="muted" center style={{ maxWidth: 440 }}>Write in your own words what the bot should do, for example “Greet people who say hi, ask their name and city, and book a call”. We build it for you, and it stays off until you test it. Or build it yourself, step by step.</Text>
-            <NewButtons onAi={() => setNewOpen('describe')} onManual={() => setNewOpen('template')} />
+            <NewButtons ai={canAi} onAi={() => setNewOpen('describe')} onManual={() => setNewOpen('template')} />
           </View>
         ) : null}
         <View style={styles.grid}>
           {all.length && desktop ? (
           <View style={[styles.card, styles.newCard, { borderColor: colors.primary + '66', backgroundColor: colors.primarySoft, gap: 10 }]}>
             <Text variant="h3" tone="primary">New bot</Text>
+            {canAi ? (
             <Pressable onPress={() => setNewOpen('describe')} accessibilityRole="button" accessibilityLabel="Build with AI" style={({ pressed }) => [styles.bigBtn, { backgroundColor: pressed ? colors.primaryStrong : colors.primary }]}>
               <Sparkles size={18} color={colors.onPrimary} />
               <View style={{ flex: 1 }}>
@@ -166,6 +171,7 @@ export default function BotsScreen() {
                 <Text variant="micro" style={{ color: colors.onPrimary, opacity: 0.85 }}>Describe it in your words, we build it</Text>
               </View>
             </Pressable>
+            ) : null}
             <Pressable onPress={() => setNewOpen('template')} accessibilityRole="button" accessibilityLabel="Build it myself" style={({ pressed }) => [styles.bigBtn, { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: pressed ? colors.surfaceAlt : colors.surface }]}>
               <Plus size={18} color={colors.text} />
               <View style={{ flex: 1 }}>
@@ -491,11 +497,11 @@ function NewBot({ open, mode, onClose, channelId, onCreated }: { open: boolean; 
 }
 
 /** The two separate ways to make a bot: with AI (main) or by hand (template or blank). */
-function NewButtons({ onAi, onManual }: { onAi: () => void; onManual: () => void }) {
+function NewButtons({ onAi, onManual, ai = true }: { onAi: () => void; onManual: () => void; ai?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center', alignSelf: 'stretch' }}>
-      <Button title="✨ Build with AI" onPress={onAi} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} />
+      {ai ? <Button title="✨ Build with AI" onPress={onAi} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} /> : null}
       <Button title="Build it myself" variant="secondary" icon={<Plus size={16} color={colors.text} />} onPress={onManual} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} />
     </View>
   );

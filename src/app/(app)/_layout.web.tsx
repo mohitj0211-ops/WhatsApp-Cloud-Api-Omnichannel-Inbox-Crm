@@ -20,6 +20,8 @@ import { AccountRailButton } from '@/components/accounts/AccountSwitcher';
 import { BrandMark } from '@/components/Brand';
 import { RailWallet } from '@/components/channels/SidebarWallet';
 import { useErrorLog } from '@/services/errorsAdmin';
+import { useFeatures } from '@/services/entitlement';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { RailButton, RailExpanded } from '@/components/navigation/RailTip';
 import { ContactPanel } from '@/components/leads/ContactPanel';
 import { ToastHost } from '@/components/ui/ToastHost';
@@ -58,6 +60,8 @@ export default function AppLayoutWeb() {
     channels: useCanAny([...P.channelsAny]),
     fields: useCan(P.fields.create),
   };
+  // Hide features that aren't in the active channel's plan (defaults to all-on while loading).
+  const feat = useFeatures(useWhatsAppConfig().channelId).features;
   const name = useMyName();
   const profile = useAuthStore((s) => s.profile);
   const guard = useAppGuard();
@@ -122,8 +126,8 @@ export default function AppLayoutWeb() {
   const marketing: Item[] = [
     { href: '/(app)/campaigns', match: ['/campaigns'], label: t('tabs.campaigns'), Icon: Megaphone, show: can.campaigns },
     { href: '/(app)/templates', match: ['/templates'], label: t('whatsapp.templates'), Icon: LayoutTemplate, show: can.channels },
-    { href: '/(app)/bots', match: ['/bots'], label: 'Bots', Icon: Bot, show: can.channels },
-    { href: '/(app)/agents', match: ['/agents'], label: 'AI agents', Icon: Sparkles, show: can.channels },
+    { href: '/(app)/bots', match: ['/bots'], label: 'Bots', Icon: Bot, show: can.channels && feat.botBuilder },
+    { href: '/(app)/agents', match: ['/agents'], label: 'AI agents', Icon: Sparkles, show: can.channels && feat.aiAgent },
   ];
   const setup: Item[] = [{ href: '/(app)/channels', match: ['/channels', '/whatsapp'], label: t('channels.title'), Icon: Radio, show: can.channels }];
   // Products: separate tools with their own CRM (the first is TagMango), apart from the WhatsApp contacts above.

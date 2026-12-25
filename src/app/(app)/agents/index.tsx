@@ -9,6 +9,7 @@ import { AiProblemCard, MODE_LABEL, modeColor, NoAiCard, useIsClient } from '@/c
 import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
+import { PlanBanner } from '@/components/plan/PlanBanner';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function AgentsScreen() {
@@ -30,6 +31,7 @@ export default function AgentsScreen() {
       onRefresh={() => q.refetch()}
     >
       <View style={{ gap: 12 }}>
+        <PlanBanner channelId={channelId} />
         {!channelId ? <EmptyState icon={<Sparkles />} title="Connect your WhatsApp number first" body="AI agents answer customers on your WhatsApp number. Connect it first, then set up your agent here." action="Connect my number" onAction={() => router.push('/(app)/channels')} /> : null}
         {q.data && !q.data.aiReady ? <NoAiCard /> : null}
         {q.data?.aiReady && q.data.aiProblem ? <AiProblemCard text={q.data.aiProblem.text} /> : null}
