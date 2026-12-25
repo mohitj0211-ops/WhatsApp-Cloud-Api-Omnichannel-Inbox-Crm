@@ -10,17 +10,36 @@ import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { PlanBanner } from '@/components/plan/PlanBanner';
+import { useFeatures } from '@/services/entitlement';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function AgentsScreen() {
   const { colors } = useTheme();
   const { channelId, channelName } = useWhatsAppConfig();
+  const feat = useFeatures(channelId);
   const q = useQuery({ queryKey: agentKeys.list(channelId), queryFn: () => listAgents(channelId!), enabled: !!channelId && agentsEnabled(), refetchInterval: 30000 });
   const newAgent = () => router.push('/(app)/agents/new');
 
   const agents = q.data?.agents ?? [];
   const isClient = useIsClient();
   if (!isClient) return <Screen title="AI agents" back><Skeleton h={80} r={14} /></Screen>;
+  // Plan gate: when the account's plan doesn't include AI agents (or is locked/expired/off),
+  // show the plan notice instead of the agent setup. Defaults to allowed while the plan loads.
+  if (channelId && !feat.features.aiAgent)
+    return (
+      <Screen title="AI agents" subtitle={channelName ? `On ${channelName}` : undefined} back scroll>
+        <View style={{ gap: 12 }}>
+          <PlanBanner channelId={channelId} />
+          {!feat.locked ? (
+            <EmptyState
+              icon={<Sparkles />}
+              title="AI agents aren’t in your plan"
+              body="Your current plan doesn’t include AI agents. Reach out to upgrade and switch them on for your WhatsApp number."
+            />
+          ) : null}
+        </View>
+      </Screen>
+    );
   return (
     <Screen
       title="AI agents"

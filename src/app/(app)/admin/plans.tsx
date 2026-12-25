@@ -11,6 +11,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, EmptyState, Input, Screen, SearchField, SegmentedControl, Sheet, Switch, Text } from '@/components/ui';
 import { showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
+import { refreshEntitlement } from '@/services/entitlement';
 import {
   PLAN_LABEL,
   removePlanAccount,
@@ -130,6 +131,9 @@ export default function PlansAdminPage() {
           account={sel}
           onClose={() => setSel(null)}
           onSaved={async () => {
+            // Refresh the owner-side entitlement for every channel on this account, so if the
+            // admin just changed their OWN account the dashboard reflects it without re-login.
+            sel.channels.forEach((c) => refreshEntitlement(c.cid));
             await qc.invalidateQueries({ queryKey: ['plan-channels'] });
             setSel(null);
           }}

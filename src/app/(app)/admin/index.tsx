@@ -3,8 +3,8 @@ import { router } from 'expo-router';
 import { AlertTriangle, ChevronRight, CreditCard, Lightbulb, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
-import { EmptyState, Screen, Text } from '@/components/ui';
-import { useErrorLog } from '@/services/errorsAdmin';
+import { EmptyState, Loading, Screen, Text } from '@/components/ui';
+import { useAdminStatus } from '@/services/entitlement';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const ITEMS: { title: string; sub: string; Icon: LucideIcon; go: string }[] = [
@@ -15,8 +15,14 @@ const ITEMS: { title: string; sub: string; Icon: LucideIcon; go: string }[] = [
 
 export default function AdminHome() {
   const { colors } = useTheme();
-  const errorLog = useErrorLog();
-  if (errorLog.data === null)
+  const admin = useAdminStatus();
+  if (admin === undefined)
+    return (
+      <Screen title="Admin" back scroll>
+        <Loading label="Checking access…" />
+      </Screen>
+    );
+  if (admin === false)
     return (
       <Screen title="Admin" back scroll>
         <EmptyState title="Only for WA Starbuz admins" body="This area is for WA Starbuz admins." />

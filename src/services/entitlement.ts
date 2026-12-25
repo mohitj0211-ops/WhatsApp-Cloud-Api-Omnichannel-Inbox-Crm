@@ -3,13 +3,19 @@
  * hide features that aren't in the plan and show expiry/locked notices. Read-only; the
  * engine still hard-enforces. Defaults to everything-on while loading or on any error,
  * so features never flash-hidden for grandfathered/ungated channels.
+ *
+ * Implemented with an imperative fetch driven by useEffect (not react-query): the effect
+ * runs reliably on mount and whenever the active account or channel changes, and retries
+ * while the SSO token is still being restored after a page refresh. A module-level cache
+ * is shared across every caller (nav rail, pages, banners) and notifies subscribers when
+ * it updates, so all of them re-render together.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
 import { originHeaders } from '@/services/sso/client';
-import { activeAccountId, tokenFor } from '@/stores/accounts';
+import { activeAccountId, tokenFor, useAccountsStore } from '@/stores/accounts';
 
 export type EntFeatures = { botBuilder: boolean; aiBotBuilder: boolean; aiAgent: boolean };
 export type MyEntitlement = {
@@ -34,25 +40,123 @@ export const FULL_ENTITLEMENT: MyEntitlement = {
 };
 
 const base = () => (env.legacyUrl || '').replace(/\/+$/, '');
+const authHeaders = () => ({
+  authorization: `Bearer ${tokenFor(activeAccountId())}`,
+  'x-client-id': activeClientId(),
+  ...originHeaders(),
+});
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export const useEntitlement = (channelId: string | undefined | null) =>
-  useQuery({
-    queryKey: ['entitlement', channelId],
-    enabled: !!channelId && !!env.legacyUrl,
-    staleTime: 60_000,
-    queryFn: async (): Promise<MyEntitlement> => {
+// ---- shared cache + subscribers --------------------------------------------
+const entCache = new Map<string, MyEntitlement>();
+const entInFlight = new Set<string>();
+const subs = new Set<() => void>();
+const notify = () => subs.forEach((f) => f());
+
+/**
+ * Fetch one channel's entitlement and cache it. Retries a few times on 401 / 5xx /
+ * network error so a page refresh (token not restored yet) resolves once the token lands,
+ * rather than getting stuck on the everything-on fallback.
+ */
+async function loadEntitlement(channelId: string, tries = 5): Promise<void> {
+  if (!channelId || !env.legacyUrl) return;
+  if (entInFlight.has(channelId)) return;
+  entInFlight.add(channelId);
+  try {
+    for (let i = 0; i < tries; i++) {
       try {
-        const r = await fetch(`${base()}/legacy/channels/${channelId}/entitlement`, {
-          headers: { authorization: `Bearer ${tokenFor(activeAccountId())}`, 'x-client-id': activeClientId(), ...originHeaders() },
-        });
-        if (!r.ok) return FULL_ENTITLEMENT;
-        return (await r.json()) as MyEntitlement;
+        const r = await fetch(`${base()}/legacy/channels/${channelId}/entitlement`, { headers: authHeaders() });
+        if (r.status === 401 || r.status >= 500) { await sleep(800); continue; } // token not ready / transient
+        if (r.ok) {
+          entCache.set(channelId, (await r.json()) as MyEntitlement);
+          notify();
+        }
+        return; // 200 cached, or a definitive non-retryable status (403/404) → stop
       } catch {
-        return FULL_ENTITLEMENT;
+        await sleep(800);
       }
-    },
-  });
+    }
+  } finally {
+    entInFlight.delete(channelId);
+  }
+}
+
+/** Force a re-fetch for a channel (e.g. right after an admin saves that account's plan). */
+export function refreshEntitlement(channelId: string | null | undefined): void {
+  if (!channelId) return;
+  entInFlight.delete(channelId);
+  void loadEntitlement(channelId);
+}
 
 /** The channel's entitlement, defaulting to everything-on while loading or unknown. */
-export const useFeatures = (channelId: string | undefined | null): MyEntitlement =>
-  useEntitlement(channelId).data ?? FULL_ENTITLEMENT;
+export function useFeatures(channelId: string | null | undefined): MyEntitlement {
+  const [, force] = useState(0);
+  const activeId = useAccountsStore((s) => s.activeId); // re-run when the active account changes
+  useEffect(() => {
+    const f = () => force((x) => x + 1);
+    subs.add(f);
+    if (channelId && env.legacyUrl) void loadEntitlement(channelId);
+    return () => { subs.delete(f); };
+    // activeId is intentionally a dep so switching accounts re-fetches with the new token
+  }, [channelId, activeId]);
+  return (channelId && entCache.get(channelId)) || FULL_ENTITLEMENT;
+}
+
+// ---- admin check (survives refresh) ----------------------------------------
+// The engine's /admin/plans/admins returns 200 for an admin account and 403 otherwise.
+// We retry on 401/5xx/network so a refresh (token not ready yet) resolves to the true
+// answer instead of briefly looking like "not admin" and hiding the Admin entry forever.
+let adminState: boolean | undefined;
+let adminForAccount: string | null = null;
+let adminInFlight = false;
+const adminSubs = new Set<() => void>();
+const notifyAdmin = () => adminSubs.forEach((f) => f());
+
+async function loadAdmin(accountId: string | null, tries = 5): Promise<void> {
+  if (!env.legacyUrl) return;
+  if (adminInFlight) return;
+  adminInFlight = true;
+  try {
+    for (let i = 0; i < tries; i++) {
+      try {
+        const r = await fetch(`${base()}/admin/plans/admins`, { headers: authHeaders() });
+        if (r.status === 401 || r.status >= 500) { await sleep(800); continue; } // token not ready / transient
+        adminState = r.status === 200;
+        adminForAccount = accountId;
+        notifyAdmin();
+        return;
+      } catch {
+        await sleep(800);
+      }
+    }
+  } finally {
+    adminInFlight = false;
+  }
+}
+
+/**
+ * Admin status for the active account, as a tri-state:
+ *   undefined → still resolving (don't show "admins only" yet)
+ *   true/false → resolved answer
+ * Robust across page refresh — retries while the token is still being restored.
+ */
+export function useAdminStatus(): boolean | undefined {
+  const [, force] = useState(0);
+  const activeId = useAccountsStore((s) => s.activeId);
+  useEffect(() => {
+    const f = () => force((x) => x + 1);
+    adminSubs.add(f);
+    if (env.legacyUrl && activeId) {
+      if (adminForAccount !== activeId) adminState = undefined; // account changed → re-resolve
+      adminInFlight = false;
+      void loadAdmin(activeId);
+    }
+    return () => { adminSubs.delete(f); };
+  }, [activeId]);
+  return adminForAccount === activeId ? adminState : undefined;
+}
+
+/** True when the active account is a platform admin. Robust across page refresh. */
+export function useIsAdmin(): boolean {
+  return useAdminStatus() === true;
+}

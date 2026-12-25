@@ -96,7 +96,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-/** Returns null (not an error) when the caller isn't an admin, so the UI can hide. */
+/**
+ * Returns null (not an error) ONLY when the caller is definitively not an admin (403),
+ * so the UI can hide. A 401 means the sign-in token isn't ready yet (common right after a
+ * page refresh, before the SSO token is rehydrated) — we throw so react-query retries and
+ * the page recovers on its own, instead of caching "not an admin" until the next re-login.
+ */
 async function callOrNull<T>(path: string): Promise<T | null> {
   let res: Response;
   try {
@@ -104,7 +109,8 @@ async function callOrNull<T>(path: string): Promise<T | null> {
   } catch {
     throw new Error("Can't reach WA Starbuz. Check your internet connection and try again.");
   }
-  if (res.status === 401 || res.status === 403) return null;
+  if (res.status === 403) return null; // genuinely not an admin
+  if (res.status === 401) throw new Error('auth-not-ready'); // token still rehydrating → retry
   const body = (await res.json().catch(() => ({}))) as { message?: string } & Record<string, unknown>;
   if (!res.ok) throw new Error(body?.message || 'Something went wrong. Try again.');
   return body as T;
@@ -147,4 +153,9 @@ export const usePlanChannels = () =>
     queryFn: listPlanChannels,
     staleTime: 60_000,
     enabled: !!env.legacyUrl,
+    // On a page refresh the SSO token rehydrates a beat after mount; retry so a transient
+    // 401 ("auth-not-ready") resolves to the real answer instead of stranding the screen.
+    refetchOnMount: 'always',
+    retry: 5,
+    retryDelay: (n) => Math.min(1000 * (n + 1), 4000),
   });

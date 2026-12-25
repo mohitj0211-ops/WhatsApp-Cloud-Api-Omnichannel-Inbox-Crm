@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { useTmStatus } from '@/components/tagmango/ui';
 import { Chip, Screen, Skeleton, Text } from '@/components/ui';
-import { useErrorLog } from '@/services/errorsAdmin';
+import { useIsAdmin } from '@/services/entitlement';
 import { tagmangoEnabled } from '@/services/tagmango';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -14,7 +14,7 @@ export default function ProductsScreen() {
   const { colors } = useTheme();
   const st = useTmStatus();
   const connected = st.data?.connected;
-  const isAdmin = !!useErrorLog().data; // the error log answers null for non-admins
+  const isAdmin = useIsAdmin(); // robust admin check that survives page refresh
   return (
     <Screen title="All Products" subtitle="Tools that work with your WhatsApp number. Each one has its own dashboard and its own CRM." hero back={false} scroll maxWidth={1000}>
       <View style={{ gap: 14, marginTop: 8 }}>
