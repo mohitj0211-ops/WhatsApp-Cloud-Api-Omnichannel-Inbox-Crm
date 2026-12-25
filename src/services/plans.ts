@@ -43,6 +43,7 @@ export type PlanChannel = {
   panel?: string;
   cid: string;
   channel_id?: string;
+  user_id?: string;
   name?: string;
   number?: string;
   active?: boolean;
@@ -127,6 +128,13 @@ export const setPlanStatus = (cid: string, status: 'active' | 'off') =>
   call<{ cid: string; stored: PlanRecord; effective: PlanEffective }>(`/admin/plans/channel/${cid}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
 export const removePlan = (cid: string) =>
   call<{ cid: string; stored: null; effective: PlanEffective }>(`/admin/plans/channel/${cid}`, { method: 'DELETE' });
+
+/** Apply one plan to all of an account's channels at once. */
+export const setPlanBulk = (cids: string[], body: PlanUpdate) =>
+  call<{ count: number; results: { cid: string; stored: PlanRecord; effective: PlanEffective }[] }>(
+    '/admin/plans/bulk',
+    { method: 'PUT', body: JSON.stringify({ ...body, cids }) },
+  );
 
 export const listPlanAdmins = () => call<{ envAdmins: string[]; added: string[]; all: string[] }>('/admin/plans/admins');
 export const setPlanAdmins = (admins: string[]) =>
