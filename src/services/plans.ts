@@ -43,6 +43,7 @@ export type PlanChannel = {
   panel?: string;
   cid: string;
   channel_id?: string;
+  acct?: string | null;
   user_id?: string;
   name?: string;
   number?: string;
@@ -121,20 +122,15 @@ export const PLAN_LABEL: Record<PlanId, string> = {
 /** All client channels across both panels, each with its current plan. Null for non-admins. */
 export const listPlanChannels = () => callOrNull<{ count: number; channels: PlanChannel[] }>('/admin/plans/channels');
 
-export const getPlan = (cid: string) => call<{ cid: string; stored: PlanRecord | null; effective: PlanEffective }>(`/admin/plans/channel/${cid}`);
-export const setPlan = (cid: string, body: PlanUpdate) =>
-  call<{ cid: string; stored: PlanRecord; effective: PlanEffective }>(`/admin/plans/channel/${cid}`, { method: 'PUT', body: JSON.stringify(body) });
-export const setPlanStatus = (cid: string, status: 'active' | 'off') =>
-  call<{ cid: string; stored: PlanRecord; effective: PlanEffective }>(`/admin/plans/channel/${cid}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
-export const removePlan = (cid: string) =>
-  call<{ cid: string; stored: null; effective: PlanEffective }>(`/admin/plans/channel/${cid}`, { method: 'DELETE' });
-
-/** Apply one plan to all of an account's channels at once. */
-export const setPlanBulk = (cids: string[], body: PlanUpdate) =>
-  call<{ count: number; results: { cid: string; stored: PlanRecord; effective: PlanEffective }[] }>(
-    '/admin/plans/bulk',
-    { method: 'PUT', body: JSON.stringify({ ...body, cids }) },
-  );
+// Plans are keyed by ACCOUNT; one assignment covers all of that account's channels (incl. future ones).
+export const getPlanAccount = (acct: string) =>
+  call<{ acct: string; stored: PlanRecord | null; effective: PlanEffective }>(`/admin/plans/account/${encodeURIComponent(acct)}`);
+export const setPlanAccount = (acct: string, body: PlanUpdate) =>
+  call<{ acct: string; stored: PlanRecord; effective: PlanEffective }>(`/admin/plans/account/${encodeURIComponent(acct)}`, { method: 'PUT', body: JSON.stringify(body) });
+export const setPlanAccountStatus = (acct: string, status: 'active' | 'off') =>
+  call<{ acct: string; stored: PlanRecord; effective: PlanEffective }>(`/admin/plans/account/${encodeURIComponent(acct)}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+export const removePlanAccount = (acct: string) =>
+  call<{ acct: string; stored: null; effective: PlanEffective }>(`/admin/plans/account/${encodeURIComponent(acct)}`, { method: 'DELETE' });
 
 export const listPlanAdmins = () => call<{ envAdmins: string[]; added: string[]; all: string[] }>('/admin/plans/admins');
 export const setPlanAdmins = (admins: string[]) =>

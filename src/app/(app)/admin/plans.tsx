@@ -13,8 +13,8 @@ import { showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import {
   PLAN_LABEL,
-  removePlan,
-  setPlanBulk,
+  removePlanAccount,
+  setPlanAccount,
   usePlanChannels,
   type KeyMode,
   type PlanCaps,
@@ -31,7 +31,7 @@ const PRESETS: Record<'starter' | 'byok' | 'managed', { features: PlanFeatures; 
 };
 
 type Account = {
-  key: string;
+  acct: string;
   name: string;
   email: string;
   panels: string[];
@@ -47,16 +47,16 @@ const toDate = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 1
 function groupAccounts(channels: PlanChannel[]): Account[] {
   const map = new Map<string, PlanChannel[]>();
   for (const c of channels) {
-    const key = (c.owner_email || c.user_id || `${c.panel}:${c.name}`).toLowerCase();
+    const key = String(c.acct || c.user_id || c.owner_email || `${c.panel}:${c.name}`);
     (map.get(key) ?? map.set(key, []).get(key)!).push(c);
   }
   const accounts: Account[] = [];
-  for (const [key, chans] of map) {
-    const plans = new Set(chans.map((c) => (c.stored?.plan ?? 'legacy') as PlanId));
-    const plan = plans.size === 1 ? [...plans][0] : 'mixed';
+  for (const [acct, chans] of map) {
+    // The account's plan is stored once; every channel of the account carries the same stored record.
+    const plan = (chans[0].stored?.plan ?? 'legacy') as PlanId;
     const locked = chans.some((c) => c.effective.locked);
     accounts.push({
-      key,
+      acct,
       name: chans[0].owner_name || chans[0].owner_email || 'Unknown owner',
       email: chans[0].owner_email || '',
       panels: [...new Set(chans.map((c) => c.panel).filter(Boolean) as string[])],
@@ -119,7 +119,7 @@ export default function PlansAdminPage() {
           <View style={{ gap: 8 }}>
             <Text variant="caption" tone="muted">{filtered.length} account{filtered.length === 1 ? '' : 's'}</Text>
             {filtered.map((a) => (
-              <AccountRow key={a.key} a={a} onPress={() => setSel(a)} />
+              <AccountRow key={a.acct} a={a} onPress={() => setSel(a)} />
             ))}
           </View>
         )}
@@ -172,7 +172,7 @@ function PlanEditor({ account, onClose, onSaved }: { account: Account; onClose: 
   const [d, setD] = useState<Draft>(() => draftFromAccount(account));
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
-  const cids = account.channels.map((c) => c.cid);
+  const n = account.channels.length;
 
   const applyPreset = (id: 'starter' | 'byok' | 'managed') => {
     const p = PRESETS[id];
@@ -185,7 +185,7 @@ function PlanEditor({ account, onClose, onSaved }: { account: Account; onClose: 
   const save = async () => {
     setBusy(true);
     try {
-      await setPlanBulk(cids, {
+      await setPlanAccount(account.acct, {
         plan: d.presetId,
         features: d.features,
         keyMode: d.keyMode,
@@ -193,7 +193,7 @@ function PlanEditor({ account, onClose, onSaved }: { account: Account; onClose: 
         validity: { from: d.from.trim() || null, until: d.until.trim() || null },
         status: d.status,
       });
-      toast(cids.length > 1 ? `Plan saved for ${cids.length} numbers` : 'Plan saved');
+      toast(n > 1 ? `Plan saved for all ${n} numbers` : 'Plan saved');
       onSaved();
     } catch (e) {
       showAlert('Could not save', (e as Error).message);
@@ -205,8 +205,8 @@ function PlanEditor({ account, onClose, onSaved }: { account: Account; onClose: 
   const clear = async () => {
     setBusy(true);
     try {
-      for (const cid of cids) await removePlan(cid);
-      toast('Plan removed — back to full access');
+      await removePlanAccount(account.acct);
+      toast('Plan removed — back to the default plan');
       onSaved();
     } catch (e) {
       showAlert('Could not remove', (e as Error).message);
@@ -222,15 +222,15 @@ function PlanEditor({ account, onClose, onSaved }: { account: Account; onClose: 
       open
       onClose={onClose}
       title={account.name}
-      subtitle={[account.email, `${cids.length} number${cids.length === 1 ? '' : 's'}`].filter(Boolean).join('  ·  ')}
+      subtitle={[account.email, `${n} number${n === 1 ? '' : 's'}`].filter(Boolean).join('  ·  ')}
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title={cids.length > 1 ? `Save for all ${cids.length} numbers` : 'Save plan'} onPress={save} loading={busy} style={{ flex: 1 }} />
+          <Button title={n > 1 ? `Save for all ${n} numbers` : 'Save plan'} onPress={save} loading={busy} style={{ flex: 1 }} />
         </View>
       }
     >
       <View style={{ gap: 18 }}>
-        {cids.length > 1 ? (
+        {n > 1 ? (
           <Text variant="micro" tone="muted">This plan applies to all of this account’s numbers: {numbers}</Text>
         ) : null}
 
