@@ -74,7 +74,7 @@ function draftFromAccount(a: Account): Draft {
   const c = a.channels[0];
   const r = c.stored ?? c.effective;
   return {
-    presetId: (c.stored?.plan as PlanId) ?? 'byok',
+    presetId: (c.stored?.plan as PlanId) ?? 'starter',
     features: { ...r.features },
     keyMode: (c.stored?.keyMode ?? c.effective.keyMode) as KeyMode,
     caps: { ...(r.caps ?? { replies: 0, builds: 0 }) },
@@ -146,7 +146,7 @@ export default function PlansAdminPage() {
 function badgeFor(a: Account): { label: string; tone: 'ok' | 'muted' | 'warn' } {
   if (a.locked) return { label: 'Paused / expired', tone: 'warn' };
   if (a.plan === 'mixed') return { label: 'Mixed', tone: 'warn' };
-  if (a.plan === 'legacy') return { label: 'Not set (full)', tone: 'muted' };
+  if (a.plan === 'legacy') return { label: 'Default · Starter', tone: 'muted' };
   return { label: PLAN_LABEL[a.plan] ?? a.plan, tone: 'ok' };
 }
 
@@ -282,7 +282,7 @@ function PlanEditor({ account, onClose, onSaved }: { account: Account; onClose: 
         </Field>
 
         {account.plan !== 'legacy' ? (
-          <Button title="Remove plan (back to full access)" variant="ghost" onPress={clear} loading={busy} />
+          <Button title="Remove plan (back to default: Starter)" variant="ghost" onPress={clear} loading={busy} />
         ) : null}
       </View>
     </Sheet>
