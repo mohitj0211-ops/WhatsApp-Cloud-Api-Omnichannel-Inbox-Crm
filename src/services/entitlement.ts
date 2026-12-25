@@ -88,18 +88,29 @@ export function refreshEntitlement(channelId: string | null | undefined): void {
   void loadEntitlement(channelId);
 }
 
-/** The channel's entitlement, defaulting to everything-on while loading or unknown. */
+const readEnt = (channelId: string | null | undefined): MyEntitlement =>
+  (channelId && entCache.get(channelId)) || FULL_ENTITLEMENT;
+
+/**
+ * The channel's entitlement, defaulting to everything-on while loading or unknown.
+ *
+ * The value is kept in component state (not read straight off the module cache on each
+ * render) so the React Compiler — enabled in this app — can't memoize a stale read: the
+ * subscriber updates state, which the compiler tracks, forcing the re-render.
+ */
 export function useFeatures(channelId: string | null | undefined): MyEntitlement {
-  const [, force] = useState(0);
   const activeId = useAccountsStore((s) => s.activeId); // re-run when the active account changes
+  const [val, setVal] = useState<MyEntitlement>(() => readEnt(channelId));
   useEffect(() => {
-    const f = () => force((x) => x + 1);
-    subs.add(f);
+    let alive = true;
+    const apply = () => { if (alive) setVal(readEnt(channelId)); };
+    subs.add(apply);
+    apply(); // sync to whatever is already cached
     if (channelId && env.legacyUrl) void loadEntitlement(channelId);
-    return () => { subs.delete(f); };
+    return () => { alive = false; subs.delete(apply); };
     // activeId is intentionally a dep so switching accounts re-fetches with the new token
   }, [channelId, activeId]);
-  return (channelId && entCache.get(channelId)) || FULL_ENTITLEMENT;
+  return val;
 }
 
 // ---- admin check (survives refresh) ----------------------------------------
@@ -141,19 +152,23 @@ async function loadAdmin(accountId: string | null, tries = 5): Promise<void> {
  * Robust across page refresh — retries while the token is still being restored.
  */
 export function useAdminStatus(): boolean | undefined {
-  const [, force] = useState(0);
   const activeId = useAccountsStore((s) => s.activeId);
+  const read = (): boolean | undefined => (adminForAccount === activeId ? adminState : undefined);
+  const [val, setVal] = useState<boolean | undefined>(read);
   useEffect(() => {
-    const f = () => force((x) => x + 1);
-    adminSubs.add(f);
+    let alive = true;
+    const apply = () => { if (alive) setVal(read()); };
+    adminSubs.add(apply);
     if (env.legacyUrl && activeId) {
       if (adminForAccount !== activeId) adminState = undefined; // account changed → re-resolve
       adminInFlight = false;
       void loadAdmin(activeId);
     }
-    return () => { adminSubs.delete(f); };
+    apply();
+    return () => { alive = false; adminSubs.delete(apply); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
-  return adminForAccount === activeId ? adminState : undefined;
+  return val;
 }
 
 /** True when the active account is a platform admin. Robust across page refresh. */
