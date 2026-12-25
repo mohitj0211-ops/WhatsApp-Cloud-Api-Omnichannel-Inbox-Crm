@@ -4,7 +4,7 @@
 import { GetStarted } from '@/components/GetStarted';
 import * as Application from 'expo-application';
 import { Redirect, router, type Href } from 'expo-router';
-import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, Info, Languages, LayoutTemplate, Lightbulb, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Users, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
+import { Bell, BookUser, Layers, Building2, ChevronRight, Columns3, CreditCard, Info, Languages, LayoutTemplate, Lightbulb, LogOut, Moon, Palette, Radio, Sliders, Tags, Trash2, Users, Zap, Bot, Wallet, AlertTriangle, Boxes, Sparkles } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -246,6 +246,15 @@ export default function MoreScreen() {
                 title="Product feedback"
                 subtitle="What users asked bots and AI agents for that we can't do yet"
                 onPress={() => router.push('/(app)/admin/feedback' as Href)}
+              />
+            ) : null}
+            {errorLog.data ? (
+              <GroupRow
+                icon={<CreditCard size={18} color={colors.primary} />}
+                tint={colors.primary}
+                title="Plans"
+                subtitle="Assign Starter / BYOK / Managed plans to client accounts"
+                onPress={() => router.push('/(app)/admin/plans' as Href)}
               />
             ) : null}
             <GroupRow
