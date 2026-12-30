@@ -102,15 +102,21 @@ export function AuthShell({ title, subtitle, back, onBack, children, footer, sho
               <BrandLogo height={52} light animated />
             </Reveal>
           ) : null}
-          <View style={{ flex: 1, justifyContent: 'center', gap: 28, maxWidth: 520 }}>
-            <Reveal delay={120}>
-              <Text style={styles.sideTitle}>{t('brand.headline')}</Text>
-            </Reveal>
-            <Reveal delay={200}>
-              <Text style={styles.sideSubtitle}>{t('brand.sub')}</Text>
-            </Reveal>
-            <Features stacked />
-          </View>
+          <ScrollView
+            style={styles.sideScroll}
+            contentContainerStyle={styles.sideScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={{ gap: 24, maxWidth: 520 }}>
+              <Reveal delay={120}>
+                <Text style={styles.sideTitle}>{t('brand.headline')}</Text>
+              </Reveal>
+              <Reveal delay={200}>
+                <Text style={styles.sideSubtitle}>{t('brand.sub')}</Text>
+              </Reveal>
+              <Features stacked />
+            </View>
+          </ScrollView>
           <Text style={styles.credit}>WA Starbuz · by Starbuzz Digimark</Text>
         </LinearGradient>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.formSide} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -183,8 +189,13 @@ const styles = StyleSheet.create({
   cardLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingTop: 24, paddingHorizontal: 24, flexWrap: 'wrap' },
   side: { width: '46%', maxWidth: 680, minWidth: 420, paddingHorizontal: 56, paddingVertical: 40, overflow: 'hidden' },
-  sideTitle: { color: '#FFFFFF', fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -1 },
-  sideSubtitle: { color: 'rgba(255,255,255,0.88)', fontSize: 19, lineHeight: 28 },
+  // The brand story sits in its own band between the logo and the credit: it
+  // centres when there is room and scrolls when the window is short, so the
+  // headline can never spill upward over the logo.
+  sideScroll: { flex: 1, width: '100%' },
+  sideScrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
+  sideTitle: { color: '#FFFFFF', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -1 },
+  sideSubtitle: { color: 'rgba(255,255,255,0.88)', fontSize: 18, lineHeight: 26 },
   credit: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '600', letterSpacing: 0.4 },
   formSide: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 40 },
   halo: {
