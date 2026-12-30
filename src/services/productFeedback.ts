@@ -130,6 +130,10 @@ export function noteServiceResult(path: string, outcome: { status?: number; json
     if (outcome.error !== undefined) {
       // Offline is the user's network, not ours.
       if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      // Our own cancel or time limit (navigating away, or the retry window closing while the
+      // server is slow or restarting) throws AbortError — that isn't "the request never arrived".
+      // A real unreachable server throws a TypeError ("Failed to fetch"), which still reports.
+      if ((outcome.error as { name?: string })?.name === 'AbortError') return;
       reportProductIssue(cid, { area: areaOf(path), title: `Request didn't reach the server: ${shape}`, detail: String((outcome.error as Error)?.message ?? outcome.error).slice(0, 300) });
     } else if ((outcome.status ?? 0) >= 500 && !outcome.json) {
       reportProductIssue(cid, { area: areaOf(path), title: `Server error ${outcome.status} on ${shape}` });

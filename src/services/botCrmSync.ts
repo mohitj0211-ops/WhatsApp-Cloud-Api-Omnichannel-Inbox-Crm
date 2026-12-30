@@ -17,7 +17,7 @@ const COLORS = ['#2A2283', '#16A34A', '#F59E0B', '#EF4444', '#7C3AED', '#0D9488'
 const busy = new Set<string>();
 
 const findChat = async (acct: string, n: string): Promise<Chat | null> => {
-  const rows = await searchChats(acct, n.slice(-10));
+  const rows = await searchChats(acct, String(n).slice(-10));
   return rows.find((c) => phoneKey(String((c.profile?.whatsapp as { identifier?: string } | undefined)?.identifier ?? '')) === phoneKey(n)) ?? null;
 };
 
@@ -60,7 +60,7 @@ async function apply(acct: string, j: CrmJob): Promise<void> {
   if (j.kind === 'crm_field') {
     if (!j.key) throw new Error('No field name');
     const slug = await ensureField(j.key);
-    const res = await crm().contacts.list({ rows: 5, search: j.n.slice(-10) });
+    const res = await crm().contacts.list({ rows: 5, search: String(j.n).slice(-10) });
     const hits = res.data.filter((c) => phoneKey(c.profile?.whatsapp?.identifier ?? '') === phoneKey(j.n));
     if (!hits.length) throw new Error('Contact not found in the CRM yet');
     for (const c of hits) await crm().contacts.update(c.id, { custom_field_hash: { ...(c.custom_field_hash ?? {}), [slug]: j.value ?? '' } });
