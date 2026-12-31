@@ -159,12 +159,16 @@ export default function MyPlanScreen() {
           </View>
         </View>
 
-        {/* This month's AI usage — the same meter design for AI agent replies and AI bot builds */}
-        {e.features.aiAgent && budget && budget.limit ? (
-          <UsageMeter used={budget.used} limit={budget.limit} noun={t('plan.meterReplies', { defaultValue: 'AI replies' })} sub={t('plan.meterRepliesSub', { defaultValue: 'Replies from your AI agents and bot AI steps. Resets on the 1st of each month.' })} />
+        {/* This month's AI usage — the same meter design for AI replies and AI bot builds.
+            Limit comes from the plan's caps (the same reliable source as the allowance line
+            above), so the meter shows for every managed-AI account; live usage fills "used"
+            when the agents call has resolved, else it reads 0 until it lands. BYOK/legacy
+            plans are uncapped, so no meter. */}
+        {e.keyMode === 'managed' && e.features.aiAgent && e.caps.replies > 0 ? (
+          <UsageMeter used={budget?.used ?? 0} limit={budget?.limit || e.caps.replies} noun={t('plan.meterReplies', { defaultValue: 'AI replies' })} sub={t('plan.meterRepliesSub', { defaultValue: 'Replies from your AI agents and bot AI steps. Resets on the 1st of each month.' })} />
         ) : null}
-        {e.features.aiBotBuilder && build && build.limit ? (
-          <UsageMeter used={build.used} limit={build.limit} noun={t('plan.meterBuilds', { defaultValue: 'AI bot builds' })} sub={t('plan.meterBuildsSub', { defaultValue: 'Each time AI builds or rewrites a bot or template. Resets on the 1st of each month.' })} />
+        {e.keyMode === 'managed' && e.features.aiBotBuilder && e.caps.builds > 0 ? (
+          <UsageMeter used={build?.used ?? 0} limit={build?.limit || e.caps.builds} noun={t('plan.meterBuilds', { defaultValue: 'AI bot builds' })} sub={t('plan.meterBuildsSub', { defaultValue: 'Each time AI builds or rewrites a bot or template. Resets on the 1st of each month.' })} />
         ) : null}
 
         {/* Dates */}
