@@ -4,12 +4,15 @@
  * app uses to gate features (GET /legacy/channels/:id/entitlement via useFeatures), so it
  * always matches what the account can actually do. Plain language, no numbers/JSON.
  */
+import { useQuery } from '@tanstack/react-query';
 import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Bot, Check, KeyRound, Sparkles, Wrench, X, CalendarClock, ArrowUpRight, Infinity as InfinityIcon } from 'lucide-react-native';
 
+import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { PlanBanner } from '@/components/plan/PlanBanner';
 import { Screen, Text } from '@/components/ui';
+import { agentKeys, agentsEnabled, listAgents } from '@/services/agents';
 import { useFeatures, type MyEntitlement } from '@/services/entitlement';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -61,6 +64,14 @@ export default function MyPlanScreen() {
   const { colors, radius } = useTheme();
   const channelId = useWhatsAppConfig().channelId;
   const e = useFeatures(channelId);
+  // Live AI-reply usage this month (used / limit), same source the agents screen uses.
+  const agentsQ = useQuery({
+    queryKey: agentKeys.list(channelId),
+    queryFn: () => listAgents(channelId!),
+    enabled: !!channelId && e.features.aiAgent && agentsEnabled(),
+    staleTime: 60_000,
+  });
+  const budget = agentsQ.data?.budget;
 
   const status = e.off
     ? { label: t('plan.statusOff', { defaultValue: 'Switched off' }), tone: colors.warning }
@@ -128,6 +139,9 @@ export default function MyPlanScreen() {
             </View>
           </View>
         </View>
+
+        {/* Live AI usage this month — for plans that include an AI agent */}
+        {channelId && e.features.aiAgent && budget ? <BudgetMeter channelId={channelId} budget={budget} editable /> : null}
 
         {/* Dates */}
         {started || until ? (
