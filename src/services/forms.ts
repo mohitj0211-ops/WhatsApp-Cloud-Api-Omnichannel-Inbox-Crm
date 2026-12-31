@@ -38,13 +38,17 @@ export type FormSpec = {
   intro?: string;
   submitLabel?: string;
   screens: FormScreen[];
+  crmMap?: Record<string, string>; // field slug → CRM field name ("none" to skip, else the key)
   publish?: boolean;
   // legacy single-screen fields (old saved specs) — read-only, normalised on load
   fields?: FormField[];
   title?: string;
 };
 
-export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string };
+export type FormSubmission = { id: string; formId: string | null; formName: string; from: string; answers: Record<string, string>; at: number };
+export type SubmissionsResp = { formId?: string; all?: boolean; name?: string; fields?: { label: string; type: string }[]; total: number; submissions: FormSubmission[] };
+
+export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string; submissions?: number };
 export type FormDetail = {
   id: string; name: string; status: string; categories: string[];
   validationErrors: unknown[]; preview: string | null;
@@ -88,6 +92,7 @@ export const formKeys = {
 };
 
 export const listForms = (c: string) => call<{ forms: FormSummary[] }>(base(c)).then((r) => r.forms);
+export const listSubmissions = (c: string, fid: string) => call<SubmissionsResp>(`${base(c)}/${fid}/submissions`);
 export const getForm = (c: string, id: string) => call<FormDetail>(`${base(c)}/${id}`);
 export const createForm = (c: string, spec: FormSpec) =>
   call<{ id: string; status: string; validationErrors: unknown[] }>(base(c), spec);
@@ -227,6 +232,27 @@ export const FORM_PRESETS: { id: string; label: string; emoji: string; spec: For
     },
   },
 ];
+
+// Mirror the engine's slugKey so CRM-mapping keys line up with the field names it generates.
+export const fieldSlug = (s: string, i: number) => {
+  const k = String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  return k || `field_${i + 1}`;
+};
+// The input fields of a spec with their generated slugs, in order (matches the engine).
+export const specInputFields = (spec: FormSpec): { slug: string; label: string; type: FormFieldType }[] => {
+  const used = new Set<string>();
+  const uniq = (k: string) => { let x = k, n = 2; while (used.has(x)) x = `${k}_${n++}`; used.add(x); return x; };
+  const out: { slug: string; label: string; type: FormFieldType }[] = [];
+  spec.screens.forEach((s) => {
+    let media = 0;
+    s.fields.forEach((f, i) => {
+      if (f.type === 'heading' || f.type === 'paragraph') return;
+      if (isMedia(f.type)) { if (media >= 1) return; media++; }
+      out.push({ slug: uniq(fieldSlug(f.key || f.label, i)), label: f.label || 'Field', type: f.type });
+    });
+  });
+  return out;
+};
 
 export const blankSpec = (): FormSpec => ({
   name: '', category: 'LEAD_GENERATION', intro: '', submitLabel: 'Submit',

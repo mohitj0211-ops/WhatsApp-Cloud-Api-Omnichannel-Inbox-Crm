@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Database, Plus, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -17,7 +17,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
   blankSpec, CATEGORY_LABELS, createForm, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  getForm, isInput, isMedia, normalizeSpec, removeForm, takePendingAiSpec, testForm, updateForm,
+  getForm, isInput, isMedia, normalizeSpec, removeForm, specInputFields, takePendingAiSpec, testForm, updateForm,
   type FormCategory, type FormField, type FormFieldType, type FormScreen, type FormSpec,
 } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -207,6 +207,7 @@ export default function FormBuilder() {
   const [seededId, setSeededId] = useState<string | null>(isNew ? 'new' : null);
   const [testOpen, setTestOpen] = useState(false);
   const [testNum, setTestNum] = useState('');
+  const [crmOpen, setCrmOpen] = useState(false);
 
   const detailQ = useQuery({ queryKey: formKeys.one(channelId, id), queryFn: () => getForm(channelId!, id), enabled: !isNew && !!channelId });
   if (!isNew && detailQ.data && seededId !== detailQ.data.id) {
@@ -347,6 +348,40 @@ export default function FormBuilder() {
         })}
       </View>
       {screenHasMedia ? <Text variant="micro" tone="muted">WhatsApp allows one upload per screen. Add another screen for more uploads.</Text> : null}
+
+      {/* CRM mapping — answers save to each contact's CRM automatically; this lets you rename or skip fields. */}
+      <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' }}>
+        <Pressable onPress={() => setCrmOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14 }}>
+          <Database size={17} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">Saved to your CRM</Text>
+            <Text variant="micro" tone="muted">Every answer is saved to the contact automatically. Tap to rename or skip fields.</Text>
+          </View>
+          {crmOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+        </Pressable>
+        {crmOpen ? (
+          <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}>
+            {specInputFields(spec).map((f) => {
+              const val = spec.crmMap?.[f.slug];
+              const skip = val === 'none';
+              return (
+                <View key={f.slug} style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text variant="caption" weight="600" style={{ flex: 1 }} numberOfLines={1}>{f.label || f.slug}</Text>
+                    <Pressable onPress={() => update({ crmMap: { ...spec.crmMap, [f.slug]: skip ? '' : 'none' } })} style={{ borderWidth: 1, borderColor: skip ? colors.danger : colors.border, backgroundColor: skip ? colors.danger : colors.surface, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 }}>
+                      <Text variant="micro" weight="700" style={{ color: skip ? '#fff' : colors.textMuted }}>{skip ? "Not saved" : 'Save'}</Text>
+                    </Pressable>
+                  </View>
+                  {!skip ? (
+                    <Input value={val && val !== 'none' ? val : ''} onChangeText={(t) => update({ crmMap: { ...spec.crmMap, [f.slug]: t } })} placeholder={`CRM field name (default: ${f.slug})`} maxLength={60} />
+                  ) : null}
+                </View>
+              );
+            })}
+            {!specInputFields(spec).length ? <Text variant="caption" tone="muted">Add some questions first.</Text> : null}
+          </View>
+        ) : null}
+      </View>
 
       {problems.length ? (
         <View style={{ backgroundColor: colors.warningSoft ?? colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>

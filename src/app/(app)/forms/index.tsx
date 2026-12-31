@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ClipboardList, Plus, Sparkles } from 'lucide-react-native';
+import { ClipboardList, Inbox, Plus, Sparkles } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
@@ -100,10 +100,16 @@ export default function FormsScreen() {
           </View>
         ) : (
           <View style={{ gap: 10 }}>
-            <Pressable onPress={() => router.push('/(app)/forms/ai')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, backgroundColor: pressed ? colors.primarySoft : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
-              <Sparkles size={17} color={colors.primary} />
-              <Text variant="bodyStrong" style={{ color: colors.primaryText }}>Build a form with AI</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <Pressable onPress={() => router.push('/(app)/forms/ai')} accessibilityRole="button" style={({ pressed }) => [{ flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, backgroundColor: pressed ? colors.primarySoft : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
+                <Sparkles size={17} color={colors.primary} />
+                <Text variant="bodyStrong" style={{ color: colors.primaryText }}>Build with AI</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/(app)/forms/submissions')} accessibilityRole="button" style={({ pressed }) => [{ flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
+                <Inbox size={17} color={colors.text} />
+                <Text variant="bodyStrong">View submissions</Text>
+              </Pressable>
+            </View>
             {forms.map((f) => {
               const st = statusTone(f.status, colors);
               return (
@@ -122,6 +128,12 @@ export default function FormsScreen() {
                       {(f.categories?.[0] || 'FORM').replace(/_/g, ' ').toLowerCase()}
                     </Text>
                   </View>
+                  {f.submissions ? (
+                    <Pressable onPress={() => router.push(`/(app)/forms/submissions?form=${f.id}`)} accessibilityLabel="View submissions" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+                      <Inbox size={12} color={colors.primaryText} />
+                      <Text variant="micro" weight="700" style={{ color: colors.primaryText }}>{f.submissions}</Text>
+                    </Pressable>
+                  ) : null}
                   <View style={{ backgroundColor: st.color, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
                     <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{st.label}</Text>
                   </View>
