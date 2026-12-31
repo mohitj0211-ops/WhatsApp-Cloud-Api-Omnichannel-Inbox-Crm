@@ -120,6 +120,14 @@ export default function MoreScreen() {
             subtitle={t('accounts.signedIn', { count: sessionCount })}
             onPress={go('/(app)/settings/accounts')}
           />
+          <GroupRow
+            last
+            icon={<Sparkles size={18} color={colors.primary} />}
+            tint={colors.primary}
+            title={t('plan.title', { defaultValue: 'My plan' })}
+            subtitle={t('plan.moreSub', { defaultValue: 'Your plan, features and dates' })}
+            onPress={go('/(app)/settings/plan')}
+          />
           {/* Team members parked for now — hidden from the live app (screen/code kept). */}
           {false && canManageTeam ? (
             <GroupRow
