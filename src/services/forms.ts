@@ -99,6 +99,16 @@ export const removeForm = (c: string, id: string) => call<{ ok: true }>(`${base(
 export const testForm = (c: string, id: string, to?: string) =>
   call<{ ok: true; id: string | null }>(`${base(c)}/${id}/test`, to ? { to } : {});
 
+// AI-assisted draft: describe the form → get a planned spec + a numbered step summary. The
+// user reviews the steps and builds in the editor (plan first, build after approval).
+export type AiPlan = { steps: string[]; spec: FormSpec };
+export const aiPlanForm = (c: string, prompt: string) => call<AiPlan>(`${base(c)}/ai-plan`, { prompt });
+
+// Transient hand-off from the AI planner to the builder (so we don't pass a whole spec in the URL).
+let pendingAiSpec: FormSpec | null = null;
+export const setPendingAiSpec = (s: FormSpec | null) => { pendingAiSpec = s; };
+export const takePendingAiSpec = (): FormSpec | null => { const s = pendingAiSpec; pendingAiSpec = null; return s; };
+
 // Field-type catalogue for the builder's "add field" palette.
 export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; hasOptions?: boolean; media?: boolean }[] = [
   { type: 'text', label: 'Short text', hint: 'A single line — name, company…' },

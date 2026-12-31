@@ -17,7 +17,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
   blankSpec, CATEGORY_LABELS, createForm, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  getForm, isInput, isMedia, normalizeSpec, removeForm, testForm, updateForm,
+  getForm, isInput, isMedia, normalizeSpec, removeForm, takePendingAiSpec, testForm, updateForm,
   type FormCategory, type FormField, type FormFieldType, type FormScreen, type FormSpec,
 } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -198,6 +198,8 @@ export default function FormBuilder() {
   const isNew = id === 'new';
 
   const [spec, setSpec] = useState<FormSpec>(() => {
+    const ai = takePendingAiSpec();
+    if (ai) return ai;
     const preset = params.preset ? FORM_PRESETS.find((p) => p.id === params.preset) : null;
     return preset ? structuredClone(preset.spec) : blankSpec();
   });

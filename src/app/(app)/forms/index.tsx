@@ -87,17 +87,23 @@ export default function FormsScreen() {
                 </Pressable>
               ))}
             </View>
-            <Pressable
-              onPress={() => router.push('/(app)/forms/new')}
-              accessibilityRole="button"
-              style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? colors.primaryStrong : colors.primary, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 18, marginTop: 4 }]}
-            >
-              <Plus size={18} color={colors.onPrimary} />
-              <Text variant="bodyStrong" style={{ color: colors.onPrimary }}>Build my own</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Pressable onPress={() => router.push('/(app)/forms/ai')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? colors.primaryStrong : colors.primary, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 18 }]}>
+                <Sparkles size={18} color={colors.onPrimary} />
+                <Text variant="bodyStrong" style={{ color: colors.onPrimary }}>Build with AI</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/(app)/forms/new')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 18 }]}>
+                <Plus size={18} color={colors.primary} />
+                <Text variant="bodyStrong">Build my own</Text>
+              </Pressable>
+            </View>
           </View>
         ) : (
           <View style={{ gap: 10 }}>
+            <Pressable onPress={() => router.push('/(app)/forms/ai')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primary, backgroundColor: pressed ? colors.primarySoft : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
+              <Sparkles size={17} color={colors.primary} />
+              <Text variant="bodyStrong" style={{ color: colors.primaryText }}>Build a form with AI</Text>
+            </Pressable>
             {forms.map((f) => {
               const st = statusTone(f.status, colors);
               return (
