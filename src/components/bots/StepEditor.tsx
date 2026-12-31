@@ -18,6 +18,7 @@ import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
 import { agentKeys, listAgents } from '@/services/agents';
 import { botKeys, getBotMail, listBots, listKeys, listLists, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
+import { formKeys, formsEnabled, listForms } from '@/services/forms';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
@@ -202,7 +203,7 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
       {step.items.map((it, i) => (
         <Section
           key={it.id}
-          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.kind === 'carousel' ? 'Carousel' : it.kind === 'address_request' ? 'Address form' : it.kind === 'location_request' ? 'Ask for location' : it.media[0].toUpperCase() + it.media.slice(1)}
+          title={it.kind === 'text' ? 'Text' : it.kind === 'list' ? 'List of options' : it.kind === 'cta' ? 'Link button' : it.kind === 'template' ? 'Approved template' : it.kind === 'location' ? 'Location pin' : it.kind === 'contact' ? 'Contact card' : it.kind === 'product' ? 'Single product' : it.kind === 'products' ? 'Several products' : it.kind === 'catalog' ? 'Catalogue' : it.kind === 'carousel' ? 'Carousel' : it.kind === 'address_request' ? 'Address form' : it.kind === 'location_request' ? 'Ask for location' : it.kind === 'form' ? 'WhatsApp form' : it.media[0].toUpperCase() + it.media.slice(1)}
           right={
             <Row>
               {step.items.length > 1 ? <IconBtn onPress={() => move(i, -1)}><ArrowUp size={15} color={colors.textMuted} /></IconBtn> : null}
@@ -254,6 +255,8 @@ function MessageEditor({ step, fields, onChange }: { step: Extract<Step, { type:
               <Box value={it.phone} placeholder="Phone with country code, e.g. 919876543210" onChangeText={(phone) => set(i, { ...it, phone })} />
               <Box value={it.email ?? ''} placeholder="Email (optional)" onChangeText={(email) => set(i, { ...it, email })} />
             </>
+          ) : it.kind === 'form' ? (
+            <FormItemEditor item={it} fields={fields} onChange={(t) => set(i, t)} />
           ) : (
             <>
               <TextWithFields value={it.text} placeholder="Message text" fields={fields} onChange={(text) => set(i, { ...it, text })} />
@@ -870,6 +873,26 @@ function MediaUpload({ format, url, onChange }: { format: 'IMAGE' | 'VIDEO' | 'D
   );
 }
 
+function FormItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'form' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
+  const { channelId } = useWhatsAppConfig();
+  const q = useQuery({ queryKey: formKeys.list(channelId), queryFn: () => listForms(channelId!), enabled: !!channelId && formsEnabled(), staleTime: 30000 });
+  const forms = q.data ?? [];
+  const picked = forms.find((f) => f.id === item.formId);
+  const isDraft = (s?: string) => (s ?? '').toUpperCase() !== 'PUBLISHED';
+  return (
+    <>
+      <View style={styles.wrap}>
+        {forms.map((f) => <Pill key={f.id} on={item.formId === f.id} label={`${f.name || 'Untitled'}${isDraft(f.status) ? ' (Draft)' : ''}`} onPress={() => onChange({ ...item, formId: f.id, formName: f.name })} />)}
+        {q.isLoading ? <Hint>Loading your forms…</Hint> : !forms.length ? <Hint>You have no forms yet. Make one in Forms, then pick it here.</Hint> : null}
+      </View>
+      <TextWithFields value={item.text ?? ''} placeholder="Message shown above the form (optional)" fields={fields} onChange={(text) => onChange({ ...item, text })} />
+      <Box value={item.cta} placeholder="Button text, e.g. Open form (max 30)" maxLength={30} onChangeText={(cta) => onChange({ ...item, cta })} />
+      {picked && isDraft(picked.status)
+        ? <Hint>This form is a draft — publish it in Forms so customers can open it.</Hint>
+        : <Hint>The form opens inside WhatsApp (while the chat is active, within 24 hours). Answers are saved to the contact’s CRM and show under Form submissions.</Hint>}
+    </>
+  );
+}
 export function TemplateItemEditor({ item, fields, onChange }: { item: Extract<MessageItem, { kind: 'template' }>; fields: string[]; onChange: (t: MessageItem) => void }) {
   const { colors } = useTheme();
   const { channelId } = useWhatsAppConfig();

@@ -544,6 +544,7 @@ function bubblesFor(it: MessageItem, vars: Record<string, string>, step: string)
   if (it.kind === 'list') return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: it.button || 'Choose', rows: it.rows.map((r) => r.title) }, step }];
   if (it.kind === 'carousel') return [{ id, from: 'bot', text: `${(it.preview || 'Carousel').replace(/\{\{\s*(\d+)\s*\}\}/g, (_, k: string) => fillVars(it.params?.[Number(k) - 1] ?? '', vars))} · ▤ ${it.cards.length} swipeable cards`, step }];
   if (it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog') return [{ id, from: 'bot', text: `🛍️ ${it.kind === 'catalog' ? 'Catalogue' : it.kind === 'product' ? 'Product' : 'Products'}${it.text ? ` · ${fillVars(it.text, vars)}` : ''}`, step }];
+  if (it.kind === 'form') return [{ id, from: 'bot', text: `${fillVars(it.text ?? '', vars) || 'Please fill this form'}\n[📋 ${it.cta || 'Open form'}]`, step }];
   const bt = (it.buttons ?? []).map((b) => b.title);
   if (bt.length > 3) return [{ id, from: 'bot', text: fillVars(it.text, vars), list: { button: 'Choose', rows: bt }, step }];
   return [{ id, from: 'bot', text: fillVars(it.text, vars), buttons: bt.length ? bt : undefined, step }];

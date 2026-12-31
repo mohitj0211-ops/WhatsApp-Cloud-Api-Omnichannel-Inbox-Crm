@@ -4,7 +4,7 @@
  */
 import {
   AlarmClock, AtSign, BellRing, CalendarCheck, Bot, Brain, CalendarClock, CalendarDays, CircleSlash, Clock, Columns3, Calculator, Mail, Ticket, Store, Gift, ListPlus, Search as SearchIcon, CornerDownRight, Repeat, FileSpreadsheet, FileText,
-  GitBranch, GitFork, Hand, Hash, Headphones, Hourglass, Image as ImageIcon, Link2, List, ListChecks, LogOut, Megaphone, MessageCircle,
+  ClipboardList, GitBranch, GitFork, Hand, Hash, Headphones, Hourglass, Image as ImageIcon, Link2, List, ListChecks, LogOut, Megaphone, MessageCircle,
   MessageSquare, MessageSquarePlus, MessageSquareX, MousePointerClick, PhoneCall, PhoneIncoming, PhoneMissed, Save, Send, ShoppingBag,
   Sparkles, Sun, Tag, MapPin, Contact, Paperclip, MoreHorizontal, Type, Database, TagsIcon, Timer, Trash2, UserCheck, UserPlus, Webhook, XCircle, Zap, type LucideIcon,
 } from 'lucide-react-native';
@@ -124,6 +124,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'media', label: 'Image, video, file or audio', hint: 'Pick the type inside the step', Icon: ImageIcon, color: B, make: (f) => msg(f, { kind: 'media', media: 'image', url: '' }, 'Media') },
       { key: 'cta', label: 'Link button', hint: 'A button that opens a website', Icon: Link2, color: B, make: (f) => msg(f, { kind: 'cta', text: '', title: '', url: '' }, 'Link') },
       { key: 'template', label: 'Send template', hint: 'An approved template, works after 24 h', Icon: Send, color: B, make: (f) => msg(f, { kind: 'template', name: '', language: 'en', params: [] }, 'Template') },
+      { key: 'form', label: 'Send a form', hint: 'Open one of your WhatsApp forms in the chat', Icon: ClipboardList, color: B, make: (f) => msg(f, { kind: 'form', formId: '', cta: 'Open form', text: 'Please fill this quick form 👇' }, 'Form') },
       { key: 'location', label: 'Location pin', hint: 'Send your shop or venue on the map', Icon: MapPin, color: B, make: (f) => msg(f, { kind: 'location', lat: '', lng: '' }, 'Location') },
       { key: 'contact', label: 'Contact card', hint: 'Share a number they can save', Icon: Contact, color: B, make: (f) => msg(f, { kind: 'contact', name: '', phone: '' }, 'Contact card') },
       { key: 'carousel', label: 'Carousel (swipe cards)', hint: 'Picture cards with buttons, from an approved template', Icon: Columns3, color: B, make: (f) => msg(f, { kind: 'carousel', name: '', language: 'en', params: [], cards: [] }, 'Carousel') },

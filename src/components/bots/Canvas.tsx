@@ -4,7 +4,7 @@
  * edge. An empty dot shows "+": tapping it adds the next step already connected.
  * Lines are drawn from each dot to the step it points at.
  */
-import { CalendarDays, GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, Repeat, HelpCircle, Trash2, Zap } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, GripHorizontal, StickyNote, CircleDot, Copy, Flag, GitBranch, GitFork, Hourglass, Image as ImageIcon, Link2, List, MessageSquare, MoreHorizontal, Plus, CornerDownRight, Repeat, HelpCircle, Trash2, Zap } from 'lucide-react-native';
 import { ActionIcon } from './ActionIcon';
 import { focusAction } from './actionFocus';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -504,6 +504,16 @@ function StepCard({
                   <View style={[styles.bubble, { backgroundColor: bubble }]}>
                     <Text variant="micro" tone="primary" weight="700">{it.name ? `Template: ${it.name}` : 'Template: not chosen yet'}</Text>
                     {it.preview ? <Text variant="caption" numberOfLines={4}>{it.preview}</Text> : null}
+                  </View>
+                ) : null}
+                {it.kind === 'form' ? (
+                  <View style={[styles.bubble, { backgroundColor: bubble }]}>
+                    <Text variant="micro" tone="primary" weight="700">{it.formName ? `Form: ${it.formName}` : 'Form: not chosen yet'}</Text>
+                    {it.text ? <Text variant="caption" numberOfLines={2}>{it.text}</Text> : null}
+                    <View style={[styles.cta, { borderColor: colors.border, marginTop: 4 }]}>
+                      <ClipboardList size={13} color={colors.primaryText} />
+                      <Text variant="caption" tone="primary" numberOfLines={1}>{it.cta || 'Open form'}</Text>
+                    </View>
                   </View>
                 ) : null}
                 {it.kind === 'product' || it.kind === 'products' || it.kind === 'catalog' || it.kind === 'location' || it.kind === 'contact' || it.kind === 'carousel' || it.kind === 'address_request' || it.kind === 'location_request' ? (

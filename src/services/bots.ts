@@ -31,6 +31,8 @@ export type MessageItem =
   | { id: string; kind: 'product'; catalogId: string; productId: string; text: string; footer?: string }
   | { id: string; kind: 'products'; catalogId: string; productIds: string; title?: string; text: string; sectionTitle?: string; footer?: string }
   | { id: string; kind: 'catalog'; text: string; thumbnailId?: string; footer?: string }
+  /** Open one of the business's published WhatsApp forms (Meta Flow) inside the chat. */
+  | { id: string; kind: 'form'; formId: string; cta: string; text?: string; formName?: string }
   | { id: string; kind: 'carousel'; name: string; language?: string; /** Body blanks above the cards. */ params?: string[]; preview?: string; cards: CarouselCard[] }
   | {
       id: string;
