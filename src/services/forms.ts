@@ -1,0 +1,178 @@
+/**
+ * WhatsApp Forms (Meta Flows). Clients build a simple in-chat form in the dashboard; the
+ * engine compiles it to Flow JSON 7.3 and creates + publishes it via Meta. No JSON is ever
+ * shown to the user. These calls hit the engine's /legacy/channels/:id/forms endpoints.
+ */
+import { env } from '@/config/env';
+import { activeClientId } from '@/services/crm/client';
+import { fetchGetWithRetry } from '@/services/fetchRetry';
+import { originHeaders } from '@/services/sso/client';
+import { activeAccountId, tokenFor } from '@/stores/accounts';
+
+export type FormFieldType =
+  | 'text' | 'longtext' | 'email' | 'phone' | 'number'
+  | 'dropdown' | 'radio' | 'checkbox' | 'date' | 'optin'
+  | 'heading' | 'paragraph';
+
+export type FormOption = { title: string };
+export type FormField = { key?: string; type: FormFieldType; label: string; required?: boolean; helper?: string; options?: FormOption[] };
+
+export type FormCategory =
+  | 'LEAD_GENERATION' | 'APPOINTMENT_BOOKING' | 'CONTACT_US'
+  | 'CUSTOMER_SUPPORT' | 'SURVEY' | 'SIGN_UP' | 'OTHER';
+
+export type FormSpec = {
+  name: string;
+  category: FormCategory;
+  title?: string;
+  intro?: string;
+  submitLabel?: string;
+  fields: FormField[];
+  publish?: boolean;
+};
+
+export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string };
+export type FormDetail = {
+  id: string; name: string; status: string; categories: string[];
+  validationErrors: unknown[]; preview: string | null;
+  spec: (FormSpec & { at?: number }) | null;
+};
+
+export const formsEnabled = () => !!env.legacyUrl;
+
+const call = async <T>(path: string, body?: unknown): Promise<T> => {
+  if (!env.legacyUrl) throw new Error('Forms are not available here.');
+  const init: RequestInit = {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      authorization: `Bearer ${tokenFor(activeAccountId())}`,
+      'x-client-id': activeClientId(),
+      ...originHeaders(),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+  const res = await (body === undefined
+    ? fetchGetWithRetry(`${env.legacyUrl}${path}`, init)
+    : fetch(`${env.legacyUrl}${path}`, init));
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string } & Record<string, unknown>;
+  if (!res.ok) {
+    const said = [data.message, data.error].find((x) => typeof x === 'string' && x.length > 1 && x.length < 300);
+    throw new Error((said as string) || `Something went wrong (${res.status}). Please try again.`);
+  }
+  return data as T;
+};
+
+const base = (channelId: string) => `/legacy/channels/${channelId}/forms`;
+export const formKeys = {
+  list: (c: string | null) => ['forms', c] as const,
+  one: (c: string | null, id: string) => ['forms', c, id] as const,
+};
+
+export const listForms = (c: string) => call<{ forms: FormSummary[] }>(base(c)).then((r) => r.forms);
+export const getForm = (c: string, id: string) => call<FormDetail>(`${base(c)}/${id}`);
+export const createForm = (c: string, spec: FormSpec) =>
+  call<{ id: string; status: string; validationErrors: unknown[] }>(base(c), spec);
+export const updateForm = (c: string, id: string, spec: FormSpec) =>
+  call<{ ok: true; validationErrors: unknown[] }>(`${base(c)}/${id}`, spec);
+export const publishForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/publish`, {});
+export const deprecateForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/deprecate`, {});
+export const removeForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/remove`, {});
+export const testForm = (c: string, id: string, to?: string) =>
+  call<{ ok: true; id: string | null }>(`${base(c)}/${id}/test`, to ? { to } : {});
+
+// Field-type catalogue for the builder's "add field" palette.
+export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; hasOptions?: boolean }[] = [
+  { type: 'text', label: 'Short text', hint: 'A single line — name, company…' },
+  { type: 'longtext', label: 'Long text', hint: 'A paragraph — message, address…' },
+  { type: 'email', label: 'Email', hint: 'Validates an email address' },
+  { type: 'phone', label: 'Phone', hint: 'Phone number' },
+  { type: 'number', label: 'Number', hint: 'Quantity, age, pincode…' },
+  { type: 'dropdown', label: 'Dropdown', hint: 'Pick one from a list', hasOptions: true },
+  { type: 'radio', label: 'Single choice', hint: 'Pick one (shown as buttons)', hasOptions: true },
+  { type: 'checkbox', label: 'Multiple choice', hint: 'Pick many', hasOptions: true },
+  { type: 'date', label: 'Date', hint: 'A date picker' },
+  { type: 'optin', label: 'Consent / opt-in', hint: 'A tick-to-agree checkbox' },
+  { type: 'heading', label: 'Heading', hint: 'A bold label, not a question' },
+  { type: 'paragraph', label: 'Note', hint: 'Helper text, not a question' },
+];
+
+export const CATEGORY_LABELS: Record<FormCategory, string> = {
+  LEAD_GENERATION: 'Lead / enquiry',
+  APPOINTMENT_BOOKING: 'Appointment booking',
+  CONTACT_US: 'Contact us',
+  CUSTOMER_SUPPORT: 'Support',
+  SURVEY: 'Survey / feedback',
+  SIGN_UP: 'Sign up',
+  OTHER: 'Other',
+};
+
+// Ready-made starting points the client can rename and tweak.
+export const FORM_PRESETS: { id: string; label: string; emoji: string; spec: FormSpec }[] = [
+  {
+    id: 'lead', label: 'Lead / enquiry', emoji: '📝',
+    spec: {
+      name: 'Enquiry form', category: 'LEAD_GENERATION', title: 'Enquiry', intro: 'Tell us a little about you and we’ll get back quickly.', submitLabel: 'Submit',
+      fields: [
+        { type: 'text', label: 'Full name', required: true },
+        { type: 'phone', label: 'Phone', required: true },
+        { type: 'email', label: 'Email', required: false },
+        { type: 'dropdown', label: 'Interested in', required: true, options: [{ title: 'Product' }, { title: 'Service' }, { title: 'Just exploring' }] },
+        { type: 'longtext', label: 'Message', required: false },
+      ],
+    },
+  },
+  {
+    id: 'booking', label: 'Appointment', emoji: '📅',
+    spec: {
+      name: 'Book appointment', category: 'APPOINTMENT_BOOKING', title: 'Book a slot', intro: 'Pick a date and we’ll confirm your appointment.', submitLabel: 'Request booking',
+      fields: [
+        { type: 'text', label: 'Full name', required: true },
+        { type: 'phone', label: 'Phone', required: true },
+        { type: 'dropdown', label: 'Service', required: true, options: [{ title: 'Consultation' }, { title: 'Follow-up' }, { title: 'Other' }] },
+        { type: 'date', label: 'Preferred date', required: true },
+      ],
+    },
+  },
+  {
+    id: 'feedback', label: 'Feedback', emoji: '⭐',
+    spec: {
+      name: 'Feedback', category: 'SURVEY', title: 'Your feedback', intro: 'We’d love to hear how we did.', submitLabel: 'Send feedback',
+      fields: [
+        { type: 'radio', label: 'How was it?', required: true, options: [{ title: 'Excellent' }, { title: 'Good' }, { title: 'Okay' }, { title: 'Poor' }] },
+        { type: 'longtext', label: 'What can we improve?', required: false },
+      ],
+    },
+  },
+  {
+    id: 'event', label: 'Event sign-up', emoji: '🎟️',
+    spec: {
+      name: 'Event registration', category: 'SIGN_UP', title: 'Register', intro: 'Reserve your spot in a few taps.', submitLabel: 'Register',
+      fields: [
+        { type: 'text', label: 'Full name', required: true },
+        { type: 'phone', label: 'Phone', required: true },
+        { type: 'email', label: 'Email', required: false },
+        { type: 'number', label: 'How many seats?', required: true },
+        { type: 'optin', label: 'Send me event updates on WhatsApp', required: false },
+      ],
+    },
+  },
+  {
+    id: 'order', label: 'Order / COD', emoji: '🛍️',
+    spec: {
+      name: 'Order form', category: 'OTHER', title: 'Place your order', intro: 'Share your details and we’ll confirm your order.', submitLabel: 'Place order',
+      fields: [
+        { type: 'text', label: 'Full name', required: true },
+        { type: 'phone', label: 'Phone', required: true },
+        { type: 'longtext', label: 'Delivery address', required: true },
+        { type: 'text', label: 'What are you ordering?', required: true },
+        { type: 'number', label: 'Quantity', required: true },
+      ],
+    },
+  },
+];
+
+export const blankSpec = (): FormSpec => ({
+  name: '', category: 'LEAD_GENERATION', title: '', intro: '', submitLabel: 'Submit',
+  fields: [{ type: 'text', label: 'Full name', required: true }],
+});
