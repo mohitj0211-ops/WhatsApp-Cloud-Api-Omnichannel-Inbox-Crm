@@ -10,9 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { Bot, Check, KeyRound, Sparkles, Wrench, X, CalendarClock, ArrowUpRight, Infinity as InfinityIcon } from 'lucide-react-native';
 
 import { PlanBanner } from '@/components/plan/PlanBanner';
-import { Screen, Text } from '@/components/ui';
+import { Screen, Skeleton, Text } from '@/components/ui';
 import { agentKeys, agentsEnabled, listAgents } from '@/services/agents';
-import { useFeatures, type MyEntitlement } from '@/services/entitlement';
+import { useEntitlementLoaded, useFeatures, type MyEntitlement } from '@/services/entitlement';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -77,11 +77,55 @@ function FeatureRow({ on, label, sub, Icon }: { on: boolean; label: string; sub?
   );
 }
 
+/** Placeholder shown while the real entitlement loads, so the everything-on fallback
+ *  never flashes the wrong plan. Mirrors the real layout: hero, what's-included, allowance
+ *  and two usage meters. */
+function PlanSkeleton() {
+  const { colors, radius } = useTheme();
+  const card = { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 16 } as const;
+  return (
+    <View style={{ gap: 16, paddingBottom: 40 }}>
+      <View style={[card, { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft, gap: 10 }]}>
+        <Skeleton h={11} w="30%" />
+        <Skeleton h={26} w="55%" r={10} />
+        <Skeleton h={13} w="80%" />
+      </View>
+      <View style={[card, { gap: 16 }]}>
+        <Skeleton h={10} w="35%" />
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Skeleton h={34} w={34} r={10} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Skeleton h={13} w="45%" />
+              <Skeleton h={10} w="70%" />
+            </View>
+          </View>
+        ))}
+      </View>
+      <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+        <Skeleton h={34} w={34} r={10} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Skeleton h={13} w="40%" />
+          <Skeleton h={10} w="75%" />
+        </View>
+      </View>
+      {[0, 1].map((i) => (
+        <View key={i} style={[card, { gap: 10 }]}>
+          <Skeleton h={13} w="55%" />
+          <Skeleton h={8} w="100%" r={4} />
+          <Skeleton h={10} w="85%" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function MyPlanScreen() {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const channelId = useWhatsAppConfig().channelId;
   const e = useFeatures(channelId);
+  const loaded = useEntitlementLoaded(channelId); // false while the real plan is still loading
   // Live AI-reply usage this month (used / limit), same source the agents screen uses.
   const agentsQ = useQuery({
     queryKey: agentKeys.list(channelId),
@@ -116,6 +160,7 @@ export default function MyPlanScreen() {
 
   return (
     <Screen title={t('plan.title', { defaultValue: 'My plan' })} back scroll>
+      {!loaded ? <PlanSkeleton /> : (
       <View style={{ gap: 16, paddingBottom: 40 }}>
         <PlanBanner channelId={channelId} />
 
@@ -209,6 +254,7 @@ export default function MyPlanScreen() {
           </View>
         ) : null}
       </View>
+      )}
     </Screen>
   );
 }

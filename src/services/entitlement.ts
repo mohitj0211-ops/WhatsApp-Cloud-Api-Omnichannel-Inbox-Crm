@@ -50,6 +50,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // ---- shared cache + subscribers --------------------------------------------
 const entCache = new Map<string, MyEntitlement>();
 const entInFlight = new Set<string>();
+// Channels whose load attempt has finished (resolved OR definitively given up). Used by
+// useEntitlementLoaded so a screen can show a skeleton instead of flashing the
+// everything-on fallback before the real plan lands.
+const entSettled = new Set<string>();
 const subs = new Set<() => void>();
 const notify = () => subs.forEach((f) => f());
 
@@ -78,6 +82,8 @@ async function loadEntitlement(channelId: string, tries = 5): Promise<void> {
     }
   } finally {
     entInFlight.delete(channelId);
+    entSettled.add(channelId); // attempt finished — stop any skeleton waiting on this channel
+    notify();
   }
 }
 
@@ -85,7 +91,29 @@ async function loadEntitlement(channelId: string, tries = 5): Promise<void> {
 export function refreshEntitlement(channelId: string | null | undefined): void {
   if (!channelId) return;
   entInFlight.delete(channelId);
+  entSettled.delete(channelId);
   void loadEntitlement(channelId);
+}
+
+/**
+ * Whether the channel's entitlement has actually resolved (or definitively failed), as
+ * opposed to still loading on the everything-on fallback. A screen can gate on this to
+ * show a skeleton until the real plan lands, so it never flashes the wrong plan. True when
+ * there is nothing to load (no channel, or no legacy backend) so callers don't hang.
+ */
+export function useEntitlementLoaded(channelId: string | null | undefined): boolean {
+  const activeId = useAccountsStore((s) => s.activeId); // re-run when the active account changes
+  const read = () => !channelId || !env.legacyUrl || entSettled.has(channelId);
+  const [loaded, setLoaded] = useState<boolean>(read);
+  useEffect(() => {
+    let alive = true;
+    const apply = () => { if (alive) setLoaded(!channelId || !env.legacyUrl || entSettled.has(channelId)); };
+    subs.add(apply);
+    apply();
+    if (channelId && env.legacyUrl) void loadEntitlement(channelId);
+    return () => { alive = false; subs.delete(apply); };
+  }, [channelId, activeId]);
+  return loaded;
 }
 
 const readEnt = (channelId: string | null | undefined): MyEntitlement =>
