@@ -1,39 +1,42 @@
 /**
- * Forms builder — a simple, visual, no-JSON editor for a WhatsApp in-chat form (Meta Flow).
- * Left: the fields (add, label, type, required, options). Right: a live WhatsApp-style
- * preview of exactly what the customer sees. Publish compiles it to Flow JSON on the engine.
+ * Forms builder — a simple, visual, no-JSON editor for a multi-screen WhatsApp in-chat form
+ * (Meta Flow). Screen tabs show Screen 1 / 2 / 3 so the client sees the whole journey. Each
+ * screen has its own fields; the right pane is a live WhatsApp-style preview of the active
+ * screen. Publish compiles it to Flow JSON 7.3 on the engine. Supports photo / file / video
+ * uploads (one media picker per screen, per Meta's rule).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button, Input, Screen, Skeleton, Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
-import { toast } from '@/lib/toast';
 import { useDesktop } from '@/hooks/useDesktop';
+import { toast } from '@/lib/toast';
 import {
   blankSpec, CATEGORY_LABELS, createForm, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  getForm, removeForm, testForm, updateForm,
-  type FormCategory, type FormField, type FormFieldType, type FormSpec,
+  getForm, isInput, isMedia, normalizeSpec, removeForm, testForm, updateForm,
+  type FormCategory, type FormField, type FormFieldType, type FormScreen, type FormSpec,
 } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const INPUT_TYPES: FormFieldType[] = ['text', 'longtext', 'email', 'phone', 'number', 'dropdown', 'radio', 'checkbox', 'date', 'optin'];
 const hasOptions = (t: FormFieldType) => t === 'dropdown' || t === 'radio' || t === 'checkbox';
 const typeLabel = (t: FormFieldType) => FIELD_TYPES.find((x) => x.type === t)?.label ?? t;
+const mediaEmoji = (t: FormFieldType) => (t === 'photo' ? '📷' : t === 'video' ? '🎥' : '📎');
 
 // ---- one field's editor card -----------------------------------------------
-function FieldCard({ field, index, total, onChange, onMove, onDelete }: {
-  field: FormField; index: number; total: number;
+function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDelete }: {
+  field: FormField; index: number; total: number; mediaDisabled: boolean;
   onChange: (f: FormField) => void; onMove: (dir: -1 | 1) => void; onDelete: () => void;
 }) {
   const { colors, radius } = useTheme();
   const [typeOpen, setTypeOpen] = useState(false);
   const opts = field.options ?? [];
   const isNote = field.type === 'heading' || field.type === 'paragraph';
+  const media = isMedia(field.type);
   const pill = (active: boolean) => ({ borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 });
 
   return (
@@ -50,19 +53,22 @@ function FieldCard({ field, index, total, onChange, onMove, onDelete }: {
 
       {typeOpen ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {FIELD_TYPES.map((ft) => (
-            <Pressable key={ft.type} onPress={() => { onChange({ ...field, type: ft.type, options: hasOptions(ft.type) ? (opts.length ? opts : [{ title: 'Option 1' }, { title: 'Option 2' }]) : undefined }); setTypeOpen(false); }} style={pill(ft.type === field.type)}>
-              <Text variant="caption" weight={ft.type === field.type ? '700' : '500'}>{ft.label}</Text>
-            </Pressable>
-          ))}
+          {FIELD_TYPES.map((ft) => {
+            const disabled = !!ft.media && mediaDisabled && ft.type !== field.type;
+            return (
+              <Pressable key={ft.type} disabled={disabled} onPress={() => { onChange({ ...field, type: ft.type, options: hasOptions(ft.type) ? (opts.length ? opts : [{ title: 'Option 1' }, { title: 'Option 2' }]) : undefined }); setTypeOpen(false); }} style={[pill(ft.type === field.type), disabled ? { opacity: 0.35 } : null]}>
+                <Text variant="caption" weight={ft.type === field.type ? '700' : '500'}>{ft.media ? `${mediaEmoji(ft.type)} ` : ''}{ft.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
 
       <Input
         value={field.label}
         onChangeText={(label) => onChange({ ...field, label })}
-        placeholder={isNote ? (field.type === 'heading' ? 'Heading text' : 'Note / helper text') : 'Question label (e.g. Full name)'}
-        maxLength={field.type === 'optin' ? 120 : isNote ? 200 : 30}
+        placeholder={isNote ? (field.type === 'heading' ? 'Heading text' : 'Note / helper text') : media ? 'What should they upload? (e.g. ID photo)' : 'Question label (e.g. Full name)'}
+        maxLength={field.type === 'optin' ? 120 : media || isNote ? 80 : 30}
       />
 
       {hasOptions(field.type) ? (
@@ -89,7 +95,7 @@ function FieldCard({ field, index, total, onChange, onMove, onDelete }: {
           </Pressable>
           {field.type !== 'optin' ? (
             <View style={{ flex: 1 }}>
-              <Input value={field.helper ?? ''} onChangeText={(helper) => onChange({ ...field, helper })} placeholder="Helper text (optional)" maxLength={80} />
+              <Input value={field.helper ?? ''} onChangeText={(helper) => onChange({ ...field, helper })} placeholder={media ? 'Helper text (optional)' : 'Helper text (optional)'} maxLength={media ? 300 : 80} />
             </View>
           ) : null}
         </View>
@@ -98,12 +104,16 @@ function FieldCard({ field, index, total, onChange, onMove, onDelete }: {
   );
 }
 
-// ---- live WhatsApp-style preview -------------------------------------------
-function FormPreview({ spec, businessName }: { spec: FormSpec; businessName: string }) {
+// ---- live WhatsApp-style preview (one screen) ------------------------------
+function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; screenIndex: number; businessName: string }) {
   const { radius } = useTheme();
   const green = '#075E54';
   const bubble = '#DCF8C6';
-  const fieldBox = (label: string, ph: string, required: boolean) => (
+  const total = spec.screens.length;
+  const screen = spec.screens[screenIndex] ?? { fields: [] };
+  const isLast = screenIndex === total - 1;
+  const btnLabel = (isLast ? spec.submitLabel : screen.continueLabel)?.trim() || (isLast ? 'Submit' : 'Continue');
+  const box = (label: string, ph: string, required: boolean) => (
     <View style={{ gap: 4 }}>
       <Text variant="caption" style={{ color: '#111', fontWeight: '600' }}>{label}{required ? ' *' : ''}</Text>
       <View style={{ borderWidth: 1, borderColor: '#D5D5D5', borderRadius: 8, paddingVertical: 9, paddingHorizontal: 10, backgroundColor: '#fff' }}>
@@ -118,12 +128,17 @@ function FormPreview({ spec, businessName }: { spec: FormSpec; businessName: str
         <Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{businessName || 'Your business'}</Text>
       </View>
       <View style={{ padding: 12, gap: 10 }}>
-        <View style={{ alignSelf: 'flex-start', backgroundColor: bubble, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 11, maxWidth: '88%' }}>
-          <Text variant="caption" style={{ color: '#111' }}>{spec.intro?.trim() || 'Tap below to fill in the form.'}</Text>
-        </View>
+        {screenIndex === 0 ? (
+          <View style={{ alignSelf: 'flex-start', backgroundColor: bubble, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 11, maxWidth: '88%' }}>
+            <Text variant="caption" style={{ color: '#111' }}>{spec.intro?.trim() || 'Tap below to fill in the form.'}</Text>
+          </View>
+        ) : null}
         <View style={{ backgroundColor: '#fff', borderRadius: radius.lg, padding: 14, gap: 12 }}>
-          <Text style={{ color: '#111', fontWeight: '800', fontSize: 16 }}>{spec.title?.trim() || spec.name?.trim() || 'Form'}</Text>
-          {spec.fields.map((f, i) => {
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ color: '#111', fontWeight: '800', fontSize: 16 }}>{screen.title?.trim() || spec.name?.trim() || 'Form'}</Text>
+            {total > 1 ? <Text variant="micro" style={{ color: '#888' }}>{`Step ${screenIndex + 1} of ${total}`}</Text> : null}
+          </View>
+          {screen.fields.map((f, i) => {
             const req = f.required !== false;
             if (f.type === 'heading') return <Text key={i} style={{ color: '#111', fontWeight: '800' }}>{f.label || 'Heading'}</Text>;
             if (f.type === 'paragraph') return <Text key={i} variant="caption" style={{ color: '#555' }}>{f.label || 'Note'}</Text>;
@@ -133,7 +148,16 @@ function FormPreview({ spec, businessName }: { spec: FormSpec; businessName: str
                 <Text variant="caption" style={{ color: '#111', flex: 1 }}>{f.label || 'I agree'}</Text>
               </View>
             );
-            if (f.type === 'dropdown') return fieldBox(f.label || 'Dropdown', (f.options?.[0]?.title || 'Choose') + '  ▾', req);
+            if (isMedia(f.type)) return (
+              <View key={i} style={{ gap: 4 }}>
+                <Text variant="caption" style={{ color: '#111', fontWeight: '600' }}>{(f.label || `Upload a ${f.type}`) + (req ? ' *' : '')}</Text>
+                <View style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C7C7C7', borderRadius: 10, paddingVertical: 16, alignItems: 'center', gap: 4, backgroundColor: '#FAFAFA' }}>
+                  <Text style={{ fontSize: 20 }}>{mediaEmoji(f.type)}</Text>
+                  <Text variant="micro" style={{ color: '#9AA0A6' }}>{f.type === 'photo' ? 'Tap to add a photo' : f.type === 'video' ? 'Tap to add a video' : 'Tap to add a file'}</Text>
+                </View>
+              </View>
+            );
+            if (f.type === 'dropdown') return box(f.label || 'Dropdown', (f.options?.[0]?.title || 'Choose') + '  ▾', req);
             if (f.type === 'radio' || f.type === 'checkbox') return (
               <View key={i} style={{ gap: 5 }}>
                 <Text variant="caption" style={{ color: '#111', fontWeight: '600' }}>{(f.label || 'Choose') + (req ? ' *' : '')}</Text>
@@ -145,14 +169,19 @@ function FormPreview({ spec, businessName }: { spec: FormSpec; businessName: str
                 ))}
               </View>
             );
-            if (f.type === 'date') return fieldBox(f.label || 'Date', 'dd / mm / yyyy  📅', req);
-            if (f.type === 'longtext') return fieldBox(f.label || 'Long text', 'Type here…', req);
+            if (f.type === 'date') return box(f.label || 'Date', 'dd / mm / yyyy  📅', req);
+            if (f.type === 'longtext') return box(f.label || 'Long text', 'Type here…', req);
             const ph = f.type === 'email' ? 'name@email.com' : f.type === 'phone' ? '+91…' : f.type === 'number' ? '0' : 'Type here…';
-            return <View key={i}>{fieldBox(f.label || typeLabel(f.type), ph, req)}</View>;
+            return <View key={i}>{box(f.label || typeLabel(f.type), ph, req)}</View>;
           })}
           <View style={{ backgroundColor: green, borderRadius: 10, paddingVertical: 11, alignItems: 'center', marginTop: 2 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{spec.submitLabel?.trim() || 'Submit'}</Text>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{btnLabel}</Text>
           </View>
+          {total > 1 ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 2 }}>
+              {spec.screens.map((_, i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === screenIndex ? green : '#CBD5D1' }} />)}
+            </View>
+          ) : null}
         </View>
       </View>
     </View>
@@ -172,34 +201,47 @@ export default function FormBuilder() {
     const preset = params.preset ? FORM_PRESETS.find((p) => p.id === params.preset) : null;
     return preset ? structuredClone(preset.spec) : blankSpec();
   });
+  const [active, setActive] = useState(0);
   const [seededId, setSeededId] = useState<string | null>(isNew ? 'new' : null);
   const [testOpen, setTestOpen] = useState(false);
   const [testNum, setTestNum] = useState('');
 
   const detailQ = useQuery({ queryKey: formKeys.one(channelId, id), queryFn: () => getForm(channelId!, id), enabled: !isNew && !!channelId });
-  // Seed the editor from the saved spec once the form loads (render-time sync, guarded by id so
-  // it runs once and never overwrites in-progress edits — not a setState-in-effect).
   if (!isNew && detailQ.data && seededId !== detailQ.data.id) {
     const d = detailQ.data;
-    setSpec(d.spec?.fields?.length
-      ? { name: d.spec.name || d.name, category: (d.spec.category as FormCategory) || 'LEAD_GENERATION', title: d.spec.title, intro: d.spec.intro, submitLabel: d.spec.submitLabel || 'Submit', fields: d.spec.fields }
-      : { ...blankSpec(), name: d.name, category: (d.categories?.[0] as FormCategory) || 'LEAD_GENERATION', fields: [{ type: 'paragraph', label: 'This form was created elsewhere — add questions below to rebuild and republish it here.' }] });
+    setSpec(d.spec ? normalizeSpec({ ...d.spec, name: d.spec.name || d.name, category: (d.spec.category as FormCategory) || (d.categories?.[0] as FormCategory) }) : { ...blankSpec(), name: d.name, category: (d.categories?.[0] as FormCategory) || 'LEAD_GENERATION', screens: [{ title: '', fields: [{ type: 'paragraph', label: 'This form was created elsewhere — add questions below to rebuild and republish it here.' }] }] });
+    setActive(0);
     setSeededId(d.id);
   }
 
+  const screens = spec.screens;
+  const activeIdx = Math.min(active, screens.length - 1);
+  const screen = screens[activeIdx] ?? { fields: [] };
+  const isLastScreen = activeIdx === screens.length - 1;
+  const screenHasMedia = screen.fields.some((f) => isMedia(f.type));
+
   const update = (patch: Partial<FormSpec>) => setSpec((s) => ({ ...s, ...patch }));
-  const setField = (i: number, f: FormField) => setSpec((s) => ({ ...s, fields: s.fields.map((x, j) => (j === i ? f : x)) }));
-  const addField = (type: FormFieldType) => setSpec((s) => ({ ...s, fields: [...s.fields, { type, label: '', required: type !== 'optin', ...(hasOptions(type) ? { options: [{ title: 'Option 1' }, { title: 'Option 2' }] } : {}) }] }));
-  const moveField = (i: number, dir: -1 | 1) => setSpec((s) => { const j = i + dir; if (j < 0 || j >= s.fields.length) return s; const f = s.fields.slice(); [f[i], f[j]] = [f[j], f[i]]; return { ...s, fields: f }; });
-  const delField = (i: number) => setSpec((s) => ({ ...s, fields: s.fields.filter((_, j) => j !== i) }));
+  const setScreen = (i: number, patch: Partial<FormScreen>) => setSpec((s) => ({ ...s, screens: s.screens.map((sc, j) => (j === i ? { ...sc, ...patch } : sc)) }));
+  const setField = (fi: number, f: FormField) => setScreen(activeIdx, { fields: screen.fields.map((x, j) => (j === fi ? f : x)) });
+  const addField = (type: FormFieldType) => setScreen(activeIdx, { fields: [...screen.fields, { type, label: '', required: type !== 'optin', ...(hasOptions(type) ? { options: [{ title: 'Option 1' }, { title: 'Option 2' }] } : {}) }] });
+  const moveField = (fi: number, dir: -1 | 1) => { const j = fi + dir; if (j < 0 || j >= screen.fields.length) return; const f = screen.fields.slice(); [f[fi], f[j]] = [f[j], f[fi]]; setScreen(activeIdx, { fields: f }); };
+  const delField = (fi: number) => setScreen(activeIdx, { fields: screen.fields.filter((_, j) => j !== fi) });
+
+  const addScreen = () => setSpec((s) => { const next = [...s.screens, { title: '', fields: [] as FormField[] }]; setActive(next.length - 1); return { ...s, screens: next }; });
+  const delScreen = (i: number) => setSpec((s) => { if (s.screens.length <= 1) return s; const next = s.screens.filter((_, j) => j !== i); setActive((a) => Math.max(0, Math.min(a, next.length - 1))); return { ...s, screens: next }; });
+  const moveScreen = (i: number, dir: -1 | 1) => setSpec((s) => { const j = i + dir; if (j < 0 || j >= s.screens.length) return s; const next = s.screens.slice(); [next[i], next[j]] = [next[j], next[i]]; setActive(j); return { ...s, screens: next }; });
 
   const problems = useMemo(() => {
     const p: string[] = [];
     if (!spec.name.trim()) p.push('Give the form a name.');
-    if (!spec.fields.some((f) => INPUT_TYPES.includes(f.type))) p.push('Add at least one question.');
-    if (spec.fields.some((f) => INPUT_TYPES.includes(f.type) && !f.label.trim())) p.push('Every question needs a label.');
-    if (spec.fields.some((f) => hasOptions(f.type) && !(f.options ?? []).some((o) => o.title.trim()))) p.push('Choice questions need at least one option.');
-    return p;
+    const allInputs = spec.screens.flatMap((s) => s.fields).filter((f) => isInput(f.type));
+    if (!allInputs.length) p.push('Add at least one question.');
+    spec.screens.forEach((s, i) => {
+      if (s.fields.some((f) => isInput(f.type) && !f.label.trim())) p.push(`Screen ${i + 1}: every question needs a label.`);
+      if (s.fields.some((f) => hasOptions(f.type) && !(f.options ?? []).some((o) => o.title.trim()))) p.push(`Screen ${i + 1}: choice questions need an option.`);
+      if (s.fields.filter((f) => isMedia(f.type)).length > 1) p.push(`Screen ${i + 1}: only one upload per screen — move extra uploads to their own screen.`);
+    });
+    return [...new Set(p)];
   }, [spec]);
 
   const saveMut = useMutation({
@@ -210,39 +252,34 @@ export default function FormBuilder() {
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: formKeys.list(channelId) });
       const errs = (res as { validationErrors?: unknown[] }).validationErrors ?? [];
-      if (errs.length) { showAlert('Published with warnings', 'WhatsApp flagged some details — the form is saved. You can refine and publish again.'); }
+      if (errs.length) showAlert('Published with warnings', 'WhatsApp flagged some details — the form is saved. You can refine and publish again.');
       else toast('Form published', { tone: 'success' });
       if (isNew && (res as { id?: string }).id) router.replace(`/(app)/forms/${(res as { id: string }).id}`);
     },
     onError: (e) => showAlert("Couldn't publish", (e as Error).message),
   });
-
   const testMut = useMutation({
     mutationFn: () => testForm(channelId!, id, testNum.replace(/\D/g, '')),
     onSuccess: () => { setTestOpen(false); toast('Test form sent to WhatsApp', { tone: 'success' }); },
     onError: (e) => showAlert("Couldn't send test", (e as Error).message),
   });
-
   const onDeprecate = async () => {
-    if (!(await confirmAction({ title: 'Retire this form?', message: 'Customers will no longer be able to open it. You can build a new one any time.', confirmText: 'Retire', cancelText: 'Keep', destructive: true }))) return;
-    try { await deprecateForm(channelId!, id); void qc.invalidateQueries({ queryKey: formKeys.list(channelId) }); toast('Form retired'); router.back(); }
-    catch (e) { showAlert("Couldn't retire", (e as Error).message); }
+    if (!(await confirmAction({ title: 'Retire this form?', message: 'Customers will no longer be able to open it.', confirmText: 'Retire', cancelText: 'Keep', destructive: true }))) return;
+    try { await deprecateForm(channelId!, id); void qc.invalidateQueries({ queryKey: formKeys.list(channelId) }); toast('Form retired'); router.back(); } catch (e) { showAlert("Couldn't retire", (e as Error).message); }
   };
   const onRemove = async () => {
     if (!(await confirmAction({ title: 'Delete this draft?', message: 'This removes the form for good.', confirmText: 'Delete', cancelText: 'Keep', destructive: true }))) return;
-    try { await removeForm(channelId!, id); void qc.invalidateQueries({ queryKey: formKeys.list(channelId) }); toast('Form deleted'); router.back(); }
-    catch (e) { showAlert("Couldn't delete", (e as Error).message); }
+    try { await removeForm(channelId!, id); void qc.invalidateQueries({ queryKey: formKeys.list(channelId) }); toast('Form deleted'); router.back(); } catch (e) { showAlert("Couldn't delete", (e as Error).message); }
   };
 
-  if (!channelId) {
-    return <Screen title="Form" back scroll><Text tone="muted">Connect a WhatsApp number first.</Text></Screen>;
-  }
-  if (!isNew && seededId === null && detailQ.isLoading) {
-    return <Screen title="Form" back scroll><View style={{ gap: 12 }}><Skeleton h={48} r={12} /><Skeleton h={120} r={14} /><Skeleton h={300} r={16} /></View></Screen>;
-  }
+  if (!channelId) return <Screen title="Form" back scroll><Text tone="muted">Connect a WhatsApp number first.</Text></Screen>;
+  if (!isNew && seededId === null && detailQ.isLoading) return <Screen title="Form" back scroll><View style={{ gap: 12 }}><Skeleton h={48} r={12} /><Skeleton h={120} r={14} /><Skeleton h={300} r={16} /></View></Screen>;
+
+  const tabPill = (activeTab: boolean) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, borderWidth: 1, borderColor: activeTab ? colors.primary : colors.border, backgroundColor: activeTab ? colors.primary : colors.surface, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 });
 
   const editor = (
     <View style={{ flex: 1, gap: 12 }}>
+      {/* form-level settings */}
       <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 12 }}>
         <Input label="Form name" value={spec.name} onChangeText={(name) => update({ name })} placeholder="e.g. Enquiry form" maxLength={200} />
         <View style={{ gap: 6 }}>
@@ -256,21 +293,58 @@ export default function FormBuilder() {
           </View>
         </View>
         <Input label="Intro message (optional)" value={spec.intro ?? ''} onChangeText={(intro) => update({ intro })} placeholder="A short line shown before the form opens" maxLength={300} />
-        <Input label="Submit button" value={spec.submitLabel ?? ''} onChangeText={(submitLabel) => update({ submitLabel })} placeholder="Submit" maxLength={30} />
       </View>
 
-      <Text variant="bodyStrong" style={{ marginStart: 2 }}>Questions</Text>
-      {spec.fields.map((f, i) => (
-        <FieldCard key={i} field={f} index={i} total={spec.fields.length} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} />
+      {/* screen tabs */}
+      <View style={{ gap: 6 }}>
+        <Text variant="caption" style={{ color: colors.textMuted, fontWeight: '600', marginStart: 2 }}>Screens</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+          {screens.map((sc, i) => (
+            <Pressable key={i} onPress={() => setActive(i)} style={tabPill(i === activeIdx)}>
+              <Text variant="caption" weight="700" style={{ color: i === activeIdx ? colors.onPrimary : colors.text }}>{`Screen ${i + 1}`}</Text>
+              {sc.title?.trim() ? <Text variant="micro" style={{ color: i === activeIdx ? '#ffffffcc' : colors.textMuted }} numberOfLines={1}>{sc.title.trim().slice(0, 14)}</Text> : null}
+            </Pressable>
+          ))}
+          <Pressable onPress={addScreen} disabled={screens.length >= 8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, opacity: screens.length >= 8 ? 0.4 : 1 }}>
+            <Plus size={14} color={colors.primary} /><Text variant="caption" weight="600">Add screen</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+
+      {/* active screen header */}
+      <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text variant="bodyStrong">{`Screen ${activeIdx + 1}`}</Text>
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={() => moveScreen(activeIdx, -1)} disabled={activeIdx === 0} accessibilityLabel="Move screen left" style={{ opacity: activeIdx === 0 ? 0.3 : 1, padding: 4 }}><ChevronLeft size={18} color={colors.textMuted} /></Pressable>
+          <Pressable onPress={() => moveScreen(activeIdx, 1)} disabled={isLastScreen} accessibilityLabel="Move screen right" style={{ opacity: isLastScreen ? 0.3 : 1, padding: 4 }}><ChevronRight size={18} color={colors.textMuted} /></Pressable>
+          {screens.length > 1 ? <Pressable onPress={() => delScreen(activeIdx)} accessibilityLabel="Delete screen" style={{ padding: 4 }}><X size={17} color={colors.danger} /></Pressable> : null}
+        </View>
+        <Input value={screen.title ?? ''} onChangeText={(title) => setScreen(activeIdx, { title })} placeholder="Screen title (e.g. Your details)" maxLength={30} />
+        {!isLastScreen ? (
+          <Input value={screen.continueLabel ?? ''} onChangeText={(continueLabel) => setScreen(activeIdx, { continueLabel })} placeholder="Next-button text (e.g. Continue)" maxLength={30} />
+        ) : (
+          <Input label="Submit button (final screen)" value={spec.submitLabel ?? ''} onChangeText={(submitLabel) => update({ submitLabel })} placeholder="Submit" maxLength={30} />
+        )}
+      </View>
+
+      {/* fields for active screen */}
+      {screen.fields.map((f, i) => (
+        <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} />
       ))}
+      {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {FIELD_TYPES.map((ft) => (
-          <Pressable key={ft.type} onPress={() => addField(ft.type)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 11 }}>
-            <Plus size={14} color={colors.primary} /><Text variant="caption" weight="600">{ft.label}</Text>
-          </Pressable>
-        ))}
+        {FIELD_TYPES.map((ft) => {
+          const disabled = !!ft.media && screenHasMedia;
+          return (
+            <Pressable key={ft.type} disabled={disabled} onPress={() => addField(ft.type)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 11, opacity: disabled ? 0.35 : 1 }}>
+              <Plus size={14} color={colors.primary} /><Text variant="caption" weight="600">{ft.media ? `${mediaEmoji(ft.type)} ` : ''}{ft.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+      {screenHasMedia ? <Text variant="micro" tone="muted">WhatsApp allows one upload per screen. Add another screen for more uploads.</Text> : null}
 
       {problems.length ? (
         <View style={{ backgroundColor: colors.warningSoft ?? colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
@@ -294,7 +368,7 @@ export default function FormBuilder() {
       {testOpen ? (
         <View style={{ backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 10 }}>
           <Text variant="bodyStrong">Send a test</Text>
-          <Text variant="caption" tone="muted">We’ll send the form to a WhatsApp number so you can open and fill it yourself. It must be inside a 24-hour chat window.</Text>
+          <Text variant="caption" tone="muted">We’ll send the form to a WhatsApp number so you can open and fill it. It must be inside a 24-hour chat window.</Text>
           <Input label="WhatsApp number (with country code)" value={testNum} onChangeText={setTestNum} placeholder="91XXXXXXXXXX" keyboardType="phone-pad" />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button title="Send test" loading={testMut.isPending} disabled={testNum.replace(/\D/g, '').length < 8} onPress={() => testMut.mutate()} />
@@ -307,23 +381,20 @@ export default function FormBuilder() {
 
   const preview = (
     <View style={{ gap: 8 }}>
-      <Text variant="caption" tone="muted" center>Live preview — what your customer sees</Text>
-      <FormPreview spec={spec} businessName={channelName || 'Your business'} />
+      <Text variant="caption" tone="muted" center>Live preview — Screen {activeIdx + 1} of {screens.length}</Text>
+      <FormPreview spec={spec} screenIndex={activeIdx} businessName={channelName || 'Your business'} />
     </View>
   );
 
   return (
-    <Screen title={isNew ? 'New form' : spec.name || 'Form'} back scroll maxWidth={1100}>
+    <Screen title={isNew ? 'New form' : spec.name || 'Form'} back scroll maxWidth={1180}>
       {desktop ? (
         <View style={{ flexDirection: 'row', gap: 20, marginTop: 8, alignItems: 'flex-start' }}>
-          <ScrollView style={{ flex: 1.3 }} contentContainerStyle={{ paddingBottom: 40 }}>{editor}</ScrollView>
+          <ScrollView style={{ flex: 1.4 }} contentContainerStyle={{ paddingBottom: 40 }}>{editor}</ScrollView>
           <View style={{ flex: 1, position: 'sticky' as never, top: 16 }}>{preview}</View>
         </View>
       ) : (
-        <View style={{ gap: 18, marginTop: 8, paddingBottom: 40 }}>
-          {preview}
-          {editor}
-        </View>
+        <View style={{ gap: 18, marginTop: 8, paddingBottom: 40 }}>{preview}{editor}</View>
       )}
     </Screen>
   );

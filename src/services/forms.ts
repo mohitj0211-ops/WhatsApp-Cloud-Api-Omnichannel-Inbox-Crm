@@ -1,7 +1,7 @@
 /**
- * WhatsApp Forms (Meta Flows). Clients build a simple in-chat form in the dashboard; the
- * engine compiles it to Flow JSON 7.3 and creates + publishes it via Meta. No JSON is ever
- * shown to the user. These calls hit the engine's /legacy/channels/:id/forms endpoints.
+ * WhatsApp Forms (Meta Flows). Clients build a simple multi-screen in-chat form in the
+ * dashboard; the engine compiles it to Flow JSON 7.3 and creates + publishes it via Meta.
+ * No JSON is ever shown to the user. Calls hit /legacy/channels/:id/forms on the engine.
  */
 import { env } from '@/config/env';
 import { activeClientId } from '@/services/crm/client';
@@ -12,10 +12,21 @@ import { activeAccountId, tokenFor } from '@/stores/accounts';
 export type FormFieldType =
   | 'text' | 'longtext' | 'email' | 'phone' | 'number'
   | 'dropdown' | 'radio' | 'checkbox' | 'date' | 'optin'
+  | 'photo' | 'file' | 'video'
   | 'heading' | 'paragraph';
 
 export type FormOption = { title: string };
-export type FormField = { key?: string; type: FormFieldType; label: string; required?: boolean; helper?: string; options?: FormOption[] };
+export type FormField = {
+  key?: string;
+  type: FormFieldType;
+  label: string;
+  required?: boolean;
+  helper?: string;
+  options?: FormOption[];
+  maxFiles?: number; // media only
+};
+
+export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[] };
 
 export type FormCategory =
   | 'LEAD_GENERATION' | 'APPOINTMENT_BOOKING' | 'CONTACT_US'
@@ -24,21 +35,28 @@ export type FormCategory =
 export type FormSpec = {
   name: string;
   category: FormCategory;
-  title?: string;
   intro?: string;
   submitLabel?: string;
-  fields: FormField[];
+  screens: FormScreen[];
   publish?: boolean;
+  // legacy single-screen fields (old saved specs) — read-only, normalised on load
+  fields?: FormField[];
+  title?: string;
 };
 
 export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string };
 export type FormDetail = {
   id: string; name: string; status: string; categories: string[];
   validationErrors: unknown[]; preview: string | null;
-  spec: (FormSpec & { at?: number }) | null;
+  spec: (Partial<FormSpec> & { at?: number }) | null;
 };
 
 export const formsEnabled = () => !!env.legacyUrl;
+
+const MEDIA_TYPES: FormFieldType[] = ['photo', 'file', 'video'];
+export const isMedia = (t: FormFieldType) => MEDIA_TYPES.includes(t);
+const INPUT_NON_MEDIA: FormFieldType[] = ['text', 'longtext', 'email', 'phone', 'number', 'dropdown', 'radio', 'checkbox', 'date', 'optin'];
+export const isInput = (t: FormFieldType) => INPUT_NON_MEDIA.includes(t) || isMedia(t);
 
 const call = async <T>(path: string, body?: unknown): Promise<T> => {
   if (!env.legacyUrl) throw new Error('Forms are not available here.');
@@ -82,7 +100,7 @@ export const testForm = (c: string, id: string, to?: string) =>
   call<{ ok: true; id: string | null }>(`${base(c)}/${id}/test`, to ? { to } : {});
 
 // Field-type catalogue for the builder's "add field" palette.
-export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; hasOptions?: boolean }[] = [
+export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; hasOptions?: boolean; media?: boolean }[] = [
   { type: 'text', label: 'Short text', hint: 'A single line — name, company…' },
   { type: 'longtext', label: 'Long text', hint: 'A paragraph — message, address…' },
   { type: 'email', label: 'Email', hint: 'Validates an email address' },
@@ -92,6 +110,9 @@ export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; ha
   { type: 'radio', label: 'Single choice', hint: 'Pick one (shown as buttons)', hasOptions: true },
   { type: 'checkbox', label: 'Multiple choice', hint: 'Pick many', hasOptions: true },
   { type: 'date', label: 'Date', hint: 'A date picker' },
+  { type: 'photo', label: 'Photo upload', hint: 'Customer uploads a photo', media: true },
+  { type: 'file', label: 'File upload', hint: 'Customer uploads a document (PDF, etc.)', media: true },
+  { type: 'video', label: 'Video upload', hint: 'Customer uploads a video', media: true },
   { type: 'optin', label: 'Consent / opt-in', hint: 'A tick-to-agree checkbox' },
   { type: 'heading', label: 'Heading', hint: 'A bold label, not a question' },
   { type: 'paragraph', label: 'Note', hint: 'Helper text, not a question' },
@@ -112,67 +133,106 @@ export const FORM_PRESETS: { id: string; label: string; emoji: string; spec: For
   {
     id: 'lead', label: 'Lead / enquiry', emoji: '📝',
     spec: {
-      name: 'Enquiry form', category: 'LEAD_GENERATION', title: 'Enquiry', intro: 'Tell us a little about you and we’ll get back quickly.', submitLabel: 'Submit',
-      fields: [
+      name: 'Enquiry form', category: 'LEAD_GENERATION', intro: 'Tell us a little about you and we’ll get back quickly.', submitLabel: 'Submit',
+      screens: [{ title: 'Enquiry', fields: [
         { type: 'text', label: 'Full name', required: true },
         { type: 'phone', label: 'Phone', required: true },
         { type: 'email', label: 'Email', required: false },
         { type: 'dropdown', label: 'Interested in', required: true, options: [{ title: 'Product' }, { title: 'Service' }, { title: 'Just exploring' }] },
         { type: 'longtext', label: 'Message', required: false },
-      ],
+      ] }],
     },
   },
   {
     id: 'booking', label: 'Appointment', emoji: '📅',
     spec: {
-      name: 'Book appointment', category: 'APPOINTMENT_BOOKING', title: 'Book a slot', intro: 'Pick a date and we’ll confirm your appointment.', submitLabel: 'Request booking',
-      fields: [
-        { type: 'text', label: 'Full name', required: true },
-        { type: 'phone', label: 'Phone', required: true },
-        { type: 'dropdown', label: 'Service', required: true, options: [{ title: 'Consultation' }, { title: 'Follow-up' }, { title: 'Other' }] },
-        { type: 'date', label: 'Preferred date', required: true },
+      name: 'Book appointment', category: 'APPOINTMENT_BOOKING', intro: 'Pick a date and we’ll confirm your appointment.', submitLabel: 'Request booking',
+      screens: [
+        { title: 'Your details', continueLabel: 'Next', fields: [
+          { type: 'text', label: 'Full name', required: true },
+          { type: 'phone', label: 'Phone', required: true },
+        ] },
+        { title: 'Appointment', fields: [
+          { type: 'dropdown', label: 'Service', required: true, options: [{ title: 'Consultation' }, { title: 'Follow-up' }, { title: 'Other' }] },
+          { type: 'date', label: 'Preferred date', required: true },
+        ] },
       ],
     },
   },
   {
     id: 'feedback', label: 'Feedback', emoji: '⭐',
     spec: {
-      name: 'Feedback', category: 'SURVEY', title: 'Your feedback', intro: 'We’d love to hear how we did.', submitLabel: 'Send feedback',
-      fields: [
+      name: 'Feedback', category: 'SURVEY', intro: 'We’d love to hear how we did.', submitLabel: 'Send feedback',
+      screens: [{ title: 'Your feedback', fields: [
         { type: 'radio', label: 'How was it?', required: true, options: [{ title: 'Excellent' }, { title: 'Good' }, { title: 'Okay' }, { title: 'Poor' }] },
         { type: 'longtext', label: 'What can we improve?', required: false },
-      ],
+      ] }],
     },
   },
   {
     id: 'event', label: 'Event sign-up', emoji: '🎟️',
     spec: {
-      name: 'Event registration', category: 'SIGN_UP', title: 'Register', intro: 'Reserve your spot in a few taps.', submitLabel: 'Register',
-      fields: [
+      name: 'Event registration', category: 'SIGN_UP', intro: 'Reserve your spot in a few taps.', submitLabel: 'Register',
+      screens: [{ title: 'Register', fields: [
         { type: 'text', label: 'Full name', required: true },
         { type: 'phone', label: 'Phone', required: true },
         { type: 'email', label: 'Email', required: false },
         { type: 'number', label: 'How many seats?', required: true },
         { type: 'optin', label: 'Send me event updates on WhatsApp', required: false },
+      ] }],
+    },
+  },
+  {
+    id: 'claim', label: 'Claim + photo', emoji: '📸',
+    spec: {
+      name: 'Claim / complaint', category: 'CUSTOMER_SUPPORT', intro: 'Raise a claim in two quick steps.', submitLabel: 'Submit claim',
+      screens: [
+        { title: 'Your details', continueLabel: 'Next', fields: [
+          { type: 'text', label: 'Full name', required: true },
+          { type: 'phone', label: 'Phone', required: true },
+          { type: 'text', label: 'Order / invoice no.', required: false },
+        ] },
+        { title: 'Add proof', fields: [
+          { type: 'paragraph', label: 'Add a clear photo so we can help faster.' },
+          { type: 'photo', label: 'Photo of the issue', required: true, maxFiles: 3 },
+          { type: 'longtext', label: 'Describe the problem', required: true },
+        ] },
       ],
     },
   },
   {
-    id: 'order', label: 'Order / COD', emoji: '🛍️',
+    id: 'kyc', label: 'KYC + document', emoji: '🪪',
     spec: {
-      name: 'Order form', category: 'OTHER', title: 'Place your order', intro: 'Share your details and we’ll confirm your order.', submitLabel: 'Place order',
-      fields: [
-        { type: 'text', label: 'Full name', required: true },
-        { type: 'phone', label: 'Phone', required: true },
-        { type: 'longtext', label: 'Delivery address', required: true },
-        { type: 'text', label: 'What are you ordering?', required: true },
-        { type: 'number', label: 'Quantity', required: true },
+      name: 'KYC / documents', category: 'OTHER', intro: 'Share your details and a document to verify.', submitLabel: 'Submit',
+      screens: [
+        { title: 'Your details', continueLabel: 'Next', fields: [
+          { type: 'text', label: 'Full name', required: true },
+          { type: 'phone', label: 'Phone', required: true },
+        ] },
+        { title: 'Upload document', fields: [
+          { type: 'file', label: 'ID / document (PDF)', required: true, maxFiles: 2 },
+          { type: 'optin', label: 'I confirm the details are correct', required: true },
+        ] },
       ],
     },
   },
 ];
 
 export const blankSpec = (): FormSpec => ({
-  name: '', category: 'LEAD_GENERATION', title: '', intro: '', submitLabel: 'Submit',
-  fields: [{ type: 'text', label: 'Full name', required: true }],
+  name: '', category: 'LEAD_GENERATION', intro: '', submitLabel: 'Submit',
+  screens: [{ title: '', fields: [{ type: 'text', label: 'Full name', required: true }] }],
 });
+
+// Old saved specs stored a flat `fields` list; normalise any spec to the multi-screen shape.
+export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
+  const screens: FormScreen[] = Array.isArray(raw?.screens) && raw!.screens!.length
+    ? raw!.screens!.map((s) => ({ title: s?.title ?? '', continueLabel: s?.continueLabel ?? '', fields: Array.isArray(s?.fields) ? s!.fields : [] }))
+    : [{ title: raw?.title ?? '', fields: Array.isArray(raw?.fields) ? raw!.fields! : [] }];
+  return {
+    name: raw?.name ?? '',
+    category: (raw?.category as FormCategory) ?? 'LEAD_GENERATION',
+    intro: raw?.intro ?? '',
+    submitLabel: raw?.submitLabel ?? 'Submit',
+    screens: screens.length ? screens : [{ title: '', fields: [] }],
+  };
+};
