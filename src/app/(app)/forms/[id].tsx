@@ -266,7 +266,7 @@ export default function FormBuilder() {
   });
   const testMut = useMutation({
     mutationFn: () => testForm(channelId!, id, testNum.replace(/\D/g, '')),
-    onSuccess: () => { setTestOpen(false); toast('Test form sent to WhatsApp', { tone: 'success' }); },
+    onSuccess: () => { setTestOpen(false); toast('Form sent — it only arrives if this number messaged you in the last 24 hours; otherwise broadcast it.', { tone: 'success' }); },
     onError: (e) => showAlert("Couldn't send test", (e as Error).message),
   });
   const bcMut = useMutation({
