@@ -12,6 +12,7 @@ import { STARTERS } from '@/lib/botFlow';
 import { BuildChat } from '@/components/bots/BuildChat';
 import { PlanBanner } from '@/components/plan/PlanBanner';
 import { useFeatures } from '@/services/entitlement';
+import { UsageMeterMini } from '@/components/plan/UsageMeterMini';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
 import { saveBot, getTemplate, listTemplates, removeTemplate, saveAsTemplate, tplKeys, botKeys, botsEnabled, copyBotTo, createBot, enableBot, duplicateBot, exportBot, importBot, listBots, lockBot, removeBot, setAllBotsOff, type BotSummary, type Flow } from '@/services/bots';
@@ -111,6 +112,7 @@ export default function BotsScreen() {
       actions={desktop ? [{ label: 'Run history', onPress: pageLinks[0].go }, { label: 'More tools', onPress: () => setMoreOpen(true) }, { label: 'Build it myself', onPress: () => setNewOpen('template') }] : [{ label: 'More tools', icon: <MoreHorizontal size={18} color={colors.onHero} />, onPress: () => setMoreOpen(true) }]}>
       <View style={{ gap: 14, marginTop: 8 }}>
         <PlanBanner channelId={channelId} />
+        <UsageMeterMini channelId={channelId} kind="builds" />
         {!desktop && all.length ? <NewButtons ai={canAi} onAi={() => setNewOpen('describe')} onManual={() => setNewOpen('template')} /> : null}
         <ChannelSwitcher />
         {q.data?.off ? (

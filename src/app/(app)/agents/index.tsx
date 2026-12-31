@@ -10,6 +10,7 @@ import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { agentKeys, agentsEnabled, listAgents, TOOL_INFO } from '@/services/agents';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { PlanBanner } from '@/components/plan/PlanBanner';
+import { UsageMeterMini } from '@/components/plan/UsageMeterMini';
 import { useFeatures } from '@/services/entitlement';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -55,6 +56,8 @@ export default function AgentsScreen() {
         {q.data && !q.data.aiReady ? <NoAiCard /> : null}
         {q.data?.aiReady && q.data.aiProblem ? <AiProblemCard text={q.data.aiProblem.text} /> : null}
         {q.data?.budget && channelId && agents.length ? <BudgetMeter channelId={channelId} budget={q.data.budget} editable /> : null}
+        {/* Compact replies meter for the gap where the fuller editable BudgetMeter isn't shown (e.g. before the first agent exists) — so the allowance is visible from the start. */}
+        {channelId && !(q.data?.budget && agents.length) ? <UsageMeterMini channelId={channelId} kind="replies" /> : null}
         {agents.length ? <Button variant="secondary" title="Results: leads, hand-overs, goals" icon={<BarChart3 size={16} color={colors.primary} />} style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/(app)/agents/results' as never)} /> : null}
         {q.isLoading ? <Skeleton h={80} r={14} /> : null}
         {q.isError ? (
