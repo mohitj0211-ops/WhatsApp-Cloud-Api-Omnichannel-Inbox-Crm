@@ -4,7 +4,7 @@
  * Phones keep the More page for this.
  */
 import { router, usePathname, type Href } from 'expo-router';
-import { Bell, Building2, Info, LayoutTemplate, Languages, LogOut, Moon, Radio, Search, Sliders, Tags, User, Users, Zap, type LucideIcon } from 'lucide-react-native';
+import { Bell, Building2, Info, LayoutTemplate, Languages, LogOut, Moon, Radio, Search, Sliders, Sparkles, Tags, User, Users, Zap, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -25,6 +25,7 @@ export const useSettingsNav = () => {
       title: t('settings.navAccount'),
       items: [
         { path: '/settings/profile', label: t('settings.profile'), Icon: User },
+        { path: '/settings/plan', label: t('plan.title', { defaultValue: 'My plan' }), Icon: Sparkles },
         { path: '/settings/accounts', label: t('accounts.manage'), Icon: Building2 },
         { path: '/settings/team', label: t('team.title', { defaultValue: 'Team members' }), Icon: Users, show: false /* parked: hidden from live app (was canManageTeam) */ },
         { path: '/settings/language', label: t('more.language'), Icon: Languages },
