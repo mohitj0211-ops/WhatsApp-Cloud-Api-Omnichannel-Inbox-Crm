@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ClipboardList, Inbox, Plus, Sparkles } from 'lucide-react-native';
+import { BarChart3, ClipboardList, Inbox, Plus, Sparkles } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
@@ -105,9 +105,13 @@ export default function FormsScreen() {
                 <Sparkles size={17} color={colors.primary} />
                 <Text variant="bodyStrong" style={{ color: colors.primaryText }}>Build with AI</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/(app)/forms/submissions')} accessibilityRole="button" style={({ pressed }) => [{ flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
+              <Pressable onPress={() => router.push('/(app)/forms/submissions')} accessibilityRole="button" style={({ pressed }) => [{ flex: 1, minWidth: 150, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
                 <Inbox size={17} color={colors.text} />
-                <Text variant="bodyStrong">View submissions</Text>
+                <Text variant="bodyStrong">Submissions</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/(app)/forms/analytics')} accessibilityRole="button" style={({ pressed }) => [{ flex: 1, minWidth: 150, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.lg, paddingVertical: 12 }]}>
+                <BarChart3 size={17} color={colors.text} />
+                <Text variant="bodyStrong">Analytics</Text>
               </Pressable>
             </View>
             {forms.map((f) => {

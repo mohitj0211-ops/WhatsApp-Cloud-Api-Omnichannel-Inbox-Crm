@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Download, Inbox } from 'lucide-react-native';
+import { BarChart3, Download, Inbox } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -85,6 +85,9 @@ export default function SubmissionsScreen() {
             <Input value={q} onChangeText={setQ} placeholder="Search submissions…" />
           </View>
           <Text variant="caption" tone="muted">{resp?.total ?? 0} total</Text>
+          <Pressable onPress={() => router.push('/(app)/forms/analytics')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md, paddingVertical: 9, paddingHorizontal: 14 }]}>
+            <BarChart3 size={16} color={colors.primary} /><Text variant="caption" weight="700">Analytics</Text>
+          </Pressable>
           <Pressable onPress={exportCsv} disabled={!filtered.length} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.md, paddingVertical: 9, paddingHorizontal: 14, opacity: filtered.length ? 1 : 0.4 }]}>
             <Download size={16} color={colors.primary} /><Text variant="caption" weight="700">Export CSV</Text>
           </Pressable>

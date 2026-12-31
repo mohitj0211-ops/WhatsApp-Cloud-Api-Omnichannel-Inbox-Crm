@@ -16,7 +16,7 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
-  blankSpec, CATEGORY_LABELS, createForm, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
+  blankSpec, CATEGORY_LABELS, createForm, createFormTemplate, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
   getForm, isInput, isMedia, normalizeSpec, removeForm, specInputFields, takePendingAiSpec, testForm, updateForm,
   type FormCategory, type FormField, type FormFieldType, type FormScreen, type FormSpec,
 } from '@/services/forms';
@@ -208,6 +208,9 @@ export default function FormBuilder() {
   const [testOpen, setTestOpen] = useState(false);
   const [testNum, setTestNum] = useState('');
   const [crmOpen, setCrmOpen] = useState(false);
+  const [bcOpen, setBcOpen] = useState(false);
+  const [bcBody, setBcBody] = useState('Tap below to fill our quick form 👇');
+  const [bcBtn, setBcBtn] = useState('Open form');
 
   const detailQ = useQuery({ queryKey: formKeys.one(channelId, id), queryFn: () => getForm(channelId!, id), enabled: !isNew && !!channelId });
   if (!isNew && detailQ.data && seededId !== detailQ.data.id) {
@@ -265,6 +268,11 @@ export default function FormBuilder() {
     mutationFn: () => testForm(channelId!, id, testNum.replace(/\D/g, '')),
     onSuccess: () => { setTestOpen(false); toast('Test form sent to WhatsApp', { tone: 'success' }); },
     onError: (e) => showAlert("Couldn't send test", (e as Error).message),
+  });
+  const bcMut = useMutation({
+    mutationFn: () => createFormTemplate(channelId!, id, { bodyText: bcBody.trim() || 'Tap below to fill our quick form.', buttonText: bcBtn.trim() || 'Open form' }),
+    onSuccess: (r) => { setBcOpen(false); showAlert('Broadcast template created', `“${r.name}” was sent to WhatsApp for review. Once approved, you can broadcast it to your contacts from Campaigns. Submissions still land in Form submissions and the CRM.`); },
+    onError: (e) => showAlert("Couldn't create broadcast template", (e as Error).message),
   });
   const onDeprecate = async () => {
     if (!(await confirmAction({ title: 'Retire this form?', message: 'Customers will no longer be able to open it.', confirmText: 'Retire', cancelText: 'Keep', destructive: true }))) return;
@@ -394,6 +402,7 @@ export default function FormBuilder() {
           <Button title={isNew ? 'Publish form' : 'Save & publish'} loading={saveMut.isPending} disabled={problems.length > 0} onPress={() => saveMut.mutate()} />
         </View>
         {!isNew ? <Button title="Test on WhatsApp" variant="secondary" onPress={() => setTestOpen(true)} /> : null}
+        {!isNew ? <Button title="Broadcast to a list" variant="secondary" onPress={() => setBcOpen(true)} /> : null}
       </View>
       {!isNew ? (
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 2 }}>
@@ -410,6 +419,19 @@ export default function FormBuilder() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button title="Send test" loading={testMut.isPending} disabled={testNum.replace(/\D/g, '').length < 8} onPress={() => testMut.mutate()} />
             <Button title="Cancel" variant="ghost" onPress={() => setTestOpen(false)} />
+          </View>
+        </View>
+      ) : null}
+
+      {bcOpen ? (
+        <View style={{ backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 10 }}>
+          <Text variant="bodyStrong">Broadcast this form to a list</Text>
+          <Text variant="caption" tone="muted">We’ll create an approved WhatsApp template with a button that opens this form — so you can send it to contacts even outside the 24-hour window. It goes to WhatsApp for review first. Publish the form before broadcasting.</Text>
+          <Input label="Message text" value={bcBody} onChangeText={setBcBody} placeholder="Tap below to fill our quick form 👇" multiline numberOfLines={3} style={{ minHeight: 70, textAlignVertical: 'top' }} maxLength={1024} />
+          <Input label="Button text" value={bcBtn} onChangeText={setBcBtn} placeholder="Open form" maxLength={25} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button title="Create template" loading={bcMut.isPending} disabled={!bcBody.trim()} onPress={() => bcMut.mutate()} />
+            <Button title="Cancel" variant="ghost" onPress={() => setBcOpen(false)} />
           </View>
         </View>
       ) : null}

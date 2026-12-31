@@ -103,6 +103,9 @@ export const deprecateForm = (c: string, id: string) => call<{ ok: true }>(`${ba
 export const removeForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/remove`, {});
 export const testForm = (c: string, id: string, to?: string) =>
   call<{ ok: true; id: string | null }>(`${base(c)}/${id}/test`, to ? { to } : {});
+// Create a FLOW-button broadcast template for a form (sent outside the 24h window via a campaign).
+export const createFormTemplate = (c: string, id: string, body: { bodyText: string; buttonText: string; category?: string }) =>
+  call<{ id: string; status: string; name: string; category: string }>(`${base(c)}/${id}/template`, body);
 
 // AI-assisted draft: describe the form → get a planned spec + a numbered step summary. The
 // user reviews the steps and builds in the editor (plan first, build after approval).
