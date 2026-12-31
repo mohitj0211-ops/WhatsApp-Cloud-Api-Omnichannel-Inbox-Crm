@@ -9,7 +9,6 @@ import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Bot, Check, KeyRound, Sparkles, Wrench, X, CalendarClock, ArrowUpRight, Infinity as InfinityIcon } from 'lucide-react-native';
 
-import { BudgetMeter } from '@/components/agents/TrustPanels';
 import { PlanBanner } from '@/components/plan/PlanBanner';
 import { Screen, Text } from '@/components/ui';
 import { agentKeys, agentsEnabled, listAgents } from '@/services/agents';
@@ -42,6 +41,25 @@ const planTagline = (e: MyEntitlement): string => {
   if (e.features.botBuilder) return 'The full WhatsApp platform — campaigns, team inbox and bots.';
   return 'Your WhatsApp platform plan.';
 };
+
+/** One monthly usage bar — identical design for AI replies and AI bot builds. */
+function UsageMeter({ used, limit, noun, sub }: { used: number; limit: number; noun: string; sub: string }) {
+  const { colors, radius } = useTheme();
+  const pct = limit > 0 ? Math.min(100, Math.max(2, Math.round((100 * used) / limit))) : 2;
+  const out = limit > 0 && used >= limit;
+  const warn = limit > 0 && used >= 0.8 * limit;
+  const tone = out ? colors.danger : warn ? colors.warning : colors.primary;
+  const fmt = (n: number) => n.toLocaleString('en-IN');
+  return (
+    <View style={{ backgroundColor: colors.surface, borderColor: warn ? tone : colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 16, gap: 10 }}>
+      <Text variant="bodyStrong">{`${fmt(used)} of ${fmt(limit)} ${noun} used this month`}</Text>
+      <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+        <View style={{ height: 8, borderRadius: 4, width: `${pct}%`, backgroundColor: tone }} />
+      </View>
+      <Text variant="caption" tone={out ? 'danger' : warn ? 'warning' : 'muted'}>{out ? 'Used up for this month — it resets on the 1st.' : sub}</Text>
+    </View>
+  );
+}
 
 function FeatureRow({ on, label, sub, Icon }: { on: boolean; label: string; sub?: string; Icon: typeof Bot }) {
   const { colors, radius } = useTheme();
@@ -141,22 +159,12 @@ export default function MyPlanScreen() {
           </View>
         </View>
 
-        {/* Live AI usage this month — for plans that include an AI agent */}
-        {channelId && e.features.aiAgent && budget ? <BudgetMeter channelId={channelId} budget={budget} editable /> : null}
-
-        {/* AI bot builds used this month — Managed plans cap builds too */}
+        {/* This month's AI usage — the same meter design for AI agent replies and AI bot builds */}
+        {e.features.aiAgent && budget && budget.limit ? (
+          <UsageMeter used={budget.used} limit={budget.limit} noun={t('plan.meterReplies', { defaultValue: 'AI replies' })} sub={t('plan.meterRepliesSub', { defaultValue: 'Replies from your AI agents and bot AI steps. Resets on the 1st of each month.' })} />
+        ) : null}
         {e.features.aiBotBuilder && build && build.limit ? (
-          <View style={card}>
-            <Text variant="bodyStrong">{`${build.used.toLocaleString('en-IN')} of ${build.limit.toLocaleString('en-IN')} AI bot builds used this month`}</Text>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
-              <View style={{ height: 8, borderRadius: 4, width: `${Math.min(100, Math.max(2, Math.round((100 * build.used) / build.limit)))}%`, backgroundColor: build.out ? colors.danger : build.used >= 0.8 * build.limit ? colors.warning : colors.primary }} />
-            </View>
-            <Text variant="caption" tone={build.out ? 'danger' : 'muted'}>
-              {build.out
-                ? t('plan.buildsOut', { defaultValue: 'You’ve used all your AI bot builds this month. It resets on the 1st.' })
-                : t('plan.buildsSub', { defaultValue: 'Counts each time AI builds or rewrites a bot or template. Resets on the 1st of each month.' })}
-            </Text>
-          </View>
+          <UsageMeter used={build.used} limit={build.limit} noun={t('plan.meterBuilds', { defaultValue: 'AI bot builds' })} sub={t('plan.meterBuildsSub', { defaultValue: 'Each time AI builds or rewrites a bot or template. Resets on the 1st of each month.' })} />
         ) : null}
 
         {/* Dates */}
