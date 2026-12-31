@@ -5,14 +5,13 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { BarChart3, Download, Eye, FileText, Image as ImageIcon, Inbox, X } from 'lucide-react-native';
+import { BarChart3, Download, Eye, Inbox } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { Input, Screen, Skeleton, Text } from '@/components/ui';
+import { SubmissionDetailModal } from '@/components/forms/SubmissionDetailModal';
 import { formKeys, formsEnabled, listForms, listSubmissions, type FormSubmission } from '@/services/forms';
-import { canExport, saveSubmissionImage, saveSubmissionPdf } from '@/lib/submissionExport';
-import { toast } from '@/lib/toast';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -27,15 +26,6 @@ export default function SubmissionsScreen() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [detail, setDetail] = useState<FormSubmission | null>(null);
-  const [busy, setBusy] = useState<'' | 'img' | 'pdf'>('');
-
-  const runExport = async (kind: 'img' | 'pdf') => {
-    if (!detail) return;
-    setBusy(kind);
-    try { await (kind === 'img' ? saveSubmissionImage(detail) : saveSubmissionPdf(detail)); }
-    catch (e) { toast((e as Error).message || "Couldn't generate the file", { tone: 'danger' }); }
-    finally { setBusy(''); }
-  };
 
   const formsQ = useQuery({ queryKey: formKeys.list(channelId), queryFn: () => listForms(channelId!), enabled: !!channelId && formsEnabled() });
   const subsQ = useQuery({ queryKey: ['forms', 'subs', channelId, formId], queryFn: () => listSubmissions(channelId!, formId), enabled: !!channelId && formsEnabled(), refetchInterval: 20_000 });
@@ -169,50 +159,7 @@ export default function SubmissionsScreen() {
         ) : null}
       </View>
 
-      <Modal visible={!!detail} transparent animationType="fade" onRequestClose={() => setDetail(null)}>
-        <Pressable onPress={() => setDetail(null)} style={{ flex: 1, backgroundColor: '#00000088', alignItems: 'center', justifyContent: 'center', padding: 18 }}>
-          <Pressable onPress={(e) => e.stopPropagation?.()} style={{ width: '100%', maxWidth: 560, maxHeight: '90%', backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
-            {detail ? (
-              <>
-                <View style={{ backgroundColor: colors.primary, padding: 18, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="bodyStrong" style={{ color: '#fff' }}>{detail.formName || 'Form submission'}</Text>
-                    <Text variant="micro" style={{ color: '#ffffffcc', marginTop: 2 }}>Submitted via WhatsApp</Text>
-                  </View>
-                  <Pressable onPress={() => setDetail(null)} hitSlop={10}><X size={20} color="#fff" /></Pressable>
-                </View>
-                <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ padding: 18, gap: 2 }}>
-                  <View style={{ flexDirection: 'row', gap: 24, marginBottom: 10 }}>
-                    <View><Text variant="micro" tone="muted">FROM</Text><Text variant="caption" weight="700">{fmtPhone(detail.from)}</Text></View>
-                    <View><Text variant="micro" tone="muted">RECEIVED</Text><Text variant="caption" weight="700">{fmtDate(detail.at)}</Text></View>
-                  </View>
-                  {Object.entries(detail.answers).map(([k, v]) => (
-                    <View key={k} style={{ flexDirection: 'row', gap: 12, paddingVertical: 9, borderTopWidth: 1, borderColor: colors.border }}>
-                      <Text variant="caption" tone="muted" weight="600" style={{ width: '42%' }}>{k}</Text>
-                      <Text variant="caption" style={{ flex: 1 }}>{String(v) || '—'}</Text>
-                    </View>
-                  ))}
-                  <Text variant="micro" tone="muted" style={{ marginTop: 10 }}>Reference: {detail.id}</Text>
-                </ScrollView>
-                <View style={{ flexDirection: 'row', gap: 10, padding: 14, borderTopWidth: 1, borderColor: colors.border }}>
-                  {canExport() ? (
-                    <>
-                      <Pressable onPress={() => runExport('img')} disabled={!!busy} style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.lg, paddingVertical: 11, opacity: busy ? 0.6 : 1 }]}>
-                        <ImageIcon size={17} color={colors.primary} /><Text variant="bodyStrong">{busy === 'img' ? 'Saving…' : 'Save as image'}</Text>
-                      </Pressable>
-                      <Pressable onPress={() => runExport('pdf')} disabled={!!busy} style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderRadius: radius.lg, paddingVertical: 11, opacity: busy ? 0.6 : 1 }]}>
-                        <FileText size={17} color={colors.primary} /><Text variant="bodyStrong">{busy === 'pdf' ? 'Saving…' : 'Save as PDF'}</Text>
-                      </Pressable>
-                    </>
-                  ) : (
-                    <Text variant="caption" tone="muted" center style={{ flex: 1 }}>Open this on the web dashboard to download as image or PDF.</Text>
-                  )}
-                </View>
-              </>
-            ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <SubmissionDetailModal submission={detail} onClose={() => setDetail(null)} />
     </Screen>
   );
 }

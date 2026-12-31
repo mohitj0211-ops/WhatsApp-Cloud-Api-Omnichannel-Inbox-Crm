@@ -48,6 +48,7 @@ import { ContactChips } from '@/components/leads/ContactChips';
 import { copyableText, ForwardSheet, MessageInfo, MessageMenu, saveMessagesMedia, savableMedia } from '@/components/inbox/MessageSheets';
 import { MediaAlbum } from '@/components/inbox/MediaAlbum';
 import { AiChatBadge, AiChatBar, useAgentChats } from '@/components/inbox/AiHandling';
+import { FormSubmissionsBar } from '@/components/inbox/FormSubmissionsBar';
 import { ReactionBar, ReactionSheet } from '@/components/inbox/Reactions';
 import { collectReactions, myReaction, reactionOf, type Reaction } from '@/services/inbox/reactions';
 import { groupAlbums, rowMessages as msgsOfRow, rowTime as timeOfRow, type ThreadRow } from '@/services/inbox/albums';
@@ -591,6 +592,7 @@ export function ChatView({ id, embedded = false }: { id: string; embedded?: bool
         </View>
       )}
       {phone ? <AiChatBar phone={phone} /> : null}
+      {phone ? <FormSubmissionsBar phone={phone} /> : null}
       {reactTarget ? (
         <ReactionBar
           current={myReaction(reactions.get(reactTarget.message_id))}
