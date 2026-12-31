@@ -108,6 +108,8 @@ export type AiProblem = { reason: string; at: number; text: string };
 export type AgentUsage = { today: number; month: number };
 /** The number's monthly AI replies, shared by all agents and bot AI steps. limit 0 = no limit. */
 export type AiBudget = { limit: number; used: number; month: string; left: number | null; pct: number; warn: boolean; out: boolean; custom?: boolean; covers?: 'agents' | 'all'; agents?: number; bots?: number };
+/** Monthly AI build actions (bot/template generation) on a Managed plan. limit null = uncapped. */
+export type AiBuild = { limit: number | null; used: number; left: number | null; out: boolean };
 /** Where a problem is fixed: a tab of the agent page, the exam, or Connections. */
 export type FixTab = 'setup' | 'knowledge' | 'skills' | 'rules' | 'live' | 'exam' | 'connections';
 export type TodoItem = { id: string; text: string; tab: FixTab; done: boolean };
@@ -185,7 +187,7 @@ export const getReadiness = (c: string, id: string) => call<Readiness>(`${base(c
 export const setTodo = (c: string, id: string, todoId: string, done: boolean) => call<{ todo: TodoItem[]; readiness: Readiness }>(`${base(c)}/${id}/todo/${todoId}`, { done });
 export const startExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`, {});
 export const getExam = (c: string, id: string) => call<ExamStatus>(`${base(c)}/${id}/exam`);
-export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[]; budget?: AiBudget; aiProblem?: AiProblem | null }>(base(c));
+export const listAgents = (c: string) => call<{ aiReady: boolean; agents: AgentSummary[]; budget?: AiBudget; build?: AiBuild; aiProblem?: AiProblem | null }>(base(c));
 
 /** Inbox: chats an AI agent is answering ('ai') or that your team took from one ('team'), by phone number. */
 export type AgentChat = { state: 'ai' | 'team'; agent: string; name: string };

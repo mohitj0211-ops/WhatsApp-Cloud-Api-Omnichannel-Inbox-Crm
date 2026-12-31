@@ -72,6 +72,7 @@ export default function MyPlanScreen() {
     staleTime: 60_000,
   });
   const budget = agentsQ.data?.budget;
+  const build = agentsQ.data?.build;
 
   const status = e.off
     ? { label: t('plan.statusOff', { defaultValue: 'Switched off' }), tone: colors.warning }
@@ -142,6 +143,21 @@ export default function MyPlanScreen() {
 
         {/* Live AI usage this month — for plans that include an AI agent */}
         {channelId && e.features.aiAgent && budget ? <BudgetMeter channelId={channelId} budget={budget} editable /> : null}
+
+        {/* AI bot builds used this month — Managed plans cap builds too */}
+        {e.features.aiBotBuilder && build && build.limit ? (
+          <View style={card}>
+            <Text variant="bodyStrong">{`${build.used.toLocaleString('en-IN')} of ${build.limit.toLocaleString('en-IN')} AI bot builds used this month`}</Text>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+              <View style={{ height: 8, borderRadius: 4, width: `${Math.min(100, Math.max(2, Math.round((100 * build.used) / build.limit)))}%`, backgroundColor: build.out ? colors.danger : build.used >= 0.8 * build.limit ? colors.warning : colors.primary }} />
+            </View>
+            <Text variant="caption" tone={build.out ? 'danger' : 'muted'}>
+              {build.out
+                ? t('plan.buildsOut', { defaultValue: 'You’ve used all your AI bot builds this month. It resets on the 1st.' })
+                : t('plan.buildsSub', { defaultValue: 'Counts each time AI builds or rewrites a bot or template. Resets on the 1st of each month.' })}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Dates */}
         {started || until ? (
