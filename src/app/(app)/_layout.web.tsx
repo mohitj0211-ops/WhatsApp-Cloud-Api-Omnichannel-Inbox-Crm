@@ -9,7 +9,7 @@
  */
 import { LowWalletBanner } from '@/components/channels/LowWalletBanner';
 import { Redirect, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import { AlertTriangle, Bot, Boxes, ChevronDown, ChevronUp, ClipboardList, Columns3, Ellipsis, Layers, LayoutTemplate, Lightbulb, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Bot, Boxes, ChevronDown, ChevronUp, ClipboardList, Columns3, Database, Ellipsis, Layers, LayoutTemplate, Lightbulb, Megaphone, MessageCircle, Radio, Search, Settings, Sliders, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 
 import { SidebarRootsContext } from '@/components/ui/Screen';
@@ -127,6 +127,7 @@ export default function AppLayoutWeb() {
     { href: '/(app)/campaigns', match: ['/campaigns'], label: t('tabs.campaigns'), Icon: Megaphone, show: can.campaigns },
     { href: '/(app)/templates', match: ['/templates'], label: t('whatsapp.templates'), Icon: LayoutTemplate, show: can.channels },
     { href: '/(app)/forms', match: ['/forms'], label: 'Forms', Icon: ClipboardList, show: can.channels },
+    { href: '/(app)/forms/submissions', match: ['/forms/submissions', '/forms/analytics'], label: 'Form CRM', Icon: Database, show: can.channels },
     { href: '/(app)/bots', match: ['/bots'], label: 'Bots', Icon: Bot, show: can.channels && feat.botBuilder },
     { href: '/(app)/agents', match: ['/agents'], label: 'AI agents', Icon: Sparkles, show: can.channels && feat.aiAgent },
   ];
@@ -156,8 +157,14 @@ export default function AppLayoutWeb() {
 
   /** One menu icon; the more specific items win over Settings' broad "/settings" match. */
   const railItem = (i: Item) => {
-    const claimed = [...work, ...whatsapp].some((x) => x !== i && x.show && isActive(pathname, x.match));
-    const active = isActive(pathname, i.match) && !(i === settings && claimed);
+    const peers = [...work, ...whatsapp];
+    // Longest matching path wins, so e.g. "Form CRM" (/forms/submissions) stays highlighted instead of
+    // also lighting up the broader "Forms" (/forms) entry.
+    const lenOf = (it: Item) => Math.max(0, ...it.match.map((m) => (m === '/' ? (pathname === '/' ? 1 : 0) : (pathname === m || pathname.startsWith(`${m}/`) ? m.length : 0))));
+    const mine = lenOf(i);
+    const claimed = peers.some((x) => x !== i && x.show && isActive(pathname, x.match));
+    const longerPeer = mine > 0 && peers.some((x) => x !== i && x.show && lenOf(x) > mine);
+    const active = mine > 0 && !longerPeer && !(i === settings && claimed);
     return (
       // The wrapper only names the current section, so the list can scroll to it.
       <View key={i.label} nativeID={active ? 'rail-current' : undefined} style={{ alignSelf: railOpen ? 'stretch' : 'center' }}>
