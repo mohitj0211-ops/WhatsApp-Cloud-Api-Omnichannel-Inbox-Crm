@@ -116,9 +116,12 @@ function LeadsScreen() {
   // Overview stats. Contacts is the exact total; the rest are computed from the loaded page
   // (exact for small accounts, a recent-page view for very large ones).
   const stats = useMemo(() => {
+    // createdAt may arrive as a Date or an ISO string (cache deserialization) — normalise safely.
+    const ms = (d: unknown) => { const t = d instanceof Date ? d.getTime() : new Date(d as string | number).getTime(); return Number.isFinite(t) ? t : 0; };
     let recent = 0, tagged = 0, optedIn = 0;
     for (const l of items) {
-      if (nowTs - l.createdAt.getTime() < 7 * 86400000) recent++;
+      const c = ms(l.createdAt);
+      if (c && nowTs - c < 7 * 86400000) recent++;
       if (l.tags?.length) tagged++;
       if (!isOptedOutValue(l.fields?.[OPT_OUT_FIELD])) optedIn++;
     }
