@@ -39,6 +39,7 @@ export type FormSpec = {
   submitLabel?: string;
   screens: FormScreen[];
   crmMap?: Record<string, string>; // field slug → CRM field name ("none" to skip, else the key)
+  autoCrm?: boolean; // when on, the dashboard auto-saves this form's submissions into the contact CRM
   publish?: boolean;
   // legacy single-screen fields (old saved specs) — read-only, normalised on load
   fields?: FormField[];
@@ -48,7 +49,7 @@ export type FormSpec = {
 export type FormSubmission = { id: string; formId: string | null; formName: string; from: string; answers: Record<string, string>; at: number };
 export type SubmissionsResp = { formId?: string; all?: boolean; name?: string; fields?: { label: string; type: string }[]; total: number; submissions: FormSubmission[] };
 
-export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string; submissions?: number };
+export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string; submissions?: number; autoCrm?: boolean };
 export type FormDetail = {
   id: string; name: string; status: string; categories: string[];
   validationErrors: unknown[]; preview: string | null;
@@ -273,5 +274,7 @@ export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
     intro: raw?.intro ?? '',
     submitLabel: raw?.submitLabel ?? 'Submit',
     screens: screens.length ? screens : [{ title: '', fields: [] }],
+    crmMap: raw?.crmMap ?? {},
+    autoCrm: !!raw?.autoCrm,
   };
 };

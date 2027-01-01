@@ -13,7 +13,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { forgetTokenAccess, getAuthAccessId, registerTokenAccess } from '@/services/accessId';
-import { syncPanelSession } from '@/services/panelSync';
+import { syncPanelSession, startPanelSyncHeartbeat } from '@/services/panelSync';
 import { kvStorage, secure, setActiveStorageAccount } from '@/services/storage';
 
 /** 15 account colours, distinct on light and dark backgrounds. */
@@ -75,6 +75,14 @@ export const forgetToken = (id: string) => {
   tokens.delete(id);
 };
 
+/** Re-hand every loaded account's token to the connector (admin-gated inside syncPanelSession). */
+export const resyncPanelSessions = (): void => {
+  for (const s of useAccountsStore.getState().sessions) {
+    const t = tokens.get(s.id);
+    if (t) syncPanelSession(s.email, t, s.accessId || getAuthAccessId());
+  }
+};
+
 /** Loads every account's token from secure storage into memory (boot and background task). */
 export const hydrateTokens = async (): Promise<void> => {
   const { sessions } = useAccountsStore.getState();
@@ -88,6 +96,8 @@ export const hydrateTokens = async (): Promise<void> => {
       }
     }),
   );
+  // Keep the connector's session fresh while the app stays open (focus / visibility / 5-min timer).
+  startPanelSyncHeartbeat(resyncPanelSessions);
 };
 
 /** One login in one workspace of one project. */
