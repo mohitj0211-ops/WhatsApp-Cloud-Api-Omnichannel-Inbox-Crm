@@ -10,10 +10,10 @@ import { originHeaders } from '@/services/sso/client';
 import { activeAccountId, tokenFor } from '@/stores/accounts';
 
 export type FormFieldType =
-  | 'text' | 'longtext' | 'email' | 'phone' | 'number'
+  | 'text' | 'longtext' | 'email' | 'phone' | 'number' | 'password' | 'passcode'
   | 'dropdown' | 'radio' | 'checkbox' | 'date' | 'optin'
   | 'photo' | 'file' | 'video'
-  | 'heading' | 'paragraph' | 'image';
+  | 'heading' | 'subheading' | 'paragraph' | 'caption' | 'image' | 'link';
 
 export type FormOption = { title: string };
 export type FormField = {
@@ -25,6 +25,9 @@ export type FormField = {
   options?: FormOption[];
   maxFiles?: number; // media only
   src?: string; // 'image' display field only: the image as a data URL (data:image/…;base64,…)
+  url?: string; // 'link' field only: the URL the embedded link opens
+  min?: number; // validation: min characters (text/password/passcode) or earliest date (epoch ms)
+  max?: number; // validation: max characters (text/password/passcode) or latest date (epoch ms)
 };
 
 export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[] };
@@ -61,7 +64,7 @@ export const formsEnabled = () => !!env.legacyUrl;
 
 const MEDIA_TYPES: FormFieldType[] = ['photo', 'file', 'video'];
 export const isMedia = (t: FormFieldType) => MEDIA_TYPES.includes(t);
-const INPUT_NON_MEDIA: FormFieldType[] = ['text', 'longtext', 'email', 'phone', 'number', 'dropdown', 'radio', 'checkbox', 'date', 'optin'];
+const INPUT_NON_MEDIA: FormFieldType[] = ['text', 'longtext', 'email', 'phone', 'number', 'password', 'passcode', 'dropdown', 'radio', 'checkbox', 'date', 'optin'];
 export const isInput = (t: FormFieldType) => INPUT_NON_MEDIA.includes(t) || isMedia(t);
 
 const call = async <T>(path: string, body?: unknown): Promise<T> => {
@@ -144,6 +147,8 @@ export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; ha
   { type: 'email', label: 'Email', hint: 'Validates an email address' },
   { type: 'phone', label: 'Phone', hint: 'Phone number' },
   { type: 'number', label: 'Number', hint: 'Quantity, age, pincode…' },
+  { type: 'password', label: 'Password', hint: 'Hidden text entry' },
+  { type: 'passcode', label: 'Passcode / OTP', hint: 'Hidden numeric code' },
   { type: 'dropdown', label: 'Dropdown', hint: 'Pick one from a list', hasOptions: true },
   { type: 'radio', label: 'Single choice', hint: 'Pick one (shown as buttons)', hasOptions: true },
   { type: 'checkbox', label: 'Multiple choice', hint: 'Pick many', hasOptions: true },
@@ -153,8 +158,11 @@ export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; ha
   { type: 'video', label: 'Video upload', hint: 'Customer uploads a video', media: true },
   { type: 'optin', label: 'Consent / opt-in', hint: 'A tick-to-agree checkbox' },
   { type: 'heading', label: 'Heading', hint: 'A bold label, not a question' },
+  { type: 'subheading', label: 'Subheading', hint: 'A smaller bold label' },
   { type: 'paragraph', label: 'Note', hint: 'Helper text, not a question' },
+  { type: 'caption', label: 'Caption', hint: 'Small, light caption text' },
   { type: 'image', label: 'Show image', hint: 'Display an image to the customer (not an upload)' },
+  { type: 'link', label: 'Link', hint: 'A tappable link to a web page' },
 ];
 
 export const CATEGORY_LABELS: Record<FormCategory, string> = {

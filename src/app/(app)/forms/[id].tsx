@@ -74,9 +74,11 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
   const [typeOpen, setTypeOpen] = useState(false);
   const opts = field.options ?? [];
   const isImage = field.type === 'image';
-  const isNote = field.type === 'heading' || field.type === 'paragraph';
-  const isDisplay = isNote || isImage; // not a question — no Required / helper row
+  const isLink = field.type === 'link';
+  const isNote = field.type === 'heading' || field.type === 'subheading' || field.type === 'paragraph' || field.type === 'caption';
+  const isDisplay = isNote || isImage || isLink; // not a question — no Required / helper row
   const media = isMedia(field.type);
+  const hasCharLimits = ['text', 'longtext', 'password', 'passcode', 'number'].includes(field.type);
   const chooseImage = () => { pickImageDataUrl().then((src) => { if (src) onChange({ ...field, src }); }).catch(() => {}); };
   const pill = (active: boolean) => ({ borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 });
 
@@ -108,9 +110,13 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
       <Input
         value={field.label}
         onChangeText={(label) => onChange({ ...field, label })}
-        placeholder={isImage ? 'Caption / alt text (optional)' : isNote ? (field.type === 'heading' ? 'Heading text' : 'Note / helper text') : media ? 'What should they upload? (e.g. ID photo)' : 'Question label (e.g. Full name)'}
-        maxLength={field.type === 'optin' ? 120 : media || isNote || isImage ? 120 : 30}
+        placeholder={isImage ? 'Caption / alt text (optional)' : isLink ? 'Link text (e.g. Read the terms)' : field.type === 'heading' ? 'Heading text' : field.type === 'subheading' ? 'Subheading text' : field.type === 'caption' ? 'Caption text' : field.type === 'paragraph' ? 'Note / paragraph text' : media ? 'What should they upload? (e.g. ID photo)' : 'Question label (e.g. Full name)'}
+        maxLength={field.type === 'optin' ? 120 : (media || isNote || isImage || isLink) ? 160 : 30}
       />
+
+      {isLink ? (
+        <Input value={field.url ?? ''} onChangeText={(url) => onChange({ ...field, url })} placeholder="https://example.com/terms" autoCapitalize="none" />
+      ) : null}
 
       {isImage ? (
         <View style={{ gap: 8 }}>
@@ -154,6 +160,17 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
           ) : null}
         </View>
       ) : null}
+
+      {hasCharLimits ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Input value={field.min != null ? String(field.min) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, min: n === '' ? undefined : Number(n) }); }} placeholder="Min length" keyboardType="numeric" maxLength={4} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Input value={field.max != null ? String(field.max) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, max: n === '' ? undefined : Number(n) }); }} placeholder="Max length" keyboardType="numeric" maxLength={4} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -194,8 +211,11 @@ function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; scre
           </View>
           {screen.fields.map((f, i) => {
             const req = f.required !== false;
-            if (f.type === 'heading') return <Text key={i} style={{ color: '#111', fontWeight: '800' }}>{f.label || 'Heading'}</Text>;
+            if (f.type === 'heading') return <Text key={i} style={{ color: '#111', fontWeight: '800', fontSize: 15 }}>{f.label || 'Heading'}</Text>;
+            if (f.type === 'subheading') return <Text key={i} style={{ color: '#111', fontWeight: '700', fontSize: 13 }}>{f.label || 'Subheading'}</Text>;
             if (f.type === 'paragraph') return <Text key={i} variant="caption" style={{ color: '#555' }}>{f.label || 'Note'}</Text>;
+            if (f.type === 'caption') return <Text key={i} variant="micro" style={{ color: '#888' }}>{f.label || 'Caption'}</Text>;
+            if (f.type === 'link') return <Text key={i} variant="caption" style={{ color: '#0A7CFF', textDecorationLine: 'underline' }}>{f.label || f.url || 'Link'}</Text>;
             if (f.type === 'image') return f.src
               ? <Image key={i} source={{ uri: f.src }} style={{ width: '100%', height: 150, borderRadius: 10, backgroundColor: '#F0F0F0' }} resizeMode="contain" />
               : <View key={i} style={{ height: 96, borderRadius: 10, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C7C7C7', backgroundColor: '#FAFAFA', alignItems: 'center', justifyContent: 'center' }}><Text variant="micro" style={{ color: '#9AA0A6' }}>Image to show</Text></View>;
@@ -228,7 +248,7 @@ function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; scre
             );
             if (f.type === 'date') return box(f.label || 'Date', 'dd / mm / yyyy  📅', req);
             if (f.type === 'longtext') return box(f.label || 'Long text', 'Type here…', req);
-            const ph = f.type === 'email' ? 'name@email.com' : f.type === 'phone' ? '+91…' : f.type === 'number' ? '0' : 'Type here…';
+            const ph = f.type === 'email' ? 'name@email.com' : f.type === 'phone' ? '+91…' : f.type === 'number' ? '0' : (f.type === 'password' || f.type === 'passcode') ? '••••••' : 'Type here…';
             return <View key={i}>{box(f.label || typeLabel(f.type), ph, req)}</View>;
           })}
           <View style={{ backgroundColor: green, borderRadius: 10, paddingVertical: 11, alignItems: 'center', marginTop: 2 }}>
@@ -407,15 +427,28 @@ export default function FormBuilder() {
       ))}
       {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {FIELD_TYPES.map((ft) => {
-          const disabled = !!ft.media && screenHasMedia;
-          return (
-            <Pressable key={ft.type} disabled={disabled} onPress={() => addField(ft.type)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 11, opacity: disabled ? 0.35 : 1 }}>
-              <Plus size={14} color={colors.primary} /><Text variant="caption" weight="600">{ft.media ? `${mediaEmoji(ft.type)} ` : ''}{ft.label}</Text>
-            </Pressable>
-          );
-        })}
+      <View style={{ gap: 10 }}>
+        {(([
+          ['Questions', ['text', 'longtext', 'email', 'phone', 'number', 'password', 'passcode', 'dropdown', 'radio', 'checkbox', 'date', 'optin']],
+          ['Upload', ['photo', 'file', 'video']],
+          ['Content', ['heading', 'subheading', 'paragraph', 'caption', 'image', 'link']],
+        ] as [string, FormFieldType[]][]).map(([group, groupTypes]) => (
+          <View key={group} style={{ gap: 6 }}>
+            <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>{group.toUpperCase()}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {groupTypes.map((t) => {
+                const ft = FIELD_TYPES.find((x) => x.type === t);
+                if (!ft) return null;
+                const disabled = !!ft.media && screenHasMedia;
+                return (
+                  <Pressable key={t} disabled={disabled} onPress={() => addField(t)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 11, opacity: disabled ? 0.35 : 1 }}>
+                    <Plus size={14} color={colors.primary} /><Text variant="caption" weight="600">{ft.media ? `${mediaEmoji(ft.type)} ` : ''}{ft.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )))}
       </View>
       {screenHasMedia ? <Text variant="micro" tone="muted">WhatsApp allows one upload per screen. Add another screen for more uploads.</Text> : null}
 
