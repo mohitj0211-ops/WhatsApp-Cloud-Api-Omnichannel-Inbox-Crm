@@ -59,7 +59,9 @@ export function LeadTableHeader({ allSelected, onSelectAll }: { allSelected: boo
     <View style={[styles.row, styles.header, { borderBottomColor: colors.border }]}>
       <Box checked={allSelected} onPress={onSelectAll} />
       {cell(t('common.name'), COLS.name)}
-      {showTags ? cell(t('columns.tags'), picked.length ? COLS.tagsWithFields : COLS.labels) : null}
+      {/* With field columns picked this is a tags-only column (if the account has tags); otherwise a
+          default "Details" column that fills with each contact's tags + captured field values. */}
+      {picked.length ? (showTags ? cell(t('columns.tags'), COLS.tagsWithFields) : null) : cell(t('columns.details', 'Details'), COLS.labels)}
       {picked.map((f) => cell(fieldLabel(f), COLS.field))}
       {cell(t('leads.updated'), COLS.updated)}
       <Pressable
@@ -211,12 +213,18 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
           </Text>
         </View>
       </View>
-      {showTags ? (
-        <View style={{ flex: picked.length ? COLS.tagsWithFields : COLS.labels, overflow: 'hidden' }}>
-          {/* With field columns picked, this column is tags only; otherwise it keeps the "show as label" fields too. */}
-          <ContactChips hash={picked.length ? null : lead.fields} tags={lead.tags} max={picked.length ? 2 : 4} />
+      {picked.length ? (
+        showTags ? (
+          <View style={{ flex: COLS.tagsWithFields, overflow: 'hidden' }}>
+            <ContactChips hash={null} tags={lead.tags} max={2} />
+          </View>
+        ) : null
+      ) : (
+        // Default "Details" column: tags + captured field values, so the list is never empty.
+        <View style={{ flex: COLS.labels, overflow: 'hidden' }}>
+          <ContactChips hash={lead.fields} tags={lead.tags} max={4} />
         </View>
-      ) : null}
+      )}
       {picked.map((f) => {
         const v = formatFieldValue(f, lead.fields?.[f.slug]);
         return (

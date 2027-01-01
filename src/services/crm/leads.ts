@@ -35,7 +35,15 @@ export const toLead = (c: Contact): Lead => {
   const last = c.name?.last_name ?? '';
   const wa = c.profile?.whatsapp;
   const phone = wa?.identifier ?? '';
-  const name = [first, last].filter(Boolean).join(' ').trim() || wa?.name || (phone ? `+${phone}` : 'Unnamed contact');
+  const fh = (c.custom_field_hash ?? {}) as Record<string, unknown>;
+  // A name captured on a form (custom field) used as a last resort before the bare number.
+  let fieldName = '';
+  for (const k of ['full_name', 'name', 'contact_name', 'first_name', 'your_name']) {
+    const v = fh[k];
+    if (typeof v === 'string' && v.trim()) { fieldName = v.trim(); break; }
+  }
+  // Display name priority: WhatsApp profile name → explicit first/last → a captured name field → number.
+  const name = (wa?.name?.trim() || '') || [first, last].filter(Boolean).join(' ').trim() || fieldName || (phone ? `+${phone}` : 'Unnamed contact');
   return {
     id: c.id,
     name,

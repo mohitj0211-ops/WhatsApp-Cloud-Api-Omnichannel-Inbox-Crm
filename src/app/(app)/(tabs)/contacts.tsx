@@ -6,7 +6,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Layers, ListFilter, Megaphone, PencilLine, Trash2, Upload, UserPlus, Users, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Layers, ListFilter, Megaphone, PencilLine, ShieldCheck, Tag, Trash2, Upload, UserPlus, Users, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -21,8 +21,9 @@ import { LeadTableHeader, LeadTableRow } from '@/components/leads/LeadTable';
 import { useDescribeConditions } from '@/components/leads/SegmentBuilder';
 import { useDesktop } from '@/hooks/useDesktop';
 import { TAB_BAR_SPACE } from '@/components/navigation/FloatingTabBar';
-import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Sheet, Skeleton, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, Hero, HeroButton, Loading, Row, SearchField, SegmentedControl, Sheet, Skeleton, StatTile, Text } from '@/components/ui';
 import { ChipRow } from '@/components/ui/ChipRow';
+import { isOptedOutValue, OPT_OUT_FIELD } from '@/services/optout';
 import { useLeadsPage, useSegments, useTags } from '@/hooks/queries';
 import { stashIds } from '@/lib/handoff';
 import { allLeadsFor } from '@/services/crm/campaigns';
@@ -111,6 +112,18 @@ function LeadsScreen() {
   const total = leads.data?.total ?? 0;
   const pages = Math.max(1, leads.data?.pages ?? 1);
   const activeCount = countActiveFilters(filter);
+  const [nowTs] = useState(() => Date.now());
+  // Overview stats. Contacts is the exact total; the rest are computed from the loaded page
+  // (exact for small accounts, a recent-page view for very large ones).
+  const stats = useMemo(() => {
+    let recent = 0, tagged = 0, optedIn = 0;
+    for (const l of items) {
+      if (nowTs - l.createdAt.getTime() < 7 * 86400000) recent++;
+      if (l.tags?.length) tagged++;
+      if (!isOptedOutValue(l.fields?.[OPT_OUT_FIELD])) optedIn++;
+    }
+    return { recent, tagged, optedIn };
+  }, [items, nowTs]);
   const isSelected = (id: string) => (allMatching ? !excluded.has(id) : selected.has(id));
   const selectedCount = allMatching ? Math.max(0, total - excluded.size) : selected.size;
   const selecting = selectedCount > 0;
@@ -289,6 +302,25 @@ function LeadsScreen() {
           </Row>
         }
       />
+      {desktop ? (
+        <Row gap={10} style={{ marginTop: 14, marginHorizontal: 16 }}>
+          {[
+            { k: 'total', Icon: Users, tint: colors.primary, value: total, label: 'Contacts' },
+            { k: 'recent', Icon: UserPlus, tint: colors.accent, value: stats.recent, label: 'New this week' },
+            { k: 'tagged', Icon: Tag, tint: colors.warning, value: stats.tagged, label: 'Tagged' },
+            { k: 'optedin', Icon: ShieldCheck, tint: colors.success, value: stats.optedIn, label: 'Opted-in' },
+          ].map((s) => (
+            <StatTile
+              key={s.k}
+              icon={<s.Icon size={16} color={s.tint} />}
+              tint={s.tint}
+              value={String(s.value)}
+              label={s.label}
+              style={{ flexGrow: 1, flexBasis: 150, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 16 }}
+            />
+          ))}
+        </Row>
+      ) : null}
       {quickCount || activeCount || (desktop && can.campaign && items.length) ? (
         <Row gap={8} style={{ marginTop: 12, paddingEnd: desktop ? 16 : 0, alignItems: 'center' }}>
           <View style={{ flex: 1, minWidth: 0, marginStart: 16 }}>
