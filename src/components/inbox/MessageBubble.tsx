@@ -11,13 +11,18 @@ import { formatTime } from '@/lib/time';
 import type { Template } from '@ab-ecosystem/cpaas';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as WebBrowser from 'expo-web-browser';
-import { Check, CheckCheck, CircleAlert, ClipboardList, Clock, Download, FileText, MapPin, MousePointerClick, Pause, Play, User, Video as VideoIcon } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Check, CheckCheck, CircleAlert, ClipboardList, Clock, Download, FileText, Image as ImageIcon, MapPin, MousePointerClick, Pause, Play, User, UserPlus, Video as VideoIcon } from 'lucide-react-native';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { canExport, saveSubmissionPdf } from '@/lib/submissionExport';
-import type { FormSubmission } from '@/services/forms';
+import { canExport, saveSubmissionImage, saveSubmissionPdf } from '@/lib/submissionExport';
+import { toast } from '@/lib/toast';
+import { describeCrmError } from '@/services/crm/client';
+import { addSubmissionToContactCrm } from '@/services/crm/formSubmissions';
+import { formsEnabled, listSubmissions, type FormSubmission } from '@/services/forms';
+import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { iconButton } from '@/lib/a11y';
 import { ChannelIcon } from '@/components/channels/ChannelBits';
 import { Text } from '@/components/ui';
@@ -449,7 +454,22 @@ function MessageBubbleInner({
 
 export const MessageBubble = memo(MessageBubbleInner);
 
-/** A WhatsApp Flow / form submission: the customer's answers shown in the chat, with a Save-PDF action. */
+const last10Digits = (n: string) => String(n || '').replace(/\D/g, '').slice(-10);
+// Option values come back as slugs (e.g. "double_stand", "i_agree"). Prettify ONLY slug-looking
+// values (lowercase words joined by _ , or a bare lowercase word) so free text / emails / numbers
+// are left untouched. Multi-select values are comma-joined — prettify each part.
+const prettyAnswerValue = (v: string): string =>
+  String(v ?? '').split(',').map((part) => {
+    const t = part.trim();
+    if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(t) || /^[a-z]{2,}$/.test(t)) return t.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return t;
+  }).filter(Boolean).join(', ');
+
+/**
+ * A WhatsApp Flow / form submission shown in the chat. Prefers the engine's stored submission
+ * (correct question order, real labels, real form name) matched to this message by phone + time;
+ * falls back to the raw reply. Offers one-click Save PDF, Save image, and Add to contact CRM.
+ */
 function FormReplyBody({ r, text, muted, colors, meta }: {
   r: Extract<Rendered, { kind: 'formReply' }>;
   text: string;
@@ -457,47 +477,81 @@ function FormReplyBody({ r, text, muted, colors, meta }: {
   colors: ReturnType<typeof useTheme>['colors'];
   meta?: { id: string; from: string; at: number };
 }) {
-  const [busy, setBusy] = useState(false);
-  const onPdf = async () => {
-    if (!meta || busy) return;
-    setBusy(true);
-    try {
-      const sub: FormSubmission = {
-        id: meta.id,
-        formId: null,
-        formName: r.name,
-        from: String(meta.from || '').replace(/\D/g, ''),
-        answers: Object.fromEntries(r.answers.map((a) => [a.label, a.value])),
-        at: meta.at || Date.now(),
-      };
-      await saveSubmissionPdf(sub);
-    } catch { /* best-effort — the browser may block the download */ }
-    finally { setBusy(false); }
+  const { channelId } = useWhatsAppConfig();
+  const phone = last10Digits(meta?.from || '');
+  const subsQ = useQuery({
+    queryKey: ['forms', 'subs', channelId, 'all'],
+    queryFn: () => listSubmissions(channelId!, 'all'),
+    enabled: !!channelId && !!phone && formsEnabled(),
+    staleTime: 15_000,
+  });
+  // Match this exact message to a stored submission (same contact, closest time within 15 min).
+  const matched = useMemo(() => {
+    if (!meta || !phone) return null;
+    const list = (subsQ.data?.submissions ?? []).filter((s) => last10Digits(s.from) === phone);
+    let best: FormSubmission | null = null, bestD = Infinity;
+    for (const s of list) { const d = Math.abs((s.at || 0) - (meta.at || 0)); if (d < bestD) { bestD = d; best = s; } }
+    return best && bestD <= 15 * 60_000 ? best : null;
+  }, [subsQ.data, phone, meta]);
+
+  // The submission to render/export — the stored one (clean) or one built from the raw reply.
+  const submission: FormSubmission = useMemo(() => {
+    if (matched) return { ...matched, answers: Object.fromEntries(Object.entries(matched.answers).map(([k, v]) => [k, prettyAnswerValue(String(v))])) };
+    return {
+      id: meta?.id || 'sub', formId: null, formName: r.name,
+      from: String(meta?.from || '').replace(/\D/g, ''),
+      answers: Object.fromEntries(r.answers.map((a) => [a.label, prettyAnswerValue(a.value)])),
+      at: meta?.at || 0,
+    };
+  }, [matched, r, meta]);
+
+  const rows = Object.entries(submission.answers);
+  const [busy, setBusy] = useState<'' | 'img' | 'pdf' | 'crm'>('');
+  const doExport = async (kind: 'img' | 'pdf') => {
+    if (busy) return; setBusy(kind);
+    try { await (kind === 'img' ? saveSubmissionImage : saveSubmissionPdf)(submission); }
+    catch (e) { toast((e as Error)?.message || "Couldn't generate the file", { tone: 'danger' }); }
+    finally { setBusy(''); }
   };
+  const doCrm = async () => {
+    if (busy) return; setBusy('crm');
+    try {
+      const res = await addSubmissionToContactCrm(submission);
+      toast(res.fieldsSet ? `Saved to ${res.contactName}'s CRM — ${res.fieldsSet} field${res.fieldsSet === 1 ? '' : 's'}${res.contactCreated ? ' (new contact)' : ''}` : 'Nothing to save', { tone: 'success' });
+    } catch (e) { toast(describeCrmError(e), { tone: 'danger' }); }
+    finally { setBusy(''); }
+  };
+
+  const actionPill = (icon: ReactNode, label: string, onPress: () => void, spinning: boolean) => (
+    <Pressable onPress={onPress} disabled={!!busy} accessibilityRole="button" hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface, opacity: busy ? 0.6 : 1 }}>
+      {spinning ? <ActivityIndicator size="small" color={colors.primary} /> : icon}
+      <Text variant="micro" weight="700" style={{ color: colors.primaryText }}>{label}</Text>
+    </Pressable>
+  );
+
   return (
-    <View style={{ gap: 6, minWidth: 190 }}>
+    <View style={{ gap: 7, minWidth: 210 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <ClipboardList size={15} color={colors.primary} />
-        <Text style={{ color: text, fontWeight: '700', flex: 1 }} numberOfLines={2}>{r.name}</Text>
-        {canExport() && meta ? (
-          <Pressable onPress={onPdf} disabled={busy} accessibilityRole="button" accessibilityLabel="Save this submission as a PDF" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: colors.primarySoft, opacity: busy ? 0.5 : 1 }}>
-            {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Download size={13} color={colors.primary} />}
-            <Text variant="micro" weight="700" style={{ color: colors.primaryText }}>PDF</Text>
-          </Pressable>
-        ) : null}
+        <Text style={{ color: text, fontWeight: '700', flex: 1 }} numberOfLines={2}>{submission.formName || 'Form response'}</Text>
       </View>
-      {r.answers.length ? (
+      {rows.length ? (
         <View style={{ gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 6 }}>
-          {r.answers.map((a, i) => (
+          {rows.map(([k, v], i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-              <Text style={{ color: muted, fontSize: 12.5, width: 116 }} numberOfLines={3}>{a.label}</Text>
-              <Text style={{ color: text, fontSize: 13.5, flex: 1, fontWeight: '500' }}>{a.value}</Text>
+              <Text style={{ color: muted, fontSize: 12.5, width: 120 }} numberOfLines={3}>{k}</Text>
+              <Text style={{ color: text, fontSize: 13.5, flex: 1, fontWeight: '500' }}>{String(v) || '—'}</Text>
             </View>
           ))}
         </View>
       ) : (
         <Text style={{ color: muted, fontSize: 13 }}>Form submitted</Text>
       )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+        {actionPill(<UserPlus size={13} color={colors.primary} />, busy === 'crm' ? 'Saving…' : 'Add to CRM', doCrm, busy === 'crm')}
+        {canExport() ? actionPill(<Download size={13} color={colors.primary} />, busy === 'pdf' ? 'Saving…' : 'PDF', () => doExport('pdf'), busy === 'pdf') : null}
+        {canExport() ? actionPill(<ImageIcon size={13} color={colors.primary} />, busy === 'img' ? 'Saving…' : 'Image', () => doExport('img'), busy === 'img') : null}
+      </View>
     </View>
   );
 }
