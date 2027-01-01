@@ -16,9 +16,10 @@ import { confirmAction, showAlert } from '@/lib/dialog';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
-  blankSpec, CATEGORY_LABELS, createForm, createFormTemplate, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  getForm, isInput, isMedia, normalizeSpec, removeForm, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
-  type FormCategory, type FormField, type FormFieldType, type FormScreen, type FormSpec,
+  blankSpec, canControlShowIf, CATEGORY_LABELS, createForm, createFormTemplate, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
+  getForm, isInput, isMedia, normalizeSpec, removeForm, slugKey, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
+  type FormCategory, type FormField, type FormFieldType, type FormOption, type FormScreen, type FormSpec,
+  type ShowIf, type ShowIfOp, type ShowIfRule,
 } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -65,10 +66,130 @@ function pickImageDataUrl(): Promise<string | null> {
 }
 const mediaEmoji = (t: FormFieldType) => (t === 'photo' ? '📷' : t === 'video' ? '🎥' : '📎');
 
+// A field that can control another field's visibility (appears earlier on the same screen).
+type ShowIfSource = { idx: number; key?: string; label: string; type: FormFieldType; options?: FormOption[] };
+const opsForType = (t: FormFieldType): { op: ShowIfOp; label: string }[] =>
+  t === 'optin' ? [{ op: 'checked', label: 'is ticked' }, { op: 'unchecked', label: 'is not ticked' }]
+    : t === 'number' ? [{ op: 'is', label: '=' }, { op: 'isnot', label: '≠' }, { op: 'gt', label: '>' }, { op: 'lt', label: '<' }]
+      : [{ op: 'is', label: 'is' }, { op: 'isnot', label: 'is not' }];
+const sourceLabel = (s: ShowIfSource) => (s.label.trim() || `Question ${s.idx + 1}`);
+
+// ---- conditional "show only if…" editor for one field ----------------------
+function ShowIfEditor({ showIf, sources, onChange, ensureKey }: {
+  showIf?: ShowIf; sources: ShowIfSource[];
+  onChange: (s: ShowIf | undefined) => void;
+  ensureKey: (srcIdx: number) => string; // assign+return a stable key for the controlling field
+}) {
+  const { colors } = useTheme();
+  const rules = showIf?.rules ?? [];
+  const match = showIf?.match ?? 'all';
+  const pill = (active: boolean) => ({ borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 });
+  const srcByKey = (k: string) => sources.find((s) => s.key && s.key === k);
+  const setRules = (next: ShowIfRule[]) => onChange(next.length ? { match, rules: next } : undefined);
+  const addRule = () => {
+    const s = sources[0]; if (!s) return;
+    const key = ensureKey(s.idx);
+    const op = opsForType(s.type)[0].op;
+    setRules([...rules, { key, op, valueType: s.type === 'number' ? 'number' : 'string' }]);
+  };
+  const patchRule = (i: number, patch: Partial<ShowIfRule>) => setRules(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const pickSource = (i: number, s: ShowIfSource) => {
+    const key = ensureKey(s.idx);
+    patchRule(i, { key, op: opsForType(s.type)[0].op, value: undefined, valueType: s.type === 'number' ? 'number' : 'string' });
+  };
+
+  if (!rules.length) {
+    return (
+      <Pressable onPress={addRule} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
+        <Plus size={15} color={colors.primary} /><Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Show only if…</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>SHOW ONLY IF</Text>
+        {rules.length > 1 ? (
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {(['all', 'any'] as const).map((m) => (
+              <Pressable key={m} onPress={() => onChange({ match: m, rules })} style={pill(match === m)}>
+                <Text variant="micro" weight="700" style={{ color: match === m ? colors.primaryText : colors.textMuted }}>{m === 'all' ? 'match ALL' : 'match ANY'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+      {rules.map((r, i) => {
+        const src = srcByKey(r.key);
+        const ops = opsForType(src?.type ?? 'text');
+        const needsValue = r.op !== 'checked' && r.op !== 'unchecked';
+        const isChoice = src?.type === 'radio' || src?.type === 'dropdown';
+        return (
+          <View key={i} style={{ gap: 6, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text variant="micro" tone="muted">this field shows when…</Text>
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => setRules(rules.filter((_, j) => j !== i))} accessibilityLabel="Remove condition" style={{ padding: 2 }}><X size={15} color={colors.danger} /></Pressable>
+            </View>
+            {/* controlling field */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              {sources.map((s) => (
+                <Pressable key={s.idx} onPress={() => pickSource(i, s)} style={pill(!!src && src.idx === s.idx)}>
+                  <Text variant="micro" weight="600" style={{ color: !!src && src.idx === s.idx ? colors.primaryText : colors.text }}>{sourceLabel(s)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {!src ? <Text variant="micro" style={{ color: colors.danger }}>The question this depends on was removed — pick another or delete this condition.</Text> : (
+              <>
+                {/* operator */}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                  {ops.map((o) => (
+                    <Pressable key={o.op} onPress={() => patchRule(i, { op: o.op })} style={pill(r.op === o.op)}>
+                      <Text variant="micro" weight="600" style={{ color: r.op === o.op ? colors.primaryText : colors.text }}>{o.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {/* value */}
+                {needsValue ? (
+                  isChoice ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                      {(src.options ?? []).map((o, oi) => {
+                        const id = slugKey(o.title, oi);
+                        return (
+                          <Pressable key={oi} onPress={() => patchRule(i, { value: id, valueType: 'string' })} style={pill(r.value === id)}>
+                            <Text variant="micro" weight="600" style={{ color: r.value === id ? colors.primaryText : colors.text }}>{o.title || `Option ${oi + 1}`}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <Input
+                      value={r.value ?? ''}
+                      onChangeText={(t) => patchRule(i, { value: src.type === 'number' ? t.replace(/[^0-9.-]/g, '') : t, valueType: src.type === 'number' ? 'number' : 'string' })}
+                      placeholder={src.type === 'number' ? 'Enter a number' : 'Enter a value'}
+                      keyboardType={src.type === 'number' ? 'numeric' : 'default'}
+                      maxLength={60}
+                    />
+                  )
+                ) : null}
+              </>
+            )}
+          </View>
+        );
+      })}
+      <Pressable onPress={addRule} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
+        <Plus size={15} color={colors.primary} /><Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Add another condition</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 // ---- one field's editor card -----------------------------------------------
-function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDelete }: {
+function FieldCard({ field, index, total, mediaDisabled, sources, onChange, onMove, onDelete, onEnsureSourceKey }: {
   field: FormField; index: number; total: number; mediaDisabled: boolean;
+  sources: ShowIfSource[];
   onChange: (f: FormField) => void; onMove: (dir: -1 | 1) => void; onDelete: () => void;
+  onEnsureSourceKey: (srcIdx: number) => string;
 }) {
   const { colors, radius } = useTheme();
   const [typeOpen, setTypeOpen] = useState(false);
@@ -170,6 +291,10 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
             <Input value={field.max != null ? String(field.max) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, max: n === '' ? undefined : Number(n) }); }} placeholder="Max length" keyboardType="numeric" maxLength={4} />
           </View>
         </View>
+      ) : null}
+
+      {sources.length ? (
+        <ShowIfEditor showIf={field.showIf} sources={sources} onChange={(showIf) => onChange({ ...field, showIf })} ensureKey={onEnsureSourceKey} />
       ) : null}
     </View>
   );
@@ -310,10 +435,27 @@ export default function FormBuilder() {
 
   const update = (patch: Partial<FormSpec>) => setSpec((s) => ({ ...s, ...patch }));
   const setScreen = (i: number, patch: Partial<FormScreen>) => setSpec((s) => ({ ...s, screens: s.screens.map((sc, j) => (j === i ? { ...sc, ...patch } : sc)) }));
-  const setField = (fi: number, f: FormField) => setScreen(activeIdx, { fields: screen.fields.map((x, j) => (j === fi ? f : x)) });
-  const addField = (type: FormFieldType) => setScreen(activeIdx, { fields: [...screen.fields, { type, label: '', required: type !== 'optin', ...(hasOptions(type) ? { options: [{ title: 'Option 1' }, { title: 'Option 2' }] } : {}) }] });
-  const moveField = (fi: number, dir: -1 | 1) => { const j = fi + dir; if (j < 0 || j >= screen.fields.length) return; const f = screen.fields.slice(); [f[fi], f[j]] = [f[j], f[fi]]; setScreen(activeIdx, { fields: f }); };
-  const delField = (fi: number) => setScreen(activeIdx, { fields: screen.fields.filter((_, j) => j !== fi) });
+  // Functional field updates — composed correctly when two run in one handler (e.g. assigning a
+  // show-if source's key AND writing the dependent field's rule), which a captured-snapshot update
+  // would clobber.
+  const updateScreenFields = (fn: (fields: FormField[]) => FormField[]) =>
+    setSpec((s) => ({ ...s, screens: s.screens.map((sc, j) => (j === activeIdx ? { ...sc, fields: fn(sc.fields) } : sc)) }));
+  const setField = (fi: number, f: FormField) => updateScreenFields((fields) => fields.map((x, j) => (j === fi ? f : x)));
+  const addField = (type: FormFieldType) => updateScreenFields((fields) => [...fields, { type, label: '', required: type !== 'optin', ...(hasOptions(type) ? { options: [{ title: 'Option 1' }, { title: 'Option 2' }] } : {}) }]);
+  const moveField = (fi: number, dir: -1 | 1) => updateScreenFields((fields) => { const j = fi + dir; if (j < 0 || j >= fields.length) return fields; const f = fields.slice(); [f[fi], f[j]] = [f[j], f[fi]]; return f; });
+  const delField = (fi: number) => updateScreenFields((fields) => fields.filter((_, j) => j !== fi));
+  // Give the controlling field a stable key (derived from its label, made unique) so a show-if rule
+  // can reference it even after relabel/reorder. Returns the key; the assignment is a functional
+  // update so it composes with the rule write that follows.
+  const ensureSourceKey = (srcIdx: number): string => {
+    const cur = screen.fields[srcIdx];
+    if (cur?.key) return cur.key;
+    const base = slugKey(cur?.label ?? '') || 'field';
+    const used = new Set(screen.fields.map((f) => f.key).filter(Boolean) as string[]);
+    let k = base, n = 2; while (used.has(k)) k = `${base}_${n++}`;
+    updateScreenFields((fields) => fields.map((x, j) => (j === srcIdx ? { ...x, key: k } : x)));
+    return k;
+  };
 
   const addScreen = () => setSpec((s) => { const next = [...s.screens, { title: '', fields: [] as FormField[] }]; setActive(next.length - 1); return { ...s, screens: next }; });
   const delScreen = (i: number) => setSpec((s) => { if (s.screens.length <= 1) return s; const next = s.screens.filter((_, j) => j !== i); setActive((a) => Math.max(0, Math.min(a, next.length - 1))); return { ...s, screens: next }; });
@@ -415,16 +557,46 @@ export default function FormBuilder() {
         </View>
         <Input value={screen.title ?? ''} onChangeText={(title) => setScreen(activeIdx, { title })} placeholder="Screen title (e.g. Your details)" maxLength={30} />
         {!isLastScreen ? (
-          <Input value={screen.continueLabel ?? ''} onChangeText={(continueLabel) => setScreen(activeIdx, { continueLabel })} placeholder="Next-button text (e.g. Continue)" maxLength={30} />
+          <>
+            <Input value={screen.continueLabel ?? ''} onChangeText={(continueLabel) => setScreen(activeIdx, { continueLabel })} placeholder="Next-button text (e.g. Continue)" maxLength={30} />
+            {screens.length > activeIdx + 2 ? (() => {
+              const cur = screen.goToIdx && screen.goToIdx > activeIdx && screen.goToIdx < screens.length ? screen.goToIdx : activeIdx + 1;
+              const targets = Array.from({ length: screens.length - activeIdx - 1 }, (_, k) => activeIdx + 1 + k);
+              return (
+                <View style={{ gap: 5 }}>
+                  <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>WHEN CONTINUE IS TAPPED, GO TO</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {targets.map((t) => {
+                      const on = cur === t;
+                      const isNext = t === activeIdx + 1;
+                      const isLastT = t === screens.length - 1;
+                      const label = isNext ? 'Next screen' : isLastT ? `Submit (Step ${t + 1})` : (screens[t].title?.trim() || `Step ${t + 1}`);
+                      return (
+                        <Pressable key={t} onPress={() => setScreen(activeIdx, { goToIdx: isNext ? undefined : t })} style={{ borderWidth: 1, borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primarySoft : 'transparent', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11 }}>
+                          <Text variant="caption" weight="600" style={{ color: on ? colors.primaryText : colors.text }}>{label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {cur > activeIdx + 1 ? <Text variant="micro" tone="muted">Screens in between are skipped — they won&apos;t be part of this form.</Text> : null}
+                </View>
+              );
+            })() : null}
+          </>
         ) : (
           <Input label="Submit button (final screen)" value={spec.submitLabel ?? ''} onChangeText={(submitLabel) => update({ submitLabel })} placeholder="Submit" maxLength={30} />
         )}
       </View>
 
       {/* fields for active screen */}
-      {screen.fields.map((f, i) => (
-        <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} />
-      ))}
+      {screen.fields.map((f, i) => {
+        const sources: ShowIfSource[] = screen.fields.slice(0, i)
+          .map((sf, idx) => ({ idx, key: sf.key, label: sf.label, type: sf.type, options: sf.options }))
+          .filter((s) => canControlShowIf(s.type));
+        return (
+          <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onEnsureSourceKey={ensureSourceKey} />
+        );
+      })}
       {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
 
       <View style={{ gap: 10 }}>

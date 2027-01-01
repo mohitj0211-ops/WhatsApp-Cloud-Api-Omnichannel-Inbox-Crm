@@ -16,6 +16,12 @@ export type FormFieldType =
   | 'heading' | 'subheading' | 'paragraph' | 'caption' | 'image' | 'link';
 
 export type FormOption = { title: string };
+// A show-if rule compares an EARLIER field (by its stable `key`) against a value.
+// op: is/isnot (equality), gt/lt (numbers), checked/unchecked (opt-in booleans).
+// For a choice field (radio/dropdown) `value` is the chosen option's id (slug of its title).
+export type ShowIfOp = 'is' | 'isnot' | 'gt' | 'lt' | 'checked' | 'unchecked';
+export type ShowIfRule = { key: string; op: ShowIfOp; value?: string; valueType?: 'string' | 'number' };
+export type ShowIf = { match?: 'all' | 'any'; rules: ShowIfRule[] };
 export type FormField = {
   key?: string;
   type: FormFieldType;
@@ -28,9 +34,12 @@ export type FormField = {
   url?: string; // 'link' field only: the URL the embedded link opens
   min?: number; // validation: min characters (text/password/passcode) or earliest date (epoch ms)
   max?: number; // validation: max characters (text/password/passcode) or latest date (epoch ms)
+  showIf?: ShowIf; // conditional visibility: show this field only when the rule(s) match
 };
 
-export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[] };
+// goToIdx: the screen index this screen's Continue button jumps to (a LATER screen). Omit for the
+// next screen. Screens skipped by a Go-To are dropped on compile, so every Go-To is a fixed jump.
+export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[]; goToIdx?: number };
 
 export type FormCategory =
   | 'LEAD_GENERATION' | 'APPOINTMENT_BOOKING' | 'CONTACT_US'
@@ -61,6 +70,20 @@ export type FormDetail = {
 };
 
 export const formsEnabled = () => !!env.legacyUrl;
+
+// Mirror of the engine's slugKey — turns a label/title into the id the compiled Flow uses.
+// A choice field's option id is slugKey(title); a showIf rule against a choice stores that id.
+export const slugKey = (s: string, i = 0): string => {
+  const k = String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  return k || `field_${i + 1}`;
+};
+// A short stable key assigned to a field the first time it's referenced by a show-if rule, so the
+// reference survives reorder/relabel. Prefixed to avoid clashing with label-derived names.
+export const newFieldKey = () => `fk_${Math.random().toString(36).slice(2, 8)}`;
+// Fields that can control a show-if rule (their value is usable in a condition). Checkbox is a
+// multi-select array — left out of Stage 2 to keep conditions robust.
+const SHOWIF_SOURCE_TYPES: FormFieldType[] = ['radio', 'dropdown', 'optin', 'text', 'email', 'phone', 'number', 'longtext'];
+export const canControlShowIf = (t: FormFieldType) => SHOWIF_SOURCE_TYPES.includes(t);
 
 const MEDIA_TYPES: FormFieldType[] = ['photo', 'file', 'video'];
 export const isMedia = (t: FormFieldType) => MEDIA_TYPES.includes(t);
@@ -294,7 +317,7 @@ export const blankSpec = (): FormSpec => ({
 // Old saved specs stored a flat `fields` list; normalise any spec to the multi-screen shape.
 export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
   const screens: FormScreen[] = Array.isArray(raw?.screens) && raw!.screens!.length
-    ? raw!.screens!.map((s) => ({ title: s?.title ?? '', continueLabel: s?.continueLabel ?? '', fields: Array.isArray(s?.fields) ? s!.fields : [] }))
+    ? raw!.screens!.map((s) => ({ title: s?.title ?? '', continueLabel: s?.continueLabel ?? '', fields: Array.isArray(s?.fields) ? s!.fields : [], ...(Number.isInteger(s?.goToIdx) ? { goToIdx: s!.goToIdx } : {}) }))
     : [{ title: raw?.title ?? '', fields: Array.isArray(raw?.fields) ? raw!.fields! : [] }];
   return {
     name: raw?.name ?? '',
