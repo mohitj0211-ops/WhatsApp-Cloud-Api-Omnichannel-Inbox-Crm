@@ -162,6 +162,71 @@ export const saveContactFields = (
   body: { answers: { label: string; value: string }[]; firstName?: string; lastName?: string; email?: string; source?: string },
 ) => call<OwnCrmSaveResult>(`/legacy/channels/${c}/wacrm/contacts/${phoneDigits}`, body);
 
+// ---- Own-CRM contacts (wacrm) — the contacts-first Form CRM reads/writes these --------------
+// A contact captured from any form submission (or added by hand). `fields` is a bag of
+// { slug: { label, value } }. Stage & tags are stored as the reserved fields below so no engine
+// change is needed; the UI renders them specially and hides them from the general field list.
+export type CrmFieldVal = { label: string; value: string };
+export type CrmContact = {
+  id: string;
+  phone: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  fields: Record<string, CrmFieldVal>;
+  source?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+export const CRM_STAGE_LABEL = 'Stage';
+export const CRM_TAGS_LABEL = 'Tags';
+const CRM_STAGE_SLUG = 'stage';
+const CRM_TAGS_SLUG = 'tags';
+const CRM_TAGS_EMPTY = '\u2014'; // sentinel written when all tags are cleared (engine skips truly-empty values)
+// Reserved field slugs the profile hides from the "details" list (shown as the stage pill / tag chips instead).
+export const CRM_RESERVED_SLUGS = new Set([CRM_STAGE_SLUG, CRM_TAGS_SLUG]);
+
+// The pipeline stages, in order. `key` is stored; `label`/`tone` drive the pill colour.
+export type CrmStageTone = 'neutral' | 'primary' | 'accent' | 'warning' | 'success' | 'danger';
+export const CRM_STAGES: { key: string; label: string; tone: CrmStageTone }[] = [
+  { key: 'new', label: 'New', tone: 'primary' },
+  { key: 'contacted', label: 'Contacted', tone: 'accent' },
+  { key: 'qualified', label: 'Qualified', tone: 'warning' },
+  { key: 'won', label: 'Won', tone: 'success' },
+  { key: 'lost', label: 'Lost', tone: 'danger' },
+];
+export const stageOf = (c: CrmContact): { key: string; label: string; tone: CrmStageTone } => {
+  const raw = (c.fields?.[CRM_STAGE_SLUG]?.value || '').trim().toLowerCase();
+  return CRM_STAGES.find((s) => s.key === raw || s.label.toLowerCase() === raw) || { key: '', label: 'New', tone: 'primary' };
+};
+export const tagsOf = (c: CrmContact): string[] => {
+  const raw = (c.fields?.[CRM_TAGS_SLUG]?.value || '').trim();
+  if (!raw || raw === CRM_TAGS_EMPTY) return [];
+  return raw.split(',').map((t) => t.trim()).filter((t) => t && t !== CRM_TAGS_EMPTY);
+};
+export const contactName = (c: CrmContact): string => {
+  const n = [c.firstName, c.lastName].filter(Boolean).join(' ').trim();
+  return n || (c.phone ? `+${c.phone}` : 'Unknown');
+};
+
+export const crmKeys = {
+  contacts: (c: string | null) => ['wacrm', 'contacts', c] as const,
+  contact: (c: string | null, phone: string) => ['wacrm', 'contact', c, phone] as const,
+  fields: (c: string | null) => ['wacrm', 'fields', c] as const,
+};
+const wacrmBase = (c: string) => `/legacy/channels/${c}/wacrm`;
+export const listCrmContacts = (c: string, search?: string) =>
+  call<{ contacts: CrmContact[] }>(`${wacrmBase(c)}/contacts${search ? `?search=${encodeURIComponent(search)}&limit=500` : '?limit=500'}`).then((r) => r.contacts || []);
+export const getCrmContact = (c: string, phone: string) =>
+  call<{ contact: CrmContact | null }>(`${wacrmBase(c)}/contacts/${phone}`).then((r) => r.contact);
+export const listCrmFields = (c: string) =>
+  call<{ fields: { slug: string; name: string; type: string }[] }>(`${wacrmBase(c)}/fields`).then((r) => r.fields || []);
+// Persist stage / tags (and any field edits) for a contact. Uses the existing save path.
+export const setContactStage = (c: string, phone: string, stageLabel: string) =>
+  saveContactFields(c, phone, { answers: [{ label: CRM_STAGE_LABEL, value: stageLabel }], source: 'dashboard' });
+export const setContactTags = (c: string, phone: string, tags: string[]) =>
+  saveContactFields(c, phone, { answers: [{ label: CRM_TAGS_LABEL, value: tags.length ? tags.join(', ') : CRM_TAGS_EMPTY }], source: 'dashboard' });
+
 // Managed option lists (the live source for dynamic dropdowns in endpoint mode).
 const listsBase = (c: string) => `/legacy/channels/${c}/form-lists`;
 export const listFormLists = (c: string) => call<{ lists: FormList[] }>(listsBase(c)).then((r) => r.lists);
