@@ -7,11 +7,12 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, List, Plus, Trash2, X, Zap } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, GripVertical, List, Plus, Trash2, X, Zap } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { Button, Input, Screen, Skeleton, Text } from '@/components/ui';
+import { DragSource, DropTarget } from '@/components/ui/DragDrop';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
@@ -250,9 +251,9 @@ function BranchEditor({ nav, sources, screens, screenIdx, onChange, ensureKey }:
 }
 
 // ---- one field's editor card -----------------------------------------------
-function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, lists, onManageLists, onChange, onMove, onDelete, onDuplicate, onEnsureSourceKey }: {
+function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, lists, dragHandle, onManageLists, onChange, onMove, onDelete, onDuplicate, onEnsureSourceKey }: {
   field: FormField; index: number; total: number; mediaDisabled: boolean;
-  sources: ShowIfSource[]; endpoint: boolean; lists: FormList[]; onManageLists: () => void;
+  sources: ShowIfSource[]; endpoint: boolean; lists: FormList[]; dragHandle?: React.ReactNode; onManageLists: () => void;
   onChange: (f: FormField) => void; onMove: (dir: -1 | 1) => void; onDelete: () => void; onDuplicate: () => void;
   onEnsureSourceKey: (srcIdx: number) => string;
 }) {
@@ -275,6 +276,7 @@ function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, list
           <Text variant="caption" weight="700">{typeLabel(field.type)} ▾</Text>
         </Pressable>
         <View style={{ flex: 1 }} />
+        {dragHandle}
         <Pressable onPress={() => onMove(-1)} disabled={index === 0} accessibilityLabel="Move up" style={{ opacity: index === 0 ? 0.3 : 1, padding: 4 }}><ChevronUp size={18} color={colors.textMuted} /></Pressable>
         <Pressable onPress={() => onMove(1)} disabled={index === total - 1} accessibilityLabel="Move down" style={{ opacity: index === total - 1 ? 0.3 : 1, padding: 4 }}><ChevronDown size={18} color={colors.textMuted} /></Pressable>
         <Pressable onPress={onDuplicate} accessibilityLabel="Duplicate field" style={{ padding: 4 }}><Copy size={16} color={colors.textMuted} /></Pressable>
@@ -605,6 +607,11 @@ export default function FormBuilder() {
   const setField = (fi: number, f: FormField) => updateScreenFields((fields) => fields.map((x, j) => (j === fi ? f : x)));
   const addField = (type: FormFieldType) => updateScreenFields((fields) => [...fields, { type, label: '', required: type !== 'optin', ...(hasOptions(type) ? { options: [{ title: 'Option 1' }, { title: 'Option 2' }] } : {}) }]);
   const moveField = (fi: number, dir: -1 | 1) => updateScreenFields((fields) => { const j = fi + dir; if (j < 0 || j >= fields.length) return fields; const f = fields.slice(); [f[fi], f[j]] = [f[j], f[fi]]; return f; });
+  // Drag-to-reorder (web): pull field `from` out and drop it at `to`.
+  const moveFieldTo = (from: number, to: number) => updateScreenFields((fields) => {
+    if (from === to || from < 0 || from >= fields.length || to < 0 || to >= fields.length) return fields;
+    const f = fields.slice(); const [moved] = f.splice(from, 1); f.splice(to, 0, moved); return f;
+  });
   const delField = (fi: number) => updateScreenFields((fields) => fields.filter((_, j) => j !== fi));
   // Duplicate a field right below itself. Drop the clone's key so it gets a fresh name at compile
   // (the original keeps its key, so any show-if rule pointing at it still resolves); the clone's own
@@ -868,8 +875,19 @@ export default function FormBuilder() {
         const sources: ShowIfSource[] = screen.fields.slice(0, i)
           .map((sf, idx) => ({ idx, key: sf.key, label: sf.label, type: sf.type, options: sf.options }))
           .filter((s) => canControlShowIf(s.type));
+        const handle = (
+          <DragSource payload={String(i)}>
+            <View accessibilityLabel="Drag to reorder" style={{ padding: 4, cursor: 'grab' } as object}><GripVertical size={17} color={colors.textMuted} /></View>
+          </DragSource>
+        );
         return (
-          <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} endpoint={!!spec.endpoint} lists={lists} onManageLists={() => setListsOpen(true)} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onDuplicate={() => dupField(i)} onEnsureSourceKey={ensureSourceKey} />
+          <DropTarget key={i} onDrop={(p) => moveFieldTo(Number(p), i)}>
+            {(over) => (
+              <View style={{ borderRadius: radius.lg, borderWidth: 2, borderColor: over ? colors.primary : 'transparent' }}>
+                <FieldCard field={f} index={i} total={screen.fields.length} dragHandle={handle} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} endpoint={!!spec.endpoint} lists={lists} onManageLists={() => setListsOpen(true)} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onDuplicate={() => dupField(i)} onEnsureSourceKey={ensureSourceKey} />
+              </View>
+            )}
+          </DropTarget>
         );
       })}
       {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
