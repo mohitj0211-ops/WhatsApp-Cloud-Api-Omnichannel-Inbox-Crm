@@ -8,11 +8,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, GripVertical, List, Plus, Trash2, X, Zap } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { Button, Input, Screen, Skeleton, Text } from '@/components/ui';
-import { DragSource, DropTarget } from '@/components/ui/DragDrop';
+import { DropTarget } from '@/components/ui/DragDrop';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
@@ -875,11 +875,22 @@ export default function FormBuilder() {
         const sources: ShowIfSource[] = screen.fields.slice(0, i)
           .map((sf, idx) => ({ idx, key: sf.key, label: sf.label, type: sf.type, options: sf.options }))
           .filter((s) => canControlShowIf(s.type));
-        const handle = (
-          <DragSource payload={String(i)}>
-            <View accessibilityLabel="Drag to reorder" style={{ padding: 4, cursor: 'grab' } as object}><GripVertical size={17} color={colors.textMuted} /></View>
-          </DragSource>
-        );
+        // Web drag handle: a real draggable <div> (not display:contents, which can't be a drag
+        // source) holding a NON-draggable grip icon (an SVG would otherwise hijack the native drag
+        // and the payload would never be set). Native keeps the up/down arrows.
+        const grip = <View style={{ padding: 4 } as object}><GripVertical size={17} color={colors.textMuted} {...({ draggable: false } as object)} /></View>;
+        const handle = Platform.OS === 'web'
+          ? createElement('div', {
+              draggable: true,
+              style: { cursor: 'grab', display: 'flex', alignItems: 'center' },
+              'aria-label': 'Drag to reorder',
+              onDragStart: (e: { dataTransfer: { setData: (t: string, v: string) => void; effectAllowed: string } }) => {
+                e.dataTransfer.setData('application/x-wapp-drag', String(i));
+                e.dataTransfer.setData('text/plain', String(i));
+                e.dataTransfer.effectAllowed = 'move';
+              },
+            }, grip)
+          : null;
         return (
           <DropTarget key={i} onDrop={(p) => moveFieldTo(Number(p), i)}>
             {(over) => (
