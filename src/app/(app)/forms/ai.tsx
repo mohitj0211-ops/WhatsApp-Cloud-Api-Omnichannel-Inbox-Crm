@@ -49,7 +49,7 @@ export default function AiFormBuilder() {
           placeholder={'e.g. "A booking form for my dental clinic — name, phone, which service, and a preferred date. Add a second screen to upload an X-ray photo."'}
           multiline
           numberOfLines={4}
-          maxLength={1500}
+          maxLength={100000}
           style={{ minHeight: 104, textAlignVertical: 'top' }}
         />
         <Button title={plan ? 'Re-plan' : 'Plan my form'} loading={planMut.isPending} disabled={prompt.trim().length < 5} onPress={() => { setPlan(null); planMut.mutate(); }} />
