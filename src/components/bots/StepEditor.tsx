@@ -18,7 +18,7 @@ import { toast } from '@/lib/toast';
 import { confirmAction } from '@/lib/dialog';
 import { agentKeys, listAgents } from '@/services/agents';
 import { botKeys, getBotMail, listBots, listKeys, listLists, catalogLogout, catalogOauth, catalogProducts, connectCatalog, getCatalog, googleStatus, listCarouselTemplates, listRuns, runKeys, sheetsTest, testStep, type SheetInfo } from '@/services/bots';
-import { formKeys, formsEnabled, listForms } from '@/services/forms';
+import { formKeys, formsEnabled, getForm, isInput, listForms, slugKey } from '@/services/forms';
 import { facebookLoginUrl, oauthPopup, oauthRedirect } from '@/lib/oauthPopup';
 import { BrandLogo } from './BrandLogo';
 import { router } from 'expo-router';
@@ -879,6 +879,20 @@ function FormItemEditor({ item, fields, onChange }: { item: Extract<MessageItem,
   const forms = q.data ?? [];
   const picked = forms.find((f) => f.id === item.formId);
   const isDraft = (s?: string) => (s ?? '').toUpperCase() !== 'PUBLISHED';
+  const wait = item.waitForReply !== false;
+  const prefix = (item.saveTo || 'form').trim() || 'form';
+  // When waiting for the reply, fetch the chosen form's fields so we can show the exact {{variables}}.
+  const detail = useQuery({ queryKey: formKeys.one(channelId, item.formId), queryFn: () => getForm(channelId!, item.formId), enabled: !!channelId && !!item.formId && wait, staleTime: 30000 });
+  const answerVars = useMemo(() => {
+    const out: string[] = [];
+    for (const sc of detail.data?.spec?.screens ?? []) {
+      for (const f of sc.fields ?? []) {
+        if (!f || !isInput(f.type) || !f.label) continue;
+        out.push(`${prefix}_${slugKey(f.key || f.label)}`);
+      }
+    }
+    return out.slice(0, 20);
+  }, [detail.data, prefix]);
   return (
     <>
       <View style={styles.wrap}>
@@ -887,9 +901,23 @@ function FormItemEditor({ item, fields, onChange }: { item: Extract<MessageItem,
       </View>
       <TextWithFields value={item.text ?? ''} placeholder="Message shown above the form (optional)" fields={fields} onChange={(text) => onChange({ ...item, text })} />
       <Box value={item.cta} placeholder="Button text, e.g. Open form (max 30)" maxLength={30} onChangeText={(cta) => onChange({ ...item, cta })} />
-      {picked && isDraft(picked.status)
-        ? <Hint>This form is a draft — publish it in Forms so customers can open it.</Hint>
-        : <Hint>The form opens inside WhatsApp (while the chat is active, within 24 hours). Answers are saved to the contact’s CRM and show under Form submissions.</Hint>}
+      {picked && isDraft(picked.status) ? <Hint>This form is a draft — publish it in Forms so customers can open it.</Hint> : null}
+
+      <Chips
+        value={wait ? 'save' : 'send'}
+        options={[['save', 'Wait & save answers'], ['send', 'Just send it']]}
+        onChange={(v) => onChange({ ...item, waitForReply: v === 'save' })}
+      />
+      {wait ? (
+        <>
+          <Box value={item.saveTo ?? ''} placeholder="Save answers under, e.g. form" onChangeText={(saveTo) => onChange({ ...item, saveTo })} />
+          {answerVars.length
+            ? <Hint>{`The bot waits for the reply, then the next steps can use the answers: ${answerVars.map((v) => `{{${v}}}`).join(', ')}. Answers are also saved to the contact’s CRM.`}</Hint>
+            : <Hint>{`The bot waits for the reply, then you can use each answer as {{${prefix}_<field>}} in later steps and checks. Answers are also saved to the contact’s CRM.`}</Hint>}
+        </>
+      ) : (
+        <Hint>The form is sent and the bot carries straight on without waiting. Answers still save to the contact’s CRM and Form submissions.</Hint>
+      )}
     </>
   );
 }
