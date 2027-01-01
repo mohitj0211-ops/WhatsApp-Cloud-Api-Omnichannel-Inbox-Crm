@@ -220,9 +220,9 @@ function LeadTableRowInner({ lead, selected, selecting, onSelect }: { lead: Lead
           </View>
         ) : null
       ) : (
-        // Default "Details" column: tags + captured field values, so the list is never empty.
+        // Default "Details" column: tags + captured field values (all fields, not only flagged ones).
         <View style={{ flex: COLS.labels, overflow: 'hidden' }}>
-          <ContactChips hash={lead.fields} tags={lead.tags} max={4} />
+          <ContactChips hash={lead.fields} tags={lead.tags} max={4} allFields />
         </View>
       )}
       {picked.map((f) => {

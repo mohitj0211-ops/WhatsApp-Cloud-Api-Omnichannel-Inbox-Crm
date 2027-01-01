@@ -9,6 +9,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui';
 import { useFields } from '@/hooks/queries';
 import { formatFieldValue } from '@/services/crm/fields';
+import { OPT_OUT_FIELD } from '@/services/optout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -28,19 +29,23 @@ export function ContactChips({
   tags,
   max = 4,
   scroll = false,
+  allFields = false,
 }: {
   hash?: Record<string, unknown> | null;
   tags?: ContactTag[] | null;
   max?: number;
   /** One scrollable line with everything (chat header) instead of a few + "+N". */
   scroll?: boolean;
+  /** Show every captured field value, not only the ones flagged "show as label" (default list column). */
+  allFields?: boolean;
 }) {
   const { colors } = useTheme();
   const fields = useFields();
 
   const values: { key: string; label: string; color?: string; field?: boolean }[] = [];
   for (const f of fields.data ?? []) {
-    if (!f.showAsLabel) continue;
+    if (!allFields && !f.showAsLabel) continue;
+    if (allFields && f.slug === OPT_OUT_FIELD) continue; // internal flag, not a detail worth a chip
     const v = hash?.[f.slug];
     if (Array.isArray(v)) {
       for (const x of v) if (x && !blank(x)) values.push({ key: `${f.slug}:${String(x)}`, label: String(x), field: true });
