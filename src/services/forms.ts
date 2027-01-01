@@ -13,7 +13,7 @@ export type FormFieldType =
   | 'text' | 'longtext' | 'email' | 'phone' | 'number'
   | 'dropdown' | 'radio' | 'checkbox' | 'date' | 'optin'
   | 'photo' | 'file' | 'video'
-  | 'heading' | 'paragraph';
+  | 'heading' | 'paragraph' | 'image';
 
 export type FormOption = { title: string };
 export type FormField = {
@@ -24,6 +24,7 @@ export type FormField = {
   helper?: string;
   options?: FormOption[];
   maxFiles?: number; // media only
+  src?: string; // 'image' display field only: the image as a data URL (data:image/…;base64,…)
 };
 
 export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[] };
@@ -113,10 +114,28 @@ export const createFormTemplate = (c: string, id: string, body: { bodyText: stri
 export type AiPlan = { steps: string[]; spec: FormSpec };
 export const aiPlanForm = (c: string, prompt: string) => call<AiPlan>(`${base(c)}/ai-plan`, { prompt });
 
-// Transient hand-off from the AI planner to the builder (so we don't pass a whole spec in the URL).
+// Hand-off from the AI planner to the builder (so we don't pass a whole spec in the URL).
+// Backed by sessionStorage on web so it survives the navigation to /forms/new (an in-memory var
+// alone was being lost, which left the builder blank). The in-memory var is the fallback on native.
+// peek (read without clearing) + clear are separate so the builder can seed in an effect without a
+// double-mount eating the spec before it's applied.
+const PENDING_AI_KEY = 'wa_pending_ai_form_spec';
 let pendingAiSpec: FormSpec | null = null;
-export const setPendingAiSpec = (s: FormSpec | null) => { pendingAiSpec = s; };
-export const takePendingAiSpec = (): FormSpec | null => { const s = pendingAiSpec; pendingAiSpec = null; return s; };
+const ss = (): Storage | null => { try { return typeof sessionStorage !== 'undefined' ? sessionStorage : null; } catch { return null; } };
+export const setPendingAiSpec = (s: FormSpec | null) => {
+  pendingAiSpec = s;
+  const store = ss();
+  try { if (store) { if (s) store.setItem(PENDING_AI_KEY, JSON.stringify(s)); else store.removeItem(PENDING_AI_KEY); } } catch { /* sessionStorage best-effort */ }
+};
+export const peekPendingAiSpec = (): FormSpec | null => {
+  if (pendingAiSpec) return pendingAiSpec;
+  const store = ss();
+  try { const raw = store?.getItem(PENDING_AI_KEY); if (raw) { pendingAiSpec = JSON.parse(raw) as FormSpec; return pendingAiSpec; } } catch { /* ignore */ }
+  return null;
+};
+export const clearPendingAiSpec = () => { pendingAiSpec = null; const store = ss(); try { store?.removeItem(PENDING_AI_KEY); } catch { /* ignore */ } };
+// Back-compat: read-and-clear in one call (still used where a one-shot read is fine).
+export const takePendingAiSpec = (): FormSpec | null => { const s = peekPendingAiSpec(); clearPendingAiSpec(); return s; };
 
 // Field-type catalogue for the builder's "add field" palette.
 export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; hasOptions?: boolean; media?: boolean }[] = [
@@ -135,6 +154,7 @@ export const FIELD_TYPES: { type: FormFieldType; label: string; hint: string; ha
   { type: 'optin', label: 'Consent / opt-in', hint: 'A tick-to-agree checkbox' },
   { type: 'heading', label: 'Heading', hint: 'A bold label, not a question' },
   { type: 'paragraph', label: 'Note', hint: 'Helper text, not a question' },
+  { type: 'image', label: 'Show image', hint: 'Display an image to the customer (not an upload)' },
 ];
 
 export const CATEGORY_LABELS: Record<FormCategory, string> = {

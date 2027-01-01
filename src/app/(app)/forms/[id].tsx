@@ -8,8 +8,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Database, Plus, Trash2, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { Button, Input, Screen, Skeleton, Text } from '@/components/ui';
 import { confirmAction, showAlert } from '@/lib/dialog';
@@ -17,7 +17,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
   blankSpec, CATEGORY_LABELS, createForm, createFormTemplate, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  getForm, isInput, isMedia, normalizeSpec, removeForm, specInputFields, takePendingAiSpec, testForm, updateForm,
+  getForm, isInput, isMedia, normalizeSpec, removeForm, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
   type FormCategory, type FormField, type FormFieldType, type FormScreen, type FormSpec,
 } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
@@ -25,6 +25,44 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const hasOptions = (t: FormFieldType) => t === 'dropdown' || t === 'radio' || t === 'checkbox';
 const typeLabel = (t: FormFieldType) => FIELD_TYPES.find((x) => x.type === t)?.label ?? t;
+
+// Web only: let the builder choose an image file and return it as a downscaled JPEG data URL.
+// WhatsApp Flows embed static images as base64, so we keep them small (max ~900px, quality 0.82).
+function pickImageDataUrl(): Promise<string | null> {
+  const g: any = globalThis;
+  if (Platform.OS !== 'web' || !g.document) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const input = g.document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) { resolve(null); return; }
+      const reader = new g.FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        try {
+          const img = new g.Image();
+          img.onload = () => {
+            try {
+              const maxW = 900; const scale = Math.min(1, maxW / img.width);
+              const w = Math.max(1, Math.round(img.width * scale)); const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = g.document.createElement('canvas'); canvas.width = w; canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) { resolve(dataUrl); return; }
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.82));
+            } catch { resolve(dataUrl); }
+          };
+          img.onerror = () => resolve(dataUrl);
+          img.src = dataUrl;
+        } catch { resolve(dataUrl); }
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  });
+}
 const mediaEmoji = (t: FormFieldType) => (t === 'photo' ? '📷' : t === 'video' ? '🎥' : '📎');
 
 // ---- one field's editor card -----------------------------------------------
@@ -35,8 +73,11 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
   const { colors, radius } = useTheme();
   const [typeOpen, setTypeOpen] = useState(false);
   const opts = field.options ?? [];
+  const isImage = field.type === 'image';
   const isNote = field.type === 'heading' || field.type === 'paragraph';
+  const isDisplay = isNote || isImage; // not a question — no Required / helper row
   const media = isMedia(field.type);
+  const chooseImage = () => { pickImageDataUrl().then((src) => { if (src) onChange({ ...field, src }); }).catch(() => {}); };
   const pill = (active: boolean) => ({ borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 });
 
   return (
@@ -67,9 +108,22 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
       <Input
         value={field.label}
         onChangeText={(label) => onChange({ ...field, label })}
-        placeholder={isNote ? (field.type === 'heading' ? 'Heading text' : 'Note / helper text') : media ? 'What should they upload? (e.g. ID photo)' : 'Question label (e.g. Full name)'}
-        maxLength={field.type === 'optin' ? 120 : media || isNote ? 80 : 30}
+        placeholder={isImage ? 'Caption / alt text (optional)' : isNote ? (field.type === 'heading' ? 'Heading text' : 'Note / helper text') : media ? 'What should they upload? (e.g. ID photo)' : 'Question label (e.g. Full name)'}
+        maxLength={field.type === 'optin' ? 120 : media || isNote || isImage ? 120 : 30}
       />
+
+      {isImage ? (
+        <View style={{ gap: 8 }}>
+          {field.src ? <Image source={{ uri: field.src }} style={{ width: '100%', height: 160, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }} resizeMode="contain" /> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable onPress={chooseImage} accessibilityRole="button" style={pill(false)}>
+              <Text variant="caption" weight="700" style={{ color: colors.primaryText }}>{field.src ? 'Replace image' : 'Choose image'}</Text>
+            </Pressable>
+            {field.src ? <Pressable onPress={() => onChange({ ...field, src: undefined })}><Text variant="caption" style={{ color: colors.danger }}>Remove</Text></Pressable> : null}
+          </View>
+          {Platform.OS !== 'web' ? <Text variant="micro" tone="muted">Open the dashboard on a computer to add an image.</Text> : <Text variant="micro" tone="muted">Shown to the customer inside the form.</Text>}
+        </View>
+      ) : null}
 
       {hasOptions(field.type) ? (
         <View style={{ gap: 6 }}>
@@ -87,7 +141,7 @@ function FieldCard({ field, index, total, mediaDisabled, onChange, onMove, onDel
         </View>
       ) : null}
 
-      {!isNote ? (
+      {!isDisplay ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Pressable onPress={() => onChange({ ...field, required: !(field.required !== false) })} accessibilityRole="switch" accessibilityState={{ checked: field.required !== false }} style={[pill(field.required !== false), { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
             {field.required !== false ? <Check size={14} color={colors.primary} /> : null}
@@ -142,6 +196,9 @@ function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; scre
             const req = f.required !== false;
             if (f.type === 'heading') return <Text key={i} style={{ color: '#111', fontWeight: '800' }}>{f.label || 'Heading'}</Text>;
             if (f.type === 'paragraph') return <Text key={i} variant="caption" style={{ color: '#555' }}>{f.label || 'Note'}</Text>;
+            if (f.type === 'image') return f.src
+              ? <Image key={i} source={{ uri: f.src }} style={{ width: '100%', height: 150, borderRadius: 10, backgroundColor: '#F0F0F0' }} resizeMode="contain" />
+              : <View key={i} style={{ height: 96, borderRadius: 10, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C7C7C7', backgroundColor: '#FAFAFA', alignItems: 'center', justifyContent: 'center' }}><Text variant="micro" style={{ color: '#9AA0A6' }}>Image to show</Text></View>;
             if (f.type === 'optin') return (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: '#888' }} />
@@ -198,11 +255,16 @@ export default function FormBuilder() {
   const isNew = id === 'new';
 
   const [spec, setSpec] = useState<FormSpec>(() => {
-    const ai = takePendingAiSpec();
-    if (ai) return ai;
+    // An AI-planned form is handed over via sessionStorage; peek (don't clear) here so a remount
+    // still gets it — it's cleared once in the effect below.
+    const ai = isNew ? peekPendingAiSpec() : null;
+    if (ai) return normalizeSpec(ai);
     const preset = params.preset ? FORM_PRESETS.find((p) => p.id === params.preset) : null;
     return preset ? structuredClone(preset.spec) : blankSpec();
   });
+  // Clear the handed-over AI spec once, after it has seeded the builder, so a later blank "New form"
+  // doesn't reuse it.
+  useEffect(() => { if (isNew) clearPendingAiSpec(); }, [isNew]);
   const [active, setActive] = useState(0);
   const [seededId, setSeededId] = useState<string | null>(isNew ? 'new' : null);
   const [testOpen, setTestOpen] = useState(false);

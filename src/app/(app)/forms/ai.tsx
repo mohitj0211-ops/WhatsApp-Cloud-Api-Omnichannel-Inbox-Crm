@@ -23,6 +23,7 @@ export default function AiFormBuilder() {
   const e = useFeatures(channelId);
   const [prompt, setPrompt] = useState('');
   const [plan, setPlan] = useState<AiPlan | null>(null);
+  const [inputH, setInputH] = useState(140); // grows with the text so long pasted prompts are readable
 
   const planMut = useMutation({
     mutationFn: () => aiPlanForm(channelId!, prompt.trim()),
@@ -48,9 +49,9 @@ export default function AiFormBuilder() {
           onChangeText={setPrompt}
           placeholder={'e.g. "A booking form for my dental clinic — name, phone, which service, and a preferred date. Add a second screen to upload an X-ray photo."'}
           multiline
-          numberOfLines={4}
           maxLength={100000}
-          style={{ minHeight: 104, textAlignVertical: 'top' }}
+          onContentSizeChange={(ev) => setInputH(Math.min(Math.max(140, ev.nativeEvent.contentSize.height + 24), 640))}
+          style={{ height: Math.min(Math.max(140, inputH), 640), textAlignVertical: 'top' }}
         />
         <Button title={plan ? 'Re-plan' : 'Plan my form'} loading={planMut.isPending} disabled={prompt.trim().length < 5} onPress={() => { setPlan(null); planMut.mutate(); }} />
 
