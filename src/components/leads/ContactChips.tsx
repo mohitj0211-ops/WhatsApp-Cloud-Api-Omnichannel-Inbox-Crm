@@ -52,6 +52,8 @@ export function ContactChips({
       continue;
     }
     const label = formatFieldValue(f, v);
+    // In the default "all fields" column, bare true/false are consent-box noise — skip them.
+    if (allFields && /^(true|false)$/i.test(String(label).trim())) continue;
     if (label && !blank(label)) values.push({ key: f.slug, label, field: true });
   }
   for (const tg of tags ?? []) if (!blank(tagLabel(tg))) values.push({ key: tg.id, label: tagLabel(tg), color: tg.color || undefined });
