@@ -71,10 +71,11 @@ export type FormSpec = {
 export type FormSubmission = { id: string; formId: string | null; formName: string; from: string; answers: Record<string, string>; at: number };
 export type SubmissionsResp = { formId?: string; all?: boolean; name?: string; fields?: { label: string; type: string }[]; total: number; submissions: FormSubmission[] };
 
-export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string; submissions?: number; autoCrm?: boolean };
+export type FormSummary = { id: string; name: string; status: string; categories: string[]; updated?: string; submissions?: number; autoCrm?: boolean; active?: boolean };
 export type FormDetail = {
   id: string; name: string; status: string; categories: string[];
   validationErrors: unknown[]; preview: string | null;
+  active?: boolean;
   spec: (Partial<FormSpec> & { at?: number }) | null;
 };
 
@@ -137,6 +138,9 @@ export const updateForm = (c: string, id: string, spec: FormSpec) =>
   call<{ ok: true; validationErrors: unknown[] }>(`${base(c)}/${id}`, spec);
 export const publishForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/publish`, {});
 export const deprecateForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/deprecate`, {});
+// Reversible active/inactive we manage (WhatsApp can't un-deprecate). Inactive forms stay published
+// on WhatsApp but can't be sent/broadcast — flip back anytime.
+export const setFormActive = (c: string, id: string, active: boolean) => call<{ ok: true; active: boolean }>(`${base(c)}/${id}/active`, { active });
 export const removeForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/remove`, {});
 export const testForm = (c: string, id: string, to?: string) =>
   call<{ ok: true; id: string | null }>(`${base(c)}/${id}/test`, to ? { to } : {});
