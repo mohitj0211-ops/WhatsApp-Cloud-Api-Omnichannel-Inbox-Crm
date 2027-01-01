@@ -11,11 +11,13 @@ import { formatTime } from '@/lib/time';
 import type { Template } from '@ab-ecosystem/cpaas';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as WebBrowser from 'expo-web-browser';
-import { Check, CheckCheck, CircleAlert, Clock, FileText, MapPin, MousePointerClick, Pause, Play, User, Video as VideoIcon } from 'lucide-react-native';
+import { Check, CheckCheck, CircleAlert, ClipboardList, Clock, Download, FileText, MapPin, MousePointerClick, Pause, Play, User, Video as VideoIcon } from 'lucide-react-native';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { canExport, saveSubmissionPdf } from '@/lib/submissionExport';
+import type { FormSubmission } from '@/services/forms';
 import { iconButton } from '@/lib/a11y';
 import { ChannelIcon } from '@/components/channels/ChannelBits';
 import { Text } from '@/components/ui';
@@ -153,6 +155,7 @@ function Body({
   localUri,
   uploading,
   messageId,
+  submissionMeta,
 }: {
   r: Rendered;
   /** Keeps a loaded photo steady when the same message comes back with a new link. */
@@ -168,6 +171,8 @@ function Body({
   onOpen?: (r: Rendered) => void;
   /** Media, documents and links take the tap; a long press still opens the message options. */
   onLongPress?: () => void;
+  /** For a form reply: who sent it and when, so the answers can be exported as a PDF. */
+  submissionMeta?: { id: string; from: string; at: number };
 }) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
@@ -321,6 +326,8 @@ function Body({
           {r.description ? <Text style={{ color: muted, fontSize: 13 }}>{r.description}</Text> : null}
         </View>
       );
+    case 'formReply':
+      return <FormReplyBody r={r} text={text} muted={muted} colors={colors} meta={submissionMeta} />;
     case 'reaction':
       // Only when the message it reacts to isn't loaded (otherwise it sits under that message).
       return r.emoji ? (
@@ -427,6 +434,7 @@ function MessageBubbleInner({
           meta={metaInside ? metaRow : undefined}
           localUri={m.localUri}
           messageId={m.id}
+          submissionMeta={{ id: m.id, from: m.identifier, at: (m.timestamp || 0) * 1000 }}
           // Only while the file uploads; then the clock tick says it's on its way.
           uploading={m.pending && !m.sentLink}
         />
@@ -440,6 +448,59 @@ function MessageBubbleInner({
 }
 
 export const MessageBubble = memo(MessageBubbleInner);
+
+/** A WhatsApp Flow / form submission: the customer's answers shown in the chat, with a Save-PDF action. */
+function FormReplyBody({ r, text, muted, colors, meta }: {
+  r: Extract<Rendered, { kind: 'formReply' }>;
+  text: string;
+  muted: string;
+  colors: ReturnType<typeof useTheme>['colors'];
+  meta?: { id: string; from: string; at: number };
+}) {
+  const [busy, setBusy] = useState(false);
+  const onPdf = async () => {
+    if (!meta || busy) return;
+    setBusy(true);
+    try {
+      const sub: FormSubmission = {
+        id: meta.id,
+        formId: null,
+        formName: r.name,
+        from: String(meta.from || '').replace(/\D/g, ''),
+        answers: Object.fromEntries(r.answers.map((a) => [a.label, a.value])),
+        at: meta.at || Date.now(),
+      };
+      await saveSubmissionPdf(sub);
+    } catch { /* best-effort — the browser may block the download */ }
+    finally { setBusy(false); }
+  };
+  return (
+    <View style={{ gap: 6, minWidth: 190 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <ClipboardList size={15} color={colors.primary} />
+        <Text style={{ color: text, fontWeight: '700', flex: 1 }} numberOfLines={2}>{r.name}</Text>
+        {canExport() && meta ? (
+          <Pressable onPress={onPdf} disabled={busy} accessibilityRole="button" accessibilityLabel="Save this submission as a PDF" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: colors.primarySoft, opacity: busy ? 0.5 : 1 }}>
+            {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Download size={13} color={colors.primary} />}
+            <Text variant="micro" weight="700" style={{ color: colors.primaryText }}>PDF</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {r.answers.length ? (
+        <View style={{ gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 6 }}>
+          {r.answers.map((a, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <Text style={{ color: muted, fontSize: 12.5, width: 116 }} numberOfLines={3}>{a.label}</Text>
+              <Text style={{ color: text, fontSize: 13.5, flex: 1, fontWeight: '500' }}>{a.value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={{ color: muted, fontSize: 13 }}>Form submitted</Text>
+      )}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   row: { paddingHorizontal: 10, marginVertical: 2 },

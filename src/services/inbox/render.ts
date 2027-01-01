@@ -35,8 +35,31 @@ export type Rendered =
     }
   | { kind: 'interactive'; header: string; body: string; footer: string; buttons: string[] }
   | { kind: 'reply'; title: string; description: string; via: 'button' | 'list' | 'template' }
+  | { kind: 'formReply'; name: string; answers: { label: string; value: string }[] }
   | { kind: 'reaction'; emoji: string }
   | { kind: 'unknown'; type: string };
+
+// A Flow/form submission (interactive.nfm_reply) carries its answers as a JSON string keyed by the
+// flow's field names. Prettify the key (drop a leading screen_N_, underscores → spaces, Title-case)
+// so agents can read the reply in the chat without opening the submissions screen.
+const prettyFormKey = (k: string): string =>
+  String(k || '').replace(/^screen_\d+_/i, '').replace(/[_-]+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase()) || 'Answer';
+const formValueToStr = (v: unknown): string => {
+  if (v == null) return '';
+  if (Array.isArray(v)) return v.map(formValueToStr).filter(Boolean).join(', ');
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'object') { try { return Object.values(v as Record<string, unknown>).map(formValueToStr).filter(Boolean).join(', '); } catch { return ''; } }
+  return String(v);
+};
+export const parseFormReply = (nfm: { name?: unknown; response_json?: unknown }): { name: string; answers: { label: string; value: string }[] } => {
+  let raw: Record<string, unknown> = {};
+  try { const p = JSON.parse(String(nfm.response_json ?? '') || '{}'); if (p && typeof p === 'object') raw = p as Record<string, unknown>; } catch { /* leave empty */ }
+  const answers = Object.entries(raw)
+    .filter(([k]) => k !== 'flow_token' && !/^flow_token$/i.test(k))
+    .map(([k, v]) => ({ label: prettyFormKey(k), value: formValueToStr(v) }))
+    .filter((a) => a.value !== '');
+  return { name: String(nfm.name ?? '') || 'Form response', answers };
+};
 
 const MEDIA: MediaKind[] = ['image', 'video', 'audio', 'voice', 'document', 'sticker'];
 
@@ -94,6 +117,10 @@ export const renderContent = (content: unknown, lookupTemplate?: (name: string, 
 
   if (type === 'reaction') return { kind: 'reaction', emoji: str(o(c.reaction).emoji) };
 
+  // A Flow/form submission may arrive flattened (top-level nfm_reply) rather than nested under
+  // interactive; handle that here, and the nested interactive.nfm_reply shape below.
+  if (type === 'nfm_reply' || o(c.nfm_reply).response_json) { const { name, answers } = parseFormReply(o(c.nfm_reply)); return { kind: 'formReply', name, answers }; }
+
   // A tap on a template's quick-reply button arrives as `button`.
   if (type === 'button') return { kind: 'reply', title: str(o(c.button).text ?? o(c.button).payload), description: '', via: 'template' };
 
@@ -102,6 +129,8 @@ export const renderContent = (content: unknown, lookupTemplate?: (name: string, 
     const it = str(i.type);
     if (it === 'button_reply') return { kind: 'reply', title: str(o(i.button_reply).title), description: '', via: 'button' };
     if (it === 'list_reply') return { kind: 'reply', title: str(o(i.list_reply).title), description: str(o(i.list_reply).description), via: 'list' };
+    // A WhatsApp Flow / form submission — show the answers the customer filled in, right in the chat.
+    if (it === 'nfm_reply') { const { name, answers } = parseFormReply(o(i.nfm_reply)); return { kind: 'formReply', name, answers }; }
     // Outgoing interactive message (sent by a bot or agent).
     const action = o(i.action);
     const buttons = Array.isArray(action.buttons)
@@ -194,6 +223,8 @@ const previewRaw = (content: unknown, lookupTemplate?: (name: string, language: 
       return r.body || r.header;
     case 'reply':
       return `↩ ${r.title}`;
+    case 'formReply':
+      return `📋 ${r.name}${r.answers.length ? ` — ${r.answers.length} answer${r.answers.length > 1 ? 's' : ''}` : ''}`;
     case 'reaction':
       return r.emoji;
     default:
