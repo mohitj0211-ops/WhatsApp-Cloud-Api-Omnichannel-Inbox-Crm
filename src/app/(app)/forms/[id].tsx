@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, Plus, Trash2, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, List, Plus, Trash2, X, Zap } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -17,9 +17,9 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
   blankSpec, canControlShowIf, CATEGORY_LABELS, createForm, createFormTemplate, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  getForm, isInput, isMedia, normalizeSpec, removeForm, slugKey, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
-  type FormCategory, type FormField, type FormFieldType, type FormOption, type FormScreen, type FormSpec,
-  type ShowIf, type ShowIfOp, type ShowIfRule,
+  formsEnabled, getForm, isInput, isMedia, listFormLists, normalizeSpec, removeForm, removeFormList, saveFormList, slugKey, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
+  type FormCategory, type FormField, type FormFieldType, type FormList, type FormOption, type FormScreen, type FormSpec,
+  type NavRule, type ShowIf, type ShowIfOp, type ShowIfRule,
 } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -184,10 +184,75 @@ function ShowIfEditor({ showIf, sources, onChange, ensureKey }: {
   );
 }
 
+// ---- input-dependent navigation (endpoint mode): "if answer … go to screen" ----
+function BranchEditor({ nav, sources, screens, screenIdx, onChange, ensureKey }: {
+  nav?: { rules: NavRule[] }; sources: ShowIfSource[]; screens: FormScreen[]; screenIdx: number;
+  onChange: (nav: { rules: NavRule[] } | undefined) => void; ensureKey: (srcIdx: number) => string;
+}) {
+  const { colors } = useTheme();
+  const rules = nav?.rules ?? [];
+  const pill = (active: boolean) => ({ borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 });
+  const targets = screens.map((s, i) => ({ i, label: i === screens.length - 1 ? `Submit (Step ${i + 1})` : (s.title?.trim() || `Step ${i + 1}`) })).filter((t) => t.i !== screenIdx);
+  const srcByKey = (k: string) => sources.find((s) => s.key && s.key === k);
+  const setRules = (next: NavRule[]) => onChange(next.length ? { rules: next } : undefined);
+  const addRule = () => {
+    const s = sources[0]; if (!s) return;
+    const key = ensureKey(s.idx);
+    const firstTarget = targets.find((t) => t.i > screenIdx)?.i ?? targets[0]?.i ?? screenIdx + 1;
+    setRules([...rules, { key, op: opsForType(s.type)[0].op, valueType: s.type === 'number' ? 'number' : 'string', toIdx: firstTarget }]);
+  };
+  const patch = (i: number, p: Partial<NavRule>) => setRules(rules.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const pickSource = (i: number, s: ShowIfSource) => { const key = ensureKey(s.idx); patch(i, { key, op: opsForType(s.type)[0].op, value: undefined, valueType: s.type === 'number' ? 'number' : 'string' }); };
+
+  if (!sources.length) return <Text variant="micro" tone="muted">Add a question on this screen to branch on its answer.</Text>;
+  return (
+    <View style={{ gap: 8 }}>
+      {rules.map((r, i) => {
+        const src = srcByKey(r.key);
+        const ops = opsForType(src?.type ?? 'text');
+        const needsValue = r.op !== 'checked' && r.op !== 'unchecked';
+        const isChoice = src?.type === 'radio' || src?.type === 'dropdown';
+        return (
+          <View key={i} style={{ gap: 6, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text variant="micro" tone="muted" style={{ flex: 1 }}>if the answer to…</Text>
+              <Pressable onPress={() => setRules(rules.filter((_, j) => j !== i))} style={{ padding: 2 }}><X size={15} color={colors.danger} /></Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              {sources.map((s) => (
+                <Pressable key={s.idx} onPress={() => pickSource(i, s)} style={pill(!!src && src.idx === s.idx)}><Text variant="micro" weight="600" style={{ color: !!src && src.idx === s.idx ? colors.primaryText : colors.text }}>{sourceLabel(s)}</Text></Pressable>
+              ))}
+            </View>
+            {src ? (
+              <>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                  {ops.map((o) => <Pressable key={o.op} onPress={() => patch(i, { op: o.op })} style={pill(r.op === o.op)}><Text variant="micro" weight="600" style={{ color: r.op === o.op ? colors.primaryText : colors.text }}>{o.label}</Text></Pressable>)}
+                </View>
+                {needsValue ? (isChoice ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                    {(src.options ?? []).map((o, oi) => { const id = slugKey(o.title, oi); return <Pressable key={oi} onPress={() => patch(i, { value: id, valueType: 'string' })} style={pill(r.value === id)}><Text variant="micro" weight="600" style={{ color: r.value === id ? colors.primaryText : colors.text }}>{o.title || `Option ${oi + 1}`}</Text></Pressable>; })}
+                  </View>
+                ) : (
+                  <Input value={r.value ?? ''} onChangeText={(t) => patch(i, { value: src.type === 'number' ? t.replace(/[^0-9.-]/g, '') : t, valueType: src.type === 'number' ? 'number' : 'string' })} placeholder={src.type === 'number' ? 'Enter a number' : 'Enter a value'} keyboardType={src.type === 'number' ? 'numeric' : 'default'} maxLength={60} />
+                )) : null}
+                <Text variant="micro" tone="muted">then go to…</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                  {targets.map((t) => <Pressable key={t.i} onPress={() => patch(i, { toIdx: t.i })} style={pill(r.toIdx === t.i)}><Text variant="micro" weight="600" style={{ color: r.toIdx === t.i ? colors.primaryText : colors.text }}>{t.label}</Text></Pressable>)}
+                </View>
+              </>
+            ) : <Text variant="micro" style={{ color: colors.danger }}>That question was removed — pick another.</Text>}
+          </View>
+        );
+      })}
+      <Pressable onPress={addRule} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}><Plus size={15} color={colors.primary} /><Text variant="caption" weight="700" style={{ color: colors.primary }}>Add a branch</Text></Pressable>
+    </View>
+  );
+}
+
 // ---- one field's editor card -----------------------------------------------
-function FieldCard({ field, index, total, mediaDisabled, sources, onChange, onMove, onDelete, onDuplicate, onEnsureSourceKey }: {
+function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, lists, onManageLists, onChange, onMove, onDelete, onDuplicate, onEnsureSourceKey }: {
   field: FormField; index: number; total: number; mediaDisabled: boolean;
-  sources: ShowIfSource[];
+  sources: ShowIfSource[]; endpoint: boolean; lists: FormList[]; onManageLists: () => void;
   onChange: (f: FormField) => void; onMove: (dir: -1 | 1) => void; onDelete: () => void; onDuplicate: () => void;
   onEnsureSourceKey: (srcIdx: number) => string;
 }) {
@@ -255,17 +320,37 @@ function FieldCard({ field, index, total, mediaDisabled, sources, onChange, onMo
 
       {hasOptions(field.type) ? (
         <View style={{ gap: 6 }}>
-          {opts.map((o, i) => (
-            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ flex: 1 }}>
-                <Input value={o.title} onChangeText={(t) => { const next = opts.slice(); next[i] = { title: t }; onChange({ ...field, options: next }); }} placeholder={`Option ${i + 1}`} maxLength={30} />
-              </View>
-              <Pressable onPress={() => onChange({ ...field, options: opts.filter((_, j) => j !== i) })} disabled={opts.length <= 1} style={{ opacity: opts.length <= 1 ? 0.3 : 1, padding: 6 }}><Trash2 size={15} color={colors.danger} /></Pressable>
+          {endpoint && (field.type === 'dropdown' || field.type === 'radio') ? (
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <Pressable onPress={() => onChange({ ...field, dynamicList: undefined })} style={pill(field.dynamicList === undefined)}><Text variant="micro" weight="700" style={{ color: field.dynamicList === undefined ? colors.primaryText : colors.textMuted }}>Fixed options</Text></Pressable>
+              <Pressable onPress={() => onChange({ ...field, dynamicList: field.dynamicList ?? (lists[0]?.id ?? '') })} style={pill(field.dynamicList !== undefined)}><Text variant="micro" weight="700" style={{ color: field.dynamicList !== undefined ? colors.primaryText : colors.textMuted }}>From a list</Text></Pressable>
             </View>
-          ))}
-          <Pressable onPress={() => onChange({ ...field, options: [...opts, { title: `Option ${opts.length + 1}` }] })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
-            <Plus size={15} color={colors.primary} /><Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Add option</Text>
-          </Pressable>
+          ) : null}
+          {endpoint && field.dynamicList !== undefined && (field.type === 'dropdown' || field.type === 'radio') ? (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                {lists.map((l) => (
+                  <Pressable key={l.id} onPress={() => onChange({ ...field, dynamicList: l.id })} style={pill(field.dynamicList === l.id)}><Text variant="micro" weight="600" style={{ color: field.dynamicList === l.id ? colors.primaryText : colors.text }}>{l.name} ({l.options.length})</Text></Pressable>
+                ))}
+              </View>
+              <Pressable onPress={onManageLists} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}><Plus size={14} color={colors.primary} /><Text variant="micro" weight="700" style={{ color: colors.primary }}>Manage lists</Text></Pressable>
+              {!lists.length ? <Text variant="micro" tone="muted">No lists yet — tap “Manage lists” to create one.</Text> : null}
+            </View>
+          ) : (
+            <>
+              {opts.map((o, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flex: 1 }}>
+                    <Input value={o.title} onChangeText={(t) => { const next = opts.slice(); next[i] = { title: t }; onChange({ ...field, options: next }); }} placeholder={`Option ${i + 1}`} maxLength={30} />
+                  </View>
+                  <Pressable onPress={() => onChange({ ...field, options: opts.filter((_, j) => j !== i) })} disabled={opts.length <= 1} style={{ opacity: opts.length <= 1 ? 0.3 : 1, padding: 6 }}><Trash2 size={15} color={colors.danger} /></Pressable>
+                </View>
+              ))}
+              <Pressable onPress={() => onChange({ ...field, options: [...opts, { title: `Option ${opts.length + 1}` }] })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
+                <Plus size={15} color={colors.primary} /><Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Add option</Text>
+              </Pressable>
+            </>
+          )}
         </View>
       ) : null}
 
@@ -391,6 +476,77 @@ function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; scre
   );
 }
 
+// Manage the channel's named option lists (the live source for dynamic dropdowns in endpoint mode).
+function ListsManager({ channelId, lists, onChanged }: { channelId: string; lists: FormList[]; onChanged: () => void }) {
+  const { colors, radius } = useTheme();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [draftOpts, setDraftOpts] = useState<string[]>(['']);
+  const [busy, setBusy] = useState(false);
+  const startEdit = (l?: FormList) => { setEditing(l ? l.id : 'new'); setDraftName(l ? l.name : ''); setDraftOpts(l && l.options.length ? l.options.map((o) => o.title) : ['', '']); };
+  const cancel = () => { setEditing(null); setDraftName(''); setDraftOpts(['']); };
+  const save = async () => {
+    const name = draftName.trim();
+    const options = draftOpts.map((t) => t.trim()).filter(Boolean).map((title) => ({ title }));
+    if (!name || !options.length) { toast('Give the list a name and at least one option.', { tone: 'danger' }); return; }
+    setBusy(true);
+    try { await saveFormList(channelId, { ...(editing && editing !== 'new' ? { id: editing } : {}), name, options }); onChanged(); cancel(); toast('List saved', { tone: 'success' }); }
+    catch (e) { toast((e as Error)?.message || 'Could not save the list.', { tone: 'danger' }); }
+    finally { setBusy(false); }
+  };
+  const del = async (l: FormList) => {
+    if (!(await confirmAction({ title: 'Delete this list?', message: `"${l.name}" will be removed. Forms using it will show no options until you point them elsewhere.`, confirmText: 'Delete', cancelText: 'Keep', destructive: true }))) return;
+    setBusy(true);
+    try { await removeFormList(channelId, l.id); onChanged(); } catch (e) { toast((e as Error)?.message || 'Could not delete.', { tone: 'danger' }); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      {lists.map((l) => editing === l.id ? (
+        <View key={l.id} style={{ gap: 8, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.md, padding: 10 }}>
+          <Input value={draftName} onChangeText={setDraftName} placeholder="List name (e.g. Services)" maxLength={60} />
+          {draftOpts.map((o, i) => (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flex: 1 }}><Input value={o} onChangeText={(t) => setDraftOpts((a) => a.map((x, j) => (j === i ? t : x)))} placeholder={`Option ${i + 1}`} maxLength={30} /></View>
+              <Pressable onPress={() => setDraftOpts((a) => a.filter((_, j) => j !== i))} disabled={draftOpts.length <= 1} style={{ opacity: draftOpts.length <= 1 ? 0.3 : 1, padding: 6 }}><Trash2 size={15} color={colors.danger} /></Pressable>
+            </View>
+          ))}
+          <Pressable onPress={() => setDraftOpts((a) => [...a, ''])} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}><Plus size={15} color={colors.primary} /><Text variant="caption" weight="700" style={{ color: colors.primary }}>Add option</Text></Pressable>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+            <Button title={busy ? 'Saving…' : 'Save list'} onPress={save} disabled={busy} />
+            <Pressable onPress={cancel} style={{ justifyContent: 'center', paddingHorizontal: 10 }}><Text variant="caption" tone="muted">Cancel</Text></Pressable>
+          </View>
+        </View>
+      ) : (
+        <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 10 }}>
+          <List size={15} color={colors.primary} />
+          <View style={{ flex: 1 }}><Text variant="caption" weight="700">{l.name}</Text><Text variant="micro" tone="muted">{l.options.length} option{l.options.length === 1 ? '' : 's'}</Text></View>
+          <Pressable onPress={() => startEdit(l)} style={{ padding: 4 }}><Text variant="micro" weight="700" style={{ color: colors.primary }}>Edit</Text></Pressable>
+          <Pressable onPress={() => del(l)} style={{ padding: 4 }}><Trash2 size={15} color={colors.danger} /></Pressable>
+        </View>
+      ))}
+      {editing === 'new' ? (
+        <View style={{ gap: 8, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.md, padding: 10 }}>
+          <Input value={draftName} onChangeText={setDraftName} placeholder="List name (e.g. Services)" maxLength={60} />
+          {draftOpts.map((o, i) => (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flex: 1 }}><Input value={o} onChangeText={(t) => setDraftOpts((a) => a.map((x, j) => (j === i ? t : x)))} placeholder={`Option ${i + 1}`} maxLength={30} /></View>
+              <Pressable onPress={() => setDraftOpts((a) => a.filter((_, j) => j !== i))} disabled={draftOpts.length <= 1} style={{ opacity: draftOpts.length <= 1 ? 0.3 : 1, padding: 6 }}><Trash2 size={15} color={colors.danger} /></Pressable>
+            </View>
+          ))}
+          <Pressable onPress={() => setDraftOpts((a) => [...a, ''])} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}><Plus size={15} color={colors.primary} /><Text variant="caption" weight="700" style={{ color: colors.primary }}>Add option</Text></Pressable>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+            <Button title={busy ? 'Saving…' : 'Create list'} onPress={save} disabled={busy} />
+            <Pressable onPress={cancel} style={{ justifyContent: 'center', paddingHorizontal: 10 }}><Text variant="caption" tone="muted">Cancel</Text></Pressable>
+          </View>
+        </View>
+      ) : (
+        <Pressable onPress={() => startEdit()} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}><Plus size={16} color={colors.primary} /><Text variant="caption" weight="700" style={{ color: colors.primary }}>New list</Text></Pressable>
+      )}
+      {!lists.length && editing !== 'new' ? <Text variant="micro" tone="muted">No lists yet. Create one, then point a dropdown at it.</Text> : null}
+    </View>
+  );
+}
+
 export default function FormBuilder() {
   const { colors, radius } = useTheme();
   const desktop = useDesktop();
@@ -416,6 +572,9 @@ export default function FormBuilder() {
   const [testOpen, setTestOpen] = useState(false);
   const [testNum, setTestNum] = useState('');
   const [crmOpen, setCrmOpen] = useState(false);
+  const [listsOpen, setListsOpen] = useState(false);
+  const listsQ = useQuery({ queryKey: ['form-lists', channelId], queryFn: () => listFormLists(channelId!), enabled: !!channelId && formsEnabled() });
+  const lists: FormList[] = listsQ.data ?? [];
   const [bcOpen, setBcOpen] = useState(false);
   const [bcBody, setBcBody] = useState('Tap below to fill our quick form 👇');
   const [bcBtn, setBcBtn] = useState('Open form');
@@ -570,6 +729,16 @@ export default function FormBuilder() {
           </View>
         </View>
         <Input label="Intro message (optional)" value={spec.intro ?? ''} onChangeText={(intro) => update({ intro })} placeholder="A short line shown before the form opens" maxLength={300} />
+        <Pressable onPress={() => update({ endpoint: !spec.endpoint })} accessibilityRole="switch" accessibilityState={{ checked: !!spec.endpoint }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primarySoft : colors.surface, borderRadius: radius.md, padding: 12 }}>
+          <Zap size={18} color={spec.endpoint ? colors.primary : colors.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" style={{ color: spec.endpoint ? colors.primaryText : colors.text }}>Dynamic mode</Text>
+            <Text variant="micro" tone="muted">Live dropdowns from a managed list, and smart branching (the next screen depends on an answer).</Text>
+          </View>
+          <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            {spec.endpoint ? <Check size={13} color={colors.onPrimary} /> : null}
+          </View>
+        </Pressable>
       </View>
 
       {/* screen tabs */}
@@ -625,6 +794,19 @@ export default function FormBuilder() {
                 </View>
               );
             })() : null}
+            {spec.endpoint && screens.length > 1 ? (
+              <View style={{ gap: 5 }}>
+                <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>SMART BRANCHING (OPTIONAL)</Text>
+                <BranchEditor
+                  nav={screen.nav}
+                  sources={screen.fields.map((f, idx) => ({ idx, key: f.key, label: f.label, type: f.type, options: f.options })).filter((s) => canControlShowIf(s.type))}
+                  screens={screens}
+                  screenIdx={activeIdx}
+                  onChange={(nav) => setScreen(activeIdx, { nav })}
+                  ensureKey={ensureSourceKey}
+                />
+              </View>
+            ) : null}
           </>
         ) : (
           <Input label="Submit button (final screen)" value={spec.submitLabel ?? ''} onChangeText={(submitLabel) => update({ submitLabel })} placeholder="Submit" maxLength={30} />
@@ -637,7 +819,7 @@ export default function FormBuilder() {
           .map((sf, idx) => ({ idx, key: sf.key, label: sf.label, type: sf.type, options: sf.options }))
           .filter((s) => canControlShowIf(s.type));
         return (
-          <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onDuplicate={() => dupField(i)} onEnsureSourceKey={ensureSourceKey} />
+          <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} endpoint={!!spec.endpoint} lists={lists} onManageLists={() => setListsOpen(true)} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onDuplicate={() => dupField(i)} onEnsureSourceKey={ensureSourceKey} />
         );
       })}
       {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
@@ -700,6 +882,24 @@ export default function FormBuilder() {
           </View>
         ) : null}
       </View>
+
+      {spec.endpoint && channelId ? (
+        <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' }}>
+          <Pressable onPress={() => setListsOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14 }}>
+            <List size={17} color={colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">Option lists</Text>
+              <Text variant="micro" tone="muted">Reusable dropdown options. Edit a list here and every form using it updates — no republish.</Text>
+            </View>
+            {listsOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+          </Pressable>
+          {listsOpen ? (
+            <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+              <ListsManager channelId={channelId} lists={lists} onChanged={() => listsQ.refetch()} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {problems.length ? (
         <View style={{ backgroundColor: colors.warningSoft ?? colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>

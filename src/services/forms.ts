@@ -35,11 +35,19 @@ export type FormField = {
   min?: number; // validation: min characters (text/password/passcode) or earliest date (epoch ms)
   max?: number; // validation: max characters (text/password/passcode) or latest date (epoch ms)
   showIf?: ShowIf; // conditional visibility: show this field only when the rule(s) match
+  dynamicList?: string; // dropdown/radio, endpoint mode: serve options live from this managed list id
 };
 
+// A branch rule (endpoint mode): if the named field's value matches, jump to screen toIdx.
+export type NavRule = { key: string; op: ShowIfOp; value?: string; valueType?: 'string' | 'number'; toIdx: number };
 // goToIdx: the screen index this screen's Continue button jumps to (a LATER screen). Omit for the
 // next screen. Screens skipped by a Go-To are dropped on compile, so every Go-To is a fixed jump.
-export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[]; goToIdx?: number };
+// nav (endpoint mode only): input-dependent branch rules evaluated on submit; first match wins,
+// else goToIdx/next.
+export type FormScreen = { title?: string; continueLabel?: string; fields: FormField[]; goToIdx?: number; nav?: { rules: NavRule[] } };
+
+// A managed option list (per channel) — the live source for a dynamic dropdown in endpoint mode.
+export type FormList = { id: string; name: string; options: { id?: string; title: string }[] };
 
 export type FormCategory =
   | 'LEAD_GENERATION' | 'APPOINTMENT_BOOKING' | 'CONTACT_US'
@@ -54,6 +62,7 @@ export type FormSpec = {
   crmMap?: Record<string, string>; // field slug → CRM field name ("none" to skip, else the key)
   autoCrm?: boolean; // when on, the dashboard auto-saves this form's submissions into the contact CRM
   publish?: boolean;
+  endpoint?: boolean; // dynamic (endpoint) mode: live dropdowns + input-dependent navigation
   // legacy single-screen fields (old saved specs) — read-only, normalised on load
   fields?: FormField[];
   title?: string;
@@ -139,6 +148,13 @@ export const createFormTemplate = (c: string, id: string, body: { bodyText: stri
 // user reviews the steps and builds in the editor (plan first, build after approval).
 export type AiPlan = { steps: string[]; spec: FormSpec };
 export const aiPlanForm = (c: string, prompt: string) => call<AiPlan>(`${base(c)}/ai-plan`, { prompt });
+
+// Managed option lists (the live source for dynamic dropdowns in endpoint mode).
+const listsBase = (c: string) => `/legacy/channels/${c}/form-lists`;
+export const listFormLists = (c: string) => call<{ lists: FormList[] }>(listsBase(c)).then((r) => r.lists);
+export const saveFormList = (c: string, list: { id?: string; name: string; options: { title: string }[] }) =>
+  call<FormList>(listsBase(c), list);
+export const removeFormList = (c: string, id: string) => call<{ ok: true }>(`${listsBase(c)}/${id}/remove`, {});
 
 // Hand-off from the AI planner to the builder (so we don't pass a whole spec in the URL).
 // Backed by sessionStorage on web so it survives the navigation to /forms/new (an in-memory var
@@ -317,7 +333,7 @@ export const blankSpec = (): FormSpec => ({
 // Old saved specs stored a flat `fields` list; normalise any spec to the multi-screen shape.
 export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
   const screens: FormScreen[] = Array.isArray(raw?.screens) && raw!.screens!.length
-    ? raw!.screens!.map((s) => ({ title: s?.title ?? '', continueLabel: s?.continueLabel ?? '', fields: Array.isArray(s?.fields) ? s!.fields : [], ...(Number.isInteger(s?.goToIdx) ? { goToIdx: s!.goToIdx } : {}) }))
+    ? raw!.screens!.map((s) => ({ title: s?.title ?? '', continueLabel: s?.continueLabel ?? '', fields: Array.isArray(s?.fields) ? s!.fields : [], ...(Number.isInteger(s?.goToIdx) ? { goToIdx: s!.goToIdx } : {}), ...(s?.nav && Array.isArray(s.nav.rules) ? { nav: s.nav } : {}) }))
     : [{ title: raw?.title ?? '', fields: Array.isArray(raw?.fields) ? raw!.fields! : [] }];
   return {
     name: raw?.name ?? '',
@@ -327,5 +343,6 @@ export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
     screens: screens.length ? screens : [{ title: '', fields: [] }],
     crmMap: raw?.crmMap ?? {},
     autoCrm: !!raw?.autoCrm,
+    ...(raw?.endpoint ? { endpoint: true } : {}),
   };
 };
