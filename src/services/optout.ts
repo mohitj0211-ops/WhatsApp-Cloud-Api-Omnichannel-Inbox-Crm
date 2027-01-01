@@ -134,7 +134,8 @@ export const syncOptOuts = async (channelId: string): Promise<number> => {
 /** Asks the connector to add the channel's STOP webhook (with this login), once per channel per device. */
 const ensureWebhook = async (channelId: string) => {
   if (!env.legacyUrl) return;
-  const key = `optout.hook.${channelId}`;
+  // v2: the webhook now also brings delivery results (who got it, who failed and why), so every device asks once more.
+  const key = `optout.hook.v2.${channelId}`;
   if (readJson<boolean>(key)) return;
   try {
     const res = await fetch(`${env.legacyUrl}/legacy/channels/${channelId}/optouts/setup`, {
