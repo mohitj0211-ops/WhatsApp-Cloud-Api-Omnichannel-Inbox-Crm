@@ -215,10 +215,23 @@ export const crmKeys = {
   fields: (c: string | null) => ['wacrm', 'fields', c] as const,
 };
 const wacrmBase = (c: string) => `/legacy/channels/${c}/wacrm`;
+// The engine returns raw DB rows (snake_case); normalise to our camelCase CrmContact shape.
+type RawContact = { id?: string; phone?: string; first_name?: string | null; last_name?: string | null; email?: string | null; fields?: Record<string, CrmFieldVal> | null; source?: string | null; created_at?: string | null; updated_at?: string | null } & Partial<CrmContact>;
+const normContact = (r: RawContact): CrmContact => ({
+  id: String(r.id ?? r.phone ?? ''),
+  phone: String(r.phone ?? ''),
+  firstName: r.firstName ?? r.first_name ?? null,
+  lastName: r.lastName ?? r.last_name ?? null,
+  email: r.email ?? null,
+  fields: (r.fields as Record<string, CrmFieldVal>) || {},
+  source: r.source ?? null,
+  createdAt: r.createdAt ?? r.created_at ?? null,
+  updatedAt: r.updatedAt ?? r.updated_at ?? null,
+});
 export const listCrmContacts = (c: string, search?: string) =>
-  call<{ contacts: CrmContact[] }>(`${wacrmBase(c)}/contacts${search ? `?search=${encodeURIComponent(search)}&limit=500` : '?limit=500'}`).then((r) => r.contacts || []);
+  call<{ contacts: RawContact[] }>(`${wacrmBase(c)}/contacts${search ? `?search=${encodeURIComponent(search)}&limit=500` : '?limit=500'}`).then((r) => (r.contacts || []).map(normContact));
 export const getCrmContact = (c: string, phone: string) =>
-  call<{ contact: CrmContact | null }>(`${wacrmBase(c)}/contacts/${phone}`).then((r) => r.contact);
+  call<{ contact: RawContact | null }>(`${wacrmBase(c)}/contacts/${phone}`).then((r) => (r.contact ? normContact(r.contact) : null));
 export const listCrmFields = (c: string) =>
   call<{ fields: { slug: string; name: string; type: string }[] }>(`${wacrmBase(c)}/fields`).then((r) => r.fields || []);
 // Persist stage / tags (and any field edits) for a contact. Uses the existing save path.
