@@ -64,10 +64,17 @@ export function ContactProfileSheet({
   const details = useMemo(() => {
     if (!contact) return [] as { label: string; value: string }[];
     const out: { label: string; value: string }[] = [];
-    if (contact.email) out.push({ label: 'Email', value: contact.email });
+    const seen = new Set<string>();           // collapse exact duplicate rows (same label + value)
+    const push = (label: string, value: string) => {
+      const v = String(value).trim(); if (!v) return;
+      const k = `${label.toLowerCase()}|${v.toLowerCase()}`;
+      if (seen.has(k)) return;
+      seen.add(k); out.push({ label, value: v });
+    };
+    if (contact.email) push('Email', contact.email);
     for (const [slug, f] of Object.entries(contact.fields || {})) {
       if (CRM_RESERVED_SLUGS.has(slug)) continue;
-      if (f && f.value != null && String(f.value).trim()) out.push({ label: f.label || slug, value: String(f.value) });
+      if (f && f.value != null) push(f.label || slug, String(f.value));
     }
     return out;
   }, [contact]);
