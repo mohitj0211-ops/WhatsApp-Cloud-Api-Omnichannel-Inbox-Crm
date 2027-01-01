@@ -3,15 +3,18 @@
  * the same way they build templates: pick a starting point or start blank, then design it
  * visually. No JSON, ever.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { BarChart3, ClipboardList, Inbox, Plus, Sparkles } from 'lucide-react-native';
+import { Archive, BarChart3, CheckCircle2, ClipboardList, Inbox, MoreVertical, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ChannelSwitcher } from '@/components/channels/ChannelSwitcher';
 import { PlanBanner } from '@/components/plan/PlanBanner';
 import { EmptyState, Screen, Skeleton, Text } from '@/components/ui';
-import { FORM_PRESETS, formKeys, formsEnabled, listForms, type FormSummary } from '@/services/forms';
+import { confirmAction } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
+import { deprecateForm, FORM_PRESETS, formKeys, formsEnabled, listForms, publishForm, removeForm, type FormSummary } from '@/services/forms';
 import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -22,6 +25,71 @@ function statusTone(status: string, colors: ReturnType<typeof useTheme>['colors'
   if (s === 'DEPRECATED') return { label: 'Retired', color: colors.textFaint };
   if (s === 'BLOCKED' || s === 'THROTTLED') return { label: s === 'BLOCKED' ? 'Blocked' : 'Throttled', color: colors.danger };
   return { label: status || '—', color: colors.textMuted };
+}
+
+// One form in the list: opens the builder on tap, with a ⋯ menu for lifecycle actions
+// (publish a draft, retire a live form, delete a draft) so the client needn't open each one.
+function FormRow({ form, channelId }: { form: FormSummary; channelId: string }) {
+  const { colors, radius } = useTheme();
+  const qc = useQueryClient();
+  const [menu, setMenu] = useState(false);
+  const st = statusTone(form.status, colors);
+  const s = (form.status || '').toUpperCase();
+  const card = { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg } as const;
+  const done = (msg: string) => { qc.invalidateQueries({ queryKey: formKeys.list(channelId) }); toast(msg, { tone: 'success' }); setMenu(false); };
+  const fail = (e: unknown) => toast((e as Error)?.message || 'Something went wrong.', { tone: 'danger' });
+  const pub = useMutation({ mutationFn: () => publishForm(channelId, form.id), onSuccess: () => done('Form published'), onError: fail });
+  const dep = useMutation({ mutationFn: () => deprecateForm(channelId, form.id), onSuccess: () => done('Form retired'), onError: fail });
+  const del = useMutation({ mutationFn: () => removeForm(channelId, form.id), onSuccess: () => done('Form deleted'), onError: fail });
+  const busy = pub.isPending || dep.isPending || del.isPending;
+
+  const doPublish = () => pub.mutate();
+  const doDeprecate = async () => { setMenu(false); if (await confirmAction({ title: 'Retire this form?', message: 'Customers will no longer be able to open it. This cannot be undone.', confirmText: 'Retire', cancelText: 'Keep', destructive: true })) dep.mutate(); };
+  const doDelete = async () => { setMenu(false); if (await confirmAction({ title: 'Delete this draft?', message: 'This removes the form for good.', confirmText: 'Delete', cancelText: 'Keep', destructive: true })) del.mutate(); };
+
+  const actionBtn = (icon: React.ReactNode, label: string, onPress: () => void, danger?: boolean) => (
+    <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: pressed ? colors.surfaceAlt : 'transparent', opacity: busy ? 0.5 : 1 }]}>
+      {icon}
+      <Text variant="caption" weight="600" style={danger ? { color: colors.danger } : undefined}>{label}</Text>
+    </Pressable>
+  );
+
+  return (
+    <View style={[card, { overflow: 'hidden' }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+        <Pressable onPress={() => router.push(`/(app)/forms/${form.id}`)} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 11, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <ClipboardList size={19} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>{form.name || 'Untitled form'}</Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>{(form.categories?.[0] || 'FORM').replace(/_/g, ' ').toLowerCase()}</Text>
+          </View>
+        </Pressable>
+        {form.submissions ? (
+          <Pressable onPress={() => router.push(`/(app)/forms/submissions?form=${form.id}`)} accessibilityLabel="View submissions" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+            <Inbox size={12} color={colors.primaryText} />
+            <Text variant="micro" weight="700" style={{ color: colors.primaryText }}>{form.submissions}</Text>
+          </Pressable>
+        ) : null}
+        <View style={{ backgroundColor: st.color, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{st.label}</Text>
+        </View>
+        <Pressable onPress={() => setMenu((v) => !v)} accessibilityLabel="Form actions" hitSlop={8} style={{ padding: 4 }}>
+          <MoreVertical size={18} color={colors.textMuted} />
+        </Pressable>
+      </View>
+      {menu ? (
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, padding: 6, gap: 2 }}>
+          {actionBtn(<Pencil size={15} color={colors.text} />, 'Edit', () => { setMenu(false); router.push(`/(app)/forms/${form.id}`); })}
+          {s === 'DRAFT' ? actionBtn(<CheckCircle2 size={15} color={colors.success} />, 'Publish (go live)', doPublish) : null}
+          {s === 'PUBLISHED' ? actionBtn(<Archive size={15} color={colors.text} />, 'Retire', doDeprecate) : null}
+          {form.submissions ? actionBtn(<Inbox size={15} color={colors.text} />, 'View submissions', () => { setMenu(false); router.push(`/(app)/forms/submissions?form=${form.id}`); }) : null}
+          {s !== 'PUBLISHED' ? actionBtn(<Trash2 size={15} color={colors.danger} />, 'Delete', doDelete, true) : null}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export default function FormsScreen() {
@@ -114,36 +182,7 @@ export default function FormsScreen() {
                 <Text variant="bodyStrong">Analytics</Text>
               </Pressable>
             </View>
-            {forms.map((f) => {
-              const st = statusTone(f.status, colors);
-              return (
-                <Pressable
-                  key={f.id}
-                  onPress={() => router.push(`/(app)/forms/${f.id}`)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [card, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? colors.surfaceAlt : colors.surface }]}
-                >
-                  <View style={{ width: 40, height: 40, borderRadius: 11, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <ClipboardList size={19} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text variant="bodyStrong" numberOfLines={1}>{f.name || 'Untitled form'}</Text>
-                    <Text variant="caption" tone="muted" numberOfLines={1}>
-                      {(f.categories?.[0] || 'FORM').replace(/_/g, ' ').toLowerCase()}
-                    </Text>
-                  </View>
-                  {f.submissions ? (
-                    <Pressable onPress={() => router.push(`/(app)/forms/submissions?form=${f.id}`)} accessibilityLabel="View submissions" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
-                      <Inbox size={12} color={colors.primaryText} />
-                      <Text variant="micro" weight="700" style={{ color: colors.primaryText }}>{f.submissions}</Text>
-                    </Pressable>
-                  ) : null}
-                  <View style={{ backgroundColor: st.color, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-                    <Text variant="micro" style={{ color: '#fff', fontWeight: '700' }}>{st.label}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+            {forms.map((f) => <FormRow key={f.id} form={f} channelId={channelId!} />)}
           </View>
         )}
 

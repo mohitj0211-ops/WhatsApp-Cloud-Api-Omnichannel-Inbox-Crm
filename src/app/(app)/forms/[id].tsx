@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Database, Plus, Trash2, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, Plus, Trash2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -185,10 +185,10 @@ function ShowIfEditor({ showIf, sources, onChange, ensureKey }: {
 }
 
 // ---- one field's editor card -----------------------------------------------
-function FieldCard({ field, index, total, mediaDisabled, sources, onChange, onMove, onDelete, onEnsureSourceKey }: {
+function FieldCard({ field, index, total, mediaDisabled, sources, onChange, onMove, onDelete, onDuplicate, onEnsureSourceKey }: {
   field: FormField; index: number; total: number; mediaDisabled: boolean;
   sources: ShowIfSource[];
-  onChange: (f: FormField) => void; onMove: (dir: -1 | 1) => void; onDelete: () => void;
+  onChange: (f: FormField) => void; onMove: (dir: -1 | 1) => void; onDelete: () => void; onDuplicate: () => void;
   onEnsureSourceKey: (srcIdx: number) => string;
 }) {
   const { colors, radius } = useTheme();
@@ -212,6 +212,7 @@ function FieldCard({ field, index, total, mediaDisabled, sources, onChange, onMo
         <View style={{ flex: 1 }} />
         <Pressable onPress={() => onMove(-1)} disabled={index === 0} accessibilityLabel="Move up" style={{ opacity: index === 0 ? 0.3 : 1, padding: 4 }}><ChevronUp size={18} color={colors.textMuted} /></Pressable>
         <Pressable onPress={() => onMove(1)} disabled={index === total - 1} accessibilityLabel="Move down" style={{ opacity: index === total - 1 ? 0.3 : 1, padding: 4 }}><ChevronDown size={18} color={colors.textMuted} /></Pressable>
+        <Pressable onPress={onDuplicate} accessibilityLabel="Duplicate field" style={{ padding: 4 }}><Copy size={16} color={colors.textMuted} /></Pressable>
         <Pressable onPress={onDelete} accessibilityLabel="Delete field" style={{ padding: 4 }}><Trash2 size={17} color={colors.danger} /></Pressable>
       </View>
 
@@ -444,6 +445,14 @@ export default function FormBuilder() {
   const addField = (type: FormFieldType) => updateScreenFields((fields) => [...fields, { type, label: '', required: type !== 'optin', ...(hasOptions(type) ? { options: [{ title: 'Option 1' }, { title: 'Option 2' }] } : {}) }]);
   const moveField = (fi: number, dir: -1 | 1) => updateScreenFields((fields) => { const j = fi + dir; if (j < 0 || j >= fields.length) return fields; const f = fields.slice(); [f[fi], f[j]] = [f[j], f[fi]]; return f; });
   const delField = (fi: number) => updateScreenFields((fields) => fields.filter((_, j) => j !== fi));
+  // Duplicate a field right below itself. Drop the clone's key so it gets a fresh name at compile
+  // (the original keeps its key, so any show-if rule pointing at it still resolves); the clone's own
+  // showIf is kept — it references earlier fields, which still sit before the clone.
+  const dupField = (fi: number) => updateScreenFields((fields) => {
+    const f = fields[fi]; if (!f) return fields;
+    const clone = { ...f }; delete clone.key;
+    const next = fields.slice(); next.splice(fi + 1, 0, clone); return next;
+  });
   // Give the controlling field a stable key (derived from its label, made unique) so a show-if rule
   // can reference it even after relabel/reorder. Returns the key; the assignment is a functional
   // update so it composes with the rule write that follows.
@@ -457,9 +466,42 @@ export default function FormBuilder() {
     return k;
   };
 
+  // A screen's goToIdx is an absolute screen index, so inserting / deleting / moving screens must
+  // remap it. `map` takes an old index and returns its new index, or null to drop the target
+  // (points at a deleted screen). The compiler also self-heals any stale goToIdx (≤ own index or
+  // out of range) by falling back to linear, so best-effort here is safe.
+  const remapGoToOn = (arr: FormScreen[], map: (i: number) => number | null): FormScreen[] =>
+    arr.map((sc) => {
+      if (sc.goToIdx == null) return sc;
+      const t = map(sc.goToIdx);
+      if (t == null) { const c = { ...sc }; delete c.goToIdx; return c; }
+      return { ...sc, goToIdx: t };
+    });
+
   const addScreen = () => setSpec((s) => { const next = [...s.screens, { title: '', fields: [] as FormField[] }]; setActive(next.length - 1); return { ...s, screens: next }; });
-  const delScreen = (i: number) => setSpec((s) => { if (s.screens.length <= 1) return s; const next = s.screens.filter((_, j) => j !== i); setActive((a) => Math.max(0, Math.min(a, next.length - 1))); return { ...s, screens: next }; });
-  const moveScreen = (i: number, dir: -1 | 1) => setSpec((s) => { const j = i + dir; if (j < 0 || j >= s.screens.length) return s; const next = s.screens.slice(); [next[i], next[j]] = [next[j], next[i]]; setActive(j); return { ...s, screens: next }; });
+  const delScreen = (i: number) => setSpec((s) => { if (s.screens.length <= 1) return s; const arr = s.screens.filter((_, j) => j !== i); const next = remapGoToOn(arr, (x) => (x === i ? null : x > i ? x - 1 : x)); setActive((a) => Math.max(0, Math.min(a, next.length - 1))); return { ...s, screens: next }; });
+  const moveScreen = (i: number, dir: -1 | 1) => setSpec((s) => { const j = i + dir; if (j < 0 || j >= s.screens.length) return s; const arr = s.screens.slice(); [arr[i], arr[j]] = [arr[j], arr[i]]; const next = remapGoToOn(arr, (x) => (x === i ? j : x === j ? i : x)); setActive(j); return { ...s, screens: next }; });
+  // Duplicate a whole screen after itself. Keyed fields get fresh keys and the screen's own show-if
+  // rules are remapped to those new keys, so the copy's conditional logic points within the copy
+  // (not back at the original). goToIdx is dropped on the copy (reset to linear).
+  const dupScreen = (i: number) => setSpec((s) => {
+    const src = s.screens[i]; if (!src) return s;
+    const usedKeys = new Set(s.screens.flatMap((sc) => sc.fields.map((f) => f.key).filter(Boolean) as string[]));
+    const freshKey = (base: string) => { const b = base || 'field'; let k = b, n = 2; while (usedKeys.has(k)) k = `${b}_${n++}`; usedKeys.add(k); return k; };
+    const keyMap: Record<string, string> = {};
+    for (const f of src.fields) if (f.key) keyMap[f.key] = freshKey(slugKey(f.key));
+    const fields: FormField[] = src.fields.map((f) => {
+      const nf: FormField = { ...f };
+      if (f.key && keyMap[f.key]) nf.key = keyMap[f.key];
+      if (f.showIf?.rules) nf.showIf = { ...f.showIf, rules: f.showIf.rules.map((r) => (keyMap[r.key] ? { ...r, key: keyMap[r.key] } : r)) };
+      return nf;
+    });
+    const clone: FormScreen = { title: src.title ? `${src.title} (copy)` : '', continueLabel: src.continueLabel, fields };
+    const arr = s.screens.slice(); arr.splice(i + 1, 0, clone);
+    const next = remapGoToOn(arr, (x) => (x > i ? x + 1 : x));
+    setActive(i + 1);
+    return { ...s, screens: next };
+  });
 
   const problems = useMemo(() => {
     const p: string[] = [];
@@ -553,6 +595,7 @@ export default function FormBuilder() {
           <View style={{ flex: 1 }} />
           <Pressable onPress={() => moveScreen(activeIdx, -1)} disabled={activeIdx === 0} accessibilityLabel="Move screen left" style={{ opacity: activeIdx === 0 ? 0.3 : 1, padding: 4 }}><ChevronLeft size={18} color={colors.textMuted} /></Pressable>
           <Pressable onPress={() => moveScreen(activeIdx, 1)} disabled={isLastScreen} accessibilityLabel="Move screen right" style={{ opacity: isLastScreen ? 0.3 : 1, padding: 4 }}><ChevronRight size={18} color={colors.textMuted} /></Pressable>
+          <Pressable onPress={() => dupScreen(activeIdx)} disabled={screens.length >= 8} accessibilityLabel="Duplicate screen" style={{ opacity: screens.length >= 8 ? 0.3 : 1, padding: 4 }}><CopyPlus size={17} color={colors.textMuted} /></Pressable>
           {screens.length > 1 ? <Pressable onPress={() => delScreen(activeIdx)} accessibilityLabel="Delete screen" style={{ padding: 4 }}><X size={17} color={colors.danger} /></Pressable> : null}
         </View>
         <Input value={screen.title ?? ''} onChangeText={(title) => setScreen(activeIdx, { title })} placeholder="Screen title (e.g. Your details)" maxLength={30} />
@@ -594,7 +637,7 @@ export default function FormBuilder() {
           .map((sf, idx) => ({ idx, key: sf.key, label: sf.label, type: sf.type, options: sf.options }))
           .filter((s) => canControlShowIf(s.type));
         return (
-          <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onEnsureSourceKey={ensureSourceKey} />
+          <FieldCard key={i} field={f} index={i} total={screen.fields.length} mediaDisabled={screenHasMedia && !isMedia(f.type)} sources={sources} onChange={(nf) => setField(i, nf)} onMove={(d) => moveField(i, d)} onDelete={() => delField(i)} onDuplicate={() => dupField(i)} onEnsureSourceKey={ensureSourceKey} />
         );
       })}
       {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
