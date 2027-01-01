@@ -1,54 +1,45 @@
 /**
  * Push a WhatsApp form submission into the contact's CRM record, on demand (one click from the
- * Form CRM viewer or the inbox). This runs with the signed-in agent's CRM session — the reliable
- * way to write the new CRM, versus the background engine which has no agent token. For each answer
- * it reuses a matching existing custom field (by name or slug) or creates a text field, then sets
- * the values on the contact (creating the contact by phone if it doesn't exist yet).
+ * Form CRM viewer or the inbox). This writes to OUR OWN durable store (wacrm, on the engine) — not
+ * CpaaS — so it's never blocked by the CpaaS "Super Field" plan gate. Field definitions are created
+ * from the answer labels automatically, and the engine's background flush still mirrors the contact
+ * into CpaaS when a live session is available.
  */
-import { createField, fieldSlug, listAllCustomFields } from '@/services/crm/fields';
-import { createLead, findLeadByPhone, updateLead } from '@/services/crm/leads';
-import type { FormSubmission } from '@/services/forms';
+import { saveContactFields, type FormSubmission } from '@/services/forms';
+import { whatsAppConfig } from '@/stores/whatsapp';
 
-const norm = (s: string) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
 const looksLikeName = (label: string) => /\bname\b/i.test(label) && !/company|business|user ?name|nickname/i.test(label);
+const isEmail = (label: string, value: string) => /e-?mail/i.test(label) || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 
 export type AddToCrmResult = { contactCreated: boolean; fieldsSet: number; fieldsCreated: number; contactName: string };
 
 export async function addSubmissionToContactCrm(s: FormSubmission): Promise<AddToCrmResult> {
-  const answers = Object.entries(s.answers || {}).filter(([, v]) => v != null && String(v).trim() !== '');
-  if (!answers.length) return { contactCreated: false, fieldsSet: 0, fieldsCreated: 0, contactName: '' };
+  const channelId = whatsAppConfig().channelId;
+  if (!channelId) throw new Error('Connect a WhatsApp number first.');
+  const digits = String(s.from || '').replace(/\D/g, '');
+  if (!digits) throw new Error('This submission has no contact number.');
 
-  // 1. Find the contact by phone, or create it (seed the name from a "name" answer if there is one).
-  let lead = await findLeadByPhone(s.from);
-  let contactCreated = false;
-  if (!lead) {
-    const nameVal = String(answers.find(([k]) => looksLikeName(k))?.[1] || '').trim();
-    const [firstName, ...rest] = nameVal.split(/\s+/);
-    lead = await createLead({ phone: s.from, firstName: firstName || '', lastName: rest.join(' '), source: 'whatsapp_form' });
-    contactCreated = true;
-  }
+  const entries = Object.entries(s.answers || {}).filter(([, v]) => v != null && String(v).trim() !== '');
+  if (!entries.length) return { contactCreated: false, fieldsSet: 0, fieldsCreated: 0, contactName: '' };
+  const answers = entries.map(([label, value]) => ({ label, value: String(value) }));
 
-  // 2. Map each answer to a CRM field — reuse an existing one by name/slug, else create a text field.
-  const existing = (await listAllCustomFields()).filter((f): f is typeof f & { slug: string } => !!f.slug);
-  const taken = new Set<string>(existing.map((f) => f.slug));
-  const byKey = new Map<string, string>();
-  for (const f of existing) { if (f.name) byKey.set(norm(f.name), f.slug); byKey.set(f.slug, f.slug); }
+  // Seed the contact's name / email from the answers so the record is readable.
+  const nameVal = String(entries.find(([k]) => looksLikeName(k))?.[1] || '').trim();
+  const [firstName, ...rest] = nameVal.split(/\s+/).filter(Boolean);
+  const emailVal = String(entries.find(([k, v]) => isEmail(k, String(v)))?.[1] || '').trim();
 
-  const fields: Record<string, unknown> = {};
-  let fieldsCreated = 0;
-  for (const [label, value] of answers) {
-    const key = norm(label);
-    let slug = byKey.get(key);
-    if (!slug) {
-      const name = label.slice(0, 60) || 'Field';
-      slug = fieldSlug(name, taken); // createField derives the same slug from (name, taken)
-      await createField({ name, type: 'text', taken });
-      taken.add(slug); byKey.set(key, slug); fieldsCreated += 1;
-    }
-    fields[slug] = String(value);
-  }
+  const r = await saveContactFields(channelId, digits, {
+    answers,
+    firstName: firstName || undefined,
+    lastName: rest.join(' ') || undefined,
+    email: emailVal || undefined,
+    source: s.formId ? `form:${s.formId}` : 'form',
+  });
 
-  // 3. Write the values onto the contact.
-  if (Object.keys(fields).length) await updateLead(lead, { fields });
-  return { contactCreated, fieldsSet: Object.keys(fields).length, fieldsCreated, contactName: lead.name || s.from };
+  return {
+    contactCreated: false,
+    fieldsSet: r.fieldsSet ?? answers.length,
+    fieldsCreated: 0,
+    contactName: nameVal || `+${digits}`,
+  };
 }

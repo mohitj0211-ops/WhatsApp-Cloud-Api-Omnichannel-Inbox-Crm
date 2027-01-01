@@ -153,6 +153,15 @@ export const createFormTemplate = (c: string, id: string, body: { bodyText: stri
 export type AiPlan = { steps: string[]; spec: FormSpec };
 export const aiPlanForm = (c: string, prompt: string) => call<AiPlan>(`${base(c)}/ai-plan`, { prompt });
 
+// Our own CRM store (wacrm) — plan-independent custom fields + contact values. Writing a form
+// submission here never hits the CpaaS "Super Field" plan gate.
+export type OwnCrmSaveResult = { ok: true; id: string | null; fieldsSet: number };
+export const saveContactFields = (
+  c: string,
+  phoneDigits: string,
+  body: { answers: { label: string; value: string }[]; firstName?: string; lastName?: string; email?: string; source?: string },
+) => call<OwnCrmSaveResult>(`/legacy/channels/${c}/wacrm/contacts/${phoneDigits}`, body);
+
 // Managed option lists (the live source for dynamic dropdowns in endpoint mode).
 const listsBase = (c: string) => `/legacy/channels/${c}/form-lists`;
 export const listFormLists = (c: string) => call<{ lists: FormList[] }>(listsBase(c)).then((r) => r.lists);
