@@ -693,8 +693,9 @@ export default function FormBuilder() {
       void qc.invalidateQueries({ queryKey: formKeys.list(channelId) });
       if (!isNew) void qc.invalidateQueries({ queryKey: formKeys.one(channelId, id) });
       const errs = (res as { validationErrors?: unknown[] }).validationErrors ?? [];
+      const msgs = (res as { validationMessages?: string[] }).validationMessages ?? [];
       // With warnings, the engine doesn't publish — it stays a draft until the details are fixed.
-      if (errs.length) { setSavedStatus('DRAFT'); showAlert('Not live yet — needs a fix', 'WhatsApp flagged some details, so the form is saved as a draft (not live). Refine it and publish again.'); }
+      if (errs.length) { setSavedStatus('DRAFT'); showAlert('Not live yet — needs a fix', `WhatsApp flagged some details, so the form is saved as a draft (not live).${msgs.length ? `\n\n• ${msgs.slice(0, 5).join('\n• ')}` : ''}\n\nFix these and publish again.`); }
       else { setSavedStatus('PUBLISHED'); toast('Your form is now live', { tone: 'success' }); }
       if (isNew && (res as { id?: string }).id) router.replace(`/(app)/forms/${(res as { id: string }).id}`);
     },

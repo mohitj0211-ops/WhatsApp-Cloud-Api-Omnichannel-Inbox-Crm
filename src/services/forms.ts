@@ -133,9 +133,9 @@ export const listForms = (c: string) => call<{ forms: FormSummary[] }>(base(c)).
 export const listSubmissions = (c: string, fid: string) => call<SubmissionsResp>(`${base(c)}/${fid}/submissions`);
 export const getForm = (c: string, id: string) => call<FormDetail>(`${base(c)}/${id}`);
 export const createForm = (c: string, spec: FormSpec) =>
-  call<{ id: string; status: string; validationErrors: unknown[] }>(base(c), spec);
+  call<{ id: string; status: string; validationErrors: unknown[]; validationMessages?: string[] }>(base(c), spec);
 export const updateForm = (c: string, id: string, spec: FormSpec) =>
-  call<{ ok: true; validationErrors: unknown[] }>(`${base(c)}/${id}`, spec);
+  call<{ ok: true; validationErrors: unknown[]; validationMessages?: string[] }>(`${base(c)}/${id}`, spec);
 export const publishForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/publish`, {});
 export const deprecateForm = (c: string, id: string) => call<{ ok: true }>(`${base(c)}/${id}/deprecate`, {});
 // Reversible active/inactive we manage (WhatsApp can't un-deprecate). Inactive forms stay published
