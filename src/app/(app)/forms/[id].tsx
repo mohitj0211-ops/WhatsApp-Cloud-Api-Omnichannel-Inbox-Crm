@@ -578,6 +578,8 @@ export default function FormBuilder() {
   const [bcOpen, setBcOpen] = useState(false);
   const [bcBody, setBcBody] = useState('Tap below to fill our quick form 👇');
   const [bcBtn, setBcBtn] = useState('Open form');
+  // Status shown right after a save/publish, before the detail query refetches (instant feedback).
+  const [savedStatus, setSavedStatus] = useState<string | null>(null);
 
   const detailQ = useQuery({ queryKey: formKeys.one(channelId, id), queryFn: () => getForm(channelId!, id), enabled: !isNew && !!channelId });
   if (!isNew && detailQ.data && seededId !== detailQ.data.id) {
@@ -682,12 +684,30 @@ export default function FormBuilder() {
     },
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: formKeys.list(channelId) });
+      if (!isNew) void qc.invalidateQueries({ queryKey: formKeys.one(channelId, id) });
       const errs = (res as { validationErrors?: unknown[] }).validationErrors ?? [];
-      if (errs.length) showAlert('Published with warnings', 'WhatsApp flagged some details — the form is saved. You can refine and publish again.');
-      else toast('Form published', { tone: 'success' });
+      // With warnings, the engine doesn't publish — it stays a draft until the details are fixed.
+      if (errs.length) { setSavedStatus('DRAFT'); showAlert('Not live yet — needs a fix', 'WhatsApp flagged some details, so the form is saved as a draft (not live). Refine it and publish again.'); }
+      else { setSavedStatus('PUBLISHED'); toast('Your form is now live', { tone: 'success' }); }
       if (isNew && (res as { id?: string }).id) router.replace(`/(app)/forms/${(res as { id: string }).id}`);
     },
     onError: (e) => showAlert("Couldn't publish", (e as Error).message),
+  });
+  // Save as a draft — keeps all the work, but does NOT push the form live on WhatsApp, so the
+  // person can come back and finish it later. It shows up as "Draft" in the forms list.
+  const draftMut = useMutation({
+    mutationFn: async () => {
+      const payload: FormSpec = { ...spec, publish: false };
+      return isNew ? createForm(channelId!, payload) : updateForm(channelId!, id, payload);
+    },
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: formKeys.list(channelId) });
+      if (!isNew) void qc.invalidateQueries({ queryKey: formKeys.one(channelId, id) });
+      setSavedStatus('DRAFT');
+      toast('Saved as draft — not live yet', { tone: 'success' });
+      if (isNew && (res as { id?: string }).id) router.replace(`/(app)/forms/${(res as { id: string }).id}`);
+    },
+    onError: (e) => showAlert("Couldn't save draft", (e as Error).message),
   });
   const testMut = useMutation({
     mutationFn: () => testForm(channelId!, id, testNum.replace(/\D/g, '')),
@@ -713,8 +733,38 @@ export default function FormBuilder() {
 
   const tabPill = (activeTab: boolean) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, borderWidth: 1, borderColor: activeTab ? colors.primary : colors.border, backgroundColor: activeTab ? colors.primary : colors.surface, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 });
 
+  // What's the form's current state on WhatsApp? savedStatus (set the moment we save) wins so the
+  // pill updates instantly; otherwise the live status from Meta. null = a brand-new, unsaved form.
+  const liveStatus = savedStatus ?? detailQ.data?.status ?? null;
+  const statusMeta = (st: string | null): { label: string; sub: string; fg: string; bg: string } | null => {
+    switch ((st || '').toUpperCase()) {
+      case 'PUBLISHED': return { label: 'Live', sub: 'Customers can open and fill this form now.', fg: colors.success, bg: colors.successSoft };
+      case 'DRAFT': return { label: 'Draft — not live', sub: 'Saved, but not yet open to customers. Publish to make it live.', fg: colors.warning, bg: colors.warningSoft };
+      case 'DEPRECATED': return { label: 'Retired', sub: 'This form is no longer open to customers.', fg: colors.textMuted, bg: colors.surfaceAlt };
+      case 'THROTTLED': return { label: 'Live (throttled)', sub: 'Live, but WhatsApp is temporarily rate-limiting it.', fg: colors.warning, bg: colors.warningSoft };
+      case 'BLOCKED': return { label: 'Blocked', sub: 'WhatsApp has blocked this form. Review and republish.', fg: colors.danger, bg: colors.warningSoft };
+      default: return st ? { label: st, sub: '', fg: colors.textMuted, bg: colors.surfaceAlt } : null;
+    }
+  };
+  const sm = statusMeta(liveStatus);
+
   const editor = (
     <View style={{ flex: 1, gap: 12 }}>
+      {/* live / not-live status — so it's always clear whether the form is open to customers */}
+      {sm ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: sm.bg, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: sm.fg }} />
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" weight="700" style={{ color: sm.fg }}>{sm.label}</Text>
+            {sm.sub ? <Text variant="micro" tone="muted">{sm.sub}</Text> : null}
+          </View>
+        </View>
+      ) : !isNew ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: colors.textMuted }} />
+          <Text variant="caption" weight="700" tone="muted">Not saved yet</Text>
+        </View>
+      )}
       {/* form-level settings */}
       <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 12 }}>
         <Input label="Form name" value={spec.name} onChangeText={(name) => update({ name })} placeholder="e.g. Enquiry form" maxLength={200} />
@@ -909,11 +959,13 @@ export default function FormBuilder() {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 }}>
         <View style={{ flex: 1, minWidth: 160 }}>
-          <Button title={isNew ? 'Publish form' : 'Save & publish'} loading={saveMut.isPending} disabled={problems.length > 0} onPress={() => saveMut.mutate()} />
+          <Button title={isNew ? 'Publish form' : 'Save & publish'} loading={saveMut.isPending} disabled={problems.length > 0 || draftMut.isPending} onPress={() => saveMut.mutate()} />
         </View>
+        <Button title="Save draft" variant="secondary" loading={draftMut.isPending} disabled={problems.length > 0 || saveMut.isPending} onPress={() => draftMut.mutate()} />
         {!isNew ? <Button title="Test on WhatsApp" variant="secondary" onPress={() => setTestOpen(true)} /> : null}
         {!isNew ? <Button title="Broadcast to a list" variant="secondary" onPress={() => setBcOpen(true)} /> : null}
       </View>
+      <Text variant="micro" tone="muted" style={{ marginTop: -2 }}>Save draft keeps your work without going live — you can come back and finish it anytime.</Text>
       {!isNew ? (
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 2 }}>
           <Pressable onPress={onDeprecate}><Text variant="caption" tone="muted">Retire form</Text></Pressable>
