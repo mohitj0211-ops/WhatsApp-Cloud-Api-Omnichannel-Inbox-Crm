@@ -28,6 +28,15 @@ import { useTheme } from '@/theme/ThemeProvider';
 const hasOptions = (t: FormFieldType) => t === 'dropdown' || t === 'radio' || t === 'checkbox';
 const typeLabel = (t: FormFieldType) => FIELD_TYPES.find((x) => x.type === t)?.label ?? t;
 
+// One place that groups the field types, used by both the "add a question" section and the in-card
+// "change type" picker, so the two always read the same and stay easy to scan.
+const TYPE_GROUPS: [string, FormFieldType[]][] = [
+  ['Questions', ['text', 'longtext', 'email', 'phone', 'number', 'password', 'passcode', 'date']],
+  ['Choice', ['dropdown', 'radio', 'checkbox', 'optin']],
+  ['Upload', ['photo', 'file', 'video']],
+  ['Content', ['heading', 'subheading', 'paragraph', 'caption', 'image', 'link']],
+];
+
 // Web only: let the builder choose an image file and return it as a downscaled JPEG data URL.
 // WhatsApp Flows embed static images as base64, so we keep them small (max ~900px, quality 0.82).
 function pickImageDataUrl(): Promise<string | null> {
@@ -101,9 +110,12 @@ function ShowIfEditor({ showIf, sources, onChange, ensureKey }: {
 
   if (!rules.length) {
     return (
-      <Pressable onPress={addRule} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
-        <Plus size={15} color={colors.primary} /><Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Show only if…</Text>
-      </Pressable>
+      <View style={{ gap: 3 }}>
+        <Pressable onPress={addRule} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
+          <Plus size={15} color={colors.primary} /><Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Only show this if an earlier answer matches</Text>
+        </Pressable>
+        <Text variant="micro" tone="muted">e.g. ask “Company name” only when they pick “Business”. Otherwise this question always shows.</Text>
+      </View>
     );
   }
   return (
@@ -259,6 +271,7 @@ function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, list
 }) {
   const { colors, radius } = useTheme();
   const [typeOpen, setTypeOpen] = useState(false);
+  const [advOpen, setAdvOpen] = useState(false);
   const opts = field.options ?? [];
   const isImage = field.type === 'image';
   const isLink = field.type === 'link';
@@ -268,12 +281,22 @@ function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, list
   const hasCharLimits = ['text', 'longtext', 'password', 'passcode', 'number'].includes(field.type);
   const chooseImage = () => { pickImageDataUrl().then((src) => { if (src) onChange({ ...field, src }); }).catch(() => {}); };
   const pill = (active: boolean) => ({ borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 });
+  const labelText = isDisplay ? 'Text to show' : media ? 'Upload prompt' : 'Question';
+  const labelPh = isImage ? 'Caption / alt text (optional)' : isLink ? 'Link text (e.g. Read the terms)' : field.type === 'heading' ? 'Heading text' : field.type === 'subheading' ? 'Subheading text' : field.type === 'caption' ? 'Caption text' : field.type === 'paragraph' ? 'Note / paragraph text' : media ? 'What should they upload? (e.g. ID photo)' : 'e.g. Full name';
+  // Anything tucked under "More options" — length limits and the show-only-if rule.
+  const hasAdvanced = hasCharLimits || sources.length > 0;
+  const advCount = (field.showIf?.rules?.length ? 1 : 0) + ((field.min != null || field.max != null) ? 1 : 0);
 
   return (
-    <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 10 }}>
+    <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 12 }}>
+      {/* Header: question number + a clear "type" chip you tap to change, then the row actions. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Pressable onPress={() => setTypeOpen((v) => !v)} accessibilityRole="button" style={pill(false)}>
-          <Text variant="caption" weight="700">{typeLabel(field.type)} ▾</Text>
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="micro" weight="800" style={{ color: colors.primaryText }}>{index + 1}</Text>
+        </View>
+        <Pressable onPress={() => setTypeOpen((v) => !v)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11 }}>
+          <Text variant="caption" weight="700">{media ? `${mediaEmoji(field.type)} ` : ''}{typeLabel(field.type)}</Text>
+          {typeOpen ? <ChevronUp size={14} color={colors.textMuted} /> : <ChevronDown size={14} color={colors.textMuted} />}
         </Pressable>
         <View style={{ flex: 1 }} />
         {dragHandle}
@@ -284,27 +307,36 @@ function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, list
       </View>
 
       {typeOpen ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {FIELD_TYPES.map((ft) => {
-            const disabled = !!ft.media && mediaDisabled && ft.type !== field.type;
-            return (
-              <Pressable key={ft.type} disabled={disabled} onPress={() => { onChange({ ...field, type: ft.type, options: hasOptions(ft.type) ? (opts.length ? opts : [{ title: 'Option 1' }, { title: 'Option 2' }]) : undefined }); setTypeOpen(false); }} style={[pill(ft.type === field.type), disabled ? { opacity: 0.35 } : null]}>
-                <Text variant="caption" weight={ft.type === field.type ? '700' : '500'}>{ft.media ? `${mediaEmoji(ft.type)} ` : ''}{ft.label}</Text>
-              </Pressable>
-            );
-          })}
+        <View style={{ gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 10 }}>
+          {TYPE_GROUPS.map(([group, groupTypes]) => (
+            <View key={group} style={{ gap: 5 }}>
+              <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>{group.toUpperCase()}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {groupTypes.map((t) => {
+                  const ft = FIELD_TYPES.find((x) => x.type === t); if (!ft) return null;
+                  const disabled = !!ft.media && mediaDisabled && ft.type !== field.type;
+                  return (
+                    <Pressable key={ft.type} disabled={disabled} onPress={() => { onChange({ ...field, type: ft.type, options: hasOptions(ft.type) ? (opts.length ? opts : [{ title: 'Option 1' }, { title: 'Option 2' }]) : undefined }); setTypeOpen(false); }} style={[pill(ft.type === field.type), disabled ? { opacity: 0.35 } : null]}>
+                      <Text variant="caption" weight={ft.type === field.type ? '700' : '500'}>{ft.media ? `${mediaEmoji(ft.type)} ` : ''}{ft.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
         </View>
       ) : null}
 
       <Input
+        label={labelText}
         value={field.label}
         onChangeText={(label) => onChange({ ...field, label })}
-        placeholder={isImage ? 'Caption / alt text (optional)' : isLink ? 'Link text (e.g. Read the terms)' : field.type === 'heading' ? 'Heading text' : field.type === 'subheading' ? 'Subheading text' : field.type === 'caption' ? 'Caption text' : field.type === 'paragraph' ? 'Note / paragraph text' : media ? 'What should they upload? (e.g. ID photo)' : 'Question label (e.g. Full name)'}
+        placeholder={labelPh}
         maxLength={field.type === 'optin' ? 120 : (media || isNote || isImage || isLink) ? 160 : 30}
       />
 
       {isLink ? (
-        <Input value={field.url ?? ''} onChangeText={(url) => onChange({ ...field, url })} placeholder="https://example.com/terms" autoCapitalize="none" />
+        <Input label="Link address" value={field.url ?? ''} onChangeText={(url) => onChange({ ...field, url })} placeholder="https://example.com/terms" autoCapitalize="none" />
       ) : null}
 
       {isImage ? (
@@ -322,6 +354,7 @@ function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, list
 
       {hasOptions(field.type) ? (
         <View style={{ gap: 6 }}>
+          <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>ANSWER OPTIONS</Text>
           {endpoint && (field.type === 'dropdown' || field.type === 'radio') ? (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <Pressable onPress={() => onChange({ ...field, dynamicList: undefined })} style={pill(field.dynamicList === undefined)}><Text variant="micro" weight="700" style={{ color: field.dynamicList === undefined ? colors.primaryText : colors.textMuted }}>Fixed options</Text></Pressable>
@@ -370,33 +403,60 @@ function FieldCard({ field, index, total, mediaDisabled, sources, endpoint, list
         </View>
       ) : null}
 
-      {hasCharLimits ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Input value={field.min != null ? String(field.min) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, min: n === '' ? undefined : Number(n) }); }} placeholder="Min length" keyboardType="numeric" maxLength={4} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Input value={field.max != null ? String(field.max) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, max: n === '' ? undefined : Number(n) }); }} placeholder="Max length" keyboardType="numeric" maxLength={4} />
-          </View>
+      {/* Everything optional lives behind one tap, so the card stays simple by default. */}
+      {hasAdvanced ? (
+        <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
+          <Pressable onPress={() => setAdvOpen((v) => !v)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text variant="micro" weight="700" style={{ color: colors.primary }}>{advOpen ? 'Hide options' : 'More options'}</Text>
+            {!advOpen && advCount ? <View style={{ minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Text variant="micro" weight="800" style={{ color: colors.primaryText }}>{advCount}</Text></View> : null}
+            {advOpen ? <ChevronUp size={14} color={colors.primary} /> : <ChevronDown size={14} color={colors.primary} />}
+          </Pressable>
+          {advOpen ? (
+            <View style={{ gap: 10, marginTop: 10 }}>
+              {hasCharLimits ? (
+                <View style={{ gap: 5 }}>
+                  <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>ANSWER LENGTH ({field.type === 'number' ? 'DIGITS' : 'CHARACTERS'})</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flex: 1 }}><Input value={field.min != null ? String(field.min) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, min: n === '' ? undefined : Number(n) }); }} placeholder="Shortest" keyboardType="numeric" maxLength={4} /></View>
+                    <View style={{ flex: 1 }}><Input value={field.max != null ? String(field.max) : ''} onChangeText={(t) => { const n = t.replace(/\D/g, ''); onChange({ ...field, max: n === '' ? undefined : Number(n) }); }} placeholder="Longest" keyboardType="numeric" maxLength={4} /></View>
+                  </View>
+                </View>
+              ) : null}
+              {sources.length ? (
+                <ShowIfEditor showIf={field.showIf} sources={sources} onChange={(showIf) => onChange({ ...field, showIf })} ensureKey={onEnsureSourceKey} />
+              ) : null}
+            </View>
+          ) : null}
         </View>
-      ) : null}
-
-      {sources.length ? (
-        <ShowIfEditor showIf={field.showIf} sources={sources} onChange={(showIf) => onChange({ ...field, showIf })} ensureKey={onEnsureSourceKey} />
       ) : null}
     </View>
   );
 }
 
 // ---- live WhatsApp-style preview (one screen) ------------------------------
-function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; screenIndex: number; businessName: string }) {
+// The device is a FIXED size: long screens scroll inside the phone, so the frame never resizes as
+// questions are added/removed. Left/right arrows (and tappable dots) page through the form's screens.
+const PHONE_H = 600;
+function FormPreview({ spec, screenIndex, businessName, onNav }: { spec: FormSpec; screenIndex: number; businessName: string; onNav?: (i: number) => void }) {
   const { radius } = useTheme();
   const green = '#075E54';
   const bubble = '#DCF8C6';
   const total = spec.screens.length;
   const screen = spec.screens[screenIndex] ?? { fields: [] };
   const isLast = screenIndex === total - 1;
+  const canPrev = screenIndex > 0;
+  const canNext = screenIndex < total - 1;
   const btnLabel = (isLast ? spec.submitLabel : screen.continueLabel)?.trim() || (isLast ? 'Submit' : 'Continue');
+  const navBtn = (dir: -1 | 1, enabled: boolean) => (
+    <Pressable
+      onPress={() => enabled && onNav?.(screenIndex + dir)}
+      disabled={!enabled}
+      accessibilityLabel={dir === -1 ? 'Previous screen' : 'Next screen'}
+      style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', opacity: enabled ? 0.92 : 0.25, ...(Platform.OS === 'web' ? ({ boxShadow: '0 2px 8px rgba(0,0,0,0.25)' } as object) : { elevation: 3 }) }}
+    >
+      {dir === -1 ? <ChevronLeft size={20} color="#fff" /> : <ChevronRight size={20} color="#fff" />}
+    </Pressable>
+  );
   const box = (label: string, ph: string, required: boolean) => (
     <View style={{ gap: 4 }}>
       <Text variant="caption" style={{ color: '#111', fontWeight: '600' }}>{label}{required ? ' *' : ''}</Text>
@@ -406,18 +466,19 @@ function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; scre
     </View>
   );
   return (
-    <View style={{ width: '100%', maxWidth: 360, alignSelf: 'center', borderRadius: 22, overflow: 'hidden', borderWidth: 8, borderColor: '#111', backgroundColor: '#ECE5DD' }}>
-      <View style={{ backgroundColor: green, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#ffffff33', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{(businessName || 'B').slice(0, 1).toUpperCase()}</Text></View>
-        <Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{businessName || 'Your business'}</Text>
-      </View>
-      <View style={{ padding: 12, gap: 10 }}>
-        {screenIndex === 0 ? (
-          <View style={{ alignSelf: 'flex-start', backgroundColor: bubble, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 11, maxWidth: '88%' }}>
-            <Text variant="caption" style={{ color: '#111' }}>{spec.intro?.trim() || 'Tap below to fill in the form.'}</Text>
-          </View>
-        ) : null}
-        <View style={{ backgroundColor: '#fff', borderRadius: radius.lg, padding: 14, gap: 12 }}>
+    <View style={{ width: '100%', maxWidth: 360, alignSelf: 'center' }}>
+      <View style={{ height: PHONE_H, borderRadius: 26, overflow: 'hidden', borderWidth: 8, borderColor: '#111', backgroundColor: '#ECE5DD' }}>
+        <View style={{ backgroundColor: green, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#ffffff33', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{(businessName || 'B').slice(0, 1).toUpperCase()}</Text></View>
+          <Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{businessName || 'Your business'}</Text>
+        </View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 10 }} showsVerticalScrollIndicator nestedScrollEnabled>
+          {screenIndex === 0 ? (
+            <View style={{ alignSelf: 'flex-start', backgroundColor: bubble, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 11, maxWidth: '88%' }}>
+              <Text variant="caption" style={{ color: '#111' }}>{spec.intro?.trim() || 'Tap below to fill in the form.'}</Text>
+            </View>
+          ) : null}
+          <View style={{ backgroundColor: '#fff', borderRadius: radius.lg, padding: 14, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ color: '#111', fontWeight: '800', fontSize: 16 }}>{screen.title?.trim() || spec.name?.trim() || 'Form'}</Text>
             {total > 1 ? <Text variant="micro" style={{ color: '#888' }}>{`Step ${screenIndex + 1} of ${total}`}</Text> : null}
@@ -467,13 +528,26 @@ function FormPreview({ spec, screenIndex, businessName }: { spec: FormSpec; scre
           <View style={{ backgroundColor: green, borderRadius: 10, paddingVertical: 11, alignItems: 'center', marginTop: 2 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{btnLabel}</Text>
           </View>
-          {total > 1 ? (
-            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 2 }}>
-              {spec.screens.map((_, i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === screenIndex ? green : '#CBD5D1' }} />)}
-            </View>
-          ) : null}
-        </View>
+          </View>
+        </ScrollView>
+        {/* Swipe arrows overlaid on the device edges, so you can page through screens in the preview. */}
+        {total > 1 ? (
+          <>
+            <View pointerEvents="box-none" style={{ position: 'absolute', left: 6, top: 0, bottom: 0, justifyContent: 'center' }}>{navBtn(-1, canPrev)}</View>
+            <View pointerEvents="box-none" style={{ position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center' }}>{navBtn(1, canNext)}</View>
+          </>
+        ) : null}
       </View>
+      {/* Tappable step dots under the phone. */}
+      {total > 1 ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: 10 }}>
+          {spec.screens.map((_, i) => (
+            <Pressable key={i} onPress={() => onNav?.(i)} hitSlop={8} accessibilityLabel={`Go to screen ${i + 1}`}>
+              <View style={{ width: i === screenIndex ? 20 : 7, height: 7, borderRadius: 4, backgroundColor: i === screenIndex ? green : '#CBD5D1' }} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -790,8 +864,8 @@ export default function FormBuilder() {
         <Pressable onPress={() => update({ endpoint: !spec.endpoint })} accessibilityRole="switch" accessibilityState={{ checked: !!spec.endpoint }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primarySoft : colors.surface, borderRadius: radius.md, padding: 12 }}>
           <Zap size={18} color={spec.endpoint ? colors.primary : colors.textMuted} />
           <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong" style={{ color: spec.endpoint ? colors.primaryText : colors.text }}>Dynamic mode</Text>
-            <Text variant="micro" tone="muted">Live dropdowns from a managed list, and smart branching (the next screen depends on an answer).</Text>
+            <Text variant="bodyStrong" style={{ color: spec.endpoint ? colors.primaryText : colors.text }}>Smart mode</Text>
+            <Text variant="micro" tone="muted">Turn on to send people to different screens based on their answers, and to use dropdowns from a reusable list. Leave off for a simple form.</Text>
           </View>
           <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
             {spec.endpoint ? <Check size={13} color={colors.onPrimary} /> : null}
@@ -854,7 +928,8 @@ export default function FormBuilder() {
             })() : null}
             {spec.endpoint && screens.length > 1 ? (
               <View style={{ gap: 5 }}>
-                <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>SMART BRANCHING (OPTIONAL)</Text>
+                <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>SEND TO A DIFFERENT SCREEN BY ANSWER (OPTIONAL)</Text>
+                <Text variant="micro" tone="muted">Skip people ahead based on what they chose — e.g. “New customer” goes to one screen, “Existing” to another.</Text>
                 <BranchEditor
                   nav={screen.nav}
                   sources={screen.fields.map((f, idx) => ({ idx, key: f.key, label: f.label, type: f.type, options: f.options })).filter((s) => canControlShowIf(s.type))}
@@ -904,12 +979,9 @@ export default function FormBuilder() {
       })}
       {!screen.fields.length ? <Text tone="muted" variant="caption" center style={{ paddingVertical: 8 }}>No questions on this screen yet — add one below.</Text> : null}
 
-      <View style={{ gap: 10 }}>
-        {(([
-          ['Questions', ['text', 'longtext', 'email', 'phone', 'number', 'password', 'passcode', 'dropdown', 'radio', 'checkbox', 'date', 'optin']],
-          ['Upload', ['photo', 'file', 'video']],
-          ['Content', ['heading', 'subheading', 'paragraph', 'caption', 'image', 'link']],
-        ] as [string, FormFieldType[]][]).map(([group, groupTypes]) => (
+      <View style={{ gap: 10, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14 }}>
+        <Text variant="bodyStrong">Add to this screen</Text>
+        {TYPE_GROUPS.map(([group, groupTypes]) => (
           <View key={group} style={{ gap: 6 }}>
             <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6 }}>{group.toUpperCase()}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -925,7 +997,7 @@ export default function FormBuilder() {
               })}
             </View>
           </View>
-        )))}
+        ))}
       </View>
       {screenHasMedia ? <Text variant="micro" tone="muted">WhatsApp allows one upload per screen. Add another screen for more uploads.</Text> : null}
 
@@ -1032,8 +1104,8 @@ export default function FormBuilder() {
 
   const preview = (
     <View style={{ gap: 8 }}>
-      <Text variant="caption" tone="muted" center>Live preview — Screen {activeIdx + 1} of {screens.length}</Text>
-      <FormPreview spec={spec} screenIndex={activeIdx} businessName={channelName || 'Your business'} />
+      <Text variant="caption" tone="muted" center>Live preview — exactly how it looks on WhatsApp{screens.length > 1 ? ' · use the arrows to see each screen' : ''}</Text>
+      <FormPreview spec={spec} screenIndex={activeIdx} businessName={channelName || 'Your business'} onNav={(i) => setActive(Math.max(0, Math.min(i, screens.length - 1)))} />
     </View>
   );
 
