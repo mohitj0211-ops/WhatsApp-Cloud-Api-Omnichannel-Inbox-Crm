@@ -18,7 +18,7 @@ import { useDesktop } from '@/hooks/useDesktop';
 import { toast } from '@/lib/toast';
 import {
   blankSpec, canControlShowIf, CATEGORY_LABELS, createForm, createFormTemplate, deprecateForm, FIELD_TYPES, FORM_PRESETS, formKeys,
-  formsEnabled, getForm, isInput, isMedia, listFormLists, normalizeSpec, removeForm, removeFormList, saveFormList, slugKey, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
+  formsEnabled, getForm, isInput, isMedia, listFormLists, normalizeSpec, removeForm, removeFormList, saveFormList, slugKey, SMART_MODE_ENABLED, specInputFields, peekPendingAiSpec, clearPendingAiSpec, testForm, updateForm,
   type FormCategory, type FormField, type FormFieldType, type FormList, type FormOption, type FormScreen, type FormSpec,
   type NavRule, type ShowIf, type ShowIfOp, type ShowIfRule,
 } from '@/services/forms';
@@ -875,16 +875,26 @@ export default function FormBuilder() {
           </View>
         </View>
         <Input label="Intro message (optional)" value={spec.intro ?? ''} onChangeText={(intro) => update({ intro })} placeholder="A short line shown before the form opens" maxLength={300} />
-        <Pressable onPress={() => update({ endpoint: !spec.endpoint })} accessibilityRole="switch" accessibilityState={{ checked: !!spec.endpoint }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primarySoft : colors.surface, borderRadius: radius.md, padding: 12 }}>
-          <Zap size={18} color={spec.endpoint ? colors.primary : colors.textMuted} />
-          <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong" style={{ color: spec.endpoint ? colors.primaryText : colors.text }}>Smart mode</Text>
-            <Text variant="micro" tone="muted">Turn on to send people to different screens based on their answers, and to use dropdowns from a reusable list. Leave off for a simple form.</Text>
+        {SMART_MODE_ENABLED ? (
+          <Pressable onPress={() => update({ endpoint: !spec.endpoint })} accessibilityRole="switch" accessibilityState={{ checked: !!spec.endpoint }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primarySoft : colors.surface, borderRadius: radius.md, padding: 12 }}>
+            <Zap size={18} color={spec.endpoint ? colors.primary : colors.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong" style={{ color: spec.endpoint ? colors.primaryText : colors.text }}>Smart mode</Text>
+              <Text variant="micro" tone="muted">Turn on to send people to different screens based on their answers, and to use dropdowns from a reusable list. Leave off for a simple form.</Text>
+            </View>
+            <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {spec.endpoint ? <Check size={13} color={colors.onPrimary} /> : null}
+            </View>
+          </Pressable>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12 }}>
+            <Zap size={18} color={colors.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong" tone="muted">Advanced features — coming soon</Text>
+              <Text variant="micro" tone="muted">Answer-based screen routing and live dropdown lists are being finalised. Show/hide questions, multi-screen forms and all field types work now and publish instantly.</Text>
+            </View>
           </View>
-          <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: spec.endpoint ? colors.primary : colors.border, backgroundColor: spec.endpoint ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            {spec.endpoint ? <Check size={13} color={colors.onPrimary} /> : null}
-          </View>
-        </Pressable>
+        )}
       </View>
 
       {/* screen tabs — drag to reorder on web; arrows on the screen header do it on mobile */}

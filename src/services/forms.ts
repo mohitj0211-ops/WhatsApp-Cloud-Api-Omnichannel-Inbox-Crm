@@ -421,11 +421,35 @@ export const blankSpec = (): FormSpec => ({
   screens: [{ title: '', fields: [{ type: 'text', label: 'Full name', required: true }] }],
 });
 
+// Smart mode = endpoint-based Flows (answer-based screen routing + live dropdown lists). These need
+// Meta's encrypted Flow endpoint, which our CPaaS provider hasn't enabled yet (the publish health
+// check fails). Until they do, we keep Smart mode OFF so every form publishes cleanly in standard
+// mode. Flip this to true the moment the provider enables bring-your-own-key / pass-through.
+export const SMART_MODE_ENABLED = false;
+
 // Old saved specs stored a flat `fields` list; normalise any spec to the multi-screen shape.
+// While Smart mode is disabled, this also coerces any endpoint-only pieces (endpoint flag, per-screen
+// nav rules, dynamic-list dropdowns) into their publishable standard-mode equivalents, so a form that
+// was built (or AI-drafted) with those still opens and publishes without the endpoint/health error.
 export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
+  const smart = SMART_MODE_ENABLED;
+  const fixFields = (fields: FormField[]): FormField[] => fields.map((f) => {
+    if (smart) return f;
+    const { dynamicList, ...rest } = f; // drop the live-list reference; use inline options instead
+    const cf = rest as FormField;
+    if ((cf.type === 'dropdown' || cf.type === 'radio' || cf.type === 'checkbox') && (!Array.isArray(cf.options) || !cf.options.length)) {
+      cf.options = [{ title: 'Option 1' }, { title: 'Option 2' }];
+    }
+    return cf;
+  });
   const screens: FormScreen[] = Array.isArray(raw?.screens) && raw!.screens!.length
-    ? raw!.screens!.map((s) => ({ title: s?.title ?? '', continueLabel: s?.continueLabel ?? '', fields: Array.isArray(s?.fields) ? s!.fields : [], ...(Number.isInteger(s?.goToIdx) ? { goToIdx: s!.goToIdx } : {}), ...(s?.nav && Array.isArray(s.nav.rules) ? { nav: s.nav } : {}) }))
-    : [{ title: raw?.title ?? '', fields: Array.isArray(raw?.fields) ? raw!.fields! : [] }];
+    ? raw!.screens!.map((s) => ({
+        title: s?.title ?? '', continueLabel: s?.continueLabel ?? '',
+        fields: fixFields(Array.isArray(s?.fields) ? s!.fields : []),
+        ...(Number.isInteger(s?.goToIdx) ? { goToIdx: s!.goToIdx } : {}),
+        ...(smart && s?.nav && Array.isArray(s.nav.rules) ? { nav: s.nav } : {}), // nav rules are endpoint-only
+      }))
+    : [{ title: raw?.title ?? '', fields: fixFields(Array.isArray(raw?.fields) ? raw!.fields! : []) }];
   return {
     name: raw?.name ?? '',
     category: (raw?.category as FormCategory) ?? 'LEAD_GENERATION',
@@ -434,6 +458,6 @@ export const normalizeSpec = (raw?: Partial<FormSpec> | null): FormSpec => {
     screens: screens.length ? screens : [{ title: '', fields: [] }],
     crmMap: raw?.crmMap ?? {},
     autoCrm: !!raw?.autoCrm,
-    ...(raw?.endpoint ? { endpoint: true } : {}),
+    ...(smart && raw?.endpoint ? { endpoint: true } : {}),
   };
 };
