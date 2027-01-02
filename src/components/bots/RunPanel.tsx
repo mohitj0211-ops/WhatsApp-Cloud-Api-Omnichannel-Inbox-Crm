@@ -513,6 +513,7 @@ function doneText(a: ActionItem): string {
     case 'tag': return `${a.op === 'remove' ? 'Removed' : 'Added'} tag${a.tags.length > 1 ? 's' : ''} ${a.tags.join(', ') || '(none chosen)'}`;
     case 'crm_field': return `Set ${a.key || 'a field'} to ${a.value === '' ? '(empty)' : a.value}`;
     case 'set_field': return `Saved ${a.key || 'a field'} as ${a.value === '' ? '(empty)' : a.value}`;
+    case 'crm_form': return `Saved ${a.fields?.length ?? 0} answer${(a.fields?.length ?? 0) === 1 ? '' : 's'} as the form “${a.formName || 'form'}”`;
     case 'clear_field': return `Cleared ${a.key || 'a field'}`;
     case 'assign': return `Assigned to ${a.memberName || 'a teammate'}`;
     case 'close': return 'Closed the chat';

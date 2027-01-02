@@ -118,6 +118,7 @@ export type ActionItem =
   | { id: string; kind: 'notify'; to: string[]; text: string }
   | { id: string; kind: 'tag'; op: 'add' | 'remove'; tags: string[]; tagIds?: Record<string, string> }
   | { id: string; kind: 'crm_field'; key: string; value: string; create?: boolean }
+  | { id: string; kind: 'crm_form'; formName?: string; fields: { label: string; value: string }[] }
   | { id: string; kind: 'assign'; member: string; memberName?: string; memberEmail?: string; /** Share chats between `members` in turn. */ rotate?: boolean; members?: { member: string; memberName?: string; memberEmail?: string }[] }
   | { id: string; kind: 'close' }
   | { id: string; kind: 'board'; field: string; column: string; boardLabel?: string }

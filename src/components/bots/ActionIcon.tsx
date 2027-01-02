@@ -14,6 +14,7 @@ type Lucide = typeof Zap;
 const ICONS: Record<string, { Icon: Lucide; color: string }> = {
   tag: { Icon: Tag, color: '#D97706' },
   crm_field: { Icon: UserRoundCog, color: '#D97706' },
+  crm_form: { Icon: ClipboardList, color: '#D97706' },
   set_field: { Icon: Variable, color: '#64748B' },
   clear_field: { Icon: Eraser, color: '#64748B' },
   board: { Icon: Columns3, color: '#D97706' },

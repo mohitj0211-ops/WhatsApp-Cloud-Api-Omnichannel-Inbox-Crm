@@ -572,7 +572,7 @@ function ConditionEditor({ step, fields, onChange }: { step: Extract<Step, { typ
 
 // ---------- action ----------
 const ACTIONS: [ActionItem['kind'], string][] = [
-  ['set_field', 'Remember for this chat'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to contact'],
+  ['set_field', 'Remember for this chat'], ['clear_field', 'Clear a field'], ['tag', 'Add or remove tags'], ['crm_field', 'Save to contact'], ['crm_form', 'Save answers as a form'],
   ['assign', 'Assign to teammate'], ['close', 'Close the chat'], ['board', 'Move on the board'], ['notify', 'Alert the team'], ['wa_send', 'Send WhatsApp to another number'], ['calendly_link', 'Send a Calendly booking link'], ['optout', 'Opt the contact out'],
   ['human', 'Talk to a human'], ['webhook', 'Send to another app'], ['sheets', 'Google Sheet'], ['format', 'Format text / date'], ['typing', 'Typing…'], ['meta_event', 'Tell Meta (ads)'], ['ai_reply', 'AI reply'],
   ['rzp_link', 'Razorpay: payment link'], ['rzp_order', 'Razorpay: create order'], ['rzp_refund', 'Razorpay: refund'], ['rzp_payment', 'Razorpay: get payment'],
@@ -583,7 +583,7 @@ const ACTIONS: [ActionItem['kind'], string][] = [
 ];
 /** The "add an action" buttons, grouped by what they are about. */
 const ACTION_SETS: [string, ActionItem['kind'][]][] = [
-  ['Contact and CRM', ['tag', 'crm_field', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
+  ['Contact and CRM', ['tag', 'crm_field', 'crm_form', 'set_field', 'clear_field', 'assign', 'close', 'human', 'optout']],
   ['Team and other apps', ['wa_send', 'notify', 'email', 'sheets', 'webhook', 'meta_event']],
   ['Bookings', ['calendly_link']],
   ['Timing, text and numbers', ['typing', 'stay', 'format', 'math', 'ticket', 'start_bot']],
@@ -599,6 +599,7 @@ export const newActionItem = (k: ActionItem['kind']): ActionItem => {
     case 'human': return { id, kind: k, hours: 12 };
     case 'tag': return { id, kind: k, op: 'add', tags: [] };
     case 'crm_field': return { id, kind: k, key: '', value: '' };
+    case 'crm_form': return { id, kind: k, formName: '', fields: [{ label: '', value: '' }] };
     case 'assign': return { id, kind: k, member: '' };
     case 'close': return { id, kind: k };
     case 'board': return { id, kind: k, field: '', column: '' };
@@ -1082,6 +1083,28 @@ function CrmActionEditor({ a, fields, onChange }: { a: ActionItem; fields: strin
         <CrmFieldPicker value={a.key} onChange={(key) => onChange({ ...a, key })} />
         <TextWithFields value={a.value} placeholder="Value (can use {{fields}})" fields={fields} onChange={(value) => onChange({ ...a, value })} />
         <Hint>Saves to the contact in the CRM, so it shows in Contacts, filters and broadcasts. Pick one of your CRM fields, or create a new one with the button.</Hint>
+      </>
+    );
+  }
+  if (a.kind === 'crm_form') {
+    const rows = a.fields ?? [];
+    const setRow = (i: number, patch: Partial<{ label: string; value: string }>) => onChange({ ...a, fields: rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
+    const addRow = () => onChange({ ...a, fields: [...rows, { label: '', value: '' }] });
+    const delRow = (i: number) => onChange({ ...a, fields: rows.filter((_, k) => k !== i) });
+    return (
+      <>
+        <Box value={a.formName ?? ''} placeholder="Form name (e.g. Lead intake) — defaults to the bot's name" onChangeText={(formName) => onChange({ ...a, formName })} />
+        {rows.map((r, i) => (
+          <Row key={i} style={{ alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Box value={r.label} placeholder="Answer name (e.g. City)" onChangeText={(label) => setRow(i, { label })} />
+              <TextWithFields value={r.value} placeholder="Value (usually a {{field}} you collected)" fields={fields} onChange={(value) => setRow(i, { value })} />
+            </View>
+            {rows.length > 1 ? <SmallBtn label="✕" onPress={() => delRow(i)} /> : null}
+          </Row>
+        ))}
+        <SmallBtn label="+ Add answer" onPress={addRow} />
+        <Hint>Saves these answers together as one form on the contact, shown in their “Forms filled” section — not as separate flat fields. Keep “Save to contact” for a single value you want as a standalone field (e.g. for segments).</Hint>
       </>
     );
   }
