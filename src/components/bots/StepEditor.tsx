@@ -35,14 +35,39 @@ import { STEP_ICON } from './Canvas';
 import { onActionFocus, wantedAction } from './actionFocus';
 import { DateChips, HoursChoice, LanguageVersions, RotateAssign, SharedHours, Variants } from './BestExtras';
 
-type Props = { step: Step; flow: Flow; botId?: string; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
+type Props = { step: Step; flow: Flow; botId?: string; formTriggerIds?: string[]; onChange: (s: Step) => void; onDelete: () => void; onDuplicate: () => void; onMakeStart: () => void; onMakeError?: (on: boolean) => void; onClose: () => void };
 
-export function StepEditor({ step, flow, botId, onChange, onDelete, onDuplicate, onMakeStart, onMakeError, onClose }: Props) {
+export function StepEditor({ step, flow, botId, formTriggerIds, onChange, onDelete, onDuplicate, onMakeStart, onMakeError, onClose }: Props) {
   const { colors } = useTheme();
+  const { channelId } = useWhatsAppConfig();
   const meta = STEP_META[step.type];
   const Icon = STEP_ICON[step.type];
   const data = useMemo(() => availableData(flow, step.id), [flow, step.id]);
-  const fields = ['first_name', 'name', 'number', ...fieldsIn(flow)];
+  // Forms used in this bot (a "Send a form" step, or a form-submitted start): their answers become
+  // {{form_<field>}} variables, so offer them in every picker (Sheets columns, webhook data, messages).
+  const formIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of Object.values(flow.steps)) if (s.type === 'message') for (const it of s.items) if (it.kind === 'form' && it.formId) ids.add(it.formId);
+    for (const t of flow.triggers ?? []) if (t.kind === 'form_submit' && t.formId) ids.add(t.formId);
+    for (const fid of formTriggerIds ?? []) if (fid) ids.add(fid);
+    return [...ids];
+  }, [flow, formTriggerIds]);
+  const formVarsQ = useQuery({
+    queryKey: ['bots', 'formvars', channelId, ...formIds],
+    queryFn: async () => {
+      const out: string[] = [];
+      for (const fid of formIds) {
+        try {
+          const f = await getForm(channelId!, fid);
+          for (const sc of f.spec?.screens ?? []) for (const fld of (sc.fields ?? []) as { type: Parameters<typeof isInput>[0]; key?: string; label?: string }[]) if (isInput(fld.type) && (fld.key || fld.label)) out.push(`form_${slugKey(fld.key || fld.label || '')}`);
+        } catch { /* skip a form we can't load */ }
+      }
+      return [...new Set(out)];
+    },
+    enabled: formsEnabled() && !!channelId && formIds.length > 0,
+    staleTime: 30000,
+  });
+  const fields = ['first_name', 'name', 'number', ...fieldsIn(flow), ...(formVarsQ.data ?? [])];
   const upstream = [...new Set(data.filter((d) => d.group !== 'contact' && d.field).map((d) => d.field))];
   return (
     <DataContext.Provider value={data}>
