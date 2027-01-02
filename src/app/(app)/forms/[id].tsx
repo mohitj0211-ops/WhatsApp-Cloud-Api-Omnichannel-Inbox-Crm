@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, GripVertical, List, Plus, Trash2, X, Zap } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, CopyPlus, Database, GripVertical, List, Plus, Route, Trash2, X, Zap } from 'lucide-react-native';
 import { createElement, useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -649,6 +649,7 @@ export default function FormBuilder() {
   const [testNum, setTestNum] = useState('');
   const [crmOpen, setCrmOpen] = useState(false);
   const [listsOpen, setListsOpen] = useState(false);
+  const [flowOpen, setFlowOpen] = useState(false); // "Screen flow & logic" disclosure on the active screen
   const listsQ = useQuery({ queryKey: ['form-lists', channelId], queryFn: () => listFormLists(channelId!), enabled: !!channelId && formsEnabled() });
   const lists: FormList[] = listsQ.data ?? [];
   const [bcOpen, setBcOpen] = useState(false);
@@ -723,6 +724,19 @@ export default function FormBuilder() {
   const addScreen = () => setSpec((s) => { const next = [...s.screens, { title: '', fields: [] as FormField[] }]; setActive(next.length - 1); return { ...s, screens: next }; });
   const delScreen = (i: number) => setSpec((s) => { if (s.screens.length <= 1) return s; const arr = s.screens.filter((_, j) => j !== i); const next = remapGoToOn(arr, (x) => (x === i ? null : x > i ? x - 1 : x)); setActive((a) => Math.max(0, Math.min(a, next.length - 1))); return { ...s, screens: next }; });
   const moveScreen = (i: number, dir: -1 | 1) => setSpec((s) => { const j = i + dir; if (j < 0 || j >= s.screens.length) return s; const arr = s.screens.slice(); [arr[i], arr[j]] = [arr[j], arr[i]]; const next = remapGoToOn(arr, (x) => (x === i ? j : x === j ? i : x)); setActive(j); return { ...s, screens: next }; });
+  // Drag a screen to any position (not just a neighbour). Rebuild the goTo index map so "skip to"
+  // targets still point at the same screens after the reshuffle, then keep the dragged screen active.
+  const moveScreenTo = (from: number, to: number) => setSpec((s) => {
+    if (from === to || from < 0 || to < 0 || from >= s.screens.length || to >= s.screens.length) return s;
+    const arr = s.screens.slice();
+    const [moved] = arr.splice(from, 1);
+    arr.splice(to, 0, moved);
+    // old index -> new index after the splice
+    const posOf = (old: number) => { const order = s.screens.map((_, k) => k); const [m] = order.splice(from, 1); order.splice(to, 0, m); return order.indexOf(old); };
+    const next = remapGoToOn(arr, (x) => posOf(x));
+    setActive(to);
+    return { ...s, screens: next };
+  });
   // Duplicate a whole screen after itself. Keyed fields get fresh keys and the screen's own show-if
   // rules are remapped to those new keys, so the copy's conditional logic points within the copy
   // (not back at the original). goToIdx is dropped on the copy (reset to linear).
@@ -873,16 +887,32 @@ export default function FormBuilder() {
         </Pressable>
       </View>
 
-      {/* screen tabs */}
+      {/* screen tabs — drag to reorder on web; arrows on the screen header do it on mobile */}
       <View style={{ gap: 6 }}>
-        <Text variant="caption" style={{ color: colors.textMuted, fontWeight: '600', marginStart: 2 }}>Screens</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text variant="caption" style={{ color: colors.textMuted, fontWeight: '600', marginStart: 2 }}>Screens</Text>
+          {screens.length > 1 ? <Text variant="micro" tone="muted">{Platform.OS === 'web' ? 'Drag to reorder' : 'Use ← → to reorder'}</Text> : null}
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
-          {screens.map((sc, i) => (
-            <Pressable key={i} onPress={() => setActive(i)} style={tabPill(i === activeIdx)}>
-              <Text variant="caption" weight="700" style={{ color: i === activeIdx ? colors.onPrimary : colors.text }}>{`Screen ${i + 1}`}</Text>
-              {sc.title?.trim() ? <Text variant="micro" style={{ color: i === activeIdx ? '#ffffffcc' : colors.textMuted }} numberOfLines={1}>{sc.title.trim().slice(0, 14)}</Text> : null}
-            </Pressable>
-          ))}
+          {screens.map((sc, i) => {
+            const on = i === activeIdx;
+            const tab = (
+              <Pressable onPress={() => setActive(i)} style={tabPill(on)}>
+                {screens.length > 1 && Platform.OS === 'web' ? <GripVertical size={13} color={on ? '#ffffffcc' : colors.textFaint} {...({ draggable: false } as object)} /> : null}
+                <Text variant="caption" weight="700" style={{ color: on ? colors.onPrimary : colors.text }}>{`Screen ${i + 1}`}</Text>
+                {sc.title?.trim() ? <Text variant="micro" style={{ color: on ? '#ffffffcc' : colors.textMuted }} numberOfLines={1}>{sc.title.trim().slice(0, 14)}</Text> : null}
+              </Pressable>
+            );
+            if (Platform.OS !== 'web' || screens.length < 2) return <View key={i}>{tab}</View>;
+            return createElement('div', {
+              key: i,
+              draggable: true,
+              style: { cursor: 'grab', borderRadius: 999 },
+              onDragStart: (e: { dataTransfer: { setData: (t: string, v: string) => void; effectAllowed: string } }) => { e.dataTransfer.setData('application/x-wapp-screen', String(i)); e.dataTransfer.effectAllowed = 'move'; },
+              onDragOver: (e: { dataTransfer: { types: readonly string[]; dropEffect: string }; preventDefault: () => void }) => { if (Array.from(e.dataTransfer.types ?? []).includes('application/x-wapp-screen')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } },
+              onDrop: (e: { dataTransfer: { types: readonly string[]; getData: (t: string) => string }; preventDefault: () => void }) => { const T = 'application/x-wapp-screen'; if (!Array.from(e.dataTransfer.types ?? []).includes(T)) return; e.preventDefault(); const from = Number(e.dataTransfer.getData(T)); if (!Number.isNaN(from)) moveScreenTo(from, i); },
+            }, tab);
+          })}
           <Pressable onPress={addScreen} disabled={screens.length >= 8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, opacity: screens.length >= 8 ? 0.4 : 1 }}>
             <Plus size={14} color={colors.primary} /><Text variant="caption" weight="600">Add screen</Text>
           </Pressable>
@@ -901,8 +931,19 @@ export default function FormBuilder() {
         </View>
         <Input value={screen.title ?? ''} onChangeText={(title) => setScreen(activeIdx, { title })} placeholder="Screen title (e.g. Your details)" maxLength={30} />
         {!isLastScreen ? (
-          <>
-            <Input value={screen.continueLabel ?? ''} onChangeText={(continueLabel) => setScreen(activeIdx, { continueLabel })} placeholder="Next-button text (e.g. Continue)" maxLength={30} />
+          <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 10, backgroundColor: colors.surface }}>
+            <Pressable onPress={() => setFlowOpen((v) => !v)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Route size={16} color={colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text variant="caption" weight="700">Screen flow &amp; logic</Text>
+                {!flowOpen ? <Text variant="micro" tone="muted">Button text, and where this screen goes next.</Text> : null}
+              </View>
+              {(() => { const fc = (screen.goToIdx && screen.goToIdx > activeIdx + 1 ? 1 : 0) + (screen.nav?.rules?.length ? 1 : 0); return !flowOpen && fc ? <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Text variant="micro" weight="800" style={{ color: colors.primaryText }}>{fc}</Text></View> : null; })()}
+              {flowOpen ? <ChevronUp size={16} color={colors.textMuted} /> : <ChevronDown size={16} color={colors.textMuted} />}
+            </Pressable>
+            {flowOpen ? (
+            <View style={{ gap: 10, marginTop: 10 }}>
+            <Input label="Continue button text" value={screen.continueLabel ?? ''} onChangeText={(continueLabel) => setScreen(activeIdx, { continueLabel })} placeholder="e.g. Continue" maxLength={30} />
             {screens.length > activeIdx + 2 ? (() => {
               const cur = screen.goToIdx && screen.goToIdx > activeIdx && screen.goToIdx < screens.length ? screen.goToIdx : activeIdx + 1;
               const targets = Array.from({ length: screens.length - activeIdx - 1 }, (_, k) => activeIdx + 1 + k);
@@ -940,7 +981,9 @@ export default function FormBuilder() {
                 />
               </View>
             ) : null}
-          </>
+            </View>
+            ) : null}
+          </View>
         ) : (
           <Input label="Submit button (final screen)" value={spec.submitLabel ?? ''} onChangeText={(submitLabel) => update({ submitLabel })} placeholder="Submit" maxLength={30} />
         )}
