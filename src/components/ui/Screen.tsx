@@ -3,7 +3,7 @@ import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { goBack } from '@/lib/nav';
 
 import { useTabBarInset } from '@/components/navigation/FloatingTabBar';
@@ -23,6 +23,8 @@ type Props = PropsWithChildren<{
   back?: boolean;
   /** Runs instead of the plain "go back" (e.g. to ask about unsaved changes, or to go to the section's list after a refresh). */
   onBack?: () => void;
+  /** Hide the back button even when the navigator could go back (e.g. a true entry point). */
+  hideBack?: boolean;
   right?: ReactNode;
   scroll?: boolean;
   padded?: boolean;
@@ -60,6 +62,7 @@ export function Screen({
   subtitle,
   back,
   onBack,
+  hideBack: hideBackProp,
   right,
   scroll,
   padded = true,
@@ -92,7 +95,11 @@ export function Screen({
     ) : (
       right
     );
-  const showBack = back && !hideBack && !(desktop && roots.includes(pathname));
+  // Show a back button whenever the navigator can actually go back, unless a screen opts out.
+  // An explicit `back` prop still wins (some screens force it on/off); otherwise it's automatic.
+  const canGoBack = (() => { try { return router.canGoBack?.() ?? false; } catch { return false; } })();
+  const wantBack = back ?? canGoBack;
+  const showBack = wantBack && !hideBack && !hideBackProp && !(desktop && roots.includes(pathname));
   const pull = usePullRefresh(onRefresh ?? (() => undefined));
   const scroller = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null);
   useEffect(() => {
@@ -106,6 +113,32 @@ export function Screen({
   const body = (
     <View style={[padded && styles.padded, padded && desktop && styles.paddedDesktop, styles.body, cap, style, !scroll && !footer && clear ? { paddingBottom: clear } : null]}>{children}</View>
   );
+  const backButton = showBack ? (
+    <Pressable
+      onPress={() => (onBack ? onBack() : goBack())}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel={t('common.back')}
+      style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
+        styles.backBtn,
+        desktop && styles.backBtnDesktop,
+        { backgroundColor: desktop && !hovered ? 'transparent' : colors.surface, borderColor: desktop && !hovered ? 'transparent' : colors.border },
+      ]}
+    >
+      <ArrowLeft size={desktop ? 18 : 20} color={colors.text} style={rtlFlip()} />
+    </Pressable>
+  ) : null;
+  const heroBack = showBack ? (
+    <Pressable
+      onPress={() => (onBack ? onBack() : goBack())}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel={t('common.back')}
+      style={({ pressed }: { pressed?: boolean }) => [styles.heroBack, { backgroundColor: desktop ? colors.surfaceAlt : colors.heroGlass, opacity: pressed ? 0.7 : 1 }]}
+    >
+      <ArrowLeft size={desktop ? 18 : 20} color={desktop ? colors.text : colors.onHero} style={rtlFlip()} />
+    </Pressable>
+  ) : null;
   return (
     <View
       style={[
@@ -118,24 +151,10 @@ export function Screen({
       ]}
     >
       {hero && title ? (
-        <Hero title={title} subtitle={subtitle} right={headerActions} />
+        <Hero title={title} subtitle={subtitle} left={heroBack} right={headerActions} />
       ) : title || showBack || headerActions ? (
         <View style={[styles.header, desktop && styles.headerDesktop, cap]}>
-          {showBack ? (
-            <Pressable
-              onPress={() => (onBack ? onBack() : goBack())}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              style={({ hovered }: { hovered?: boolean; pressed?: boolean }) => [
-                styles.backBtn,
-                desktop && styles.backBtnDesktop,
-                { backgroundColor: desktop && !hovered ? 'transparent' : colors.surface, borderColor: desktop && !hovered ? 'transparent' : colors.border },
-              ]}
-            >
-              <ArrowLeft size={desktop ? 18 : 20} color={colors.text} style={rtlFlip()} />
-            </Pressable>
-          ) : null}
+          {backButton}
           <View style={{ flex: 1 }}>
             {title ? (
               // Phones: one line, shrinking a little beside a header button instead of wrapping (the web can't shrink to fit, so it wraps).
@@ -208,6 +227,7 @@ const styles = StyleSheet.create({
   headerDesktop: { paddingHorizontal: 24, paddingTop: 22, paddingBottom: 18 },
   paddedDesktop: { paddingHorizontal: 24 },
   backBtnDesktop: { width: 36, height: 36, borderRadius: 10 },
+  heroBack: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   backBtn: {
     width: 40,
     height: 40,
