@@ -761,6 +761,7 @@ function AgentPicker({ a, onChange }: { a: Extract<ActionItem, { kind: 'agent' }
   const picked = agents.find((x) => x.id === a.agentId);
   return (
     <>
+      <Text variant="caption" weight="700">Which AI agent should take over here?</Text>
       <View style={styles.wrap}>
         {agents.map((g) => <Pill key={g.id} on={a.agentId === g.id} label={`${g.name}${g.mode === 'off' ? ' (Off)' : ''}`} onPress={() => onChange({ ...a, agentId: g.id, agentName: g.name })} />)}
         {q.isLoading ? <Hint>Loading your AI agents…</Hint> : null}
@@ -895,6 +896,7 @@ function FormItemEditor({ item, fields, onChange }: { item: Extract<MessageItem,
   }, [detail.data, prefix]);
   return (
     <>
+      <Text variant="caption" weight="700">Which form should we send?</Text>
       <View style={styles.wrap}>
         {forms.map((f) => <Pill key={f.id} on={item.formId === f.id} label={`${f.name || 'Untitled'}${isDraft(f.status) ? ' (Draft)' : ''}`} onPress={() => onChange({ ...item, formId: f.id, formName: f.name })} />)}
         {q.isLoading ? <Hint>Loading your forms…</Hint> : !forms.length ? <Hint>You have no forms yet. Make one in Forms, then pick it here.</Hint> : null}
