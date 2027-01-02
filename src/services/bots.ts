@@ -187,7 +187,8 @@ export type TriggerKind =
   | 'keyword' | 'any' | 'no_match' | 'first_daily' | 'new_contact' | 'optout' | 'ctwa' | 'template_button' | 'webhook' | 'phone_received' | 'payment_received' | 'payment_failed' | 'razorpay_received' | 'razorpay_failed' | 'razorpay_authorized' | 'razorpay_link_expired' | 'razorpay_link_partial' | 'razorpay_dispute' | 'pabbly' | 'schedule'
   // not running yet (shown locked in the Triggers column)
   | 'media_received' | 'order' | 'missed_call'
-  | 'template_delivered' | 'sheet_row' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'incoming_call';
+  | 'template_delivered' | 'sheet_row' | 'tag_added' | 'tag_removed' | 'field_changed' | 'agent_assigned' | 'chat_closed' | 'chat_opened' | 'date_based' | 'sla' | 'incoming_call'
+  | 'form_submit';
 export type Trigger = {
   id: string;
   kind: TriggerKind;
@@ -217,6 +218,8 @@ export type Trigger = {
   words?: string[];
   /** Photo, file or voice note trigger: which kinds start it (empty = any). */
   mediaTypes?: ('image' | 'video' | 'document' | 'audio' | 'location')[];
+  /** Form submitted trigger: which form starts it (empty = any form). The answers arrive as {{form_<field>}}. */
+  formId?: string;
   /** No reply from the team: minutes of waiting. */
   minutes?: number;
   /** Default reply: at most once every N minutes per contact (0 = every time). */

@@ -53,6 +53,7 @@ export const TRIGGER_GROUPS: TriggerGroup[] = [
       { kind: 'razorpay_link_expired', label: 'Razorpay: link expired or cancelled', hint: 'A payment link ran out or was cancelled unpaid', Icon: XCircle, color: P },
       { kind: 'razorpay_link_partial', label: 'Razorpay: link partly paid', hint: 'Someone paid only part of a payment link', Icon: ShoppingBag, color: P },
       { kind: 'razorpay_dispute', label: 'Razorpay: dispute opened', hint: 'A customer raised a dispute on a payment', Icon: XCircle, color: P },
+      { kind: 'form_submit', label: 'WhatsApp form submitted', hint: 'Someone finishes one of your WhatsApp forms', Icon: ClipboardList, color: P },
       { kind: 'pabbly', label: 'Pabbly Connect: new event', hint: 'A Pabbly workflow sends data to start the bot', Icon: Webhook, color: P },
       { kind: 'payment_received', label: 'Payment received', hint: 'Razorpay, Pabbly or your server reports a paid order', Icon: ShoppingBag, color: P },
       { kind: 'payment_failed', label: 'Payment failed', hint: 'A payment did not go through', Icon: XCircle, color: P },
@@ -98,6 +99,7 @@ export function newTrigger(kind: TriggerKind): Trigger {
   if (kind === 'razorpay_received' || kind === 'razorpay_failed') return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: kind === 'razorpay_received' ? 'payment_received' : 'payment_failed', title: kind === 'razorpay_received' ? 'Razorpay: payment received' : 'Razorpay: payment failed', signSecret: '' };
   const RZ: Record<string, [NonNullable<Trigger['preset']>, string]> = { razorpay_authorized: ['payment_authorized', 'Razorpay: payment authorized'], razorpay_link_expired: ['link_expired', 'Razorpay: link expired or cancelled'], razorpay_link_partial: ['link_partial', 'Razorpay: link partly paid'], razorpay_dispute: ['dispute', 'Razorpay: dispute opened'] };
   if (RZ[kind]) return { ...base, kind: 'webhook', secret: hex(24), provider: 'razorpay', preset: RZ[kind][0], title: RZ[kind][1], signSecret: '' };
+  if (kind === 'form_submit') return { ...base, formId: '' };
   if (kind === 'schedule') return { ...base, repeat: 'daily', time: '10:00', weekdays: ['mon'], dom: 1, audience: 'numbers', numbers: [] };
   if (kind === 'pabbly') return { ...base, kind: 'webhook', secret: hex(24), provider: 'pabbly', title: 'Pabbly Connect' };
   if (kind === 'payment_received' || kind === 'payment_failed') return { ...base, kind: 'webhook', secret: hex(24), preset: kind, title: kind === 'payment_received' ? 'Payment received' : 'Payment failed' };

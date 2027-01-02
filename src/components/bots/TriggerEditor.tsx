@@ -13,6 +13,7 @@ import { confirmAction } from '@/lib/dialog';
 import { router } from 'expo-router';
 
 import { hookLast, metaAds, metaDisconnect, metaStatus, recentAds, type Flow, type SheetInfo, type Trigger } from '@/services/bots';
+import { formKeys, formsEnabled, listForms } from '@/services/forms';
 import { BrandLogo } from './BrandLogo';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TRIGGER_DEF } from './catalog';
@@ -63,6 +64,7 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
     onChange({ ...t, [k]: on ? cur.filter((x) => x !== id) : [...cur, id], adLabels: { ...(t.adLabels ?? {}), [id]: label } });
   };
   const ads = useQuery({ queryKey: ['bots', 'ads', channelId], queryFn: () => recentAds(channelId), enabled: t.kind === 'ctwa' && !!channelId, staleTime: 60000 });
+  const formsQ = useQuery({ queryKey: formKeys.list(channelId), queryFn: () => listForms(channelId), enabled: t.kind === 'form_submit' && !!channelId && formsEnabled(), staleTime: 30000 });
   const Icon = def?.Icon;
   return (
     <View style={{ gap: 14 }}>
@@ -250,6 +252,15 @@ export function TriggerEditor({ trigger: t, flow, channelId, botId, published, o
         </Section>
       ) : null}
       {t.kind === 'phone_received' ? <Section title="How it works"><Hint>Starts when the customer types a phone number in the chat (10 to 13 digits) and no keyword matched. The number is saved as {'{{phone_found}}'}. A bot that is waiting for an answer to a question gets the number as the answer instead.</Hint></Section> : null}
+      {t.kind === 'form_submit' ? (
+        <Section title="Which form">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Pill on={!t.formId} label="Any form" onPress={() => onChange({ ...t, formId: '' })} />
+            {(formsQ.data ?? []).map((f) => <Pill key={f.id} on={t.formId === f.id} label={f.name || 'Untitled'} onPress={() => onChange({ ...t, formId: f.id })} />)}
+          </View>
+          <Hint>Starts when someone finishes {t.formId ? 'this form' : 'any of your WhatsApp forms'} on WhatsApp. Each answer is saved as {'{{form_<field>}}'} (for example {'{{form_email}}'}), so later steps can use it or a Condition step can branch on it. If a “Send a form” step is already waiting for this person’s form, that step handles it instead.</Hint>
+        </Section>
+      ) : null}
       {t.kind === 'template_button' ? (
         <Section title="Which buttons">
           <Box value={raw} placeholder="Any button (or titles: Yes I'm in, Interested)" onChangeText={(v) => { setRaw(v); onChange({ ...t, buttons: list(v) }); }} />
