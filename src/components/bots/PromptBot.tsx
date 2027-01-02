@@ -14,6 +14,48 @@ import { useWhatsAppConfig } from '@/stores/whatsapp';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ConnectDrawer, ConnectNotice } from './ConnectDrawer';
 import { useCalendly } from './ActionsExtra';
+import { agentKeys, listAgents } from '@/services/agents';
+import { formKeys, formsEnabled, listForms } from '@/services/forms';
+
+/** Optional "use this AI agent / this form" chips on the Build-with-AI screen. The picked ids are sent
+ *  with the description so the generated bot wires in exactly those. */
+function UsePickers({ channelId, agent, form, onAgent, onForm, disabled }: { channelId: string; agent: string; form: string; onAgent: (id: string) => void; onForm: (id: string) => void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  const aq = useQuery({ queryKey: agentKeys.list(channelId), queryFn: () => listAgents(channelId), staleTime: 30000 });
+  const fq = useQuery({ queryKey: formKeys.list(channelId), queryFn: () => listForms(channelId), enabled: formsEnabled(), staleTime: 30000 });
+  const agents = aq.data?.agents ?? [];
+  const forms = fq.data ?? [];
+  const chip = (on: boolean) => [styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.surface }];
+  if (!agents.length && !forms.length) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      {agents.length ? (
+        <View style={{ gap: 4 }}>
+          <Text variant="caption" weight="700" tone="muted">Use this AI agent (optional)</Text>
+          <View style={styles.wrap}>
+            {agents.map((g) => (
+              <Pressable key={g.id} disabled={disabled} onPress={() => onAgent(agent === g.id ? '' : g.id)} style={chip(agent === g.id)}>
+                <Text variant="caption" weight="600">{g.name}{g.mode === 'off' ? ' (Off)' : ''}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {forms.length ? (
+        <View style={{ gap: 4 }}>
+          <Text variant="caption" weight="700" tone="muted">Use this WhatsApp form (optional)</Text>
+          <View style={styles.wrap}>
+            {forms.map((f) => (
+              <Pressable key={f.id} disabled={disabled} onPress={() => onForm(form === f.id ? '' : f.id)} style={chip(form === f.id)}>
+                <Text variant="caption" weight="600">{f.name || 'Untitled'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export const PROMPT_EXAMPLES: [string, string][] = [
   ['🦷 Dental clinic', 'Welcome menu for my dental clinic: when someone says hi, greet them and show Book appointment, Prices and Talk to doctor. Booking asks their name and preferred date and tags them Appointment. Prices shows our treatment list. Talk to doctor hands over to the team.'],
@@ -73,11 +115,13 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<GenError | null>(null);
+  const [useAgent, setUseAgent] = useState('');
+  const [useForm, setUseForm] = useState('');
   const create = async () => {
     if (text.trim().length < 10) { setErr(new GenError('short', 'Tell us a little more: who it is for and what it should do.')); return; }
     setBusy(true); setErr(null);
     try {
-      const r = await generateBot(channelId, text.trim(), ctx);
+      const r = await generateBot(channelId, text.trim(), { ...ctx, ...(useAgent ? { useAgent } : {}), ...(useForm ? { useForm } : {}) });
       const b = await createBot(channelId, { name: name.trim() || r.bot.name || 'New bot', draft: { start: null, steps: {} }, triggers: { keywords: [], fallback: false, fallbackEvery: 0, anyMessage: false }, testNumbers });
       await saveBot(channelId, b.id, { draft: r.bot.draft });
       pendingNotes.set(b.id, { summary: r.summary, notes: r.notes ?? [], warnings: r.warnings ?? [], todo: r.todo, cannot: r.cannot, connect: r.connect });
@@ -98,6 +142,7 @@ export function DescribeBot({ channelId, name, testNumbers, onCreated }: { chann
           </Pressable>
         ))}
       </View>
+      <UsePickers channelId={channelId} agent={useAgent} form={useForm} onAgent={setUseAgent} onForm={setUseForm} disabled={busy} />
       {busy ? <Working /> : null}
       {err ? (err.code === 'no_ai' ? <NoAi /> : <Text variant="caption" tone="danger">{err.message}</Text>) : null}
       {err?.cannot?.length ? <CannotList items={err.cannot} /> : null}

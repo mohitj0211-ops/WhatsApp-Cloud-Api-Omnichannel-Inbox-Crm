@@ -536,7 +536,9 @@ export type GenConnect = { kind: 'google' | 'sheet' | 'pabbly' | 'zapier' | 'mak
 export type GenResult = { bot: { name: string; draft: Flow }; summary: string; notes: string[]; warnings: string[]; todo?: string[]; cannot?: string[]; /** One-tap jobs for other apps: which step needs Google, a sheet or a link. */ connect?: GenConnect[]; ready?: boolean; repaired?: boolean; changes?: GenChanges };
 /** Thrown by generateBot: `code` is no_ai (no AI key), too_many, ai_failed, ai_bad_answer… with a plain `message`. */
 export class GenError extends Error { cannot: string[] = []; constructor(public code: string, message: string) { super(message); } }
-export type GenContext = { templates?: { name: string; language?: string; preview?: string }[]; fields?: string[]; tags?: string[]; team?: { userId: string; name: string; email?: string }[] };
+export type GenContext = { templates?: { name: string; language?: string; preview?: string }[]; fields?: string[]; tags?: string[]; team?: { userId: string; name: string; email?: string }[];
+  /** Pre-picked on the Build-with-AI screen: the exact AI agent and WhatsApp form this bot should use (id or name). */
+  useAgent?: string; useForm?: string };
 export const generateBot = async (c: string, prompt: string, ctx: GenContext = {}, botId?: string): Promise<GenResult> => {
   if (!env.legacyUrl) throw new GenError('off', 'Bots are not available here.');
   const res = await fetch(`${env.legacyUrl}${base(c)}/bots/generate`, {
