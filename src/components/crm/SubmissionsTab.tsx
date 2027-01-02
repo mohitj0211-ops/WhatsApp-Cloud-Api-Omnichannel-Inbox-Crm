@@ -1,13 +1,14 @@
 /**
- * Submissions view (secondary tab of the Form CRM). Landing shows one card per form plus an
- * "All submissions" card; tapping drills into that form's replies — searchable, openable,
- * exportable. This is the raw event log; the Contacts tab is the people-first view on top of it.
+ * Submissions view (secondary tab of the Form CRM). Landing is a searchable list of forms (scales
+ * to hundreds) with an "All submissions" entry pinned on top; tapping one drills into that form's
+ * replies as clean, expandable cards — searchable, openable, exportable. This is the raw event log;
+ * the Contacts tab is the people-first view on top of it.
  */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { BarChart3, ChevronLeft, ChevronRight, ClipboardList, Download, Eye, Inbox, Layers } from 'lucide-react-native';
+import { BarChart3, ChevronLeft, ChevronRight, ClipboardList, Download, Eye, Inbox, Layers, Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 
 import { Input, Skeleton, Text } from '@/components/ui';
 import { SubmissionDetailModal } from '@/components/forms/SubmissionDetailModal';
@@ -17,10 +18,22 @@ import { useTheme } from '@/theme/ThemeProvider';
 const fmtDate = (ms: number) => { try { return new Date(ms).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 const fmtPhone = (n: string) => (n ? `+${n}` : '—');
 
+/** Old submissions stored raw slug values ("8_00", "not_sure"). Prettify them for display only. */
+const prettyVal = (v: unknown): string => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  const s = String(v);
+  const t = s.match(/^(\d{1,2})_(\d{2})(?:_(am|pm))?$/i);
+  if (t) return `${t[1]}:${t[2]}${t[3] ? ' ' + t[3].toUpperCase() : ''}`;
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(s)) return s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  return s;
+};
+
 export function SubmissionsTab({ channelId }: { channelId: string | null }) {
   const { colors, radius } = useTheme();
   const enabled = !!channelId && formsEnabled();
   const [selected, setSelected] = useState<string | null>(null);
+  const [formQuery, setFormQuery] = useState('');
   const [q, setQ] = useState('');
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [detail, setDetail] = useState<FormSubmission | null>(null);
@@ -28,13 +41,18 @@ export function SubmissionsTab({ channelId }: { channelId: string | null }) {
   const formsQ = useQuery({ queryKey: formKeys.list(channelId), queryFn: () => listForms(channelId!), enabled });
   const subsQ = useQuery({ queryKey: ['forms', 'subs', channelId, selected], queryFn: () => listSubmissions(channelId!, selected ?? 'all'), enabled: enabled && selected !== null, refetchInterval: 20_000 });
 
-  const forms = formsQ.data ?? [];
+  const forms = useMemo(() => formsQ.data ?? [], [formsQ.data]);
   const totalSubs = forms.reduce((a, f) => a + (f.submissions || 0), 0);
   const resp = subsQ.data;
   const fieldCols = resp?.fields?.map((f) => f.label) ?? [];
   const isAll = selected === 'all';
   const selectedForm = forms.find((f) => f.id === selected);
   const headerName = isAll ? 'All submissions' : (selectedForm?.name || resp?.name || 'Submissions');
+
+  const visibleForms = useMemo(() => {
+    const t = formQuery.trim().toLowerCase();
+    return t ? forms.filter((f) => (f.name || '').toLowerCase().includes(t)) : forms;
+  }, [forms, formQuery]);
 
   const filtered = useMemo(() => {
     const all = resp?.submissions ?? [];
@@ -47,8 +65,8 @@ export function SubmissionsTab({ channelId }: { channelId: string | null }) {
     if (!filtered.length) return;
     const cols = isAll ? ['Date', 'Form', 'From', 'Answers'] : ['Date', 'From', ...fieldCols];
     const rows = filtered.map((s) => isAll
-      ? [fmtDate(s.at), s.formName || '—', fmtPhone(s.from), Object.entries(s.answers).map(([k, v]) => `${k}: ${v}`).join(' | ')]
-      : [fmtDate(s.at), fmtPhone(s.from), ...fieldCols.map((c) => s.answers[c] ?? '')]);
+      ? [fmtDate(s.at), s.formName || '—', fmtPhone(s.from), Object.entries(s.answers).map(([k, v]) => `${k}: ${prettyVal(v)}`).join(' | ')]
+      : [fmtDate(s.at), fmtPhone(s.from), ...fieldCols.map((c) => prettyVal(s.answers[c] ?? ''))]);
     const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [cols.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -60,23 +78,22 @@ export function SubmissionsTab({ channelId }: { channelId: string | null }) {
     }
   };
 
-  const colW = 150;
   const drill = (id: string) => { setSelected(id); setQ(''); setOpenRow(null); };
-  const backToGrid = () => { setSelected(null); setQ(''); setOpenRow(null); };
+  const backToList = () => { setSelected(null); setQ(''); setOpenRow(null); };
 
-  const renderCard = ({ key, title, count, subtitle, icon, onPress, accent }: { key?: string; title: string; count: number; subtitle: string; icon: React.ReactNode; onPress: () => void; accent?: boolean }) => (
+  const formRow = ({ key, title, count, subtitle, icon, onPress, accent }: { key?: string; title: string; count: number; subtitle: string; icon: React.ReactNode; onPress: () => void; accent?: boolean }) => (
     <Pressable key={key} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{
-      flexGrow: 1, flexBasis: 280, minWidth: 240, backgroundColor: pressed ? colors.surfaceAlt : colors.surface,
-      borderColor: accent ? colors.primary : colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 16,
-      flexDirection: 'row', alignItems: 'center', gap: 14,
+      backgroundColor: pressed ? colors.surfaceAlt : colors.surface,
+      borderColor: accent ? colors.primary : colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: 11, paddingHorizontal: 14,
+      flexDirection: 'row', alignItems: 'center', gap: 12,
     }]}>
-      <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ flex: 1, gap: 1 }}>
         <Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
-        <Text variant="caption" tone="muted" numberOfLines={1}>{subtitle}</Text>
+        <Text variant="micro" tone="muted" numberOfLines={1}>{subtitle}</Text>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Text variant="h2" style={{ color: count ? colors.primaryText : colors.textMuted }}>{count}</Text>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text variant="bodyStrong" style={{ color: count ? colors.primaryText : colors.textMuted }}>{count}</Text>
         <Text variant="micro" tone="muted">{count === 1 ? 'reply' : 'replies'}</Text>
       </View>
       <ChevronRight size={18} color={colors.textMuted} />
@@ -87,7 +104,7 @@ export function SubmissionsTab({ channelId }: { channelId: string | null }) {
     <View style={{ gap: 14 }}>
       {selected === null ? (
         formsQ.isLoading ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}><Skeleton h={80} r={14} /><Skeleton h={80} r={14} /></View>
+          <View style={{ gap: 10 }}><Skeleton h={58} r={12} /><Skeleton h={58} r={12} /><Skeleton h={58} r={12} /></View>
         ) : !forms.length ? (
           <View style={{ alignItems: 'center', gap: 10, paddingVertical: 40 }}>
             <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}><Inbox size={24} color={colors.textMuted} /></View>
@@ -96,18 +113,23 @@ export function SubmissionsTab({ channelId }: { channelId: string | null }) {
             <Pressable onPress={() => router.push('/(app)/forms')} style={{ marginTop: 4 }}><Text variant="caption" weight="700" style={{ color: colors.primary }}>Go to Forms →</Text></Pressable>
           </View>
         ) : (
-          <View style={{ gap: 12 }}>
-            {renderCard({ title: 'All submissions', subtitle: 'Every form together', count: totalSubs, accent: true, icon: <Layers size={22} color={colors.primary} />, onPress: () => drill('all') })}
-            <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6, marginTop: 2 }}>BY FORM</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-              {forms.map((f: FormSummary) => renderCard({ key: f.id, title: f.name || 'Untitled form', subtitle: (f.categories?.[0] || 'FORM').replace(/_/g, ' ').toLowerCase(), count: f.submissions || 0, icon: <ClipboardList size={22} color={colors.primary} />, onPress: () => drill(f.id) }))}
-            </View>
+          <View style={{ gap: 10 }}>
+            {formRow({ title: 'All submissions', subtitle: 'Every form together', count: totalSubs, accent: true, icon: <Layers size={20} color={colors.primary} />, onPress: () => drill('all') })}
+            {forms.length > 8 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: 12, height: 42, backgroundColor: colors.surface, marginTop: 2 }}>
+                <Search size={15} color={colors.textMuted} />
+                <TextInput value={formQuery} onChangeText={setFormQuery} placeholder={`Search ${forms.length} forms…`} placeholderTextColor={colors.textFaint} style={{ flex: 1, color: colors.text, fontSize: 14 }} />
+              </View>
+            ) : null}
+            <Text variant="micro" tone="muted" weight="700" style={{ letterSpacing: 0.6, marginTop: 2 }}>BY FORM{formQuery ? ` · ${visibleForms.length}` : ''}</Text>
+            {visibleForms.map((f: FormSummary) => formRow({ key: f.id, title: f.name || 'Untitled form', subtitle: (f.categories?.[0] || 'FORM').replace(/_/g, ' ').toLowerCase(), count: f.submissions || 0, icon: <ClipboardList size={20} color={colors.primary} />, onPress: () => drill(f.id) }))}
+            {!visibleForms.length ? <Text variant="caption" tone="muted" style={{ padding: 10 }}>No forms match “{formQuery}”.</Text> : null}
           </View>
         )
       ) : (
         <View style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable onPress={backToGrid} accessibilityLabel="Back to forms" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface }]}>
+            <Pressable onPress={backToList} accessibilityLabel="Back to forms" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface }]}>
               <ChevronLeft size={16} color={colors.text} /><Text variant="caption" weight="700">All forms</Text>
             </Pressable>
             <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{headerName}</Text>
@@ -125,58 +147,49 @@ export function SubmissionsTab({ channelId }: { channelId: string | null }) {
           </View>
 
           {subsQ.isLoading ? (
-            <View style={{ gap: 8 }}><Skeleton h={44} r={10} /><Skeleton h={44} r={10} /><Skeleton h={44} r={10} /></View>
+            <View style={{ gap: 8 }}><Skeleton h={72} r={12} /><Skeleton h={72} r={12} /><Skeleton h={72} r={12} /></View>
           ) : !filtered.length ? (
             <View style={{ alignItems: 'center', gap: 10, paddingVertical: 40 }}>
               <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}><Inbox size={24} color={colors.textMuted} /></View>
               <Text variant="bodyStrong">{q ? 'No matches' : 'No submissions yet'}</Text>
               <Text tone="muted" center style={{ maxWidth: 420 }}>{q ? 'Try a different search.' : 'When someone fills this form on WhatsApp, their answers show up here and in their CRM record.'}</Text>
             </View>
-          ) : isAll || !fieldCols.length ? (
+          ) : (
             <View style={{ gap: 10 }}>
               {filtered.map((s) => {
+                const entries = Object.entries(s.answers);
                 const expanded = openRow === s.id;
+                const shown = expanded ? entries : entries.slice(0, 4);
                 return (
-                  <Pressable key={s.id} onPress={() => setOpenRow(expanded ? null : s.id)} style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 8 }}>
+                  <View key={s.id} style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 10 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{fmtPhone(s.from)}</Text>
-                      {isAll && s.formName ? <View style={{ backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 }}><Text variant="micro" weight="700" style={{ color: colors.primaryText }}>{s.formName}</Text></View> : null}
+                      {isAll && s.formName ? <View style={{ backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 }}><Text variant="micro" weight="700" style={{ color: colors.primaryText }} numberOfLines={1}>{s.formName}</Text></View> : null}
                       <Text variant="micro" tone="muted">{fmtDate(s.at)}</Text>
                     </View>
-                    {Object.entries(s.answers).slice(0, expanded ? 100 : 3).map(([k, v]) => (
-                      <View key={k} style={{ flexDirection: 'row', gap: 8 }}>
-                        <Text variant="caption" tone="muted" style={{ width: 130 }} numberOfLines={1}>{k}</Text>
-                        <Text variant="caption" style={{ flex: 1 }}>{v}</Text>
+                    {shown.length ? (
+                      <View style={{ gap: 6 }}>
+                        {shown.map(([k, v]) => (
+                          <View key={k} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                            <Text variant="micro" weight="700" tone="muted" style={{ width: 120, paddingTop: 1 }} numberOfLines={2}>{k}</Text>
+                            <Text variant="caption" style={{ flex: 1 }}>{prettyVal(v) || '—'}</Text>
+                          </View>
+                        ))}
                       </View>
-                    ))}
-                    {!expanded && Object.keys(s.answers).length > 3 ? <Text variant="micro" style={{ color: colors.primary }}>+{Object.keys(s.answers).length - 3} more — tap to expand</Text> : null}
-                    <Pressable onPress={() => setDetail(s)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 2 }}>
-                      <Eye size={14} color={colors.primary} /><Text variant="micro" weight="700" style={{ color: colors.primary }}>View submitted form</Text>
-                    </Pressable>
-                  </Pressable>
+                    ) : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 1 }}>
+                      <Pressable onPress={() => setDetail(s)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Eye size={14} color={colors.primary} /><Text variant="micro" weight="700" style={{ color: colors.primary }}>View submitted form</Text>
+                      </Pressable>
+                      {entries.length > 4 ? (
+                        <Pressable onPress={() => setOpenRow(expanded ? null : s.id)}>
+                          <Text variant="micro" weight="700" style={{ color: colors.primary }}>{expanded ? 'Show less' : `+${entries.length - 4} more`}</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
                 );
               })}
-            </View>
-          ) : (
-            <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' }}>
-              <ScrollView horizontal showsHorizontalScrollIndicator>
-                <View>
-                  <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderBottomWidth: 1, borderColor: colors.border }}>
-                    <View style={{ width: 56, padding: 10 }} />
-                    <View style={{ width: 130, padding: 10 }}><Text variant="micro" weight="700" tone="muted">DATE</Text></View>
-                    <View style={{ width: 130, padding: 10 }}><Text variant="micro" weight="700" tone="muted">FROM</Text></View>
-                    {fieldCols.map((c) => <View key={c} style={{ width: colW, padding: 10 }}><Text variant="micro" weight="700" tone="muted" numberOfLines={1}>{c.toUpperCase()}</Text></View>)}
-                  </View>
-                  {filtered.map((s, i) => (
-                    <View key={s.id} style={{ flexDirection: 'row', backgroundColor: i % 2 ? colors.surface : colors.surfaceAlt + '55', borderBottomWidth: i === filtered.length - 1 ? 0 : 1, borderColor: colors.border }}>
-                      <Pressable onPress={() => setDetail(s)} style={{ width: 56, padding: 10, alignItems: 'center', justifyContent: 'center' }}><Eye size={16} color={colors.primary} /></Pressable>
-                      <View style={{ width: 130, padding: 10 }}><Text variant="caption" tone="muted">{fmtDate(s.at)}</Text></View>
-                      <View style={{ width: 130, padding: 10 }}><Text variant="caption">{fmtPhone(s.from)}</Text></View>
-                      {fieldCols.map((c) => <View key={c} style={{ width: colW, padding: 10 }}><Text variant="caption" numberOfLines={2}>{s.answers[c] ?? '—'}</Text></View>)}
-                    </View>
-                  ))}
-                </View>
-              </ScrollView>
             </View>
           )}
 

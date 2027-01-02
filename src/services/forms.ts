@@ -180,7 +180,7 @@ export type CrmContact = {
 };
 export const CRM_STAGE_LABEL = 'Stage';
 export const CRM_TAGS_LABEL = 'Tags';
-const CRM_STAGE_SLUG = 'stage';
+export const CRM_STAGE_SLUG = 'stage';
 const CRM_TAGS_SLUG = 'tags';
 const CRM_TAGS_EMPTY = '\u2014'; // sentinel written when all tags are cleared (engine skips truly-empty values)
 // Reserved field slugs the profile hides from the "details" list (shown as the stage pill / tag chips instead).

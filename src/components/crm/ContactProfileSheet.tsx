@@ -10,23 +10,26 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 
 import { Avatar, Sheet, Text } from '@/components/ui';
 import {
-  CRM_RESERVED_SLUGS, CRM_STAGES, contactName, crmKeys, setContactStage, setContactTags,
-  stageOf, tagsOf, type CrmContact, type CrmStageTone, type FormSubmission,
+  CRM_RESERVED_SLUGS, contactName, crmKeys, setContactStage, setContactTags,
+  tagsOf, type CrmContact, type FormSubmission,
 } from '@/services/forms';
+import { resolveStage, type Stage } from '@/services/crm/stages';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const fmtDate = (ms: number) => { try { return new Date(ms).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 const fmtDay = (iso?: string | null) => { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
 export function ContactProfileSheet({
-  channelId, contact, history, sourceLabel, onClose, onViewSubmission,
+  channelId, contact, history, sourceLabel, stages, onClose, onViewSubmission, onManageStages,
 }: {
   channelId: string | null;
   contact: CrmContact | null;
   history: FormSubmission[];
   sourceLabel: (source?: string | null) => string;
+  stages: Stage[];
   onClose: () => void;
   onViewSubmission: (s: FormSubmission) => void;
+  onManageStages?: () => void;
 }) {
   const { colors, radius } = useTheme();
   const qc = useQueryClient();
@@ -41,7 +44,7 @@ export function ContactProfileSheet({
   const [seededId, setSeededId] = useState<string | null>(null);
   if (contact && contact.id !== seededId) {
     setSeededId(contact.id);
-    setStage(stageOf(contact).label);
+    setStage(resolveStage(contact, stages).key);
     setTags(tagsOf(contact));
     setAddingTag(false);
     setNewTag('');
@@ -51,15 +54,10 @@ export function ContactProfileSheet({
   const stageMut = useMutation({ mutationFn: (label: string) => setContactStage(channelId!, contact!.phone, label), onSuccess: invalidate });
   const tagsMut = useMutation({ mutationFn: (next: string[]) => setContactTags(channelId!, contact!.phone, next), onSuccess: invalidate });
 
-  const pickStage = (label: string) => { setStage(label); stageMut.mutate(label); };
+  const pickStage = (s: Stage) => { setStage(s.key); stageMut.mutate(s.label); };
   const commitTags = (next: string[]) => { setTags(next); tagsMut.mutate(next); };
   const addTag = () => { const t = newTag.trim(); if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) commitTags([...tags, t]); setNewTag(''); setAddingTag(false); };
   const removeTag = (t: string) => commitTags(tags.filter((x) => x !== t));
-
-  const toneColor: Record<CrmStageTone, string> = {
-    neutral: colors.textMuted, primary: colors.primary, accent: colors.accent,
-    warning: colors.warning, success: colors.success, danger: colors.danger,
-  };
 
   const details = useMemo(() => {
     if (!contact) return [] as { label: string; value: string }[];
@@ -110,13 +108,20 @@ export function ContactProfileSheet({
       </View>
 
       {/* Stage */}
-      <SectionLabel>Stage</SectionLabel>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <SectionLabel>Stage</SectionLabel>
+        {onManageStages ? (
+          <Pressable onPress={onManageStages} hitSlop={8}>
+            <Text variant="micro" weight="700" style={{ color: colors.primary }}>Manage</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {CRM_STAGES.map((s) => {
-          const active = s.label === stage;
-          const c = toneColor[s.tone];
+        {stages.map((s) => {
+          const active = s.key === stage;
+          const c = s.color;
           return (
-            <Pressable key={s.key} onPress={() => pickStage(s.label)} style={({ pressed }) => [{
+            <Pressable key={s.key} onPress={() => pickStage(s)} style={({ pressed }) => [{
               flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999,
               borderWidth: 1.5, borderColor: active ? c : colors.border,
               backgroundColor: active ? `${c}1A` : pressed ? colors.surfaceAlt : colors.surface,

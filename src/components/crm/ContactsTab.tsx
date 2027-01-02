@@ -5,18 +5,20 @@
  * saved segments sit on top; tapping a contact opens the rich profile.
  */
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Bookmark, BookmarkPlus, Download, Inbox, Users, UserPlus, Zap } from 'lucide-react-native';
+import { BarChart3, Bookmark, BookmarkPlus, Check, ChevronDown, Download, Inbox, Search, SlidersHorizontal, Users, UserPlus, Zap } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { Avatar, EmptyState, SearchField, Skeleton, StatTile, StatusPill, Text } from '@/components/ui';
+import { Avatar, EmptyState, SearchField, Sheet, Skeleton, StatTile, StatusPill, Text } from '@/components/ui';
 import { ContactProfileSheet } from '@/components/crm/ContactProfileSheet';
+import { StagesManager } from '@/components/crm/StagesManager';
 import { SubmissionDetailModal } from '@/components/forms/SubmissionDetailModal';
 import {
-  CRM_STAGES, contactName, crmKeys, formKeys, formsEnabled, listCrmContacts, listForms, listSubmissions,
-  stageOf, tagsOf, type CrmContact, type CrmStageTone, type FormSubmission, type FormSummary,
+  contactName, crmKeys, formKeys, formsEnabled, listCrmContacts, listForms, listSubmissions,
+  tagsOf, type CrmContact, type FormSubmission, type FormSummary,
 } from '@/services/forms';
+import { resolveStage, useStages } from '@/services/crm/stages';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const WEEK = 7 * 24 * 3600 * 1000;
@@ -46,6 +48,10 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
   const [openContact, setOpenContact] = useState<CrmContact | null>(null);
   const [detail, setDetail] = useState<FormSubmission | null>(null);
   const [segments, setSegments] = useState<Segment[]>(() => segStore.load(channelId));
+  const stagesApi = useStages(channelId);
+  const { stages } = stagesApi;
+  const [manageStages, setManageStages] = useState(false);
+  const [formFilterOpen, setFormFilterOpen] = useState(false);
 
   const contactsQ = useQuery({ queryKey: crmKeys.contacts(channelId), queryFn: () => listCrmContacts(channelId!), enabled, refetchInterval: 30_000 });
   const formsQ = useQuery({ queryKey: formKeys.list(channelId), queryFn: () => listForms(channelId!), enabled });
@@ -106,15 +112,13 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
   const filtered = useMemo(() => {
     const t = search.trim().toLowerCase();
     return contacts.filter((c) => {
-      if (stage !== 'all' && stageOf(c).label.toLowerCase() !== stage) return false;
+      if (stage !== 'all' && resolveStage(c, stages).key !== stage) return false;
       if (form !== 'all' && sourceFid(c.source) !== form) return false;
       if (!t) return true;
       const hay = `${contactName(c)} ${c.phone} ${c.email || ''} ${Object.values(c.fields || {}).map((f) => f.value).join(' ')} ${tagsOf(c).join(' ')}`.toLowerCase();
       return hay.includes(t);
     });
-  }, [contacts, search, stage, form]);
-
-  const toneColor: Record<CrmStageTone, string> = { neutral: colors.textMuted, primary: colors.primary, accent: colors.accent, warning: colors.warning, success: colors.success, danger: colors.danger };
+  }, [contacts, search, stage, form, stages]);
 
   const applySegment = (s: Segment) => { setSearch(s.search); setStage(s.stage); setForm(s.form); };
   const saveSegment = () => {
@@ -134,7 +138,7 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
     const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = filtered.map((c) => {
       const byLabel: Record<string, string> = {}; Object.values(c.fields || {}).forEach((f) => { byLabel[f.label] = f.value; });
-      return [contactName(c), `+${c.phone}`, c.email || '', stageOf(c).label, tagsOf(c).join('; '), sourceLabel(c.source), new Date(lastActivity(c)).toLocaleString('en-IN'), ...extra.map((l) => byLabel[l] || '')];
+      return [contactName(c), `+${c.phone}`, c.email || '', resolveStage(c, stages).label, tagsOf(c).join('; '), sourceLabel(c.source), new Date(lastActivity(c)).toLocaleString('en-IN'), ...extra.map((l) => byLabel[l] || '')];
     });
     const csv = [header.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -179,19 +183,20 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
         </View>
       ) : null}
 
-      {/* Stage filter */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {/* Stage filter + a searchable form filter (scales to many forms) */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <FilterChip label="All stages" active={stage === 'all'} onPress={() => setStage('all')} />
-        {CRM_STAGES.map((s) => <FilterChip key={s.key} label={s.label} color={toneColor[s.tone]} active={stage === s.label.toLowerCase()} onPress={() => setStage(s.label.toLowerCase())} />)}
+        {stages.map((s) => <FilterChip key={s.key} label={s.label} color={s.color} active={stage === s.key} onPress={() => setStage(s.key)} />)}
+        <Pressable onPress={() => setManageStages(true)} accessibilityLabel="Manage stages" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' }]}>
+          <SlidersHorizontal size={12} color={colors.textMuted} /><Text variant="caption" tone="muted" weight="600">Manage stages</Text>
+        </Pressable>
+        {forms.length > 1 ? (
+          <Pressable onPress={() => setFormFilterOpen(true)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: form !== 'all' ? colors.primary : colors.border, backgroundColor: form !== 'all' ? `${colors.primary}1A` : pressed ? colors.surfaceAlt : colors.surface }]}>
+            <Text variant="caption" weight={form !== 'all' ? '700' : '500'} style={{ color: form !== 'all' ? colors.primary : colors.textMuted }} numberOfLines={1}>{form === 'all' ? 'All forms' : (formName.get(form) || 'Form')}</Text>
+            <ChevronDown size={13} color={form !== 'all' ? colors.primary : colors.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
-
-      {/* Form/source filter (only when there's more than one form) */}
-      {forms.length > 1 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <FilterChip label="All forms" active={form === 'all'} onPress={() => setForm('all')} />
-          {forms.map((f: FormSummary) => <FilterChip key={f.id} label={f.name || 'Untitled'} active={form === f.id} onPress={() => setForm(f.id)} />)}
-        </View>
-      ) : null}
 
       {/* Contacts list */}
       {loading ? (
@@ -201,7 +206,7 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
       ) : (
         <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface }}>
           {filtered.map((c, i) => {
-            const st = stageOf(c); const tg = tagsOf(c); const act = lastActivity(c); const src = sourceLabel(c.source);
+            const st = resolveStage(c, stages); const tg = tagsOf(c); const act = lastActivity(c); const src = sourceLabel(c.source);
             return (
               <Pressable key={c.id || c.phone} onPress={() => setOpenContact(c)} style={({ pressed }) => [{
                 flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13,
@@ -216,7 +221,7 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
                   <Text variant="caption" tone="muted" numberOfLines={1}>+{c.phone}{src ? `  ·  ${src}` : ''}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 5 }}>
-                  <StatusPill label={st.label} color={toneColor[st.tone]} />
+                  <StatusPill label={st.label} color={st.color} />
                   {act ? <Text variant="micro" tone="faint">{fmtAgo(act)}</Text> : null}
                 </View>
               </Pressable>
@@ -230,11 +235,45 @@ export function ContactsTab({ channelId }: { channelId: string | null }) {
         contact={openContact}
         history={openContact ? (historyByPhone.get(openContact.phone) || []) : []}
         sourceLabel={sourceLabel}
+        stages={stages}
         onClose={() => setOpenContact(null)}
         onViewSubmission={(s) => setDetail(s)}
+        onManageStages={() => setManageStages(true)}
       />
       <SubmissionDetailModal submission={detail} onClose={() => setDetail(null)} />
+      <StagesManager api={stagesApi} open={manageStages} onClose={() => setManageStages(false)} />
+      <FormFilterSheet open={formFilterOpen} forms={forms} value={form} onClose={() => setFormFilterOpen(false)} onChange={(v) => { setForm(v); setFormFilterOpen(false); }} />
     </View>
+  );
+}
+
+/** Searchable form picker (scales to hundreds of forms) used by the form filter. */
+function FormFilterSheet({ open, forms, value, onChange, onClose }: { open: boolean; forms: FormSummary[]; value: string; onChange: (v: string) => void; onClose: () => void }) {
+  const { colors, radius } = useTheme();
+  const [q, setQ] = useState('');
+  const list = useMemo(() => { const t = q.trim().toLowerCase(); return t ? forms.filter((f) => (f.name || '').toLowerCase().includes(t)) : forms; }, [forms, q]);
+  const row = (id: string, label: string, sub: string, on: boolean) => (
+    <Pressable key={id} onPress={() => onChange(id)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: on ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent' }]}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text variant="caption" weight={on ? '700' : '600'} style={{ color: on ? colors.primary : colors.text }} numberOfLines={1}>{label}</Text>
+        {sub ? <Text variant="micro" tone="muted">{sub}</Text> : null}
+      </View>
+      {on ? <Check size={16} color={colors.primary} /> : null}
+    </Pressable>
+  );
+  return (
+    <Sheet open={open} onClose={onClose} width={520} scroll={false}>
+      <Text variant="h2">Filter by form</Text>
+      <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: 12, height: 44, backgroundColor: colors.surface }}>
+        <Search size={16} color={colors.textMuted} />
+        <TextInput value={q} onChangeText={setQ} placeholder="Search forms…" placeholderTextColor={colors.textFaint} autoFocus style={{ flex: 1, color: colors.text, fontSize: 14 }} />
+      </View>
+      <ScrollView style={{ marginTop: 10, maxHeight: 420 }} keyboardShouldPersistTaps="handled">
+        {row('all', 'All forms', `${forms.length} forms`, value === 'all')}
+        {list.map((f) => row(f.id, f.name || 'Untitled form', `${f.submissions || 0} ${f.submissions === 1 ? 'reply' : 'replies'}`, value === f.id))}
+        {!list.length ? <Text variant="caption" tone="muted" style={{ padding: 12 }}>No forms match “{q}”.</Text> : null}
+      </ScrollView>
+    </Sheet>
   );
 }
 
