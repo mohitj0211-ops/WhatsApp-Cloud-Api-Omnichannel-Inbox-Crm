@@ -32,6 +32,7 @@ import { fieldText, trashLead, type Lead } from '@/services/crm/leads';
 import { addNote, deleteNote, listNotes } from '@/services/crm/notes';
 import { formatPhone } from '@/lib/phone';
 import { AgentMemoryCard } from '@/components/agents/LearnPanel';
+import { FormsFilledCard } from '@/components/leads/FormsFilledCard';
 import { formatWhen } from '@/lib/time';
 import { useCan } from '@/stores/auth';
 import { P } from '@/lib/permissions';
@@ -352,6 +353,7 @@ export function LeadView({ id, onClose }: { id: string; onClose?: () => void }) 
               </View>
             ) : null}
           </Card>
+          <FormsFilledCard phone={l.phone} />
           <AgentMemoryCard phone={l.phone} />
           </>
         ) : (

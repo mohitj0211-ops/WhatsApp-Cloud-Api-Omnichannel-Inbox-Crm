@@ -132,6 +132,16 @@ export const formKeys = {
 export const listForms = (c: string) => call<{ forms: FormSummary[] }>(base(c)).then((r) => r.forms);
 export const listSubmissions = (c: string, fid: string) => call<SubmissionsResp>(`${base(c)}/${fid}/submissions`);
 export const getForm = (c: string, id: string) => call<FormDetail>(`${base(c)}/${id}`);
+
+// One contact's form submissions, grouped by form (newest first) — each form's answers stay in their own block
+// in the contact details instead of flattening into loose CRM fields.
+export type ContactFormField = { label: string; value: string };
+export type ContactFormSubmission = { id: string; at: number; fields: ContactFormField[] };
+export type ContactFormGroup = { formId: string | null; formName: string; count: number; lastAt: number; submissions: ContactFormSubmission[] };
+export type ContactFormsResp = { phone: string; forms_filled: number; forms: ContactFormGroup[] };
+export const contactForms = (c: string, phone: string) =>
+  call<ContactFormsResp>(`/legacy/channels/${c}/contacts/${encodeURIComponent(String(phone).replace(/\D/g, ''))}/forms`);
+export const contactFormsKey = (c: string | null, phone: string) => ['contact-forms', c, phone] as const;
 export const createForm = (c: string, spec: FormSpec) =>
   call<{ id: string; status: string; validationErrors: unknown[]; validationMessages?: string[] }>(base(c), spec);
 export const updateForm = (c: string, id: string, spec: FormSpec) =>
